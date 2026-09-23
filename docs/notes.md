@@ -205,6 +205,139 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-09-23 — [CLEAR] Holding the null is not free; the memory averages, it does not delay
+
+User questions from watching the videos, each answered by measurement (`analysis_onoff.m`,
+new, reporting only → `results/onoff_memory_sweep.csv`, `results/video_E_null_release.mp4`).
+
+**1. "The grey beam is higher at the target — why isn't its SINR higher with the jammer off?"**
+It is, by exactly that margin. On `patchs_with_monopoles` the plain beam's directivity at the
+target is 7.23 dBi against 4.63 for both adapted beams, and its SINR on silent steps is 18.62
+against 16.02 — the same 2.60 dB. All three beams have unit gain on the signal; the null costs
+‖w‖² (0.0137 → 0.0250). The gap was invisible because grey also collapses 34 dB during bursts,
+so the SINR axis is 40 dB tall.
+
+**2. "Approach 1's SINR is flat but its pattern moves."** The weights are the *same vector* on
+all 160 steps in three of the four videos (2 distinct in the fourth). The two-point LCMV uses no
+covariance, the aim is a window median on a 1° grid, and the null is exact (jammer residue 281 dB
+below noise), so SINR cannot move. What moves on the left panel is Approach 2 (blue).
+
+**3. Release bound — the finding of the session.** Re-scored every on/off run with the plain
+beam swapped in on exactly the silent steps (truth-timed, so a ceiling). At delivered settings
+the bound equals Approach 1's remaining gap to within 0.07 dB on every array: **86–100% of the
+gap is the held null.** 0.15–0.54 dB on the 16-element arrays, **1.30–1.95 dB on the 6-element
+one** — the whole distance to the oracle there. It is held because presence reads 100%: Approach
+1 released on 0% of silent steps at every λ ≥ 0.7. This prices the deferred fast presence
+covariance for the first time. Not the rejected graded release: that bounded *how* to release
+(+0.9 score points over binary), assuming a working detector.
+
+**4. "Is the sharp drop at jammer onset the λ delay?" — No.** The deep drop (10–34 dB) is the
+grey line, which has no null at all. Approach 1 drops 0.00 dB at every return, including step 1
+with one step of data. The oracle drops 0.3–2.6 dB (price of the null). Approach 2's onset dip is
+real (2–8 dB) but mostly set by **diagonal loading**: onset excess 0.04–0.26 dB at δ = 1–3,
+0.65 at δ = 30, 1.5–2.1 at δ = 100. Mechanism: the EMA holds a returning jammer at 0.333 of its
+power (−4.8 dB, closed form at 50% duty, λ = 0.9) and loading floors how deep a null a
+weak-looking jammer gets. δ = 30 stays (self-cancellation at strong signal).
+
+**5. "Is λ still needed for on/off only?" — Yes, as averaging.** λ swept 0–0.95 with scenario
+timing held fixed. λ = 0: Approach 1 gap 2.4–9.4 dB, worst steps to 45 dB. Cause measured on a
+run with **no jammer**: noise-floor estimate 0.42 of truth, detector reports a jammer on **100%**
+of steps (6.2% at λ = 0.5, 0% from 0.7). From λ ≥ 0.8 Approach 1 varies by ≤ 0.037 dB; λ = 0.7
+drops track to 98.8 on the weak jammer. λ stays 0.90. Approach 2 is split (wants more memory at
+strong signal, less for weak/sparse jammers on the small array); 0.90 is within 0.53 dB of its
+best inside λ ∈ [0.8, 0.95].
+
+**Corrected claims** ("holding the null costs almost nothing") in analysis.html, deck.html
+(slides 9, 12, 16, 17 + two new slides 13–14; deck now 18), walkthrough.html (§3, §4, §10, §11,
+§12), README.md, and comments in `classify_jammer_motion.m` and `detect_jammer.m`. Also fixed two
+stale deck items found on the way: "+0.9 dB" for the graded-release bound (it is score points),
+and the drift lead still listed among the constants on the last slide.
+
+**Verification.** `analysis_onoff.m` run end-to-end on R2020a; 51 rows cross-checked against an
+independent probe (max difference 0.0000); loading table and false-detection count re-run from
+the script's own code; video E reproduced (held 16.02 / released 17.97 / oracle 17.97). Code
+Analyzer clean. One diagnostic of mine was wrong and replaced: on a silent step of an on/off run
+the "second eigenvalue" at λ = 0.9 was the real jammer's residue, not a phantom — only a
+jammer-free run separates the two.
+
+**Open:** what a real release rule costs at the next onset if its detector sees the returning
+jammer late (weak jammer puts a tenth of its power into the covariance on its first step back).
+The bound assumes zero. Noise-floor reference for a fast presence covariance: taking it from the
+slow covariance is an untested option.
+
+### 2026-09-14 — [CLEAR] Drift shelved; MUSIC now aims the null; performance analysis
+
+Customer meeting decided: **focus on the on/off case, park drift**. Acted on that, and the
+scope cut turned out to be a performance improvement twice over.
+
+**1. Deleted the drift branch — it was actively harmful to the case we kept.** During a
+long silence the angle estimate wanders (measured ranging 41–145 deg while the jammer sat
+at 55) because there is no jammer in the covariance to lock onto. The line fit read that
+wandering as motion, called it `drifting`, and AMPLIFIED it by the lead; when the jammer
+switched back on the null was aimed 12 deg wrong — **18.5 dB below the oracle during
+precisely the steps that mattered**. Gap to oracle on the worst on/off cell **6.5 → 0.7 dB**,
+never materially worse on any of 4 arrays x 4 duty/period cells. `classify_jammer_motion`
+now has two verdicts (`steady`/`onoff`) that take the SAME action — null the window median
+— plus `absent`. Removed `estimate_lag_steps` from four files.
+**Design lesson:** a predictor that extrapolates is only safe while its input is
+trustworthy, and estimator noise is exactly what a silent jammer produces.
+
+**2. Fixed the lambda coupling bug I introduced.** `make_scenario` hardcoded
+`COVARIANCE_HORIZON_STEPS = 10` and `ESTIMATE_LAG_STEPS = 9` while its comment claimed they
+were derived — exactly the failure the brief's §2.2 design rule warns about. It now takes
+`forgetting_lambda` as a required argument and derives both.
+
+**3. MUSIC now aims the null, and this was a real defect, not a preference.** The analysis
+sweep showed Approach 1 collapsing at strong signal (track score 0–5, gap 12–23 dB). Four
+hypotheses eliminated by measurement: wasted DoF (‖w‖² inflation only 1.2x), guard too
+narrow (widening to 1.0 and 1.5 x HPBW changed nothing), elevation wrong (18.0 → 18.7 dB
+only). The cause was **the AZIMUTH estimate**: 18.7 → **31.5 dB** against an oracle of 32.0
+when given the true azimuth too. The power scan's largest peak outside the guard sat at
+**azimuth 302 deg** when the jammer was at 0 — **6.87 dB above** the true direction, and a
+sidelobe of our own signal. A power scan measures TOTAL power per direction and cannot
+separate a weak jammer from a strong signal's sidelobes; MUSIC uses the subspace and got
+(75.0, 0.0) exactly in all four strength cells.
+
+Switching the null to MUSIC: **better or equal in all 12 cells, track score 100 in every
+one, up to +21 dB** (patchs_with_monopoles Sstrong/Jweak 14.8 → 36.0 against 37.4
+achievable). Both spectra are still computed and compared; only which one aims changed.
+**Conditional on drift staying shelved** — the power scan's only advantage is the smeared
+moving source — and that condition is written into `estimate_jammer_angle`'s header,
+README and `shelved_drift.md`.
+
+**PROCESS FAILURE WORTH RECORDING.** This was invisible for a long time because every
+earlier check compared only the ELEVATION estimate against truth. `compare_approaches`
+printed elevation error and nothing else; the azimuth was never validated, and at weak
+signal it happened to be right. A confident, well-formed, sharply-peaked spectrum pointing
+302 deg away from the jammer produces no error and no warning. **Check estimators against
+ground truth on every coordinate, not the convenient one.** Same family as the unit-norm
+trap (77 deg error, also silent, also only caught by checking against truth).
+
+**4. Performance analysis delivered** (`docs/antijam_clear/analysis.html`, +
+`analysis_sweep.m`, `analysis_metrics.m`, `analysis_video.m`): 3 arrays x 30 cells across
+signal/jammer strength and duty/arrival angle, 6 metrics, 3 seeds; plus 4 MP4 videos
+showing the pattern and the SINR trace against the oracle. Headline: **Approach 1 holds a
+track score of 100 in all 30 cells with a gap of 0.0–1.8 dB.** Approach 2 runs 0.2–8.1 dB,
+worst at strong signal (one fixed diagonal loading).
+
+Two metric notes. **Availability read 100% in all 30 cells** — total saturation, exactly as
+the brief warned; reported because it was asked for, never used to rank. **Null depth is
+floored at −60 dB**: `detect_and_null` solves an exact algebraic zero, so unfloored it
+reported 280+ dB, which is arithmetic rather than antenna engineering (calibration holds a
+real array near −30 dB). Added `jammer_residual_db` (jammer vs noise AT THE OUTPUT) as the
+decision-relevant version, since below 0 dB the jammer has stopped mattering.
+
+**5. Feasibility result.** `patchs_with_monopoles` at phi = 0 is a symmetry plane: steering
+coherence is **1.000 everywhere outside its 82.8 deg guard**, so no jammer can be nulled
+there at all and its oracle reads −18.5 dB. Its profile predicts this before any run. The
+analysis uses (60, 45) instead, where it is a perfectly good test.
+
+**Lambda stays at 0.90.** The case for 0.80 (≥ 0.90 on all 8 matched cells, doubles the
+drift envelope) was entirely a drift argument; on/off gained +0.0 dB. Recorded in
+`shelved_drift.md` as the starting point if drift returns.
+
+23 files, 0 Code Analyzer messages, R2020a. `run_demo` runs steady + onoff only.
+
 ### 2026-09-13 — [CLEAR] Clear reimplementation in MATLAB/antijam_clear
 
 Built the readable reimplementation the rewrite brief §7 and `next_session_prompt.md`

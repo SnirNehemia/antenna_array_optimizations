@@ -46,80 +46,64 @@ smooths.
   `steps to notice the jammer left = (jammer eigenvalue excess in dB) / (0.46 dB per step)`
 
   which is set by *jammer strength*, not by the toggle period.
-- **What it does not cost:** nothing, in this implementation. `steady` and
-  `onoff` both hold the null at the last known position, so the *action* is
-  identical and only the reported label is wrong. The fast covariance is needed
-  for **anticipation** — acting before the jammer returns — not for basic
-  nulling. That is the capability being deferred.
+- **What it costs: the null is never released.** `steady` and `onoff` both
+  hold the null through every silence, so no burst is ever met unprotected —
+  but the null's price in receiver noise is paid on every silent step. Bounded
+  by re-scoring each on/off run with the plain beam swapped in on exactly the
+  silent steps (`analysis_onoff.m`, three seeds, delivered settings):
+
+  | array | DoF | Approach 1 gap | release bound |
+  |---|---|---|---|
+  | spacing0.6 | 15 | 0.15 – 0.41 dB | 0.15 – 0.41 dB |
+  | spacing0.6_disturbed3 | 15 | 0.54 dB | 0.54 dB |
+  | patchs_with_monopoles | 5 | 1.30 – 1.95 dB | 1.30 – 1.95 dB |
+
+  **86 to 100% of Approach 1's remaining gap is the held null, on every array.**
+  On the 6-element array that is the whole distance to perfect knowledge. An
+  earlier version of this note said the omission cost nothing; that was measured
+  on 16-element arrays only, where it very nearly is.
 - **How to add it back:** call `sample_covariance` a second time with its own
   `previous_covariance` and its own lambda, and feed it only to the presence
   test in `classify_jammer_motion`. One extra line of carried state; it must
-  never reach the weight solve.
+  never reach the weight solve. Then let `absent` return the quiescent beam
+  within a step or two of silence, rather than after the classifier window.
+- **The trap in building it — measured.** A thin covariance invents jammers.
+  In a run with no jammer at all, the existing eigenvalue test reports one on
+  **100%** of steps at lambda 0, **6.2%** at 0.5, and **0%** from 0.7 up,
+  because the noise-floor estimate (median of the smaller half of the
+  eigenvalues) reads 0.42, 0.68 and 0.77 of the truth. A lambda-0.5 presence
+  covariance therefore must not supply its own noise-floor reference. One
+  option, not yet tested: take the reference from the slow covariance and only
+  the eigenvalue from the fast one.
+- **Not yet measured:** what a real release rule costs at the next onset if it
+  sees the returning jammer late. The bound above assumes it does not.
 
-### CV-Kalman direction predictor
+### CV-Kalman direction predictor — *and the whole drift path*
 
-A constant-velocity Kalman filter on `[θ, θ̇, φ, φ̇]` extrapolating a derived
-lead of 14 steps (10 covariance horizon + 4 application and smoothing lag).
+A constant-velocity Kalman filter on `[theta, theta-dot, phi, phi-dot]`, extrapolating a
+derived lead. Worth **+35 points** on the drifting-jammer score (55.0 → 90.1) in the
+previous implementation, and provably inert on steady and on/off runs.
 
-- **Measured worth:** +35 points on the drifting-jammer score (55.0 → 90.1),
-  and provably inert on steady and on/off runs.
-- **What replaces it here:** a one-line arithmetic lead. The beamscan lags the
-  jammer by `rate × (mean age of the covariance)`, so the null is aimed that far
-  ahead, using the fitted rate and a quantity that follows from λ. Nothing is
-  tuned to performance. On the demo scenario it takes the aim error from −4.50°
-  to −0.37°, mean |error| from 4.65° to 0.75°, and the score from 65 to 99.
-- **Which horizon — worth about 1 dB.** The covariance weights a block k steps
-  old by `(1−λ)λᵏ`, and that weighting has two one-number summaries:
-  `1/(1−λ) = 10` (effective window length, sets memory and the motion window)
-  and `λ/(1−λ) = 9` (mean age of the data, sets the lag). They differ by exactly
-  one step. **The lead must use the mean age.** Measured: dividing the observed
-  lag by the drift rate gives 9.00 steps exactly at 0.10 and 0.20°/step. Using
-  the window length instead over-leads by one step's motion every step and costs
-  0.4–1.3 dB across the qualified range.
-- **Cost of omitting the real filter — the drift envelope.** The lead multiplies
-  the fitted rate by 9, so it amplifies any error in that rate ninefold. It pays
-  while the rate is well measured and stops paying when it is not:
+**Drift was shelved on 2026-09-14 and the drift branch deleted** — so neither the filter
+nor the simpler arithmetic lead that stood in for it is present. Deleting the branch
+*improved* the intermittent case by up to 5.8 dB, because during a silence the angle
+estimate wanders and a line fit reads that wandering as motion, then amplifies it.
 
-  | drift rate | detect+null | achievable | aim error | score |
-  |---|---|---|---|---|
-  | 0.25°/step | 11.1 dB | 11.2 dB | 0.34° | 98 |
-  | 0.50°/step | 8.9 dB | 11.2 dB | 0.72° | 70 |
-  | 1.00°/step | 1.9 dB | 11.1 dB | 3.75° | 25 |
-  | 1.50°/step | −4.0 dB | 11.0 dB | 5.61° | 3 |
+**The full record is `docs/antijam_clear/shelved_drift.md`** — the envelope, the
+measurements, the two lead variants that were tried, and the conditions for restoring it.
+Two durable findings worth repeating here, because they are what stop this being
+reopened the wrong way:
 
-  (90° traverse; `results/drift_envelope.csv`.) **This version is qualified to
-  roughly 0.5°/s and broken by 1.5°/s.** The previous implementation, with the
-  CV-Kalman filter, was qualified to about 10°/s — an envelope some **20×
-  wider**. That is the honest price of leaving the filter out, and it is a
-  narrower *envelope*, not a few dB.
-- **The lead is capped at the guard sector** (half a beamwidth), because beyond
-  that there is no measurement bearing on where the jammer will be. The cap
-  reuses `guard_deg` and adds no constant. It is inert below 1.26°/step and
-  rescues the high-rate collapse (2°/step: −14.1 → −4.7 dB).
-- **Measured: adding the filter back is NOT the way to widen the envelope.**
-  The aim is `angle + rate × mean age`, and a filter can only improve the *rate*.
-  Feeding the loop the **true** rate bounds any rate estimator that could exist:
-
-  | drift rate | ships | perfect rate | perfect angle | achievable |
-  |---|---|---|---|---|
-  | 0.25°/step | 11.1 dB | 11.1 dB | 11.2 dB | 11.2 dB |
-  | 0.50°/step | 8.9 dB | 10.4 dB | 11.2 dB | 11.2 dB |
-  | 1.00°/step | 1.9 dB | 3.1 dB | **11.1 dB** | 11.1 dB |
-  | 1.50°/step | −4.0 dB | −4.2 dB | **11.0 dB** | 11.0 dB |
-
-  (`results/predictor_bound.csv`.) **A perfect rate estimator is worth ≤1.5 dB**
-  — and above 1°/step it is *worse*, because past a beamwidth of travel per
-  horizon the lag model stops holding and the correction overshoots.
-  **Eight dB sits in the angle, at most 1.5 dB in the rate.** Given the right
-  angle the two-point null already matches the oracle to 0.1–0.3 dB.
-- **The real lever is λ.** Shortening the memory is worth **+8.3 dB at 1°/step**
-  (λ 0.90 → 0.70; 5 seeds, spread ±0.1–0.4 dB) — but it **breaks the on/off case**
-  (12.1 → 4.4 dB): a short memory loses the jammer while it is off, the beamscan
-  peak wanders onto noise (out to 143°), presence detection is too late to catch
-  it, and the motion classifier then reads that noise as drift and amplifies it
-  by the lead. **The fast presence covariance above is exactly what makes a short
-  memory safe.** Order of work: presence detector first, shorter memory second.
-  The CV-Kalman filter is not on the path.
+- **A Kalman filter is not the lever.** The aim is `angle + rate x lag`, and a filter can
+  only improve the *rate*. Feeding the loop the **true** rate upper-bounds every rate
+  estimator that could exist: measured at **1.1 to 1.5 dB** depending on which lag the
+  lead used. Feeding it the true *angle* instead reached the oracle. **Eight to ten dB
+  sits in the angle; at most 1.5 dB in the rate.**
+- **The lever is lambda**, the covariance memory — worth **+8.3 dB at 1 deg/step**. But a
+  shorter memory **breaks the on/off case** unless presence detection is fast enough to
+  suppress angle estimates taken while the jammer is silent. **The fast presence
+  covariance above is the prerequisite.** Order of work: presence detector first, shorter
+  memory second, and the Kalman filter not at all.
 
 ### Two-component ("total") polarization
 
@@ -142,81 +126,52 @@ here.
 
 ---
 
-## Both direction finders are kept, and the simpler one is used
+## Both direction finders are kept; MUSIC is the one that aims the null
 
-`estimate_jammer_angle` computes two spectra every step and reports both. The
-**beamscan** places the null; **MUSIC** is reported for comparison and never
-used. There is deliberately no switch between them — the comparison is the
-output, not a setting.
+`estimate_jammer_angle` computes two spectra every step and reports both. **MUSIC** places the null;
+the **power scan** (Bartlett) is reported for comparison and never used. There is deliberately no
+switch between them — the comparison is an output, not a setting.
 
-MUSIC is the textbook choice and is sharper on a stationary source, because it
-measures a null in the noise subspace rather than a peak. On a **moving** source
-it is measurably worse, and the reason is worth knowing: a jammer smeared across
-ten steps of covariance memory is not a point source — the source count reads 3
-on 91 of 120 steps of a drifting run — so MUSIC makes its noise subspace
-orthogonal to the jammer's whole *track*, its spectrum goes near-singular along
-a broad arc, and the peak inside that arc is numerically arbitrary.
+**Each owns a regime, and the choice follows from which regime is in scope.**
 
-| estimator | median lag | mean \|lag\| | max \|lag\| | behaviour |
+- **MUSIC wins when the signal dominates.** A power scan measures the *total* power arriving from
+  each direction and cannot separate a weak jammer from a strong signal's sidelobes. Measured on
+  `spacing0.6` with the signal 10 dB above the jammer, the power scan's largest peak outside the
+  guard sat at **azimuth 302°** when the jammer was at 0°, and was **6.87 dB higher** than the true
+  direction — a sidelobe of the wanted signal.
+- **The power scan wins when the jammer moves.** A jammer smeared across the covariance memory is no
+  longer a point source (source count reads 3 on 91 of 120 steps of a drifting run), so MUSIC makes
+  its noise subspace orthogonal to the whole *track* and its peak inside that arc is arbitrary: max
+  error 13.5° against the power scan's 6.0°.
+
+Drift is shelved, which removes the power scan's only advantage. MUSIC was better or equal in all 12
+strength cells and reached a track score of 100 in every one:
+
+| array | cell | power scan | MUSIC | achievable |
 |---|---|---|---|---|
-| MUSIC | 3.50° | 5.03° | **13.50°** | sticks, then jumps |
-| beamscan | 4.50° | 4.65° | **6.00°** | smooth |
+| spacing0.6 | S strong / J weak | 20.1 dB · score 5 | **32.1 dB · 100** | 32.2 dB |
+| spacing0.6 | S strong / J strong | 21.0 dB · score 53 | **32.1 dB · 100** | 32.2 dB |
+| spacing0.6_disturbed3 | S strong / J weak | 26.8 dB · score 0 | **37.3 dB · 100** | 37.9 dB |
+| patchs_with_monopoles | S strong / J weak | 14.8 dB · score 0 | **36.0 dB · 100** | 37.4 dB |
 
-The beamscan's lag is exactly `rate × mean age`, because a power measure peaks at
-the power-weighted centre of where the jammer has been. That is a *predictable*
-error, and the lead correction removes it; MUSIC's 13.5° excursion cannot be led
-out. Switching to the beamscan took the drift case from 7.5 dB / score 66 to
-11.1 dB / score 99 against an achievable 11.5, measured with identical settings
-and identical noise, changing only which spectrum feeds the null.
+**If drift is ever unshelved, revisit this** — the condition is written into
+`estimate_jammer_angle`'s header, and switching back is one line.
 
-On a stationary jammer the two agree to 0.00°. MUSIC's real advantage is
-resolving two closely-spaced sources, which a single-jammer problem never asks
-for — and the guard sector already excludes the region near the signal.
+**Process note.** This defect was invisible for a long time because every earlier check compared
+only the *elevation* estimate against truth; the azimuth was never validated, and at weak signal it
+happened to be right. A confident, sharply-peaked spectrum pointing 302° away from the jammer
+produces no error and no warning. **Check estimators against ground truth on every coordinate.**
 
 ---
 
-## Compute cost — the scan dominates, and Approach 2 avoids it entirely
+## Drift is shelved
 
-Measured per adaptation step (MATLAB R2020a, one core, double precision,
-16-element array, 181×360 grid). Relative costs are structural; absolute numbers
-would improve a lot in an embedded single-precision implementation.
+The drift branch was removed from `classify_jammer_motion` on 2026-09-14, and removing it *improved*
+the intermittent case — up to 5.8 dB, never materially worse. The full record, the measurements, and
+the conditions for restoring it are in `docs/antijam_clear/shelved_drift.md`.
 
-| per step | ms | share |
-|---|---|---|
-| `sample_covariance` | 0.055 | 0.2% |
-| `estimate_jammer_angle` (both scans) | **30.415** | **95.9%** |
-| — beamscan over the grid | 15.001 | 47.3% |
-| — MUSIC over the grid | 10.883 | 34.3% |
-| — re-normalising the manifold | 5.213 | 16.4% |
-| `detect_and_null` (2×2 solve) | 0.065 | 0.2% |
-| `max_sinr_weights` (no scan) | 0.057 | 0.2% |
-| **full step as shipped** | **31.7** | 100% |
-
-**The search is ~4,000× the arithmetic of the solve**: a full 2-D scan is about
-133 MFLOP and streams 16.7 MB of manifold, against ~33 kFLOP for the entire
-max-SINR solution. Direction finding is 96% of the per-step cost.
-
-| variant | ms/step | max rate |
-|---|---|---|
-| as shipped | 31.7 | 32 Hz |
-| beamscan only, manifold precomputed | 14.7 | 68 Hz |
-| coarse 5° grid then ±5° refine at 1° | **0.46** | **2,170 Hz** |
-| 1-D θ scan at a known azimuth | 0.075 | 13,300 Hz |
-| **Approach 2, no scan at all** | **0.062** | **16,200 Hz** |
-
-Three reductions are free and not yet applied:
-
-- **Precompute the unit manifold** in `make_array` — it is a fixed property of
-  the array, currently rebuilt every step. 16% for nothing.
-- **Drop MUSIC from the hot path** — it is reported-only and never places a
-  null. Another 34%.
-- **Coarse-to-fine** — 69× cheaper and *exact* here: identical peak on all 180
-  steps of the steady and drift runs, 0° difference.
-
-**Structural point:** Approach 2 needs no scan at all — no grid, no search, no
-resolution/compute trade. If compute is the binding constraint it is the
-deployable algorithm, and its 3.4 dB deficit on drift must be weighed against
-being 500× cheaper than the method that beats it.
+`make_scenario` can still generate a `'drift'` scenario so the capability can be re-measured without
+rebuilding the generator.
 
 ---
 

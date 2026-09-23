@@ -1,5 +1,6 @@
 function scenario = make_scenario(profile, behaviour, signal_theta_deg, signal_phi_deg, ...
-                                  jammer_separation_deg, signal_to_noise_db, jammer_to_noise_db)
+                                  jammer_separation_deg, signal_to_noise_db, ...
+                                  jammer_to_noise_db, forgetting_lambda)
 % ══════════════════════════════════════════════════════════════════
 % MAKE_SCENARIO
 % The ground truth: what the jammer really does, over time.
@@ -55,6 +56,10 @@ function scenario = make_scenario(profile, behaviour, signal_theta_deg, signal_p
 %                               Must exceed profile.guard_deg. Units: degrees.
 %       signal_to_noise_db    : wanted-signal power over noise power. Units: dB.
 %       jammer_to_noise_db    : jammer power over noise power.        Units: dB.
+%       forgetting_lambda     : the covariance memory factor the run will use.
+%                               Required: every run length here is derived from
+%                               it, so the scenario and the algorithm cannot
+%                               disagree about how long the array remembers.
 %
 %   Outputs:
 %       scenario : struct with fields
@@ -84,16 +89,15 @@ NOISE_POWER = 1.0;
 % degrees per second and can be compared against a real target's angular rate.
 STEP_SECONDS = 1.0;
 
-% The covariance remembers 1/(1 - lambda) = 10 steps (see sample_covariance).
-% Every run length below is quoted as a multiple of that horizon, so the numbers
-% move together if the horizon ever changes.
-COVARIANCE_HORIZON_STEPS = 10;
+% DERIVED FROM LAMBDA, NEVER HARDCODED. Every run length below is quoted as a
+% multiple of the covariance's memory horizon, so if lambda moves these move with
+% it automatically. Writing the numbers in by hand is the exact failure the
+% design rule warns about: the comment says "derived" while the code says 10.
+COVARIANCE_HORIZON_STEPS = round(1 / (1 - forgetting_lambda));
 
-% The MEAN AGE of the covariance, lambda/(1 - lambda) = 9 steps. This is what a
-% moving jammer's estimate actually lags by -- one step less than the window
-% length above. Used only for the printed description; classify_jammer_motion
-% is where it does real work.
-ESTIMATE_LAG_STEPS = 9;
+% The MEAN AGE of the covariance, lambda/(1 - lambda) -- one step less than the
+% window length above. Used only for the printed drift description.
+ESTIMATE_LAG_STEPS = round(forgetting_lambda / (1 - forgetting_lambda));
 
 % A steady run needs the covariance to converge and then enough settled steps to
 % average over. Six horizons gives one horizon of transient and five of measurement.
@@ -128,6 +132,13 @@ THETA_MIN_DEG = 0.0;
 THETA_MAX_DEG = 180.0;
 
 % ────────────────────────── VALIDATE THE GEOMETRY ─────────────────
+
+if nargin < 8 || isempty(forgetting_lambda)
+    error('make_scenario:MissingLambda', ...
+        ['Missing required argument ''forgetting_lambda''. Run lengths here are ' ...
+         'derived from the covariance memory horizon, so the scenario must be ' ...
+         'told which lambda the run will use.']);
+end
 
 if jammer_separation_deg <= 0
     error('make_scenario:BadSeparation', ...
@@ -185,6 +196,10 @@ switch lower(behaviour)
                               jammer_separation_deg, onoff_period_steps, ONOFF_CYCLES);
 
     case 'drift'
+        % [SHELVED] The classifier no longer has a drift branch, so a drift run
+        % now measures how the steady path copes with a moving jammer. The
+        % generator is kept so the capability can be re-measured without
+        % rebuilding it -- see docs/antijam_clear/shelved_drift.md.
         drift_rate_deg_step = DRIFT_RATE_DEG_PER_STEP;
         n_steps             = round(DRIFT_TRAVEL_DEG / DRIFT_RATE_DEG_PER_STEP);
 

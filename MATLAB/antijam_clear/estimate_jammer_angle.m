@@ -19,50 +19,54 @@ function jammer_estimate = estimate_jammer_angle(covariance, array)
 %       hardcoded, so the answer can change during the run, which is what
 %       presence detection requires.
 %
-%       A POWER SCAN SAYS WHERE.  Sweep a unit-length steering vector across
-%       the sky and measure the power the array would receive if it pointed
-%       there:
+%       A SPATIAL SPECTRUM SAYS WHERE.  Sweep a unit-length steering vector
+%       across the sky and score every direction; the largest score outside the
+%       guard sector is the jammer. Two such spectra are computed, and which one
+%       is trusted is the subject of the next block.
 %
-%           P_beamscan(theta, phi) = e_unit' * R * e_unit
-%
-%       The largest value outside the guard sector is the jammer. This is the
-%       Bartlett (conventional) beamformer response, and it is the estimate that
-%       actually places the null.
-%
-%   MUSIC IS ALSO COMPUTED, AND IS REPORTED RATHER THAN USED.
+%   TWO SPECTRA ARE COMPUTED. MUSIC PLACES THE NULL; THE POWER SCAN IS REPORTED.
 %
 %           P_music(theta, phi) = 1 / || V_noise' * e_unit(theta, phi) ||^2
 %
-%   MUSIC is the textbook answer and it is sharper on a stationary source,
-%   because it measures a NULL in the noise subspace rather than a peak, and a
-%   null can be arbitrarily deep. On a MOVING source it is measurably worse
-%   here, and the reason is instructive:
+%   MUSIC uses the SUBSPACE structure rather than raw power: the signal and the
+%   jammer occupy distinct eigenvectors, so it separates them even when one is
+%   far weaker than the other. That is exactly what a power scan cannot do, and
+%   it is why MUSIC aims the null here.
 %
-%       a jammer smeared across ten steps of covariance memory is no longer a
-%       point source. Its track occupies a multi-dimensional subspace -- the
-%       source count reads 3 on 91 of 120 steps of a drifting run -- so MUSIC
-%       makes its noise subspace orthogonal to the WHOLE TRACK, its spectrum
-%       goes near-singular along a broad arc, and the peak inside that arc is
-%       numerically arbitrary. It sticks, then jumps.
+%   WHY NOT THE POWER SCAN. It reports the total power arriving from each
+%   direction and cannot tell a weak jammer from the SIDELOBE response to a
+%   strong signal. Measured on spacing0.6 with the signal 10 dB above the
+%   jammer, its largest peak outside the guard sector sat at azimuth 302 deg --
+%   6.87 dB ABOVE the true jammer direction at azimuth 0, and a sidelobe of the
+%   wanted signal. The null went there instead. Mean SINR (track score):
 %
-%   Measured on spacing0.6, drifting at 0.5 deg/step:
+%       array                   cell             power scan       MUSIC  achiev.
+%       spacing0.6              Sstrong/Jweak    20.1 (  5)   32.1 (100)  32.2 dB
+%       spacing0.6              Sstrong/Jstrong  21.0 ( 53)   32.1 (100)  32.2 dB
+%       spacing0.6_disturbed3   Sstrong/Jweak    26.8 (  0)   37.3 (100)  37.9 dB
+%       patchs_with_monopoles   Sstrong/Jweak    14.8 (  0)   36.0 (100)  37.4 dB
 %
-%       estimator   median lag   mean |lag|   max |lag|
-%       MUSIC          3.50         5.03        13.50     sticks and jumps
-%       beamscan       4.50         4.65         6.00     smooth
+%   MUSIC was better or equal in all 12 cells tested and reached a track score
+%   of 100 in every one.
 %
-%   The beamscan's lag is simply rate x memory horizon, because a power measure
-%   peaks at the power-weighted centre of where the jammer has been -- a
-%   predictable error, and one the motion classifier can correct for. MUSIC's
-%   is not predictable, and a 13.5 degree excursion cannot be led out.
+%   [CONDITIONAL ON DRIFT STAYING SHELVED.] Each estimator owns a regime, for a
+%   physical reason:
 %
-%   On a STATIONARY jammer the two agree exactly, both to 0.00 degrees. MUSIC's
-%   real advantage is resolving two closely-spaced sources -- which this
-%   single-jammer problem never asks for, while the guard sector already
-%   excludes the region near the signal. So the sharper tool is the wrong tool
-%   here, and both are reported so that this can be shown rather than claimed.
+%       MUSIC wins when the SIGNAL DOMINATES -- a power scan cannot separate a
+%       weak source from a strong source's sidelobes; a subspace method can.
 %
-%   TWO THINGS BOTH SCANS MUST GET RIGHT.
+%       the POWER SCAN wins when the JAMMER MOVES -- a jammer smeared across the
+%       covariance memory is no longer a point source (the source count reads 3
+%       on 91 of 120 steps of a drifting run), so MUSIC makes its noise subspace
+%       orthogonal to the whole TRACK, its spectrum goes near-singular along a
+%       broad arc, and the peak inside that arc is numerically arbitrary. It
+%       sticks, then jumps: max error 13.5 deg against the power scan's 6.0.
+%
+%   Drift is shelved (docs/antijam_clear/shelved_drift.md), which removes the
+%   power scan's only advantage. IF DRIFT COMES BACK, REVISIT THIS. Both spectra
+%   are computed either way, so switching back is one line.
+%
+%   TWO THINGS BOTH SPECTRA MUST GET RIGHT.
 %
 %   1. UNIT-NORM STEERING VECTORS. Both spectra are only source estimates when
 %      e has unit norm. With raw CST vectors the scan multiplies in the array's
@@ -117,13 +121,13 @@ function jammer_estimate = estimate_jammer_angle(covariance, array)
 %           is_feasible      : logical, false when the array is too small to
 %                              tell how many sources it is hearing.
 %           is_present       : logical, a second source was found.
-%           theta_deg        : jammer elevation from the BEAMSCAN -- the
-%                              estimate that places the null. NaN if absent.
-%           phi_deg          : jammer azimuth from the beamscan. Units: degrees.
-%           music_theta_deg  : the same from MUSIC, for comparison only.
-%           music_phi_deg    : ditto. Units: degrees.
+%           theta_deg          : jammer elevation from MUSIC -- the
+%                                estimate that places the null. NaN if absent.
+%           phi_deg            : jammer azimuth from MUSIC. Units: degrees.
+%           beamscan_theta_deg : the same from the power scan, comparison only.
+%           beamscan_phi_deg   : ditto. Units: degrees.
 %           n_sources        : eigenvalues above the noise floor.
-%           peak_ratio_db    : beamscan peak over the median of the searched
+%           peak_ratio_db      : MUSIC peak over the median of the searched
 %                              region -- a sharpness figure. Units: dB.
 %           reason           : explanation when infeasible or absent.
 
@@ -150,13 +154,13 @@ n_elements       = size(covariance, 1);
 jammer_estimate = struct( ...
     'is_feasible',     false, ...
     'is_present',      false, ...
-    'theta_deg',       NaN, ...
-    'phi_deg',         NaN, ...
-    'music_theta_deg', NaN, ...
-    'music_phi_deg',   NaN, ...
-    'n_sources',       NaN, ...
-    'peak_ratio_db',   NaN, ...
-    'reason',          '');
+    'theta_deg',          NaN, ...
+    'phi_deg',            NaN, ...
+    'beamscan_theta_deg', NaN, ...
+    'beamscan_phi_deg',   NaN, ...
+    'n_sources',          NaN, ...
+    'peak_ratio_db',      NaN, ...
+    'reason',             '');
 
 % ────────────────────────── FEASIBILITY ───────────────────────────
 
@@ -226,33 +230,40 @@ if ~any(is_searchable(:))
     return
 end
 
-% ────────────────────────── SCAN 1: BEAMSCAN (USED) ───────────────
+% ────────────────────────── SCAN 1: MUSIC (USED) ──────────────────
 
-% Power received if the array pointed each way: e_unit' * R * e_unit.
-beamscan_spectrum = real(sum(conj(manifold_unit) .* (covariance * manifold_unit), 1));
-beamscan_spectrum = reshape(beamscan_spectrum, n_theta, n_phi);
-
-[jammer_estimate.theta_deg, jammer_estimate.phi_deg, beamscan_peak] = ...
-    masked_peak(beamscan_spectrum, is_searchable, theta_deg, phi_deg);
-
-% Sharpness against the typical level of the searched region. A genuine source
-% stands well above it; a flat spectrum means nothing in particular was found.
-background = median(beamscan_spectrum(is_searchable));
-jammer_estimate.peak_ratio_db = 10 * log10(max(beamscan_peak, TINY) / max(background, TINY));
-
-% ────────────────────────── SCAN 2: MUSIC (REPORTED) ──────────────
-
+% How much of each direction falls inside the noise subspace. Small means the
+% direction is nearly orthogonal to the noise, i.e. it is a source. Because this
+% uses the SUBSPACE and not raw power, it separates a weak jammer from a strong
+% signal's sidelobes -- which is the whole reason it, and not the power scan,
+% places the null.
 noise_subspace   = eigenvectors(:, n_sources + 1 : end);
 noise_projection = noise_subspace' * manifold_unit;
 noise_fraction   = sum(abs(noise_projection) .^ 2, 1);
 
 music_spectrum = reshape(1 ./ max(noise_fraction, TINY), n_theta, n_phi);
 
-[jammer_estimate.music_theta_deg, jammer_estimate.music_phi_deg] = ...
+[jammer_estimate.theta_deg, jammer_estimate.phi_deg, music_peak] = ...
     masked_peak(music_spectrum, is_searchable, theta_deg, phi_deg);
 
+% Sharpness against the typical level of the searched region. A genuine source
+% stands well above it; a flat spectrum means nothing in particular was found.
+background = median(music_spectrum(is_searchable));
+jammer_estimate.peak_ratio_db = 10 * log10(max(music_peak, TINY) / max(background, TINY));
+
+% ────────────────────────── SCAN 2: BEAMSCAN (REPORTED) ───────────
+
+% Power received if the array pointed each way: e_unit' * R * e_unit. Kept so
+% that the comparison in the header is an output of every run rather than a
+% claim, and so that switching back costs one line if drift is ever unshelved.
+beamscan_spectrum = real(sum(conj(manifold_unit) .* (covariance * manifold_unit), 1));
+beamscan_spectrum = reshape(beamscan_spectrum, n_theta, n_phi);
+
+[jammer_estimate.beamscan_theta_deg, jammer_estimate.beamscan_phi_deg] = ...
+    masked_peak(beamscan_spectrum, is_searchable, theta_deg, phi_deg);
+
 jammer_estimate.reason = sprintf( ...
-    'Beamscan peak at (%.1f, %.1f) deg, %.1f dB above background; %d sources.', ...
+    'MUSIC peak at (%.1f, %.1f) deg, %.1f dB above background; %d sources.', ...
     jammer_estimate.theta_deg, jammer_estimate.phi_deg, ...
     jammer_estimate.peak_ratio_db, n_sources);
 end

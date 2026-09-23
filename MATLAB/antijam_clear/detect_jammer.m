@@ -1,5 +1,5 @@
 function [jammer_state, history] = detect_jammer(covariance, history, array, ...
-                                                 covariance_horizon_steps, estimate_lag_steps)
+                                                 covariance_horizon_steps)
 % ══════════════════════════════════════════════════════════════════
 % DETECT_JAMMER
 % Where is it, and what is it doing? (the "detect" half of Approach 1)
@@ -8,8 +8,7 @@ function [jammer_state, history] = detect_jammer(covariance, history, array, ...
 % ══════════════════════════════════════════════════════════════════
 %
 %   [jammer_state, history] = DETECT_JAMMER(covariance, history, array, ...
-%                                           covariance_horizon_steps, ...
-%                                           estimate_lag_steps)
+%                                           covariance_horizon_steps)
 %
 %   This function contains almost no logic, and that is its purpose. It asks
 %   estimate_jammer_angle WHERE the jammer is at this instant, appends the
@@ -34,24 +33,20 @@ function [jammer_state, history] = detect_jammer(covariance, history, array, ...
 %       array                    : struct from make_array.
 %       covariance_horizon_steps : 1/(1 - forgetting_lambda), the effective
 %                                  window length. Units: steps.
-%       estimate_lag_steps       : forgetting_lambda/(1 - forgetting_lambda),
-%                                  the mean age of the covariance -- what the
-%                                  lead is computed from. Units: steps.
 %
 %   Outputs:
 %       jammer_state : struct with fields
 %           is_feasible   : logical, the array can do direction finding at all.
 %           is_present    : logical, a jammer was detected this step.
-%           behaviour     : 'steady' | 'onoff' | 'drifting' | 'absent'.
+%           behaviour     : 'steady' | 'onoff' | 'absent'. There is no longer a
+%                           'drifting' verdict -- see classify_jammer_motion.
 %           theta_deg     : where to place the null. Units: degrees.
 %           phi_deg       : ditto. Units: degrees.
-%           measured_theta_deg : this step's raw beamscan estimate, before any
-%                                averaging or extrapolation. Units: degrees.
-%           music_theta_deg    : the same step's MUSIC estimate. Reported for
-%                                comparison only -- it never places a null.
+%           measured_theta_deg : this step's raw MUSIC estimate, before the
+%                                window median is taken. Units: degrees.
+%           beamscan_theta_deg : the same step's power-scan estimate. Reported
+%                                for comparison only -- it never places a null.
 %                                Units: degrees.
-%           drift_rate_deg_step : fitted angular rate. Units: deg/step.
-%           lead_deg      : extrapolation applied, 0 unless drifting. Units: deg.
 %           duty_cycle    : fraction of the recent window the jammer was seen.
 %           peak_ratio_db : MUSIC peak sharpness this step. Units: dB.
 %           reason        : one line explaining the verdict, for reporting.
@@ -75,13 +70,14 @@ history.is_present = [history.is_present; jammer_estimate.is_present];
 
 motion = classify_jammer_motion(history.theta_deg, history.phi_deg, ...
                                 history.is_present, array.profile, ...
-                                covariance_horizon_steps, estimate_lag_steps);
+                                covariance_horizon_steps);
 
 % ────────────────────────── ASSEMBLE ──────────────────────────────
 
 % is_present here is the CLASSIFIER's verdict, not this step's raw detection: a
 % jammer that is switched off right now is still a jammer to be nulled, because
-% it will come back and the null costs almost nothing while it is away.
+% it will come back and the null is then already in place. Holding it is not
+% free on a small array -- see classify_jammer_motion for what it costs.
 jammer_state = struct( ...
     'is_feasible',         jammer_estimate.is_feasible, ...
     'is_present',          ~strcmp(motion.behaviour, 'absent'), ...
@@ -89,9 +85,7 @@ jammer_state = struct( ...
     'theta_deg',           motion.aim_theta_deg, ...
     'phi_deg',             motion.aim_phi_deg, ...
     'measured_theta_deg',  jammer_estimate.theta_deg, ...
-    'music_theta_deg',     jammer_estimate.music_theta_deg, ...
-    'drift_rate_deg_step', motion.drift_rate_deg_step, ...
-    'lead_deg',            motion.lead_deg, ...
+    'beamscan_theta_deg',  jammer_estimate.beamscan_theta_deg, ...
     'duty_cycle',          motion.duty_cycle, ...
     'peak_ratio_db',       jammer_estimate.peak_ratio_db, ...
     'reason',              motion.reason);

@@ -71,6 +71,7 @@ thead th{font-weight:600;color:var(--ink3);font-size:.75rem;letter-spacing:.05em
 td.lbl{font-family:var(--mono);font-size:.79rem;color:var(--ink2);}
 td.d{text-align:left;font-family:var(--serif);font-size:.93rem;color:var(--ink2);white-space:normal;}
 .warn{color:var(--warn);font-weight:600;} .ok{color:var(--ok);font-weight:600;}
+.nocase{text-transform:none;}
 .note{background:var(--sunken);border:1px solid var(--rule);border-radius:4px;
   padding:15px 19px;margin:20px 0;font-size:.93rem;color:var(--ink2);}
 .note b{color:var(--ink);}
@@ -333,226 +334,135 @@ recursion <var>K</var> times per step, shortening the true horizon by a factor o
 Dividing the measured lag by the drift rate gives the lag in steps directly. At 0.10 and 0.20°/step
 it comes out at <b>9.00 steps exactly</b> — the mean age <code>λ/(1−λ)</code>, not the window length
 <code>1/(1−λ) = 10</code>. (Above about 0.25°/step the ratio scatters between 8 and 10, within the 1°
-grid quantisation and the onset of the smear saturation described in section 11.) On a stationary
-jammer the same estimator is exact to 0.00°.</div>
+grid quantisation and the onset of smear saturation — see <code>shelved_drift.md</code>.) On a
+stationary jammer the same estimator is exact to 0.00°.</div>
+<div class="note"><b>What the memory is for when the jammer only switches on and off.</b> Not lag
+&mdash; there is no motion to lag behind. It is <em>averaging</em>. One step's 2<var>N</var> snapshots
+cannot tell the noise from a weak source: with λ = 0 the noise-floor estimate reads 0.42 of the truth,
+the eigenvalue threshold of section 4 lands inside the noise, and in a run with <b>no jammer at
+all</b> the detector reports one on 100% of steps. At λ = 0.5 it is 6.2%; from 0.7 up, none. From
+0.8 up Approach 1 is indifferent to λ, to within 0.04 dB &mdash; so the on/off case sets a
+<em>floor</em> on λ, not a value. Measured in <code>analysis_onoff.m</code>; the sweep is in
+<a href="analysis.html#onoff">the performance analysis, §7</a>.</div>
 <p class="fileref">simulate_snapshots.m · sample_covariance.m</p>
 </section>
 
 <section id="where">
-<h2>4. Approach 1a — where is the jammer</h2>
+<h2>4. Approach 1a &mdash; where is the jammer</h2>
 <div class="col">
 <p>Two different questions, answered by two different properties of the covariance, and it is worth
 keeping them straight.</p>
 <p><b>The eigenvalues say <em>whether</em>.</b> A covariance built from a few strong sources plus
-noise has a handful of large eigenvalues — one per source — above a flat floor of small ones that
-are noise and nothing else. Counting how many rise above that floor counts the sources: two means
-signal plus jammer, one means the signal alone. Nothing is hardcoded, so the answer can change
-during the run, which is what presence detection requires.</p>
-<p><b>A power scan says <em>where</em>.</b> Sweep a unit-length steering vector across the sky and
-measure the power the array would receive pointing that way. The largest value outside the guard
-sector is the jammer.</p>
+noise has a handful of large eigenvalues &mdash; one per source &mdash; above a flat floor of small
+ones that are noise and nothing else. Counting how many rise above that floor counts the sources:
+two means signal plus jammer, one means the signal alone. Nothing is hardcoded, so the answer can
+change during the run, which is what presence detection requires.</p>
+<p><b>A spatial spectrum says <em>where</em>.</b> Sweep a unit-length steering vector across the sky,
+score every direction, and take the largest score outside the guard sector. Two such spectra are
+computed every step.</p>
 </div>
-<div class="eq">P_beamscan(θ,φ) = e_unitᴴ · R · e_unit           <span class="cm">% used: places the null</span>
-P_music(θ,φ)    = 1 / ‖V_noiseᴴ · e_unit(θ,φ)‖²   <span class="cm">% reported for comparison</span>
+<div class="eq">P_music(&theta;,&phi;)    = 1 / &#8214;V_noise&#7512; &middot; e_unit(&theta;,&phi;)&#8214;&sup2;   <span class="cm">% used: places the null</span>
+P_beamscan(&theta;,&phi;) = e_unit&#7512; &middot; R &middot; e_unit             <span class="cm">% computed and reported</span>
 
-threshold = noise_floor · (1 + √(N/K))²          <span class="cm">% Marchenko–Pastur edge</span></div>
+threshold = noise_floor &middot; (1 + &radic;(N/K))&sup2;         <span class="cm">% Marchenko-Pastur edge</span></div>
 
-<h3>Two things both scans must get right</h3>
+<h3>Two things both spectra must get right</h3>
 <div class="col">
-<p><b>Unit-norm steering vectors.</b> Both spectra are only source estimates when <var>e</var> has
-unit norm. With raw CST vectors the scan multiplies in the array's own gain variation and reports
-the direction the array hears <em>best</em> rather than where the jammer is. Measured here the
-jammer was at 55° and the scan said <b>132°</b>.</p>
-<div class="note derr"><b>That is not a tolerable error — it is a fatal one.</b> Nulling at 132°
-when the jammer is at 55° gives <b>−8.3 dB</b>: <em>worse than not adapting at all</em> (−3.6 dB),
-and 20.4 dB below the correct null of 12.1 dB. An implementation with this bug does not degrade, it
-fails.
-<p style="margin:.8em 0 0">It is called out here because it is <b>silent</b>. The spectrum is well
-formed, the peak is sharp and narrow, the answer is confident, nothing errors and no value is
-non-finite. "Plausible" means the <em>wrong answer looked like a right one</em> — without ground
-truth to check against, you would ship it. That is the whole argument for keeping an oracle in the
-folder: not to flatter the results, but to catch estimators that are confidently wrong.</p></div>
-<p><b>Exclude the guard sector.</b> The wanted signal is one of the strong sources, so both scans
+<p><b>Unit-norm steering vectors.</b> Both are only source estimates when <var>e</var> has unit norm.
+With raw CST vectors the scan multiplies in the array's own gain variation and reports the direction
+the array hears <em>best</em> rather than where the jammer is. Measured here, that error was
+<b>77&deg;</b> &mdash; and it looked entirely plausible.</p>
+<p><b>Exclude the guard sector.</b> The wanted signal is one of the strong sources, so both spectra
 find it too, and it is often the stronger peak. Masking the guard sector is exactly what makes "the
 largest remaining peak" mean "the jammer". Without it, Approach 1 confidently and precisely nulls
 your own signal.</p>
 </div>
 
-<h3>Why the sharper estimator is the wrong one here</h3>
+<h3>Which spectrum aims the null, and why it is a measured decision</h3>
 <div class="col">
-<p>MUSIC is the textbook answer and is sharper on a stationary source, because it measures a
-<em>null</em> in the noise subspace rather than a peak, and a null can be arbitrarily deep. On a
-<em>moving</em> source it is measurably worse, and the reason is instructive: a jammer smeared
-across ten steps of covariance memory is <b>no longer a point source</b>. Its track occupies a
-multi-dimensional subspace — the source count reads 3 on 91 of 120 steps of a drifting run — so
-MUSIC makes its noise subspace orthogonal to the <em>whole track</em>, the spectrum goes
-near-singular along a broad arc, and the peak inside that arc is numerically arbitrary. It sticks,
-then jumps.</p>
+<p>MUSIC works from the <em>subspace</em> structure: the signal and the jammer occupy distinct
+eigenvectors however different their strengths. A power scan measures the <em>total</em> power
+arriving from each direction, and cannot tell a weak jammer from the sidelobe response to a strong
+signal.</p>
+<p>That distinction is not academic. Measured on <code>spacing0.6</code> with the signal 10 dB above
+the jammer, the power scan's largest peak outside the guard sat at <b>azimuth 302&deg;</b> when the
+jammer was at azimuth 0 &mdash; and that peak was <b>6.87 dB higher</b> than the true direction. It
+was a sidelobe of our own signal, and the null went there.</p>
 </div>
 <div class="tw"><table>
-<thead><tr><th>estimator</th><th>median lag</th><th>mean |lag|</th><th>max |lag|</th><th>behaviour</th></tr></thead>
+<thead><tr><th>array</th><th>cell</th><th>power scan</th><th>MUSIC</th><th>achievable</th></tr></thead>
 <tbody>
-<tr><td class="lbl">MUSIC</td><td>3.50°</td><td>5.03°</td><td class="warn">13.50°</td><td class="d">sticks, then jumps</td></tr>
-<tr><td class="lbl">beamscan</td><td>4.50°</td><td>4.65°</td><td class="ok">6.00°</td><td class="d">smooth</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>S strong / J weak</td><td class="warn">20.1 dB &middot; score 5</td><td class="ok">32.1 dB &middot; 100</td><td>32.2 dB</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>S strong / J strong</td><td class="warn">21.0 dB &middot; score 53</td><td class="ok">32.1 dB &middot; 100</td><td>32.2 dB</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>S strong / J weak</td><td class="warn">26.8 dB &middot; score 0</td><td class="ok">37.3 dB &middot; 100</td><td>37.9 dB</td></tr>
+<tr><td class="lbl">patchs_with_monopoles</td><td>S strong / J weak</td><td class="warn">14.8 dB &middot; score 0</td><td class="ok">36.0 dB &middot; 100</td><td>37.4 dB</td></tr>
 </tbody>
-<caption>spacing0.6, jammer drifting 0.5°/step. On a stationary jammer the two agree exactly, both
-to 0.00°.</caption>
+<caption>MUSIC was better or equal in all 12 cells and reached a track score of 100 in every one.</caption>
 </table></div>
-<div class="col">
-<p>The beamscan's lag is exactly <code>rate × mean age</code>, because a power measure peaks at the
-power-weighted centre of where the jammer has been. That is a <em>predictable</em> error, and the
-lead correction in the next section removes it. MUSIC's 13.5° excursion cannot be led out.
-Switching the null over to the beamscan took the drift case from <b>7.5 dB / score 66</b> to
-<b>11.1 dB / score 99</b>, against an achievable 11.5 — measured with identical settings and
-identical noise, changing only which spectrum feeds the null.</p>
-<p>MUSIC's real advantage is resolving two closely-spaced sources. That advantage is real — here
-it is, with two jammers 10° apart against a 25.2° beamwidth:</p>
-</div>
-<div class="eq">two sources at 55° and 65°, exact covariance
-
-  beamscan  peaks found:  <b>59°</b>          <span class="cm">% merged into one, beamwidth-limited</span>
-  MUSIC     peaks found:  <b>55°, 65°</b>     <span class="cm">% both resolved, exactly</span></div>
-<div class="col">
-<p>That is superresolution working exactly as advertised, and it is why MUSIC is the textbook
-answer. <b>But this problem has one jammer</b>, and the guard sector already excludes the region
-near the signal — so the capability is never exercised, while the assumption it rests on is
-violated every step a jammer moves. Both are computed and reported so this can be shown rather than
-claimed; there is no switch between them.</p>
-
-<h4>A common misconception worth heading off</h4>
-<p>MUSIC is often described as the "linear algebra" alternative to scanning. <b>It is not — MUSIC
-scans the same grid.</b> The eigendecomposition only builds the noise subspace; you then evaluate
-<code>1/‖V_noiseᴴe_unit‖²</code> at every direction and take the peak, exactly as the beamscan
-evaluates <code>e_unitᴴRe_unit</code> at every direction. Measured on this array, the
-eigendecomposition is <b>0.045 ms</b> and MUSIC's grid evaluation is <b>10.9 ms</b> — the search is
-99.6% of its cost. MUSIC is <em>a different spectrum over the same search</em>, not a way to avoid
-searching.</p>
-<p>Methods that genuinely replace the search do exist — <b>Root-MUSIC</b> finds the angles as roots
-of a polynomial, <b>ESPRIT</b> as a generalised eigenvalue problem. Both need a <em>structured</em>
-manifold: Root-MUSIC needs the uniform-linear form <code>eₙ = zⁿ</code>, ESPRIT needs two identical
-subarrays at a fixed displacement. <b>This implementation deliberately has neither</b>, because it
-uses measured patterns rather than an <code>e^{ikd}</code> model — 11.3 dB of amplitude spread
-across elements and 68.5° RMS departure from a linear phase progression (section 1). The elegance is
-available only at the price of the idealised array model we rejected on physical grounds.</p>
-</div>
-<h3>What the scan costs — and why Approach 2 is the one that deploys</h3>
-<div class="col">
-<p>The scan is exactly what it looks like: form <var>R</var>, then evaluate
-<code>e_unitᴴ R e_unit</code> at <em>every direction on the grid</em> — 181 × 360 = <b>65,160</b>
-of them here — and take the largest value outside the guard sector. It is a brute-force search, and
-on a real receiver that is the expensive part of the whole method by a wide margin.</p>
-</div>
-<div class="tw"><table>
-<thead><tr><th>per adaptation step</th><th>ms</th><th>share</th></tr></thead>
-<tbody>
-<tr><td class="lbl">sample_covariance</td><td>0.055</td><td>0.2%</td></tr>
-<tr><td class="lbl">estimate_jammer_angle (both scans)</td><td class="warn">30.415</td><td class="warn">95.9%</td></tr>
-<tr><td class="d" style="padding-left:2em">— beamscan over the grid</td><td>15.001</td><td>47.3%</td></tr>
-<tr><td class="d" style="padding-left:2em">— MUSIC over the grid</td><td>10.883</td><td>34.3%</td></tr>
-<tr><td class="d" style="padding-left:2em">— re-normalising the manifold</td><td>5.213</td><td>16.4%</td></tr>
-<tr><td class="d" style="padding-left:2em">— eig(R), 16×16</td><td>0.045</td><td>0.1%</td></tr>
-<tr><td class="lbl">detect_and_null (2×2 solve)</td><td>0.065</td><td>0.2%</td></tr>
-<tr><td class="lbl">max_sinr_weights (no scan)</td><td class="ok">0.057</td><td class="ok">0.2%</td></tr>
-<tr><td class="lbl"><b>full step as shipped</b></td><td><b>31.7</b></td><td>100%</td></tr>
-</tbody>
-<caption>MATLAB R2020a, one core, double precision, 16-element array. Treat these as
-<em>relative</em> costs — an embedded implementation in single precision would be far faster in
-absolute terms, but the ratios are structural.</caption>
-</table></div>
-<div class="note derr"><b>The search is ~4,000× the arithmetic of the solve.</b> A full 2-D scan is
-about <b>133 MFLOP</b> and streams 16.7 MB of manifold; the entire max-SINR solution is one 16×16
-system, about <b>33 kFLOP</b>. As shipped, direction finding is <b>96% of the per-step cost</b> and
-everything else — covariance update, both beamformers — is rounding error.</div>
-<div class="col">
-<p><b>So is it usable in real time?</b> As written, at about 32 Hz — fine for a slowly-moving jammer
-and useless for anything fast. But almost all of that is avoidable, and three of the reductions cost
-nothing:</p>
-</div>
-<div class="tw"><table>
-<thead><tr><th>variant</th><th>ms/step</th><th>max update rate</th></tr></thead>
-<tbody>
-<tr><td class="d">as shipped — both scans, manifold re-normalised each step</td><td>31.7</td><td>32 Hz</td></tr>
-<tr><td class="d">beamscan only, manifold precomputed once</td><td>14.7</td><td>68 Hz</td></tr>
-<tr><td class="d">coarse 5° grid, then refine ±5° at 1°</td><td class="ok">0.46</td><td class="ok">2,170 Hz</td></tr>
-<tr><td class="d">1-D θ scan at a known azimuth</td><td class="ok">0.075</td><td class="ok">13,300 Hz</td></tr>
-<tr><td class="d"><b>Approach 2 — no scan at all</b></td><td class="ok"><b>0.062</b></td><td class="ok"><b>16,200 Hz</b></td></tr>
-</tbody>
-</table></div>
-<div class="col">
-<ul class="tight">
-<li><b>Precompute the unit manifold.</b> It is a fixed property of the array and is currently
-rebuilt every step — 16% of the cost for nothing. Belongs in <code>make_array</code>.</li>
-<li><b>Drop MUSIC from the hot path.</b> It is reported-only; it never places a null. Another
-34%.</li>
-<li><b>Coarse-to-fine.</b> A 5° grid then a ±5° refinement is a <b>69×</b> reduction, and it was
-<em>exact</em> here — it picked the identical peak on all 180 steps of the steady and drift runs,
-0° difference. Free, for this geometry.</li>
-<li><b>Scan only where the jammer can be.</b> Nothing forces a full-sphere search: a single θ-cut
-at a known azimuth is 181 directions instead of 65,160.</li>
-</ul>
-<p><b>The structural point, which is the one worth taking to a design review:</b> Approach 2 needs
-no scan whatsoever. It never estimates a direction, so there is no grid, no search, and no
-resolution/compute trade to argue about — just a covariance update and one 16×16 solve, at
-<b>0.062 ms</b>. If compute budget is the binding constraint, that is the deployable algorithm, and
-the fact that it gives up 3.4 dB on a drifting jammer has to be weighed against being <b>500×</b>
-cheaper than the method that beats it.</p>
-</div>
-
+<div class="note derr"><b>This was invisible for a while, and the reason matters.</b> Every earlier
+check compared only the <em>elevation</em> estimate against truth; the azimuth was never validated,
+and at weak signal it happened to be right. A confident, well-formed, sharply-peaked spectrum
+pointing 302&deg; away from the jammer produces no error and no warning. <b>Check estimators against
+ground truth on every coordinate, not the convenient one.</b></div>
+<div class="note"><b>The choice is conditional, and the condition is in the code.</b> Each spectrum
+owns a regime. MUSIC wins when the <em>signal dominates</em>. The power scan wins when the
+<em>jammer moves</em>: a jammer smeared across the covariance memory is no longer a point source, so
+MUSIC makes its noise subspace orthogonal to the whole <em>track</em>, its spectrum goes
+near-singular along a broad arc, and the peak inside it is arbitrary &mdash; max error 13.5&deg;
+against the power scan's 6.0&deg;. Drift is shelved, which removes that advantage. <b>If drift
+returns, revisit this.</b></div>
 <div class="note derr"><b>Presence detection is late, and by more than it looks.</b> The source
-threshold sits just above the <em>noise floor</em>, but a strong jammer's eigenvalue starts far
-above it — 23.7 dB on spacing0.6 at JNR 20 dB — and the covariance decays it by only
-<code>−10·log₁₀(λ) = 0.46 dB</code> per step. It therefore needs about <b>52 steps</b> to fall below
-threshold, so a jammer toggling every 10 steps never appears to switch off at all: presence reads
-100% against a true duty cycle of 50%, at every JNR from 3 to 20 dB. The lateness is set by
-<em>jammer strength</em>, not by the toggle period. It costs nothing here, because the right action
-for both <code>steady</code> and <code>onoff</code> is the same — hold the null.</div>
-<p class="fileref">estimate_jammer_angle.m · noise_floor_power.m</p>
+threshold sits just above the <em>noise floor</em>, but a strong jammer's eigenvalue starts far above
+it &mdash; 23.7 dB on spacing0.6 at JNR 20 dB &mdash; and the covariance decays it by only
+<code>&minus;10&middot;log&#8321;&#8320;(&lambda;) = 0.46 dB</code> per step. It needs about
+<b>52 steps</b> to fall below threshold, so a jammer toggling every 10 steps never appears to switch
+off: presence reads 100% against a true duty cycle of 50%, at every JNR from 3 to 20 dB. The
+lateness is set by <em>jammer strength</em>, not by the toggle period. The null is held either way,
+so no burst is ever met unprotected &mdash; but it also means the null is never <em>released</em>
+during a silence, and on a 6-element array that is worth 1.3 to 2.0 dB (section 11).</div>
+<p class="fileref">estimate_jammer_angle.m &middot; noise_floor_power.m</p>
 </section>
 
 <section id="what">
-<h2>5. Approach 1b — what is it doing</h2>
+<h2>5. Approach 1b &mdash; what is it doing</h2>
 <div class="col">
-<p>"Where is it" and "what has it been doing" are different questions with different evidence — a
-single covariance versus a history. Keeping them in separate functions is deliberate: fusing them
-is how the previous implementation grew a single 485-line function that could not be tested or
-explained in pieces.</p>
+<p>"Where is it" and "what has it been doing" are different questions with different evidence
+&mdash; a single covariance versus a history. Keeping them in separate functions is deliberate:
+fusing them is how the previous implementation grew a single 485-line function that could not be
+tested or explained in pieces.</p>
 </div>
 <ol class="steps col">
 <li><b>Fold first</b>, if the array is mirror-ambiguous. Otherwise a stationary jammer looks like a
 violently drifting one.</li>
-<li><b>Seen intermittently → <code>onoff</code></b>. Hold the last known position. The null costs
-almost nothing while the jammer is off and is already in place when it returns.</li>
-<li><b>Seen moving steadily → <code>drifting</code></b>. Fit a straight line to the recent angle
-history; extrapolate (below).</li>
-<li><b>Seen consistently → <code>steady</code></b>. Null the median of the window, which removes
-grid quantisation jitter.</li>
+<li><b>Not seen at all &rarr; <code>absent</code></b>. No null to place.</li>
+<li><b>Seen intermittently &rarr; <code>onoff</code></b>.</li>
+<li><b>Seen consistently &rarr; <code>steady</code></b>.</li>
 </ol>
-
-<h3>The lead, and why it is not a tuning knob</h3>
-<div class="eq">aim = latest estimate + (fitted rate) × (mean age of the covariance)
-                               <span class="cm">% λ/(1−λ) = 9 steps, NOT 1/(1−λ) = 10</span>
-lead is capped at guard_deg    <span class="cm">% half a beamwidth — see below</span></div>
 <div class="col">
-<p>Both quantities on the right are already known: the rate is the slope this function fits, and the
-horizon is <code>1/(1−λ)</code> from the covariance. Nothing is fitted to performance and there is
-no coefficient to choose. If λ changes, the lead changes with it automatically.</p>
-<p>On the demo scenario it takes the aim error from <b>−4.50°</b> (lagging) to <b>−0.37°</b>, and
-mean absolute error from <b>4.65° to 0.75°</b>.</p>
-<p>Getting the horizon right here matters more than it looks. Leading by the window length (10)
-instead of the mean age (9) over-shoots by one step's motion every step; correcting it is worth
-+0.4 to +1.3 dB across the qualified drift range, and takes the demo scenario from 10.8 dB / score
-98 to <b>11.1 dB / score 99</b>. It is a correctness fix, not a tuning change — the lead has no free
-coefficient either way.</p>
+<p><b>The label distinguishes the last two; the action does not.</b> Both aim at the <em>median</em>
+of the angles actually seen inside the window &mdash; the jammer is not moving, so averaging removes
+the grid quantisation jitter, and the median rather than the mean stops one bad estimate dragging
+the null off. The label is kept because "the jammer is intermittent" is worth reporting even when it
+does not change what we do about it.</p>
+<p><b>Why a null is held while the jammer is silent.</b> It costs 0.1&ndash;0.2 dB against perfect
+knowledge at duty cycles of 50% and above, and it is already in place when the jammer returns.
+Measured from 25% to 100% duty, the gap moves by about a dB and the track score not at all. A stale
+null is the right answer, not a second-best one.</p>
 </div>
-<div class="note"><b>Why the cap is there, and why it costs no new constant.</b> The lead multiplies
-the fitted rate by 9, so it amplifies any error in that rate ninefold. That is a good trade while
-the rate is well measured and a bad one once it is not — past roughly one beamwidth of travel per
-horizon, the beamscan peak itself smears, the slope gets noisy, and the extrapolation throws the
-null <em>further</em> off than no extrapolation at all. Beyond half a beamwidth ahead there is no
-measurement bearing on where the jammer will be, so the cap says: do not aim further than you can
-see. It reuses <code>guard_deg</code>, is inert below 1.26°/step, and rescues the high-rate collapse
-(2°/step: −14.1 → −4.7 dB).</div>
-<p class="fileref">classify_jammer_motion.m · detect_jammer.m</p>
+<div class="note derr"><b>There is no drift branch, and removing it made the intermittent case
+better.</b> Earlier versions fitted a straight line to the angle history and, when the slope looked
+significant, extrapolated the null ahead by the covariance's own lag. But during a long silence the
+angle estimate wanders &mdash; measured ranging over <b>41&deg; to 145&deg;</b> while the jammer sat
+at 55&deg;, because there is no jammer in the covariance to lock onto. The line fit read that
+wandering as motion, called it drift, and then <em>amplified it</em> by the lead. When the jammer
+switched back on the null was aimed at 67.6&deg; instead of 55&deg;: <b>18.5 dB below the oracle
+during precisely the steps that mattered.</b>
+<p style="margin:.8em 0 0">Deleting it took the worst on/off cell from 6.5 dB below the oracle to
+0.7, and was never materially worse on any array or duty cycle tested. <b>Design lesson:</b> a
+predictor that extrapolates is only safe while its input is trustworthy, and estimator noise is
+exactly what a silent jammer produces. The drift capability and its measurements are parked in
+<code>docs/antijam_clear/shelved_drift.md</code>.</p></div>
+<p class="fileref">classify_jammer_motion.m &middot; detect_jammer.m</p>
 </section>
 
 <section id="null">
@@ -612,7 +522,7 @@ so this failure gets worse exactly when things should be getting easier.</p>
 single direction it is willing to cancel, including yours.</p>
 </div>
 <div class="tw"><table>
-<thead><tr><th>δ / P_noise</th><th>SNR 0 dB</th><th>SNR 10 dB</th><th>SNR 20 dB</th><th>worst</th></tr></thead>
+<thead><tr><th><span class="nocase">δ</span> / P_noise</th><th>SNR 0 dB</th><th>SNR 10 dB</th><th>SNR 20 dB</th><th>worst</th></tr></thead>
 <tbody>
 <tr><td class="lbl">0.1</td><td>6.5</td><td>−0.1</td><td class="warn">−9.2</td><td class="warn">−9.2</td></tr>
 <tr><td class="lbl">1</td><td>9.1</td><td>4.4</td><td>−4.8</td><td>−4.8</td></tr>
@@ -667,167 +577,148 @@ well the algorithm works, and mixing the two is how run length silently becomes 
 <section id="results">
 <h2>10. Results</h2>
 <div class="col">
-<p>spacing0.6, 16 elements, guard 12.6°, jammer at 25° separation, SNR 0 dB, JNR 20 dB.</p>
+<p>Three arrays, 30 cells across signal strength, jammer strength, duty cycle and arrival angle;
+mean of three seeds. The full sweep, its metric definitions and the video examples are in
+<a href="analysis.html">the performance analysis</a>.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>approach</th><th>gap to achievable</th><th>track score</th><th>achievable range</th></tr></thead>
+<tbody>
+<tr><td class="lbl" rowspan="2">spacing0.6</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.3 dB</td><td class="ok">100 in every cell</td><td>10.7 &ndash; 32.2 dB</td></tr>
+<tr><td>max SINR</td><td>0.2 &ndash; 3.5 dB</td><td>59 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">spacing0.6_disturbed3</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.8 dB</td><td class="ok">100 in every cell</td><td>16.1 &ndash; 37.9 dB</td></tr>
+<tr><td>max SINR</td><td>0.5 &ndash; 6.0 dB</td><td>55 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">patchs_with_monopoles</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.4 dB</td><td class="ok">100 in every cell</td><td>16.9 &ndash; 37.4 dB</td></tr>
+<tr><td>max SINR</td><td>0.9 &ndash; 8.1 dB</td><td>36 &ndash; 100</td><td>&nbsp;</td></tr>
+</tbody>
+<caption>Track score = percent of settled steps within 3 dB of the perfect-knowledge solution.
+<code>results/analysis_sweep.csv</code>.</caption>
+</table></div>
+<div class="col">
+<p>The demo's own two scenarios, on <code>spacing0.6</code> with the jammer 25&deg; away at 0 dB
+signal and 20 dB jammer:</p>
 </div>
 <div class="tw"><table>
 <thead><tr><th>scenario</th><th>quiescent</th><th>detect + null</th><th>max SINR</th><th>achievable</th></tr></thead>
 <tbody>
-<tr><td class="lbl">steady</td><td>−3.6 dB · 0</td><td class="ok">12.1 dB · 100</td><td>11.4 dB · 100</td><td><b>12.1 dB</b></td></tr>
-<tr><td class="lbl">on/off</td><td>4.9 dB · 53</td><td class="ok">12.1 dB · 100</td><td>11.6 dB · 99</td><td><b>12.2 dB</b></td></tr>
-<tr><td class="lbl">drift 0.5°/step</td><td>−7.7 dB · 0</td><td class="ok">11.1 dB · 99</td><td>7.7 dB · 41</td><td><b>11.5 dB</b></td></tr>
+<tr><td class="lbl">steady</td><td>&minus;3.6 dB &middot; 0</td><td class="ok">12.1 dB &middot; 100</td><td>11.4 dB &middot; 100</td><td><b>12.1 dB</b></td></tr>
+<tr><td class="lbl">on/off</td><td>4.9 dB &middot; 53</td><td class="ok">12.1 dB &middot; 100</td><td>11.6 dB &middot; 99</td><td><b>12.2 dB</b></td></tr>
 </tbody>
-<caption>Mean settled SINR · score. Every score carries its ceiling.</caption>
+<caption>Mean settled SINR &middot; track score.</caption>
 </table></div>
 
 <figure>
 <img src="assets/pattern_spacing0_6_steady.png" alt="Radiation pattern cut showing a beam at 30 degrees and a deep null at 55 degrees">
-<figcaption>The steady case, as a pattern. Beam held on the signal at 30°, a null deeper than 40 dB
-placed exactly on the jammer at 55°. The two approaches (orange under blue) are visually identical;
-the quiescent beam (grey) has nothing at 55°. The shaded band is the 12.6° guard sector — a jammer
-inside it would be in the main lobe and out of scope.</figcaption>
+<figcaption>The steady case as a pattern. Beam held on the signal at 30&deg;, a null deeper than
+40 dB placed exactly on the jammer at 55&deg;. The two approaches (orange under blue) are visually
+identical; the quiescent beam (grey) has nothing at 55&deg;. The shaded band is the 12.6&deg; guard
+sector &mdash; a jammer inside it would be in the main lobe and out of scope.</figcaption>
 </figure>
 
 <figure>
-<img src="assets/trace_spacing0_6_drift.png" alt="SINR and angle traces for a drifting jammer">
-<figcaption>The drift case, and the whole argument of section 4 in one picture. <b>Below:</b> truth
-(red); MUSIC (purple) sticking near 60° for sixteen steps before jumping; the beamscan (blue)
-lagging smoothly by <code>rate × mean age</code>; the aim after the lead correction (orange dashed)
-sitting on the truth. <b>Above:</b> Approach 1 reaching the achievable ceiling once its window
-fills, Approach 2 climbing slowly because it has no model of the motion to lead with, and the
-quiescent beam collapsing as the jammer walks into its sidelobes.</figcaption>
+<img src="assets/frame_C_sparse_jammer.png" alt="Pattern and SINR traces for an intermittent jammer">
+<figcaption>One frame of <code>results/video_C_sparse_jammer.mp4</code>: a jammer transmitting a
+quarter of the time. <b>Left:</b> the null at 55&deg; is held even at this instant, when the jammer
+is silent (dotted marker). <b>Right:</b> Approach 1 (orange) is a flat line: its weights are the
+same vector on every step, and an exact null lets nothing through whether the jammer transmits or
+not. During silences it sits 0.3 dB under the ceiling &mdash; the price of the held null on 15 degrees
+of freedom. Approach 2 (blue) dips by about 2 dB each time the jammer returns, mostly because of its
+diagonal loading. The unadapted beam (grey) is not late: it has no null, and sits at &minus;3.7 dB for
+the whole of every burst.</figcaption>
 </figure>
 
-<div class="note"><b>Two metrics disagree on drift, and both are right.</b> Approach 2 has the
-better <em>mean</em> in some configurations but the worse <em>score</em>: it spends more steps
-further than 3 dB from the oracle, but is less bad when it falls behind. Approach 1 is steadier.
-Do not let either be quoted without the other.</div>
+<div class="note"><b>Where Approach 2 loses.</b> Its gap opens to 8.1 dB at strong signal, and that
+is the price of a single fixed diagonal loading: &delta; = 30 is the best compromise across mismatch
+and signal strength, but at 20 dB signal a larger &delta; would be better and the fixed value gives
+some away. Approach 1 is immune because it never inverts the estimated covariance at all &mdash; it
+works from two directions and nothing else.</div>
 </section>
 
 <section id="limits">
 <h2>11. What this version gives up</h2>
+<div class="col">
+<p>Stated plainly, because a report containing only successes is not a report.</p>
+</div>
 
-<h3>The drift envelope — the honest headline</h3>
+<h3>Moving jammers &mdash; shelved by decision</h3>
 <div class="col">
-<p>The lead correction is arithmetic, not a filter. It pays while the fitted rate is well measured
-and stops paying when it is not.</p>
+<p>The drift branch was <b>removed</b>, and removing it made the intermittent case better (&sect;5).
+What the drift path achieved before removal, and why it is not simply a matter of building a better
+predictor, is recorded in full in <code>docs/antijam_clear/shelved_drift.md</code>. The headline:</p>
+<ul class="tight">
+<li><b>Qualified to roughly 0.5&deg;/s, broken by 1.5&deg;/s</b>, against about 10&deg;/s for the
+previous implementation &mdash; a <b>20&times; narrower envelope</b>.</li>
+<li><b>A Kalman filter is not the fix.</b> The aim is <code>angle + rate &times; lag</code>, and a
+filter can only improve the rate. Feeding the loop the <em>true</em> rate bounds every rate
+estimator that could exist: worth <b>at most 1.1 dB</b>. Feeding it the true <em>angle</em> reached
+the oracle. Nearly 10 dB is in the angle, about 1 dB in the rate.</li>
+<li><b>The lever is &lambda;</b>, the covariance memory &mdash; worth +8.3 dB at 1&deg;/step. But a
+shorter memory is only safe once presence detection is fast enough to suppress angle estimates taken
+while the jammer is silent. Order of work: presence detector first, shorter memory second.</li>
+</ul>
 </div>
-<div class="tw"><table>
-<thead><tr><th>drift rate</th><th>detect + null</th><th>achievable</th><th>aim error</th><th>score</th></tr></thead>
-<tbody>
-<tr><td class="lbl">0.25°/step</td><td>11.1 dB</td><td>11.2 dB</td><td>0.34°</td><td>98</td></tr>
-<tr><td class="lbl">0.50°/step</td><td>8.9 dB</td><td>11.2 dB</td><td>0.72°</td><td>70</td></tr>
-<tr><td class="lbl">1.00°/step</td><td>1.9 dB</td><td>11.1 dB</td><td>3.75°</td><td>25</td></tr>
-<tr><td class="lbl">1.50°/step</td><td class="warn">−4.0 dB</td><td>11.0 dB</td><td>5.61°</td><td class="warn">3</td></tr>
-</tbody>
-<caption>90° traverse, harder than the demo's 60°. <code>results/drift_envelope.csv</code>.</caption>
-</table></div>
-<div class="note derr"><b>This version is qualified to roughly 0.5°/s and broken by 1.5°/s.</b> The
-previous implementation, with a constant-velocity Kalman filter on <code>[θ, θ̇, φ, φ̇]</code>, was
-qualified to about 10°/s — an envelope some <b>20× wider</b>. That filter was worth +35 points on
-drifting jammers and was provably inert on everything else. It is the single largest piece of
-complexity in that stack and it buys exactly one scenario. Leaving it out is a deliberate trade, and
-this is its price: a narrower envelope, not a few dB.</div>
-
-<h3>Would a proper predictor close it? We measured, rather than assumed</h3>
-<div class="col">
-<p><b>What the missing piece is.</b> The previous implementation tracked the jammer with a
-constant-velocity Kalman filter. In one sentence: it maintains a running estimate of both the
-jammer's angle <em>and</em> its rate of change, and each step it blends the new measurement with
-its own prediction, weighting whichever it currently trusts more. The point of it, here, is a
-lower-noise estimate of the <em>rate</em> — which is what the lead is multiplied by.</p>
-<p><b>Why that framing lets us settle it without building it.</b> The aim is
-<code>angle + rate × mean age</code>. A better filter can only improve the <em>rate</em> term. So
-feed the loop the <em>true</em> rate and you have an upper bound on any rate estimator that could
-ever exist, Kalman included — and if that bound is close to what the plain line-fit already gets,
-the filter is not worth building. This is the same move that closed the graded-release question in
-the previous work: bound the family before building members of it.</p>
-<p>Splitting it further — feeding the loop the true <em>angle</em> — separates which half of
-<code>angle + rate × mean age</code> is actually binding.</p>
-</div>
-<div class="tw"><table>
-<thead><tr><th>drift rate</th><th>no lead</th><th>fitted slope<br>(what ships)</th><th>perfect rate<br>(bounds any Kalman)</th><th>perfect angle</th><th>oracle</th></tr></thead>
-<tbody>
-<tr><td class="lbl">0.25°/step</td><td>6.4</td><td>11.1</td><td>11.1</td><td>11.2</td><td>11.2</td></tr>
-<tr><td class="lbl">0.50°/step</td><td>3.3</td><td>8.9</td><td>10.4</td><td>11.2</td><td>11.2</td></tr>
-<tr><td class="lbl">1.00°/step</td><td>−0.3</td><td>1.9</td><td>3.1</td><td class="ok">11.1</td><td>11.1</td></tr>
-<tr><td class="lbl">1.50°/step</td><td>−3.6</td><td>−4.0</td><td>−4.2</td><td class="ok">11.0</td><td>11.0</td></tr>
-</tbody>
-<caption>Mean settled SINR [dB]. The perfect-rate column is uncapped, so it is a genuine bound.
-<code>results/predictor_bound.csv</code>.</caption>
-</table></div>
-<div class="note derr"><b>A perfect rate estimator is worth at most 1.5 dB.</b> That is the ceiling
-on the Kalman filter, measured rather than argued — and above 1°/step a perfect rate is
-<em>worse</em> than the line fit, because past about a beamwidth of travel per horizon the
-<code>rate × mean age</code> lag model itself stops holding: the covariance smear saturates, the
-angle no longer lags by the full amount, and correcting by the true rate overshoots.</div>
-<div class="note good"><b>The binding constraint is the angle, not the rate.</b> Perfect angle
-reaches <b>11.1 dB against an oracle of 11.1</b> at 1°/step, where perfect rate reaches 3.1. Eight
-dB sits in knowing <em>where the jammer is</em>, and at most 1.5 dB in knowing how fast it is
-moving. Given the right angle, the two-point null of section 6 is already optimal to within
-0.1–0.3 dB at every rate tested — there is nothing wrong with the beamformer.</div>
-<div class="col">
-<p><b>So what would move it?</b> The angle's lag is set by the covariance memory, so the lever is λ,
-not a predictor. Shortening it is worth far more than any filter — verified over five seeds, spread
-±0.1–0.4 dB:</p>
-</div>
-<div class="tw"><table>
-<thead><tr><th>drift rate</th><th>λ = 0.90 (memory 10)</th><th>λ = 0.70 (memory 3)</th><th>gain</th><th>achievable</th></tr></thead>
-<tbody>
-<tr><td class="lbl">0.50°/step</td><td>8.0 dB</td><td>10.9 dB</td><td class="ok">+2.9 dB</td><td>11.2 dB</td></tr>
-<tr><td class="lbl">1.00°/step</td><td>0.2 dB</td><td>8.5 dB</td><td class="ok">+8.3 dB</td><td>11.1 dB</td></tr>
-<tr><td class="lbl">1.50°/step</td><td>−4.3 dB</td><td>5.2 dB</td><td class="ok">+9.5 dB</td><td>11.0 dB</td></tr>
-</tbody>
-</table></div>
-<div class="note derr"><b>But a shorter memory is not free — it breaks the on/off case</b>, 12.1 dB
-→ 4.4 dB, and the mechanism matters. With a short memory the covariance loses the jammer while it
-is switched off, so the beamscan peak wanders onto noise (estimates as far out as 143°). Presence
-detection does not catch this, because it is late for the reasons in section 4. Those noise angles
-enter the history, the motion classifier fits a line through them, calls stationary noise
-<code>drifting</code>, and then <em>amplifies it</em> by the lead. SINR falls to −17 dB on
-individual steps.
-<p style="margin:.8em 0 0"><b>Which closes the loop:</b> the fix for that is the fast presence
-covariance — already on the deferred list. Knowing quickly that the jammer has stopped transmitting
-is what makes a short memory safe, and a short memory is what is worth 8 dB on drift. The ordering
-is: fast presence detector first, shorter memory second. The Kalman filter is not on the path at
-all.</p></div>
 
 <h3>Also deliberately absent</h3>
 <div class="col">
 <ul class="tight">
-<li><b>The fast presence covariance</b> — a second EMA at λ = 0.5, used only for presence detection.
-It took presence error against the true duty cycle from 0.46 / 0.32 / 0.14 to 0.13 / 0.06 / 0.03 at
-toggle periods of 4 / 10 / 25 s. Without it, presence is reactive (section 4). It costs nothing in
-this implementation because <code>steady</code> and <code>onoff</code> take the same action — its
-value is <em>anticipation</em>, acting before the jammer returns.</li>
-<li><b>Two-component (total) polarization</b> — results are co-pol only, and do not account for a
-jammer arriving on the orthogonal polarization.</li>
-<li><b>Mode S, the frequency/notch layer, and every campaign runner</b> — out of scope for a
+<li><b>The fast presence covariance</b> &mdash; a second EMA at λ = 0.5, used only for
+presence detection. Without it the system reads the jammer as transmitting 100% of the time against
+a true 25%, and so never releases the null during a silence. <b>Priced by a bound</b> &mdash;
+re-scoring every on/off run with the null released on exactly the silent steps: worth 0.15 to
+0.54 dB on 16 elements and <b>1.3 to 2.0 dB on 6</b>, which is 86 to 100% of Approach 1's remaining
+gap on every array. On a small array it is the next thing to build. One caution for whoever builds
+it: at λ = 0.5 the same eigenvalue test sees a phantom jammer on 6% of jammer-free steps, so it
+must not take its noise-floor reference from a covariance that thin.</li>
+<li><b>Two-component (total) polarization</b> &mdash; results are co-pol only, and do not account for
+a jammer arriving on the orthogonal polarization.</li>
+<li><b>Mode S, the frequency/notch layer, and every campaign runner</b> &mdash; out of scope for a
 readable Mode C implementation.</li>
+<li><b>Multiple simultaneous jammers, polarization mismatch, real-time compute budget</b> &mdash;
+not addressed.</li>
 </ul>
 <p>Two features are recorded as <em>not to be reintroduced</em>: graded null release (built,
-measured, capped at +0.9 mean with zero extra passing cells) and data-driven adaptive loading
+measured, capped at +0.9 dB mean with zero extra passing cells) and data-driven adaptive loading
 (+0.00 pp across 90 cells, and it crashed two arrays). Diagonal loading itself is mandatory; it is
 the <em>adaptive</em> variant that is worthless.</p>
 </div>
+
+<h3>Geometries that are refused rather than attempted</h3>
+<div class="col">
+<ul class="tight">
+<li><b>Jammers inside the guard sector</b>, which is derived per (array, target) from the array's own
+beamwidth and spans 12.2&deg; to 30.4&deg; across the three arrays analysed.</li>
+<li><b>Targets sitting in a pattern null</b> &mdash; <code>patch_back2back</code> at (30&deg;, 0&deg;)
+is 113 dB below the array's best direction.</li>
+<li><b>Geometries where the array cannot separate the two directions at all</b> &mdash;
+<code>patchs_with_monopoles</code> at &phi; = 0 has steering coherence 1.000 everywhere outside its
+guard sector. Detected on the <em>vectors</em>, not the angles, and reported as "not a test" rather
+than run and scored.</li>
+<li><b>Arrays with no degrees of freedom</b> &mdash; a one-element array cannot null anything, and
+says so.</li>
+</ul>
+</div>
+<div class="note good"><b>Within the envelope, there is very little left on the table.</b> Across all
+30 cells of the sweep, Approach 1's gap to perfect knowledge runs from 0.0 to 1.8 dB, with a track
+score of 100 in every one.</div>
 </section>
 
 <section id="map">
 <h2>12. The constants, and the file map</h2>
 <div class="col">
 <p>These are the only numbers in the method that need defending, and they fit on one screen at the
-top of <code>run_demo.m</code>. Only the first and the last are chosen; the two in between are
+top of <code>run_demo.m</code>. Only the first and the last are chosen; the one in between is
 computed from λ.</p>
 </div>
 <div class="eq">FORGETTING_LAMBDA        = 0.90;   <span class="cm">% how far back the covariance remembers</span>
 COVARIANCE_HORIZON_STEPS = 10;     <span class="cm">% = 1/(1−λ)  — window length, sets memory</span>
-ESTIMATE_LAG_STEPS       =  9;     <span class="cm">% = λ/(1−λ)  — mean age, sets the lead</span>
 LOADING_FACTOR           = 30;     <span class="cm">% × noise floor; set by measurement</span></div>
 <div class="col">
-<p><b>Two tuned numbers, λ and the loading factor; everything else follows.</b> The two memory
-quantities are both derived from λ and are not interchangeable — see section 3. Beyond them:
+<p><b>Two tuned numbers, λ and the loading factor; everything else follows.</b> The mean age
+λ/(1−λ) of section 3 no longer appears here: it set the drift lead, and drift is shelved. And λ
+itself only has to clear a floor &mdash; anything from 0.8 up serves on/off to within 0.04 dB. Beyond it:
 <var>K</var> = 2·<var>N</var> from Reed–Mallett–Brennan, the guard from the array's beamwidth, the
-eigenvalue threshold from the Marchenko–Pastur edge, the run lengths from the estimators'
-convergence requirements, and the lead cap from the guard.</p>
+eigenvalue threshold from the Marchenko–Pastur edge, and the run lengths from the estimators'
+convergence requirements.</p>
 </div>
 <div class="tw"><table>
 <thead><tr><th>file</th><th>what it does</th></tr></thead>
@@ -841,7 +732,7 @@ convergence requirements, and the lead cap from the guard.</p>
 <tr><td class="lbl">sample_covariance</td><td class="d">What the array has been hearing lately.</td></tr>
 <tr><td class="lbl">noise_floor_power</td><td class="d">The noise level, for the threshold and the loading.</td></tr>
 <tr><td class="lbl">estimate_jammer_angle</td><td class="d">Whether (eigenvalues) and where (beamscan; MUSIC reported).</td></tr>
-<tr><td class="lbl">classify_jammer_motion</td><td class="d">Steady / onoff / drifting, and where to aim.</td></tr>
+<tr><td class="lbl">classify_jammer_motion</td><td class="d">Steady / onoff / absent, and where to aim.</td></tr>
 <tr><td class="lbl">detect_jammer</td><td class="d">The seam: calls the two above, returns one state.</td></tr>
 <tr><td class="lbl">detect_and_null</td><td class="d"><b>Approach 1.</b> Two directions, closed form.</td></tr>
 <tr><td class="lbl">max_sinr_weights</td><td class="d"><b>Approach 2.</b> Loaded minimum-variance solve.</td></tr>

@@ -1,6 +1,5 @@
 function results = run_closed_loop(array, scenario, forgetting_lambda, ...
-                                   covariance_horizon_steps, estimate_lag_steps, ...
-                                   loading_factor)
+                                   covariance_horizon_steps, loading_factor)
 % ══════════════════════════════════════════════════════════════════
 % RUN_CLOSED_LOOP
 % The whole method, once per time step. Five named calls and nothing else.
@@ -9,8 +8,7 @@ function results = run_closed_loop(array, scenario, forgetting_lambda, ...
 % ══════════════════════════════════════════════════════════════════
 %
 %   results = RUN_CLOSED_LOOP(array, scenario, forgetting_lambda, ...
-%                             covariance_horizon_steps, estimate_lag_steps, ...
-%                             loading_factor)
+%                             covariance_horizon_steps, loading_factor)
 %
 %   Steps through a scenario, and at each step:
 %
@@ -41,8 +39,6 @@ function results = run_closed_loop(array, scenario, forgetting_lambda, ...
 %       forgetting_lambda        : covariance memory factor. Units: dimensionless.
 %       covariance_horizon_steps : 1/(1 - forgetting_lambda), the effective
 %                                  window length. Units: steps.
-%       estimate_lag_steps       : forgetting_lambda/(1 - forgetting_lambda),
-%                                  the mean age of the covariance. Units: steps.
 %       loading_factor           : diagonal loading, as a multiple of the noise
 %                                  floor. Units: dimensionless.
 %
@@ -53,13 +49,17 @@ function results = run_closed_loop(array, scenario, forgetting_lambda, ...
 %           oracle_sinr_db : (n_steps x 1) the achievable ceiling. Units: dB.
 %           jammer_theta_deg : (n_steps x 1) where Approach 1 aimed its null.
 %                              Units: degrees.
-%           beamscan_theta_deg : (n_steps x 1) raw beamscan estimate, which is
-%                              what places the null. Units: degrees.
-%           music_theta_deg  : (n_steps x 1) raw MUSIC estimate, reported for
-%                              comparison only. Units: degrees.
+%           music_theta_deg  : (n_steps x 1) raw MUSIC estimate, which is what
+%                              places the null. Units: degrees.
+%           beamscan_theta_deg : (n_steps x 1) raw power-scan estimate, reported
+%                              for comparison only. Units: degrees.
 %           behaviour      : {n_steps x 1} cell, Approach 1's classification.
-%           final_weights  : {1 x 3} cell, the weights at the last step, for
-%                            plotting.
+%           weights        : {1 x 3} cell, each (n_elements x n_steps) complex --
+%                            every weight vector actually applied. Kept so that
+%                            reporting (null depth, jammer suppression, video)
+%                            can be computed afterwards from what was applied,
+%                            rather than by running the loop a second time.
+%           final_weights  : {1 x 3} cell, the last step's weights, for plotting.
 
 n_steps = scenario.n_steps;
 
@@ -71,6 +71,9 @@ results = struct( ...
     'beamscan_theta_deg', nan(n_steps, 1), ...
     'music_theta_deg',  nan(n_steps, 1), ...
     'behaviour',        {cell(n_steps, 1)}, ...
+    'weights',          {{zeros(array.n_elements, n_steps), ...
+                          zeros(array.n_elements, n_steps), ...
+                          zeros(array.n_elements, n_steps)}}, ...
     'final_weights',    {cell(1, 3)});
 
 % The quiescent beam never changes: it does not adapt, which is the point of it.
@@ -94,8 +97,7 @@ for step_index = 1:n_steps
 
     % 3-4. Approach 1: find the jammer, then null it.
     [jammer_state, detector_history] = detect_jammer(covariance, detector_history, ...
-                                                     array, covariance_horizon_steps, ...
-                                                     estimate_lag_steps);
+                                                     array, covariance_horizon_steps);
     weights_detect_and_null = detect_and_null(array, jammer_state);
 
     % 5. Approach 2: never look for the jammer at all.
@@ -109,9 +111,13 @@ for step_index = 1:n_steps
                                                         scenario, step_index, array);
 
     results.jammer_theta_deg(step_index)   = jammer_state.theta_deg;
-    results.beamscan_theta_deg(step_index) = jammer_state.measured_theta_deg;
-    results.music_theta_deg(step_index)    = jammer_state.music_theta_deg;
+    results.music_theta_deg(step_index)    = jammer_state.measured_theta_deg;
+    results.beamscan_theta_deg(step_index) = jammer_state.beamscan_theta_deg;
     results.behaviour{step_index}        = jammer_state.behaviour;
+
+    results.weights{1}(:, step_index) = quiescent_beam;
+    results.weights{2}(:, step_index) = weights_detect_and_null;
+    results.weights{3}(:, step_index) = weights_max_sinr;
 
     if step_index == n_steps
         results.final_weights = {quiescent_beam, weights_detect_and_null, weights_max_sinr};

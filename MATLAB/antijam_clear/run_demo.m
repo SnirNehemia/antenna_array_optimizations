@@ -37,25 +37,15 @@ results_dir = fullfile(this_folder, 'results');
 % Two tuned numbers -- FORGETTING_LAMBDA and LOADING_FACTOR -- and everything
 % else derived from them. They all fit on this screen.
 
-% How far back the covariance remembers. Both memory numbers below follow from
-% it, so if this moves they move with it.
+% How far back the covariance remembers. Everything else that depends on memory
+% is derived from it, here and inside make_scenario, so if this moves they all
+% move with it.
 FORGETTING_LAMBDA = 0.90;
 
-% The covariance weights a block from k steps ago by (1-lambda)*lambda^k. That
-% decaying weighting has TWO useful one-number summaries, and they are not the
-% same number -- the distinction is worth about 1 dB on a drifting jammer.
-%
-% How much smoothing this is equivalent to: 10 steps. Sets how long the array
-% remembers, why an on/off edge cannot be resolved from this covariance, how
-% long a null survives the jammer switching off, and the motion window.
+% 1/(1 - lambda) = 10 steps. Sets how long the array remembers, why an on/off
+% edge cannot be resolved from this covariance, how long a null usefully
+% survives the jammer switching off, and how far back the classifier looks.
 COVARIANCE_HORIZON_STEPS = round(1 / (1 - FORGETTING_LAMBDA));
-
-% The MEAN AGE of the data in that weighted average: 9 steps. The beamscan
-% reports where the jammer was on average, and that average is this old -- so
-% this, not the window length above, is the lag, and this is what the null is
-% led by. Measured directly: at 0.10 and 0.20 deg/step the lag divided by the
-% rate comes out at 9.00 steps exactly.
-ESTIMATE_LAG_STEPS = round(FORGETTING_LAMBDA / (1 - FORGETTING_LAMBDA));
 
 % Diagonal loading, as a multiple of the estimated noise floor. Chosen by
 % measuring SINR against STEERING MISMATCH rather than against null depth: see
@@ -96,8 +86,8 @@ fprintf('  mirror ambiguity e(theta) vs e(180-theta)        : %.4f%s\n', ...
     array.profile.mirror_coherence, ambiguity_note(array.profile.is_mirror_ambiguous));
 fprintf('  snapshots per step (2 per element)               : %d\n', ...
     array.snapshots_per_step);
-fprintf('  covariance memory: %d steps equivalent window, %d steps mean age\n\n', ...
-    COVARIANCE_HORIZON_STEPS, ESTIMATE_LAG_STEPS);
+fprintf('  covariance memory (derived from lambda = %.2f)     : %d steps\n\n', ...
+    FORGETTING_LAMBDA, COVARIANCE_HORIZON_STEPS);
 
 
 %% ────────────────────── ONE INSTANT, STEP BY STEP ────────────────
@@ -106,9 +96,10 @@ fprintf('  covariance memory: %d steps equivalent window, %d steps mean age\n\n'
 % the part to read aloud.
 
 scenario = make_scenario(array.profile, 'steady', signal_theta_deg, signal_phi_deg, ...
-                         25, ...      % jammer separation [deg] - must exceed the guard
-                         0, ...       % signal-to-noise [dB]
-                         20);         % jammer-to-noise [dB]
+                         25, ...                % jammer separation [deg], must exceed the guard
+                         0, ...                 % signal-to-noise [dB]
+                         20, ...                % jammer-to-noise [dB]
+                         FORGETTING_LAMBDA);    % run lengths are derived from it
 
 fprintf('SCENARIO: %s\n', scenario.description);
 fprintf('  the true jammer angle lives in this struct and is never passed to an algorithm\n\n');
@@ -120,8 +111,7 @@ snapshots = simulate_snapshots(scenario, 1, array);
 covariance = sample_covariance([], snapshots, FORGETTING_LAMBDA);
 
 % APPROACH 1, part one: where is the jammer, and what is it doing?
-jammer_state = detect_jammer(covariance, [], array, COVARIANCE_HORIZON_STEPS, ...
-                             ESTIMATE_LAG_STEPS);
+jammer_state = detect_jammer(covariance, [], array, COVARIANCE_HORIZON_STEPS);
 
 fprintf('DETECTED: jammer %s at theta = %.1f deg, classified %s\n', ...
     presence_word(jammer_state.is_present), jammer_state.theta_deg, jammer_state.behaviour);
@@ -143,21 +133,23 @@ fprintf('ORACLE (told the truth, not deliverable): SINR %.1f dB\n\n', ...
     output_sinr_db(oracle_weights(scenario, 1, array), scenario, 1, array));
 
 
-%% ────────────────────── THE WHOLE RUN, THREE BEHAVIOURS ──────────
+%% ────────────────────── THE WHOLE RUN, BOTH BEHAVIOURS ───────────
 %
 % Exactly the five calls above, once per step. run_closed_loop carries only two
 % things between steps: the covariance, and the detector's history of angles.
 
-behaviours = {'steady', 'onoff', 'drift'};
+% Drift is shelved -- see docs/antijam_clear/shelved_drift.md. The classifier no
+% longer has a drift branch, and removing it made the intermittent case better.
+behaviours = {'steady', 'onoff'};
 
 for behaviour_index = 1:numel(behaviours)
 
     scenario = make_scenario(array.profile, behaviours{behaviour_index}, ...
-                             signal_theta_deg, signal_phi_deg, 25, 0, 20);
+                             signal_theta_deg, signal_phi_deg, 25, 0, 20, ...
+                             FORGETTING_LAMBDA);
 
     results = run_closed_loop(array, scenario, FORGETTING_LAMBDA, ...
-                              COVARIANCE_HORIZON_STEPS, ESTIMATE_LAG_STEPS, ...
-                              LOADING_FACTOR);
+                              COVARIANCE_HORIZON_STEPS, LOADING_FACTOR);
 
     compare_approaches(results, scenario, array, SETTLE_STEPS, results_dir);
     plot_pattern_cut(results, array, scenario, scenario.n_steps, results_dir);
@@ -194,7 +186,7 @@ for limited_index = 1:numel(limited_folders)
     end
 
     limited_state = detect_jammer(eye(limited_array.n_elements), [], limited_array, ...
-                                  COVARIANCE_HORIZON_STEPS, ESTIMATE_LAG_STEPS);
+                                  COVARIANCE_HORIZON_STEPS);
     [~, limited_reason] = detect_and_null(limited_array, limited_state);
     fprintf('  %s\n', limited_reason);
 end
