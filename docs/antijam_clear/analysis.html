@@ -234,9 +234,10 @@ arrives from. Separation is quoted as a multiple of <em>each array's own</em> gu
 <p><b>Duty cycle barely moves the track score.</b> Between 25% and 100% the gap moves by about a
 dB and the track score not at all, because the null is held through every silence and is already
 in place when the jammer returns. <b>That dB is not noise, though.</b> It is the price of holding a
-null while nobody is transmitting, it grows as the duty cycle falls, and it is set by how many
-degrees of freedom the array has to spare: a few tenths of a dB on 16 elements, most of what
-separates Approach 1 from perfect knowledge on 6. <a href="#onoff">§7</a> measures it.</p>
+null while nobody is transmitting, it grows as the duty cycle falls, and it is set by where the
+jammer sits relative to the signal — anything from nothing to about 1 dB on 16 elements, and most of
+what separates Approach 1 from perfect knowledge on 6. <a href="#onoff">§7</a> measures it, and
+gives the one-line formula that predicts it.</p>
 <p><b>Arrival angle matters more than duty cycle.</b> The worst column is consistently
 <b>1.5 × guard</b>, where the jammer sits close to the edge of the main lobe and nulling it starts to
 cost signal. Beyond about 2.5 × guard the geometry is comfortable. Quoting the separation in guard
@@ -321,10 +322,10 @@ jammer is silent. <a href="#onoff">§7</a>.</div>
 <figcaption><b>results/video_C_sparse_jammer.mp4</b>, frame 120 — the jammer transmits only a
 quarter of the time. <b>Left:</b> the null at 55° is held even at this instant, when the jammer is
 silent (dotted marker). <b>Right:</b> Approach 1 (orange) is flat straight through the silences, 0.3 dB
-under the oracle — the price of the held null on 15 degrees of freedom. Approach 2 (blue) dips by
+under the oracle — the price of the held null at this geometry. Approach 2 (blue) dips by
 about 2 dB each time the jammer returns, mostly because of its diagonal loading (§7). The unadapted
 beam (grey) is not late — it has no null at all, and sits at −3.7 dB for the whole of every burst.
-On this array holding the null is nearly free; on a 6-element array it is not (§7).</figcaption>
+Here holding the null is nearly free; at other geometries it is not (§7).</figcaption>
 </figure>
 <figure>
 <img src="assets/frame_B_strong_signal.png" alt="Pattern and SINR traces at strong signal">
@@ -370,8 +371,8 @@ bottom for the whole of it.</li>
 <li><b>Approach 1 does not fall at all</b> — 0.00 dB on every return, and 0.00 dB on step 1 of the
 run, when the covariance holds one step of data and nothing else. The null is in place before the
 jammer comes back, and when it is first placed it is placed on the step the jammer appears.</li>
-<li><b>The oracle falls too</b>, by the price of the null itself: 0.3 to 0.8 dB with 15 degrees of
-freedom, 2.6 dB with 5. That is physics, not lag, and nobody can do better.</li>
+<li><b>The oracle falls too</b>, by the price of the null itself: 0.3 to 0.8 dB in the 16-element
+videos, 2.6 dB in the 6-element one. That is physics, not lag, and nobody can do better.</li>
 <li><b>Approach 2 is the only line with a transient</b>, and it is set mostly by the diagonal
 loading, not the memory:</li>
 </ul>
@@ -493,18 +494,90 @@ most a release could ever be worth.</p>
 when the null is released on exactly the silent steps.</caption>
 </table></div>
 <div class="note derr"><b>Nearly all of Approach 1's remaining gap is the held null.</b> On every
-array, at the delivered settings, the bound and the gap agree to within 0.07 dB. The
-price is set by the degrees of freedom: 0.15 to 0.54 dB with 15 degrees of freedom, 1.3 to 2.0 dB with 5. On
-the 6-element array that is not a detail — it is the whole remaining distance to perfect
-knowledge.</div>
+array, at the delivered settings, the bound and the gap agree to within 0.07 dB. On the 6-element
+array it is 1.3 to 2.0 dB — the whole remaining distance to perfect knowledge. On the 16-element
+arrays it ranges from nothing to 1.2 dB, and what sets it is the subject of the next subsection.</div>
 <figure>
 <img src="assets/frame_E_null_release.png" alt="Held null against released null on the 6-element array">
 <figcaption><b>results/video_E_null_release.mp4</b>, last frame — patchs_with_monopoles at 25% duty.
 <b>Left:</b> during a silence the held null (orange) costs the beam 2.6 dB at the target; the
-released pattern (purple, dashed) is the plain beam. <b>Right:</b> the released line sits on the
-oracle — 17.97 dB against 17.97 — while the held line runs 2.0 dB under it. The release is worth
-that much only if it is instant in both directions; this is the ceiling, drawn.</figcaption>
+released pattern (purple, dashed) is the plain beam. <b>Top right:</b> the released line sits on
+the oracle — 17.97 dB against 17.97. <b>Bottom right:</b> the same as a gap to the oracle, with the
+running release worth as its title. The release is worth that much only if it is instant in both
+directions; this is the ceiling, drawn.</figcaption>
 </figure>
+<h3>What sets the price: one number, and it is geometry</h3>
+<div class="col">
+<p>The first version of this section quoted 0.15 to 0.54 dB for the 16-element arrays. That came
+from four cells, all with the signal at 30° and the jammer 25° or 45° away, and it was too narrow.
+Tested across three signal angles, four strength corners and three jammer angles on both
+16-element arrays — 72 cells — the release is worth <b>0.01 to 1.16 dB</b> at 50% duty (median
+0.25). And the spread has a one-line explanation.</p>
+<p><b>The law.</b> The two-point null's weights have
+<code>‖w‖² = 1 / (‖e<sub>s</sub>‖²(1 − ρ²))</code>, against the plain beam's
+<code>1 / ‖e<sub>s</sub>‖²</code>, where <code>ρ = |e<sub>s</sub>ᴴe<sub>j</sub>| /
+(‖e<sub>s</sub>‖ ‖e<sub>j</sub>‖)</code> is how alike the signal and jammer directions look to the
+array. With no jammer transmitting, only <code>‖w‖²</code> is left in the SINR, so on every silent
+step the held null costs exactly</p>
+</div>
+<div class="note"><code>cost per silent step = −10·log<sub>10</sub>(1 − ρ²) dB</code>
+&nbsp;&nbsp;and&nbsp;&nbsp; <code>release worth = (fraction of time silent) × that</code></div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>signal at</th><th>jammer at (guards · deg)</th><th><span class="nocase">ρ</span></th><th>silent-step cost, measured</th><th>predicted</th><th>release worth, 50% duty</th></tr></thead>
+<tbody>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>1.5 · 30°</td><td>0.26</td><td>0.31</td><td>0.31</td><td>0.15</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>2.5 · 50°</td><td>0.43</td><td>0.90</td><td>0.90</td><td>0.45</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>4 · 81°</td><td>0.49</td><td>1.18</td><td>1.18</td><td>0.59</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>30°</td><td>1.5 · 19°</td><td>0.57</td><td>1.70</td><td>1.70</td><td class="warn">0.85</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>30°</td><td>2.5 · 31°</td><td>0.13</td><td>0.08</td><td>0.08</td><td class="ok">0.04</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>30°</td><td>4 · 50°</td><td>0.45</td><td>1.00</td><td>1.00</td><td>0.50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>45°</td><td>1.5 · 24°</td><td>0.21</td><td>0.20</td><td>0.20</td><td>0.10</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>45°</td><td>2.5 · 40°</td><td>0.08</td><td>0.03</td><td>0.03</td><td class="ok">0.02</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>45°</td><td>4 · 64°</td><td>0.19</td><td>0.17</td><td>0.17</td><td class="ok">0.08</td></tr>
+<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>1.5 · 32°</td><td>0.13</td><td>0.07</td><td>0.07</td><td class="ok">0.04</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>2.5 · 52°</td><td>0.38</td><td>0.67</td><td>0.67</td><td>0.34</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>4 · 84°</td><td>0.45</td><td>0.97</td><td>0.97</td><td>0.48</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>1.5 · 18°</td><td>0.20</td><td>0.17</td><td>0.17</td><td class="ok">0.09</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>2.5 · 30°</td><td>0.60</td><td>1.94</td><td>1.94</td><td class="warn">0.97</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>4 · 49°</td><td>0.64</td><td>2.32</td><td>2.32</td><td class="warn">1.16</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>1.5 · 16°</td><td>0.28</td><td>0.37</td><td>0.37</td><td>0.18</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>2.5 · 27°</td><td>0.29</td><td>0.38</td><td>0.38</td><td>0.19</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>4 · 43°</td><td>0.36</td><td>0.60</td><td>0.60</td><td>0.30</td></tr>
+</tbody>
+<caption>dB. Each row is the mean of its four strength corners (signal 0/20 dB × jammer 10/30 dB), which differ by at most 0.003 dB, three seeds each. Green: under 0.1 dB; red: 0.8 dB or more. <code>results/release_16el.csv</code>.</caption>
+</table></div>
+<div class="note good"><b>Measured against predicted, 72 cells: the largest disagreement is 0.006
+dB.</b> Signal and jammer strength do not enter at all — the four strength corners of each
+geometry agree to 0.003 dB — and neither does distance as such. <b>Farther is not cheaper:</b> the
+most expensive jammer in the whole grid sits 49° from the signal on
+<code>spacing0.6_disturbed3</code>, at 2.3 dB per silent step (ρ = 0.64) — more than every jammer
+closer to the signal on that array — while on <code>spacing0.6</code> a jammer 40° from a signal at
+45° costs 0.03 dB (ρ = 0.08), because it sits where the plain beam already has almost nothing. The
+6-element array obeys the same law: ρ = 0.671 predicts 2.601 dB per silent step, against 2.60
+measured.</div>
+<div class="col">
+<p><b>Why that matters for release.</b> A release rule is worth building exactly where ρ is large.
+And ρ needs no powers and no statistics — only the array and the two directions, both of which
+Approach 1 already has the moment it places a null. So the system can know, at that moment, what
+holding the null through a silence is going to cost.</p>
+</div>
+<figure>
+<img src="assets/frame_R1_spacing0p6_t30_S0_J30_1p5g.png" alt="Held null on a 16-element array where it costs 1.7 dB per silent step">
+<figcaption><b>results/video_R1_spacing0p6_t30_S0_J30_1p5g.mp4</b> — spacing0.6, jammer 19° from the
+signal on the flank of the main lobe (ρ = 0.57). The held null (orange) pulls the beam off the
+signal; the bottom panel shows 1.70 dB lost on every silent step, and the running release worth
+settles at 0.85 dB.</figcaption>
+</figure>
+<figure>
+<img src="assets/frame_R5_spacing0p6_t45_S0_J10_2p5g.png" alt="Held null on a 16-element array where it costs almost nothing">
+<figcaption><b>results/video_R5_spacing0p6_t45_S0_J10_2p5g.mp4</b> — the same array, jammer 40° from a
+signal at 45°, where the plain beam is already near a null (ρ = 0.08). Holding the null changes the
+pattern and costs 0.03 dB. Release worth: 0.02 dB.</figcaption>
+</figure>
+<div class="vid"><b>results/video_R1 … R8</b> — eight cells from the grid across both arrays, all three
+signal angles and all four strength corners; the release worth is the title of each frame's bottom
+panel. Single seed each: R1 0.85, R2 0.50, R3 0.85, R4 0.45, R5 0.02, R6 0.09, R7 0.30,
+R8 0.04 dB.</div>
 <div class="col">
 <p><b>What collecting it would take.</b> A presence verdict that sees a silence within a step or two
 — and sees the jammer again on its <em>first</em> step back, because Approach 1 is only unharmed at
@@ -521,7 +594,8 @@ its first step back, and a released null would meet that step unprotected. The b
 it does not.</p>
 </div>
 <p class="fileref">MATLAB/antijam_clear/analysis_onoff.m → results/onoff_memory_sweep.csv ·
-results/video_E_null_release.mp4</p>
+results/video_E_null_release.mp4 · analysis_release_16el.m → results/release_16el.csv ·
+results/video_R1…R8 · plot_release_video.m</p>
 </section>
 
 <section id="limits">
@@ -540,9 +614,10 @@ three arrays.</li>
 <em>vectors</em>, not the angles: <code>patchs_with_monopoles</code> at φ = 0 has coherence 1.000
 everywhere outside its guard, and is correctly reported as not a test rather than run and scored.</li>
 <li><b>Releasing the null during silences.</b> The system reads the jammer as transmitting 100% of
-the time against a true duty cycle of 25%, so it never releases. That costs 0.15 to 0.54 dB on the
-16-element arrays and <b>1.3 to 2.0 dB on the 6-element one</b> — 86 to 100% of Approach 1's
-remaining gap everywhere (§7). Collecting it needs the fast presence covariance described in
+the time against a true duty cycle of 25%, so it never releases. At 50% duty that costs 0.01 to
+1.16 dB on the 16-element arrays and <b>1.3 dB on the 6-element one</b> (2.0 at 25% duty) —
+nearly all of Approach 1's remaining gap everywhere, and predicted exactly by the steering
+coherence between the two directions (§7). Collecting it needs the fast presence covariance described in
 <code>MATLAB/antijam_clear/README.md</code>, and that detector must average enough not to see
 phantoms.</li>
 <li><b>Approach 2 at strong signal.</b> Gap up to 8.1 dB, track score down to 36, from a single
@@ -555,9 +630,9 @@ addressed, by scope.</li>
 </div>
 <div class="note good"><b>Within the envelope, there is very little left on the table — and what is
 left has a name.</b> Across all 30 cells of both matrices, Approach 1's gap to perfect knowledge runs
-from 0.0 to 1.8 dB, with a track score of 100 in every one. On the on/off runs of §7, 86 to 100% of
+from 0.0 to 1.8 dB, with a track score of 100 in every one. On the on/off runs of §7, nearly all of
 that gap is the null held through silences: a faster presence detector is the one remaining lever
-for Approach 1, and it matters most on small arrays.</div>
+for Approach 1, and it matters wherever the jammer's steering vector resembles the signal's.</div>
 <p class="fileref">Part of: Antenna Array Pattern Optimization Tool — anti-jam clear
 reimplementation.</p>
 </section>

@@ -50,18 +50,23 @@ smooths.
   hold the null through every silence, so no burst is ever met unprotected —
   but the null's price in receiver noise is paid on every silent step. Bounded
   by re-scoring each on/off run with the plain beam swapped in on exactly the
-  silent steps (`analysis_onoff.m`, three seeds, delivered settings):
+  silent steps (`analysis_onoff.m`, `analysis_release_16el.m`; three seeds,
+  delivered settings, 50% duty):
 
-  | array | DoF | Approach 1 gap | release bound |
-  |---|---|---|---|
-  | spacing0.6 | 15 | 0.15 – 0.41 dB | 0.15 – 0.41 dB |
-  | spacing0.6_disturbed3 | 15 | 0.54 dB | 0.54 dB |
-  | patchs_with_monopoles | 5 | 1.30 – 1.95 dB | 1.30 – 1.95 dB |
+  | array | elements | release worth |
+  |---|---|---|
+  | spacing0.6 | 16 | 0.02 – 0.85 dB |
+  | spacing0.6_disturbed3 | 16 | 0.04 – 1.16 dB |
+  | patchs_with_monopoles | 6 | 1.30 dB (1.95 at 25% duty) |
 
-  **86 to 100% of Approach 1's remaining gap is the held null, on every array.**
-  On the 6-element array that is the whole distance to perfect knowledge. An
-  earlier version of this note said the omission cost nothing; that was measured
-  on 16-element arrays only, where it very nearly is.
+  **Nearly all of Approach 1's remaining gap is the held null, on every array**
+  (within 0.07 dB). What sets it is geometry alone: on every silent step a held
+  two-point null costs exactly `-10 log10(1 - rho^2)` dB, with
+  `rho = |e_s' e_j| / (|e_s| |e_j|)` — measured against that over 72 cells,
+  within 0.006 dB, independent of signal and jammer strength. Farther from the
+  signal is not cheaper; lower rho is. Earlier versions of this note said the
+  omission cost nothing, then 0.15–0.54 dB on 16 elements — both were read off
+  too few geometries.
 - **How to add it back:** call `sample_covariance` a second time with its own
   `previous_covariance` and its own lambda, and feed it only to the presence
   test in `classify_jammer_motion`. One extra line of carried state; it must

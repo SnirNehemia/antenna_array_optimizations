@@ -56,7 +56,7 @@ section:first-of-type{border-top:none;}
 .toc a:hover{color:var(--accent);text-decoration:underline;}
 .eq{font-family:var(--mono);font-size:.92rem;line-height:1.75;background:var(--eqbg);
   border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:4px;
-  padding:14px 18px;margin:18px 0;overflow-x:auto;color:var(--ink);}
+  padding:14px 18px;margin:18px 0;overflow-x:auto;color:var(--ink);white-space:pre;}
 .eq .cm{color:var(--ink3);}
 var{font-family:var(--mono);font-style:normal;font-size:.92em;}
 .tw{overflow-x:auto;margin:20px 0;}
@@ -419,7 +419,8 @@ it &mdash; 23.7 dB on spacing0.6 at JNR 20 dB &mdash; and the covariance decays 
 off: presence reads 100% against a true duty cycle of 50%, at every JNR from 3 to 20 dB. The
 lateness is set by <em>jammer strength</em>, not by the toggle period. The null is held either way,
 so no burst is ever met unprotected &mdash; but it also means the null is never <em>released</em>
-during a silence, and on a 6-element array that is worth 1.3 to 2.0 dB (section 11).</div>
+during a silence &mdash; worth up to 1.2 dB on 16 elements and 1.3 to 2.0 dB on 6, depending on
+where the jammer sits (sections 6 and 11).</div>
 <p class="fileref">estimate_jammer_angle.m &middot; noise_floor_power.m</p>
 </section>
 
@@ -489,6 +490,16 @@ one.</p>
 beam); no degrees of freedom, as on a one-element array (quiescent beam, with the reason); or the
 two directions are nearly the same <em>vector</em> to this array, which is the mirror case above and
 is caught on the vectors rather than the angles.</div>
+<div class="note"><b>What a null costs, exactly.</b> Solving the 2&times;2 system gives
+<code>‖w‖² = 1 / (‖e_s‖²(1 − ρ²))</code>, where <code>ρ = |e_sᴴe_j| / (‖e_s‖ ‖e_j‖)</code> is how
+alike the two directions look to the array; the plain beam has <code>1 / ‖e_s‖²</code>. Unit gain
+on the signal is held either way, so the whole difference is noise: a null costs
+<b><code>−10·log₁₀(1 − ρ²)</code> dB of signal-to-noise</b>. When the jammer transmits that is
+money well spent. When it is silent and the null is held anyway, it is the entire loss &mdash;
+measured against this formula over 72 on/off cells, the largest disagreement was 0.006 dB. It
+depends on the geometry only: ρ = 0.08 costs 0.03 dB, ρ = 0.64 costs 2.3 dB, and the dearer of the
+two may well be the jammer farther from the signal. It is also the mirror check above seen
+continuously: ρ → 1 is the case that is refused.</div>
 <p class="fileref">detect_and_null.m · quiescent_weights.m</p>
 </section>
 
@@ -621,8 +632,8 @@ sector &mdash; a jammer inside it would be in the main lobe and out of scope.</f
 quarter of the time. <b>Left:</b> the null at 55&deg; is held even at this instant, when the jammer
 is silent (dotted marker). <b>Right:</b> Approach 1 (orange) is a flat line: its weights are the
 same vector on every step, and an exact null lets nothing through whether the jammer transmits or
-not. During silences it sits 0.3 dB under the ceiling &mdash; the price of the held null on 15 degrees
-of freedom. Approach 2 (blue) dips by about 2 dB each time the jammer returns, mostly because of its
+not. During silences it sits 0.3 dB under the ceiling &mdash; the price of the held null at this
+geometry (section 6). Approach 2 (blue) dips by about 2 dB each time the jammer returns, mostly because of its
 diagonal loading. The unadapted beam (grey) is not late: it has no null, and sits at &minus;3.7 dB for
 the whole of every burst.</figcaption>
 </figure>
@@ -664,9 +675,10 @@ while the jammer is silent. Order of work: presence detector first, shorter memo
 <li><b>The fast presence covariance</b> &mdash; a second EMA at λ = 0.5, used only for
 presence detection. Without it the system reads the jammer as transmitting 100% of the time against
 a true 25%, and so never releases the null during a silence. <b>Priced by a bound</b> &mdash;
-re-scoring every on/off run with the null released on exactly the silent steps: worth 0.15 to
-0.54 dB on 16 elements and <b>1.3 to 2.0 dB on 6</b>, which is 86 to 100% of Approach 1's remaining
-gap on every array. On a small array it is the next thing to build. One caution for whoever builds
+re-scoring every on/off run with the null released on exactly the silent steps: at 50% duty,
+worth 0.01 to 1.16 dB on 16 elements and <b>1.3 dB on 6</b> (2.0 at 25% duty) &mdash; nearly all of
+Approach 1's remaining gap on every array, and exactly the cost of section 6 times the silent
+fraction. It is the next thing to build wherever ρ is large. One caution for whoever builds
 it: at λ = 0.5 the same eigenvalue test sees a phantom jammer on 6% of jammer-free steps, so it
 must not take its noise-floor reference from a covariance that thin.</li>
 <li><b>Two-component (total) polarization</b> &mdash; results are co-pol only, and do not account for

@@ -231,8 +231,14 @@ array    = get_array(arrays, this_folder, example);
 scenario = build_scenario(array, example, DELIVERED_LAMBDA);
 results  = run_closed_loop(array, scenario, DELIVERED_LAMBDA, ...
                            round(1 / (1 - DELIVERED_LAMBDA)), LOADING_FACTOR);
-render_release_video(array, scenario, results, example.theta_deg, example.phi_deg, ...
-                     fullfile(results_dir, 'video_E_null_release.mp4'));
+video_path = plot_release_video(array, scenario, results, ...
+                                fullfile(results_dir, 'video_E_null_release.mp4'), ...
+                                FIRST_SCORED_STEP, ...
+                                sprintf(['%s, %d elements  |  S %d dB, J %d dB, jammer %d deg ' ...
+                                         'from the signal, transmitting %d%% of the time'], ...
+                                        array.name, array.n_elements, example.snr_db, ...
+                                        example.jnr_db, example.sep_deg, round(100 * example.duty)));
+fprintf('  saved %s\n', video_path);
 
 fprintf('\nDone.\n');
 
@@ -307,143 +313,3 @@ for approach = 1:3
 end
 end
 
-
-function render_release_video(array, scenario, results, signal_theta_deg, ...
-                              signal_phi_deg, video_path)
-% analysis_video's layout, plus a fourth line: Approach 1 with the null released
-% on exactly the silent steps. That line reads the truth; it is drawn as a bound.
-FRAMES_PER_SECOND = 8;
-PATTERN_FLOOR_DBI = -40;
-COLOURS = struct('quiescent', [0.55 0.55 0.55], 'approach1', [0.85 0.33 0.10], ...
-                 'released', [0.47 0.11 0.60], 'oracle', [0 0 0], ...
-                 'signal', [0 0.5 0], 'jammer', [0.8 0 0], ...
-                 'guard', [0.93 0.93 0.85], 'jammer_on', [0.97 0.90 0.90]);
-
-is_silent        = ~scenario.jammer_on(:);
-released_weights = results.weights{2};
-released_weights(:, is_silent) = results.weights{1}(:, is_silent);
-released_sinr_db = results.sinr_db(:, 2);
-released_sinr_db(is_silent) = results.sinr_db(is_silent, 1);
-
-% Pattern cuts for the three weight sets, every step.
-phi_index   = nearest_index(array.phi_deg, signal_phi_deg);
-weight_sets = {results.weights{1}, results.weights{2}, released_weights};
-pattern_dbi = nan(numel(array.theta_deg), 3, scenario.n_steps);
-for step = 1:scenario.n_steps
-    for k = 1:3
-        % conj(): this folder's w is for y = w'x -- see steering_vector.
-        array_factor = compute_array_factor(conj(weight_sets{k}(:, step)), ...
-                                            array.element_patterns);
-        directivity  = compute_directivity_dbi_grid(array_factor, array.theta_deg, ...
-                                                    array.phi_deg, []);
-        pattern_dbi(:, k, step) = directivity(:, phi_index);
-    end
-end
-pattern_dbi  = max(pattern_dbi, PATTERN_FLOOR_DBI);
-pattern_high = max(pattern_dbi(:)) + 3;
-sinr_low     = min([results.sinr_db(:); results.oracle_sinr_db]) - 2;
-sinr_high    = max([results.sinr_db(:); results.oracle_sinr_db]) + 2;
-guard_left   = max(signal_theta_deg - array.profile.guard_deg, array.theta_deg(1));
-guard_right  = min(signal_theta_deg + array.profile.guard_deg, array.theta_deg(end));
-
-writer = VideoWriter(video_path, 'MPEG-4');
-writer.FrameRate = FRAMES_PER_SECOND;
-writer.Quality   = 95;
-open(writer);
-figure_handle = figure('Color', 'w', 'Position', [80 80 1180 500]);
-
-for step = 1:scenario.n_steps
-    clf(figure_handle);
-
-    % ── LEFT: the pattern right now ──
-    axes_pattern = subplot(1, 2, 1, 'Parent', figure_handle);
-    set(axes_pattern, 'Color', 'w', 'XColor', 'k', 'YColor', 'k');
-    hold(axes_pattern, 'on');
-    patch('Parent', axes_pattern, ...
-          'XData', [guard_left guard_right guard_right guard_left], ...
-          'YData', [PATTERN_FLOOR_DBI PATTERN_FLOOR_DBI pattern_high pattern_high], ...
-          'FaceColor', COLOURS.guard, 'EdgeColor', 'none');
-    plot(axes_pattern, array.theta_deg, pattern_dbi(:, 1, step), ...
-         'Color', COLOURS.quiescent, 'LineWidth', 1.2);
-    plot(axes_pattern, array.theta_deg, pattern_dbi(:, 2, step), ...
-         'Color', COLOURS.approach1, 'LineWidth', 1.7);
-    plot(axes_pattern, array.theta_deg, pattern_dbi(:, 3, step), ...
-         'Color', COLOURS.released, 'LineWidth', 1.6, 'LineStyle', '--');
-    plot(axes_pattern, [signal_theta_deg signal_theta_deg], ...
-         [PATTERN_FLOOR_DBI pattern_high], '--', 'Color', COLOURS.signal, 'LineWidth', 1.2);
-
-    jammer_theta = scenario.jammer_theta_deg(step);
-    if scenario.jammer_on(step)
-        plot(axes_pattern, [jammer_theta jammer_theta], [PATTERN_FLOOR_DBI pattern_high], ...
-             '--', 'Color', COLOURS.jammer, 'LineWidth', 1.4);
-        jammer_word = 'TRANSMITTING';
-    else
-        plot(axes_pattern, [jammer_theta jammer_theta], [PATTERN_FLOOR_DBI pattern_high], ...
-             ':', 'Color', COLOURS.jammer, 'LineWidth', 1.0);
-        jammer_word = 'silent';
-    end
-    xlim(axes_pattern, [array.theta_deg(1) array.theta_deg(end)]);
-    ylim(axes_pattern, [PATTERN_FLOOR_DBI pattern_high]);
-    grid(axes_pattern, 'on');
-    set(axes_pattern, 'GridColor', [0.85 0.85 0.85], 'Layer', 'top');
-    xlabel(axes_pattern, 'elevation \theta [deg]', 'Color', 'k');
-    ylabel(axes_pattern, 'directivity [dBi]', 'Color', 'k');
-    title(axes_pattern, sprintf('%s  --  step %d, jammer %s', array.name, step, jammer_word), ...
-          'Color', 'k', 'FontWeight', 'normal', 'Interpreter', 'none');
-
-    % ── RIGHT: SINR so far ──
-    axes_sinr = subplot(1, 2, 2, 'Parent', figure_handle);
-    set(axes_sinr, 'Color', 'w', 'XColor', 'k', 'YColor', 'k');
-    hold(axes_sinr, 'on');
-
-    % Shade only up to the current step: a frame must not reveal the future.
-    on_edges = diff([0; double(scenario.jammer_on(1:step)); 0]);
-    starts   = find(on_edges == 1);
-    stops    = min(find(on_edges == -1) - 1, step);
-    for b = 1:numel(starts)
-        patch('Parent', axes_sinr, 'XData', [starts(b) stops(b) stops(b) starts(b)], ...
-              'YData', [sinr_low sinr_low sinr_high sinr_high], ...
-              'FaceColor', COLOURS.jammer_on, 'EdgeColor', 'none');
-    end
-
-    shown = 1:step;
-    line_handles = gobjects(1, 4);
-    line_handles(1) = plot(axes_sinr, shown, results.oracle_sinr_db(shown), ...
-                           'Color', COLOURS.oracle, 'LineWidth', 1.8);
-    line_handles(2) = plot(axes_sinr, shown, results.sinr_db(shown, 1), ...
-                           'Color', COLOURS.quiescent, 'LineWidth', 1.2);
-    line_handles(3) = plot(axes_sinr, shown, results.sinr_db(shown, 2), ...
-                           'Color', COLOURS.approach1, 'LineWidth', 1.7);
-    line_handles(4) = plot(axes_sinr, shown, released_sinr_db(shown), ...
-                           'Color', COLOURS.released, 'LineWidth', 1.6, 'LineStyle', '--');
-    xlim(axes_sinr, [1 scenario.n_steps]);
-    ylim(axes_sinr, [sinr_low sinr_high]);
-    grid(axes_sinr, 'on');
-    set(axes_sinr, 'GridColor', [0.85 0.85 0.85], 'Layer', 'top');
-    xlabel(axes_sinr, 'step', 'Color', 'k');
-    ylabel(axes_sinr, 'output SINR [dB]', 'Color', 'k');
-    title(axes_sinr, 'what releasing the null during silence would be worth', ...
-          'Color', 'k', 'FontWeight', 'normal', 'Interpreter', 'none');
-
-    % Handles passed explicitly, or legend labels the shading patches instead.
-    legend_handle = legend(axes_sinr, line_handles, ...
-        {'oracle (achievable)', 'no adaptation', 'Approach 1: holds the null', ...
-         'Approach 1 + perfect release (bound)'}, 'Location', 'southeast');
-    set(legend_handle, 'TextColor', 'k', 'Color', 'w', 'EdgeColor', [0.7 0.7 0.7]);
-
-    drawnow;
-    writeVideo(writer, getframe(figure_handle));
-end
-
-close(writer);
-
-% The last frame as a still, for the documents. Explicit background: the session
-% theme otherwise leaks into the export.
-[video_folder, video_name] = fileparts(video_path);
-frame_path = fullfile(video_folder, [strrep(video_name, 'video_', 'frame_') '.png']);
-exportgraphics(figure_handle, frame_path, 'BackgroundColor', 'white', 'Resolution', 150);
-close(figure_handle);
-fprintf('  saved %s (%d frames); mean SINR held %.2f, released %.2f, oracle %.2f dB\n', ...
-        video_path, scenario.n_steps, mean(results.sinr_db(:, 2)), ...
-        mean(released_sinr_db), mean(results.oracle_sinr_db));
-end

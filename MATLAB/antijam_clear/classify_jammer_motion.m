@@ -40,19 +40,16 @@ function motion = classify_jammer_motion(theta_history_deg, phi_history_deg, ...
 %
 %   WHY A NULL IS HELD WHILE THE JAMMER IS OFF. It is already in place when the
 %   jammer returns, so no burst ever starts unprotected. The price is paid on
-%   every silent step: a null spends a degree of freedom, and the beam then lets
-%   through more receiver noise than the plain beam would. How much depends on
-%   how many degrees of freedom the array has to spare, measured as the gain
-%   from releasing the null exactly when the jammer goes silent:
+%   every silent step: the null's weights let through more receiver noise than
+%   the plain beam's, by exactly
 %
-%       spacing0.6,             15 DoF :  0.1 to 0.4 dB
-%       spacing0.6_disturbed3,  15 DoF :  0.6 dB
-%       patchs_with_monopoles,   5 DoF :  1.4 to 2.0 dB
+%       -10 log10(1 - rho^2) dB,    rho = |e_s' e_j| / (|e_s| |e_j|)
 %
-%   On the 6-element array that is the WHOLE remaining gap to the perfect-
-%   knowledge solution. Releasing needs a presence verdict that notices a
-%   silence, which this version does not have -- see README.md, "Deliberate
-%   omissions" -- so the null is held, and on large arrays that is nearly free.
+%   -- geometry only, no powers (see detect_and_null). Measured: from 0.03 to
+%   2.3 dB per silent step on the 16-element arrays, 2.6 dB on the 6-element
+%   one, and nearly all of Approach 1's remaining gap wherever it is large.
+%   Releasing needs a presence verdict that notices a silence, which this
+%   version does not have -- see README.md, "Deliberate omissions".
 %
 %   [SHELVED] THERE IS NO LONGER A DRIFT BRANCH. Earlier versions fitted a
 %   straight line to the angle history and, when the slope was significant,

@@ -52,7 +52,7 @@ code{font-family:var(--mono);font-size:.87em;background:var(--sunken);
   padding:.1em .34em;border-radius:3px;}
 .eq{font-family:var(--mono);font-size:.95rem;line-height:1.8;background:var(--eqbg);
   border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:4px;
-  padding:16px 20px;margin:14px 0;overflow-x:auto;color:var(--ink);}
+  padding:16px 20px;margin:14px 0;overflow-x:auto;color:var(--ink);white-space:pre;}
 .eq .cm{color:var(--ink3);}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:34px;}
 .two h3{font-size:1.05rem;margin:0 0 .5em;font-weight:600;}
@@ -295,8 +295,8 @@ a block k steps old keeps weight (1−λ)·λᵏ
   is worth reporting; it does not change what we do.</p>
   <p><b>Why a null is held while the jammer is silent.</b> It is already in place when the jammer
   returns, so no burst starts unprotected &mdash; Approach 1 loses <b>0.00 dB</b> at every return. The
-  price is paid during the silences, and it depends on the array: 0.15 to 0.54 dB on 16 elements,
-  <b>1.3 to 2.0 dB on 6</b> (slide 13).</p>
+  price is paid during the silences, and it depends on where the jammer sits: from nothing to
+  1.2 dB on 16 elements, <b>1.3 to 2.0 dB on 6</b> (slides 13&ndash;14).</p>
   <div class="note derr"><b>There is deliberately no drift branch, and removing it made the
   intermittent case better.</b> During a silence the angle estimate wanders &mdash; measured ranging
   over 41&deg; to 145&deg; while the jammer sat at 55&deg;. The old line-fit read that as motion,
@@ -366,18 +366,20 @@ a block k steps old keeps weight (1−λ)·λᵏ
   <div class="two">
     <div>
       <div class="tw"><table>
-        <thead><tr><th>array</th><th>DoF</th><th>Approach 1 gap</th><th>release bound</th></tr></thead>
+        <thead><tr><th>array</th><th>elements</th><th>release worth, 50% duty</th></tr></thead>
         <tbody>
-          <tr><td class="lbl">spacing0.6</td><td>15</td><td>0.15 &ndash; 0.41</td><td>0.15 &ndash; 0.41</td></tr>
-          <tr><td class="lbl">spacing0.6_disturbed3</td><td>15</td><td>0.54</td><td>0.54</td></tr>
-          <tr><td class="lbl">patchs_with_monopoles</td><td>5</td><td>1.30 &ndash; 1.95</td><td class="warn">1.30 &ndash; 1.95</td></tr>
+          <tr><td class="lbl">spacing0.6</td><td>16</td><td>0.02 &ndash; 0.85</td></tr>
+          <tr><td class="lbl">spacing0.6_disturbed3</td><td>16</td><td>0.04 &ndash; 1.16</td></tr>
+          <tr><td class="lbl">patchs_with_monopoles</td><td>6</td><td class="warn">1.30</td></tr>
         </tbody>
-        <caption>dB, on/off runs, delivered settings, three seeds.</caption>
+        <caption>dB, delivered settings, three seeds. 16-element ranges over 36 cells each: three
+        signal angles, four strength corners, three jammer angles. 25% duty on 6 elements: 1.95.</caption>
       </table></div>
     </div>
     <div>
-      <p class="big"><b>86 to 100% of Approach 1's remaining gap is the held null</b> &mdash; on
-      every array. On the 6-element array that is the whole distance to perfect knowledge.</p>
+      <p class="big"><b>Nearly all of Approach 1's remaining gap is the held null</b> &mdash; on
+      every array, to within 0.07 dB. On the 6-element array that is the whole distance to perfect
+      knowledge.</p>
       <p>It is held because presence detection cannot see a 10-step silence: it reads 100% against a
       true 25%. The fast presence covariance in the omissions register is the fix; this is the first
       number that prices it.</p>
@@ -389,6 +391,36 @@ a block k steps old keeps weight (1−λ)·λᵏ
 </section>
 
 <section class="slide"><span class="n">14</span>
+  <p class="kicker">Result</p>
+  <h2>What a held null costs is one number, and it is geometry</h2>
+  <p class="sub">Not the signal strength, not the jammer strength, and not the distance between them as such.</p>
+  <div class="eq">cost per silent step = &minus;10&middot;log<sub>10</sub>(1 &minus; &rho;&sup2;) dB      <span class="cm">% &rho; = |e<sub>s</sub>ᴴe<sub>j</sub>| / (&Vert;e<sub>s</sub>&Vert; &Vert;e<sub>j</sub>&Vert;)</span>
+release worth         = (fraction of time silent) &times; that</div>
+  <p>&rho; is how alike the signal and jammer directions look to the array. The null's weights have
+  <code>&Vert;w&Vert;&sup2; = 1 / (&Vert;e<sub>s</sub>&Vert;&sup2;(1 &minus; &rho;&sup2;))</code>
+  against the plain beam's <code>1 / &Vert;e<sub>s</sub>&Vert;&sup2;</code>; with no jammer
+  transmitting, that ratio is all that is left in the SINR.</p>
+  <div class="two">
+    <div>
+      <img src="assets/frame_R1_spacing0p6_t30_S0_J30_1p5g.png" alt="A held null costing 1.7 dB per silent step">
+      <p class="cap"><b>&rho; = 0.57</b> &mdash; jammer 19&deg; from the signal, on the flank of the
+      main lobe. 1.70 dB per silent step; release worth 0.85 dB.</p>
+    </div>
+    <div>
+      <img src="assets/frame_R5_spacing0p6_t45_S0_J10_2p5g.png" alt="A held null costing almost nothing">
+      <p class="cap"><b>&rho; = 0.08</b> &mdash; jammer 40&deg; from the signal, where the plain beam
+      is already near a null. 0.03 dB per silent step; release worth 0.02 dB.</p>
+    </div>
+  </div>
+  <div class="note good"><b>Measured against predicted over 72 cells on both 16-element arrays: within
+  0.006 dB.</b> The four strength corners of each geometry agree to 0.003 dB. Farther is not cheaper:
+  the most expensive jammer in the grid is 49&deg; out (&rho; = 0.64, 2.3 dB per silent step). The
+  6-element array obeys the same law (&rho; = 0.671 &rarr; 2.60 dB). And &rho; needs only the two
+  directions, which Approach 1 has the moment it places a null &mdash; so the cost of holding it is
+  known on the spot.</div>
+</section>
+
+<section class="slide"><span class="n">15</span>
   <p class="kicker">Result</p>
   <h2>The memory is an averaging window, not a delay</h2>
   <p class="sub">The steep fall in the videos when the jammer switches on is not the adaptation being
@@ -428,7 +460,7 @@ a block k steps old keeps weight (1−λ)·λᵏ
   still average enough not to see phantoms.</div>
 </section>
 
-<section class="slide"><span class="n">15</span>
+<section class="slide"><span class="n">16</span>
   <p class="kicker">Results</p>
   <h2>Scored against what each array can achieve</h2>
   <p class="sub">Three arrays, 30 cells across signal strength, jammer strength, duty cycle and
@@ -453,7 +485,7 @@ a block k steps old keeps weight (1−λ)·λᵏ
   read 100% in all 30 cells &mdash; it saturates, and is reported but never used to rank anything.</div>
 </section>
 
-<section class="slide"><span class="n">16</span>
+<section class="slide"><span class="n">17</span>
   <p class="kicker">The honest part</p>
   <h2>What this version does not do</h2>
   <ul>
@@ -466,8 +498,8 @@ a block k steps old keeps weight (1−λ)·λᵏ
     <li><b>Geometries the array cannot resolve</b> &mdash; detected on the steering <em>vectors</em>,
     not the angles, and reported as "not a test" rather than run and scored.</li>
     <li><b>Releasing the null during silences.</b> Presence detection reads the jammer as transmitting
-    100% of the time against a true 25%, so the null is always held: 0.15 to 0.54 dB on 16 elements,
-    <b>1.3 to 2.0 dB on 6</b> (slide 13).</li>
+    100% of the time against a true 25%, so the null is always held: up to 1.2 dB on 16 elements,
+    <b>1.3 to 2.0 dB on 6</b>, set by the geometry (slides 13&ndash;14).</li>
     <li><b>Approach 2 at strong signal</b> &mdash; gap up to 8.1 dB from one fixed diagonal loading.</li>
     <li><b>Multiple jammers, polarization mismatch, real-time compute budget</b> &mdash; out of scope.</li>
   </ul>
@@ -476,7 +508,7 @@ a block k steps old keeps weight (1−λ)·λᵏ
   is the held null.</div>
 </section>
 
-<section class="slide"><span class="n">17</span>
+<section class="slide"><span class="n">18</span>
   <p class="kicker">How the decisions were made</p>
   <h2>Bound it before you build it</h2>
   <p class="sub">Twice in this work the obvious improvement was measured <em>before</em> being built.
@@ -495,8 +527,8 @@ a block k steps old keeps weight (1−λ)·λᵏ
       <p>Re-score every on/off run with the plain beam swapped in on exactly the silent steps. No
       release rule can beat that, because it uses the truth.</p>
       <p><b>Answer: yes &mdash; it is almost all that is left.</b> The bound matches Approach 1's
-      remaining gap to within 0.07 dB on every array: 0.15&ndash;0.54 dB on 16 elements,
-      1.3&ndash;2.0 dB on 6. On a small array it is the next thing to build.</p>
+      remaining gap to within 0.07 dB on every array: 0.01&ndash;1.16 dB on 16 elements,
+      1.3&ndash;2.0 dB on 6. It is the next thing to build wherever &rho; is large.</p>
     </div>
   </div>
   <div class="note good"><b>The same move settled an older question: <em>how</em> to release.</b>
@@ -505,7 +537,7 @@ a block k steps old keeps weight (1−λ)·λᵏ
   implementing it.</div>
 </section>
 
-<section class="slide"><span class="n">18</span>
+<section class="slide"><span class="n">19</span>
   <p class="kicker">Why this version exists</p>
   <h2>Two tuned numbers, and everything else derived</h2>
   <div class="eq">FORGETTING_LAMBDA        = 0.90;   <span class="cm">% how far back the covariance remembers</span>
@@ -514,7 +546,7 @@ LOADING_FACTOR           = 30;     <span class="cm">% × noise floor; set by mea
   <p>Everything else follows from something: <code>K = 2N</code> from Reed–Mallett–Brennan; the guard
   from the array's beamwidth; the source threshold from the Marchenko–Pastur edge; run lengths from
   the estimators' convergence requirements; the classifier's window from λ. And λ itself only has
-  to clear a floor: anything from 0.8 up serves the on/off case to within 0.04 dB (slide 14).</p>
+  to clear a floor: anything from 0.8 up serves the on/off case to within 0.04 dB (slide 15).</p>
   <div class="stats">
     <div class="stat"><div class="v">20</div><div class="k">files, each doing one thing</div></div>
     <div class="stat"><div class="v">5</div><div class="k">named calls per time step — the whole

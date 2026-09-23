@@ -205,6 +205,46 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-09-23 — [CLEAR] The held null's price is geometry: −10·log10(1 − ρ²) per silent step
+
+User asked for videos backing "releasing the null is worth 0.15–0.54 dB on 16 elements". Tested
+it wider before rendering, and **it was wrong** — read off four cells, all with the signal at 30°
+and the jammer 25° or 45° away.
+
+**Grid** (`analysis_release_16el.m`, new → `results/release_16el.csv`): both 16-element arrays,
+signal at θ 15/30/45, signal 0/20 dB × jammer 10/30 dB (Matrix A levels), jammer at 1.5/2.5/4
+guard sectors (Matrix B), 50% duty, 3 seeds — 72 cells. Release worth **0.01–1.16 dB** (median
+0.25); Approach 1's gap minus the bound ≤ 0.031 dB; track score 100 everywhere.
+
+**The law.** Two-point LCMV: ‖w‖² = 1/(‖e_s‖²(1 − ρ²)), ρ = |e_sᴴe_j|/(‖e_s‖‖e_j‖); plain beam
+1/‖e_s‖². With no jammer only ‖w‖² is left, so the held null costs exactly −10·log10(1 − ρ²) dB
+per silent step. Measured vs predicted over 72 cells: **max 0.006 dB**. Strength-independent (the
+four strength corners of each geometry agree to 0.003 dB). Not monotone in separation: worst cell
+is `disturbed3` with the jammer 49° out (ρ 0.64, 2.3 dB/silent step); `spacing0.6` at 45° with the
+jammer 40° out costs 0.03 dB (ρ 0.08, jammer where the plain beam is already near a null). The
+6-element array fits too: ρ 0.671 → 2.601 dB predicted vs 2.60 measured (checked independently,
+not back-solved). Also retires "the price is set by degrees of freedom" — DoF only shift how often ρ
+is large.
+
+**Videos.** New `plot_release_video.m` (extracted from `analysis_onoff.m`, which now calls it):
+pattern | SINR vs oracle | **zoomed gap-to-oracle panel** with the running release worth as its
+title — tenths of a dB are invisible on the SINR axis. Eight videos R1–R8
+(`results/video_R*.mp4`); single-seed worth R1 0.85, R2 0.50, R3 0.85, R4 0.45, R5 0.02, R6 0.09,
+R7 0.30, R8 0.04 dB. Video E re-rendered in the new layout.
+
+**Corrected** in analysis.html (§4, §6, §7 new subsection "What sets the price" with an 18-geometry
+table generated from the CSV, §8), deck.html (slides 9, 13, 17, 18; new slide 14 on the law; deck
+now 19), walkthrough.html (§4, §6 new note deriving the cost, §10, §11), README.md,
+`classify_jammer_motion.m` comment.
+
+**Verification.** Grid run on R2020a in three processes (one per signal angle), merged; the
+script's new coherence/prediction code checked on one cell against the grid row (identical).
+Process slip: the split video run numbered its second batch R1–R4; renamed to R5–R8 by their
+configuration names (a single-process run numbers them correctly). Code Analyzer clean.
+
+**Lesson, again:** a range quoted from a handful of cells is a statement about those cells.
+Sweep the geometry before quoting a number for "the array".
+
 ### 2026-09-23 — [CLEAR] Holding the null is not free; the memory averages, it does not delay
 
 User questions from watching the videos, each answered by measurement (`analysis_onoff.m`,
