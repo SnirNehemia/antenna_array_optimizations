@@ -1,7 +1,7 @@
 % ══════════════════════════════════════════════════════════════════
 % ANALYSIS_RELEASE_16EL
 % Does "holding the null costs 0.15-0.54 dB on 16 elements" survive other
-% strengths and other angles? (It did not: 0.01-1.16 dB, set by geometry.)
+% strengths and other angles? (It did not: 0.01-1.19 dB, set by geometry.)
 %
 % Part of: Antenna Array Pattern Optimization Tool -- anti-jam (clear rewrite)
 % ══════════════════════════════════════════════════════════════════

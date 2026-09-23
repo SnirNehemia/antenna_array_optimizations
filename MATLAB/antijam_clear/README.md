@@ -55,8 +55,8 @@ smooths.
 
   | array | elements | release worth |
   |---|---|---|
-  | spacing0.6 | 16 | 0.02 – 0.85 dB |
-  | spacing0.6_disturbed3 | 16 | 0.04 – 1.16 dB |
+  | spacing0.6 | 16 | 0.01 – 1.19 dB |
+  | spacing0.6_disturbed3 | 16 | 0.01 – 1.17 dB |
   | patchs_with_monopoles | 6 | 1.30 dB (1.95 at 25% duty) |
 
   **Nearly all of Approach 1's remaining gap is the held null, on every array**

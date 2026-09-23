@@ -205,6 +205,56 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-09-23 — [CLEAR] The pole: a guard defect, then nothing — Approach 1 tracks 88/88
+
+User asked for harder scenarios: beam at θ = 0 with the jammer at several θ, and the jammer at
+θ = 0 with several target angles.
+
+**Two blockers found before any run.**
+1. **Guard defect (`array_profile`).** The φ beamwidth was measured in *degrees of azimuth* around a
+   ring of constant elevation, which overstates the true width by ~1/sin θ. At the pole the ring is a
+   point, no −3 dB crossing exists, the width fell back to 360° and the guard to 180°: every jammer
+   refused. Fixed to the exact great-circle width `2·asin(sin θ · sin(Δφ/2))` (Δφ capped at 180°).
+   User chose "fix everywhere and re-run". Guards that moved: spacing0.6 @0 180 → 11.5, @15 20.1 →
+   13.6; disturbed3 @0 180 → 8.9, @15 21.0 → 11.4, @30 12.2 → 11.0; at θ 30 Monopoles 27.0 → 16.1,
+   ManyDipoles 24.7 → 12.1, Dipole 180 → 64.7, patch_back2back 90 → 30.0. θ-dominated targets
+   unchanged (spacing0.6 @30 12.6, patchs @(60,45) 30.4).
+2. **`make_scenario` could not place a jammer nearer the pole than the signal** (separation had to be
+   positive). Now either sign; the guard test uses |separation|; θ range check unchanged.
+
+Also checked, and fine: CST steering vectors agree at θ = 0 for every φ (coherence 1.000000 on all
+three arrays); the MUSIC mask already used great-circle distance. `run_closed_loop` now records the
+aim's azimuth (`jammer_phi_deg`) so aim error can be scored as a great-circle angle.
+
+**Pole study** (`analysis_pole.m`, new → `results/pole.csv`, videos P1–P6): both 16-element arrays;
+signal on pole × jammer 15/20/30/45/60/90, jammer on pole × signal 15/20/30/45/60; 4 strength
+corners; 50% duty; 3 seeds — 88 cells, none out of scope.
+- **Approach 1: track 100 in all 88**, gap 0.01–0.70 dB, unprotected 0%, aim error median 0.00°,
+  worst single step 1.3°. Held-null law −10·log10(1 − ρ²) exact (max miss 0.0000 dB). **Swapping
+  signal and jammer gives identical cost** (ρ symmetric): 10/10 geometry pairs equal to 0.001 dB.
+- **Approach 2** track down to 50%, gap up to 6.6 dB — not pole-specific (Part 3): a 10 dB jammer
+  sits under δ = 30 (5.27 dB lost per burst at 1.3 guards; δ = 3 → 0.45); strong signal
+  self-cancels 11.1 dB per burst at the pole vs 10.7 at θ 30, and lighter loading worsens it. In
+  5/88 cells (all S 20 / J 10, jammer in a low sidelobe) Approach 2 averages worse than no
+  adaptation — first time seen; the θ-30 sweep had none.
+
+**Re-runs under the corrected guard** (old CSVs diffed): `analysis_sweep` — only the 27 Matrix B
+rows for disturbed3 (separations now 16/27/44° not 18/30/49°); Approach 1 still 100 everywhere, max
+gap 1.80. `onoff_memory_sweep` — one row (disturbed3 λ 0, 2.44 → 2.28). `release_16el` — 36 rows
+(θ 15 both arrays, disturbed3 θ 30): release worth now **0.01–1.19 dB** (median 0.26), law still
+0.006 dB. Videos A–D unaffected (unchanged targets); R1–R8 and E re-rendered — `plot_release_video`
+now also draws Approach 2, and its gap axis grows (to ≤ 10 dB) if Approach 1 ever loses more.
+
+**Docs.** analysis.html: new §8 (pole, generated table), §1/§4/§7/§9 numbers; Matrix B prose
+corrected — "worst column is consistently 1.5 × guard" was false for disturbed3 even before the fix
+(it is 4 ×); the order follows ρ. deck.html: new slide 15 (pole), now 20. walkthrough.html: profile
+table recomputed with true-angle φ widths + a note on the fix. Found on the way: summary tables said
+patchs Approach 2 track "36–100"; the data max is 97 — corrected.
+
+**Process slip.** First pole-grid launch crashed after a minute (accumulator sized 13 for an
+11-element score vector); the smoke test had called the functions directly and missed the loop.
+Fixed, then a three-cell run *through the grid loop* before relaunching.
+
 ### 2026-09-23 — [CLEAR] The held null's price is geometry: −10·log10(1 − ρ²) per silent step
 
 User asked for videos backing "releasing the null is worth 0.15–0.54 dB on 16 elements". Tested

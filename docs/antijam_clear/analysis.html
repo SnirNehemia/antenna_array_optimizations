@@ -106,6 +106,7 @@ figcaption{font-family:var(--sans);font-size:.81rem;color:var(--ink3);margin-top
       <li><a href="#switch">The finding that changed the code</a></li>
       <li><a href="#video">Watching it happen</a></li>
       <li><a href="#onoff">Holding the null, and what the memory is for</a></li>
+      <li><a href="#pole">The hard geometry: the pole</a></li>
       <li><a href="#limits">Where it stops working</a></li>
     </ol>
   </div>
@@ -122,7 +123,7 @@ array. Each is given a target that is a real test <em>for it</em>.</p>
 <thead><tr><th>array</th><th>elements</th><th>target</th><th>guard sector</th><th>mirror coh.</th><th>quiescent</th><th>jammer at</th></tr></thead>
 <tbody>
 <tr><td class="lbl">spacing0.6</td><td>16</td><td>(30°, 0°)</td><td>12.6°</td><td>0.769</td><td>3.8 dBi</td><td>25°</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>16</td><td>(30°, 0°)</td><td>12.2°</td><td>0.702</td><td>9.5 dBi</td><td>25°</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>16</td><td>(30°, 0°)</td><td>11.0°</td><td>0.702</td><td>9.5 dBi</td><td>25°</td></tr>
 <tr><td class="lbl">patchs_with_monopoles</td><td>6</td><td>(60°, 45°)</td><td>30.4°</td><td>0.354</td><td>7.2 dBi</td><td>40°</td></tr>
 </tbody>
 </table></div>
@@ -221,8 +222,8 @@ arrives from. Separation is quoted as a multiple of <em>each array's own</em> gu
   <td class="ok">10.7 · 0.0 · 100</td><td class="ok">12.3 · 0.0 · 100</td><td class="ok">11.4 · 0.0 · 100</td></tr>
 <tr><td>max SINR</td><td>9.1 · 1.5 · 100</td><td>12.0 · 0.3 · 100</td><td>10.2 · 1.2 · 100</td></tr>
 <tr class="group"><td class="lbl" rowspan="2">disturbed3<br><span class="dim">duty 25%</span></td><td>detect + null</td>
-  <td class="ok">18.2 · 0.1 · 100</td><td class="ok">16.5 · 1.5 · 100</td><td class="ok">16.1 · 1.8 · 100</td></tr>
-<tr><td>max SINR</td><td>17.9 · 0.5 · 96</td><td>15.7 · 2.2 · <span class="warn">87</span></td><td>15.4 · 2.4 · <span class="warn">89</span></td></tr>
+  <td class="ok">17.9 · 0.3 · 100</td><td class="ok">16.9 · 1.1 · 100</td><td class="ok">16.1 · 1.8 · 100</td></tr>
+<tr><td>max SINR</td><td>17.6 · 0.7 · 96</td><td>16.2 · 1.9 · <span class="warn">88</span></td><td>15.4 · 2.4 · <span class="warn">89</span></td></tr>
 <tr class="group"><td class="lbl" rowspan="2">patchs<br><span class="dim">duty 25%</span></td><td>detect + null</td>
   <td class="ok">16.9 · 1.3 · 100</td><td class="ok">18.5 · 0.1 · 100</td><td class="dim">out of range</td></tr>
 <tr><td>max SINR</td><td>16.1 · 2.1 · <span class="warn">85</span></td><td>17.7 · 0.9 · <span class="warn">88</span></td><td class="dim">—</td></tr>
@@ -238,10 +239,11 @@ null while nobody is transmitting, it grows as the duty cycle falls, and it is s
 jammer sits relative to the signal — anything from nothing to about 1 dB on 16 elements, and most of
 what separates Approach 1 from perfect knowledge on 6. <a href="#onoff">§7</a> measures it, and
 gives the one-line formula that predicts it.</p>
-<p><b>Arrival angle matters more than duty cycle.</b> The worst column is consistently
-<b>1.5 × guard</b>, where the jammer sits close to the edge of the main lobe and nulling it starts to
-cost signal. Beyond about 2.5 × guard the geometry is comfortable. Quoting the separation in guard
-sectors rather than degrees is what makes that statement hold across all three arrays at once.</p>
+<p><b>Arrival angle matters more than duty cycle — but not as closeness.</b> The worst column is
+1.5 × guard on <code>spacing0.6</code> and <code>patchs</code>, and 4.0 × guard on
+<code>disturbed3</code>, where the jammer is farthest away. What orders the columns is how alike the
+jammer's and the signal's steering vectors are, not how far apart the directions are;
+<a href="#onoff">§7</a> gives the one-line formula and tests it on 72 cells.</p>
 </div>
 </section>
 
@@ -414,7 +416,7 @@ same 20-step on/off pattern for every run) and varies only the algorithm's λ.</
 <tr><td class="lbl">spacing0.6</td><td>S 0 · J 20 · 50%</td><td class="warn">5.39 <span class="dim">/ 28</span></td><td class="warn">0.39 <span class="dim">/ 9</span></td><td>0.15 <span class="dim">/ 0</span></td><td>0.15 <span class="dim">/ 0</span></td><td>0.15 <span class="dim">/ 0</span></td><td>0.15 <span class="dim">/ 0</span></td></tr>
 <tr><td class="lbl">spacing0.6</td><td>S 20 · J 10 · 50%</td><td class="warn">5.08 <span class="dim">/ 21</span></td><td class="warn">1.09 <span class="dim">/ 17</span></td><td>0.42 <span class="dim">/ 1</span></td><td>0.42 <span class="dim">/ 1</span></td><td>0.41 <span class="dim">/ 1</span></td><td>0.41 <span class="dim">/ 1</span></td></tr>
 <tr><td class="lbl">spacing0.6</td><td>S 0 · J 3 · 50%</td><td class="warn">5.27 <span class="dim">/ 13</span></td><td class="warn">0.86 <span class="dim">/ 10</span></td><td class="warn">0.26 <span class="dim">/ 3</span></td><td>0.20 <span class="dim">/ 0</span></td><td>0.17 <span class="dim">/ 0</span></td><td>0.16 <span class="dim">/ 0</span></td></tr>
-<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>S 0 · J 20 · 50%</td><td class="warn">2.44 <span class="dim">/ 28</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td></tr>
+<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>S 0 · J 20 · 50%</td><td class="warn">2.28 <span class="dim">/ 27</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td><td>0.54 <span class="dim">/ 1</span></td></tr>
 <tr class="group"><td class="lbl">patchs_with_monopoles</td><td>S 0 · J 20 · 50%</td><td class="warn">6.72 <span class="dim">/ 45</span></td><td class="warn">1.60 <span class="dim">/ 9</span></td><td>1.30 <span class="dim">/ 3</span></td><td>1.30 <span class="dim">/ 3</span></td><td>1.30 <span class="dim">/ 3</span></td><td>1.30 <span class="dim">/ 3</span></td></tr>
 <tr><td class="lbl">patchs_with_monopoles</td><td>S 0 · J 20 · 25%</td><td class="warn">9.41 <span class="dim">/ 45</span></td><td class="warn">2.79 <span class="dim">/ 36</span></td><td>1.95 <span class="dim">/ 3</span></td><td>1.95 <span class="dim">/ 3</span></td><td>1.95 <span class="dim">/ 3</span></td><td>1.95 <span class="dim">/ 3</span></td></tr>
 <tr><td class="lbl">patchs_with_monopoles</td><td>S 0 · J 3 · 50%</td><td class="warn">6.28 <span class="dim">/ 28</span></td><td class="warn">1.91 <span class="dim">/ 13</span></td><td class="warn">1.49 <span class="dim">/ 3</span></td><td>1.38 <span class="dim">/ 3</span></td><td>1.37 <span class="dim">/ 3</span></td><td>1.36 <span class="dim">/ 3</span></td></tr>
@@ -440,7 +442,7 @@ transmits:</p>
 </table></div>
 <div class="col">
 <p>With no memory, a phantom jammer appears on <b>every</b> step. Its "direction" is wherever the
-noise happens to peak, and Approach 1 dutifully puts a null there: 2.4 to 9.4 dB lost on average,
+noise happens to peak, and Approach 1 dutifully puts a null there: 2.3 to 9.4 dB lost on average,
 single steps up to 45 dB down. From λ = 0.7 upward there are no phantoms, and <b>Approach 1 barely
 notices λ at all</b> — identical to the second decimal in four of the eight cells, within 0.13 dB in
 the rest. Only the weak jammer asks for more than 0.7: its track score is 98.8 there and 100 from
@@ -511,8 +513,8 @@ directions; this is the ceiling, drawn.</figcaption>
 <p>The first version of this section quoted 0.15 to 0.54 dB for the 16-element arrays. That came
 from four cells, all with the signal at 30° and the jammer 25° or 45° away, and it was too narrow.
 Tested across three signal angles, four strength corners and three jammer angles on both
-16-element arrays — 72 cells — the release is worth <b>0.01 to 1.16 dB</b> at 50% duty (median
-0.25). And the spread has a one-line explanation.</p>
+16-element arrays — 72 cells — the release is worth <b>0.01 to 1.19 dB</b> at 50% duty (median
+0.26). And the spread has a one-line explanation.</p>
 <p><b>The law.</b> The two-point null's weights have
 <code>‖w‖² = 1 / (‖e<sub>s</sub>‖²(1 − ρ²))</code>, against the plain beam's
 <code>1 / ‖e<sub>s</sub>‖²</code>, where <code>ρ = |e<sub>s</sub>ᴴe<sub>j</sub>| /
@@ -525,21 +527,21 @@ step the held null costs exactly</p>
 <div class="tw"><table>
 <thead><tr><th>array</th><th>signal at</th><th>jammer at (guards · deg)</th><th><span class="nocase">ρ</span></th><th>silent-step cost, measured</th><th>predicted</th><th>release worth, 50% duty</th></tr></thead>
 <tbody>
-<tr><td class="lbl">spacing0.6</td><td>15°</td><td>1.5 · 30°</td><td>0.26</td><td>0.31</td><td>0.31</td><td>0.15</td></tr>
-<tr><td class="lbl">spacing0.6</td><td>15°</td><td>2.5 · 50°</td><td>0.43</td><td>0.90</td><td>0.90</td><td>0.45</td></tr>
-<tr><td class="lbl">spacing0.6</td><td>15°</td><td>4 · 81°</td><td>0.49</td><td>1.18</td><td>1.18</td><td>0.59</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>1.5 · 20°</td><td>0.65</td><td>2.37</td><td>2.37</td><td class="warn">1.19</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>2.5 · 34°</td><td>0.07</td><td>0.02</td><td>0.02</td><td class="ok">0.01</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>15°</td><td>4 · 55°</td><td>0.47</td><td>1.09</td><td>1.09</td><td>0.55</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>30°</td><td>1.5 · 19°</td><td>0.57</td><td>1.70</td><td>1.70</td><td class="warn">0.85</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>30°</td><td>2.5 · 31°</td><td>0.13</td><td>0.08</td><td>0.08</td><td class="ok">0.04</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>30°</td><td>4 · 50°</td><td>0.45</td><td>1.00</td><td>1.00</td><td>0.50</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>45°</td><td>1.5 · 24°</td><td>0.21</td><td>0.20</td><td>0.20</td><td>0.10</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>45°</td><td>2.5 · 40°</td><td>0.08</td><td>0.03</td><td>0.03</td><td class="ok">0.02</td></tr>
 <tr><td class="lbl">spacing0.6</td><td>45°</td><td>4 · 64°</td><td>0.19</td><td>0.17</td><td>0.17</td><td class="ok">0.08</td></tr>
-<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>1.5 · 32°</td><td>0.13</td><td>0.07</td><td>0.07</td><td class="ok">0.04</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>2.5 · 52°</td><td>0.38</td><td>0.67</td><td>0.67</td><td>0.34</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>4 · 84°</td><td>0.45</td><td>0.97</td><td>0.97</td><td>0.48</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>1.5 · 18°</td><td>0.20</td><td>0.17</td><td>0.17</td><td class="ok">0.09</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>2.5 · 30°</td><td>0.60</td><td>1.94</td><td>1.94</td><td class="warn">0.97</td></tr>
-<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>4 · 49°</td><td>0.64</td><td>2.32</td><td>2.32</td><td class="warn">1.16</td></tr>
+<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>1.5 · 17°</td><td>0.60</td><td>1.94</td><td>1.94</td><td class="warn">0.97</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>2.5 · 29°</td><td>0.07</td><td>0.02</td><td>0.02</td><td class="ok">0.01</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>15°</td><td>4 · 46°</td><td>0.40</td><td>0.76</td><td>0.76</td><td>0.38</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>1.5 · 16°</td><td>0.31</td><td>0.45</td><td>0.45</td><td>0.23</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>2.5 · 27°</td><td>0.54</td><td>1.47</td><td>1.47</td><td>0.74</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>30°</td><td>4 · 44°</td><td>0.64</td><td>2.33</td><td>2.33</td><td class="warn">1.17</td></tr>
 <tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>1.5 · 16°</td><td>0.28</td><td>0.37</td><td>0.37</td><td>0.18</td></tr>
 <tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>2.5 · 27°</td><td>0.29</td><td>0.38</td><td>0.38</td><td>0.19</td></tr>
 <tr><td class="lbl">spacing0.6_disturbed3</td><td>45°</td><td>4 · 43°</td><td>0.36</td><td>0.60</td><td>0.60</td><td>0.30</td></tr>
@@ -548,11 +550,11 @@ step the held null costs exactly</p>
 </table></div>
 <div class="note good"><b>Measured against predicted, 72 cells: the largest disagreement is 0.006
 dB.</b> Signal and jammer strength do not enter at all — the four strength corners of each
-geometry agree to 0.003 dB — and neither does distance as such. <b>Farther is not cheaper:</b> the
-most expensive jammer in the whole grid sits 49° from the signal on
-<code>spacing0.6_disturbed3</code>, at 2.3 dB per silent step (ρ = 0.64) — more than every jammer
-closer to the signal on that array — while on <code>spacing0.6</code> a jammer 40° from a signal at
-45° costs 0.03 dB (ρ = 0.08), because it sits where the plain beam already has almost nothing. The
+geometry agree to 0.003 dB — and neither does distance as such. <b>Farther is not cheaper:</b> on
+<code>spacing0.6_disturbed3</code> with the signal at 30° the cost <em>rises</em> with distance —
+0.45, 1.47 and 2.33 dB per silent step for jammers 16°, 27° and 44° away (ρ = 0.31, 0.54, 0.64) —
+while on <code>spacing0.6</code> a jammer 40° from a signal at 45° costs 0.03 dB (ρ = 0.08), because
+it sits where the plain beam already has almost nothing. The
 6-element array obeys the same law: ρ = 0.671 predicts 2.601 dB per silent step, against 2.60
 measured.</div>
 <div class="col">
@@ -576,8 +578,8 @@ pattern and costs 0.03 dB. Release worth: 0.02 dB.</figcaption>
 </figure>
 <div class="vid"><b>results/video_R1 … R8</b> — eight cells from the grid across both arrays, all three
 signal angles and all four strength corners; the release worth is the title of each frame's bottom
-panel. Single seed each: R1 0.85, R2 0.50, R3 0.85, R4 0.45, R5 0.02, R6 0.09, R7 0.30,
-R8 0.04 dB.</div>
+panel, and Approach 2 is drawn in blue. Single seed each: R1 0.85, R2 0.50, R3 0.85, R4 0.01,
+R5 0.02, R6 0.23, R7 0.30, R8 0.97 dB.</div>
 <div class="col">
 <p><b>What collecting it would take.</b> A presence verdict that sees a silence within a step or two
 — and sees the jammer again on its <em>first</em> step back, because Approach 1 is only unharmed at
@@ -598,8 +600,114 @@ results/video_E_null_release.mp4 · analysis_release_16el.m → results/release_
 results/video_R1…R8 · plot_release_video.m</p>
 </section>
 
+<section id="pole">
+<h2>8. The hard geometry: the pole</h2>
+<div class="col">
+<p>At θ = 0 azimuth stops meaning anything: every φ names the same direction. Anything in the method
+that quietly assumes a well-defined azimuth fails there first, so it was tested in both directions
+on both 16-element arrays — the <b>signal on the pole</b> with the jammer at 15° to 90°, and the
+<b>jammer on the pole</b> with the signal at 15° to 60° — at all four strength corners, three seeds,
+88 cells.</p>
+</div>
+<div class="note derr"><b>Before it could run at all, it found a defect.</b> The guard sector took the
+φ beamwidth as a count of azimuth degrees. Around a ring of elevation θ that overstates the true width
+by about 1/sin θ, and at the pole — where the ring is a single point and the pattern never falls
+3 dB around it — it read 360°, set a 180° guard, and refused every jammer. The width is now the true
+angle between the two half-power points. Most targets were unaffected; the ones that moved were
+<code>spacing0.6_disturbed3</code> at 30° (guard 12.2° → 11.0°, which shifts its Matrix B separations
+— §4 is re-run) and anything within about 20° of the pole (<code>spacing0.6</code> at 15°:
+20.1° → 13.6°). The scenario generator also gained the ability to place a jammer <em>nearer</em> the
+pole than the signal. Nothing else assumed an azimuth: the CST data agree at the pole to 1.000000
+across all φ, and the MUSIC search already measured distance on the sphere.</div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>family</th><th>signal</th><th>jammer</th><th>guards</th><th><span class="nocase">ρ</span></th><th>A1 gap</th><th>A1 track</th><th>A1 aim error, worst</th><th>A2 gap</th><th>A2 track, worst</th></tr></thead>
+<tbody>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>15°</td><td>1.3</td><td>0.47</td><td>0.54</td><td class="ok">100</td><td>0.0°</td><td>0.72 – 3.36</td><td class="warn">50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>20°</td><td>1.7</td><td>0.28</td><td>0.18</td><td class="ok">100</td><td>0.0°</td><td>0.27 – 2.37</td><td class="warn">63</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>30°</td><td>2.6</td><td>0.13</td><td>0.04</td><td class="ok">100</td><td>0.0°</td><td>0.10 – 2.27</td><td class="warn">67</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>45°</td><td>3.9</td><td>0.52</td><td>0.70</td><td class="ok">100</td><td>0.0°</td><td>0.97 – 3.56</td><td class="warn">50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>60°</td><td>5.2</td><td>0.40</td><td>0.39</td><td class="ok">100</td><td>0.0°</td><td>0.62 – 2.78</td><td class="warn">50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>signal on pole</td><td>0°</td><td>90°</td><td>7.8</td><td>0.05</td><td>0.01</td><td class="ok">100</td><td>1.3°</td><td>0.06 – 2.26</td><td class="warn">67</td></tr>
+<tr class="group"><td class="lbl">spacing0.6</td><td>jammer on pole</td><td>15°</td><td>0°</td><td>1.1</td><td>0.47</td><td>0.54</td><td class="ok">100</td><td>0.0°</td><td>0.82 – 3.48</td><td class="warn">50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>jammer on pole</td><td>20°</td><td>0°</td><td>1.6</td><td>0.28</td><td>0.18</td><td class="ok">100</td><td>0.0°</td><td>0.35 – 3.43</td><td class="warn">61</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>jammer on pole</td><td>30°</td><td>0°</td><td>2.4</td><td>0.13</td><td>0.04</td><td class="ok">100</td><td>0.0°</td><td>0.17 – 3.49</td><td class="warn">58</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>jammer on pole</td><td>45°</td><td>0°</td><td>2.8</td><td>0.52</td><td>0.70</td><td class="ok">100</td><td>0.0°</td><td>1.01 – 3.65</td><td class="warn">50</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>jammer on pole</td><td>60°</td><td>0°</td><td>1.2</td><td>0.40</td><td>0.39</td><td class="ok">100</td><td>0.0°</td><td>0.58 – 2.84</td><td class="warn">50</td></tr>
+<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>15°</td><td>1.7</td><td>0.45</td><td>0.49</td><td class="ok">100</td><td>0.0°</td><td>0.82 – 5.90</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>20°</td><td>2.3</td><td>0.23</td><td>0.12</td><td class="ok">100</td><td>0.0°</td><td>0.48 – 5.89</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>30°</td><td>3.4</td><td>0.08</td><td>0.01</td><td class="ok">100</td><td>0.0°</td><td>0.38 – 5.89</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>45°</td><td>5.1</td><td>0.20</td><td>0.09</td><td class="ok">100</td><td>0.0°</td><td>0.42 – 5.86</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>60°</td><td>6.8</td><td>0.16</td><td>0.05</td><td class="ok">100</td><td>0.0°</td><td>0.41 – 5.88</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>signal on pole</td><td>0°</td><td>90°</td><td>10.2</td><td>0.43</td><td>0.44</td><td class="ok">100</td><td>0.0°</td><td>0.76 – 5.89</td><td class="warn">52</td></tr>
+<tr class="group"><td class="lbl">spacing0.6_disturbed3</td><td>jammer on pole</td><td>15°</td><td>0°</td><td>1.3</td><td>0.45</td><td>0.49</td><td class="ok">100</td><td>0.0°</td><td>0.89 – 6.39</td><td class="warn">52</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>jammer on pole</td><td>20°</td><td>0°</td><td>1.9</td><td>0.23</td><td>0.12</td><td class="ok">100</td><td>0.0°</td><td>0.58 – 6.63</td><td class="warn">51</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>jammer on pole</td><td>30°</td><td>0°</td><td>2.7</td><td>0.08</td><td>0.01</td><td class="ok">100</td><td>0.0°</td><td>0.41 – 6.25</td><td class="warn">51</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>jammer on pole</td><td>45°</td><td>0°</td><td>4.2</td><td>0.20</td><td>0.09</td><td class="ok">100</td><td>0.0°</td><td>0.26 – 4.26</td><td class="warn">55</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>jammer on pole</td><td>60°</td><td>0°</td><td>2.8</td><td>0.16</td><td>0.05</td><td class="ok">100</td><td>0.0°</td><td>0.34 – 5.13</td><td class="warn">53</td></tr>
+</tbody>
+<caption>dB unless marked. Each row is a geometry across its four strength corners (signal 0/20 dB × jammer 10/30 dB), three seeds each: A1 gap is their mean, A2 gap their range, and the track scores and aim error are the worst of the four. Aim error is the great-circle angle between where Approach 1 put its null and the jammer, azimuth included. Red: track below 90. <code>results/pole.csv</code>.</caption>
+</table></div>
+<div class="note good"><b>Approach 1 does not notice the pole.</b> Track score 100 in all 88 cells,
+gap 0.01 to 0.70 dB, and not one burst met without a null. Its aim, checked as a great-circle angle
+so that azimuth counts, was exact in every cell but two, where the worst single step was 1.3° off.
+The held-null law holds to the last digit printed — measured against −10·log₁₀(1 − ρ²), the largest
+disagreement is 0.0000 dB — and it shows a symmetry worth knowing: <b>swapping signal and jammer
+leaves the cost unchanged</b>, because ρ is symmetric. A jammer on the pole with the signal at 15°
+costs exactly what a signal on the pole with the jammer at 15° does, 1.073 dB per silent step, on
+both arrays.</div>
+<figure>
+<img src="assets/frame_P1_signal_on_pole_spacing0p6_s0_j15_S0_J30.png" alt="Beam on the pole, jammer 15 degrees away">
+<figcaption><b>results/video_P1_signal_on_pole_spacing0p6_s0_j15_S0_J30.mp4</b> — the beam on the pole,
+a 30 dB jammer 15° away (1.3 guard sectors). Approach 1's null lands on the jammer every step;
+the held null costs 1.07 dB per silent step (ρ = 0.47), release worth 0.54 dB.</figcaption>
+</figure>
+<div class="col">
+<p><b>Approach 2 is the one that struggles</b> — track as low as 50%, gaps up to 6.6 dB — and none of
+it is the pole. Split into jammed and silent steps, at the delivered loading and a light one, and
+put beside the same strengths with the signal at 30°:</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>case</th><th>signal · jammer</th><th>loading <span class="nocase">δ</span></th><th>A2 gap, jammed</th><th>A2 gap, silent</th><th>A2 track</th></tr></thead>
+<tbody>
+<tr><td class="lbl">spacing0.6, S 0 / J 10</td><td>0° · 15°</td><td>3</td><td class="ok">0.45</td><td>0.97</td><td>100</td></tr>
+<tr><td class="lbl"></td><td>0° · 15°</td><td><b>30</b></td><td class="warn">5.27</td><td>0.43</td><td>50</td></tr>
+<tr><td class="lbl"></td><td>30° · 55°</td><td><b>30</b></td><td>2.54</td><td>0.07</td><td>87</td></tr>
+<tr class="group"><td class="lbl">disturbed3, S 20 / J 30</td><td>0° · 30°</td><td>3</td><td class="warn">13.97</td><td class="warn">10.12</td><td>0</td></tr>
+<tr><td class="lbl"></td><td>0° · 30°</td><td><b>30</b></td><td class="warn">11.08</td><td>0.70</td><td>52</td></tr>
+<tr><td class="lbl"></td><td>30° · 55°</td><td><b>30</b></td><td class="warn">10.67</td><td>1.69</td><td>52</td></tr>
+</tbody>
+<caption>dB, 50% duty, three seeds. <code>analysis_pole.m</code> Part 3.</caption>
+</table></div>
+<div class="col">
+<ul class="tight">
+<li><b>A weak jammer hides under the loading.</b> A 10 dB jammer is weaker than δ = 30 × noise
+(14.8 dB), so the loaded covariance barely registers it and the null is shallow: 5.3 dB lost on
+every burst. Light loading removes the loss entirely. It is worse here than at 30° because this
+jammer is closer — 1.3 guard sectors against 2 — not because it is on the pole.</li>
+<li><b>A strong signal cancels itself</b>, 11 dB on every burst, at the pole and at 30° alike
+(11.1 against 10.7). Lighter loading makes it worse, not better — which is exactly the trade that
+fixed δ = 30 in the first place.</li>
+<li><b>In 5 of the 88 cells Approach 2 does worse than no adaptation at all</b> — all of them strong
+signal, weak jammer, with the jammer in a low sidelobe where the plain beam already rejects most of
+it. There, the self-cancellation costs more than the jammer does.</li>
+</ul>
+</div>
+<figure>
+<img src="assets/frame_P6_jammer_on_pole_spacing0p6_disturbed3_s30_j0_S20_J10.png" alt="Jammer on the pole; Approach 2 dips below the unadapted beam">
+<figcaption><b>results/video_P6_jammer_on_pole_spacing0p6_disturbed3_s30_j0_S20_J10.mp4</b> — the jammer
+on the pole, a 20 dB signal at 30°, a 10 dB jammer. Approach 1 (orange) sits on the oracle: the null
+at θ = 0 barely touches the beam (0.03 dB per silent step, ρ = 0.08). Approach 2 (blue) dips on every
+burst — often below the unadapted beam (grey), which loses only 6 dB to so weak a jammer.</figcaption>
+</figure>
+<div class="vid"><b>results/video_P1 … P6</b> — three with the signal on the pole, three with the
+jammer on it. Single seed each, Approach 1 gap / Approach 2 gap: P1 0.54 / 0.70, P2 0.70 / 3.53,
+P3 0.01 / 0.41, P4 0.54 / 0.77, P5 0.69 / 3.05, P6 0.01 / 6.14 dB. Aim error 0.0° in all six.</div>
+<p class="fileref">MATLAB/antijam_clear/analysis_pole.m → results/pole.csv · results/video_P1…P6 ·
+array_profile.m (the guard fix)</p>
+</section>
+
 <section id="limits">
-<h2>8. Where it stops working</h2>
+<h2>9. Where it stops working</h2>
 <div class="col">
 <p>Stated plainly, because a performance report that only contains successes is not a performance
 report.</p>
@@ -608,18 +716,20 @@ report.</p>
 10°/s for the previous implementation — a 20× narrower envelope. Full record and the reason a Kalman
 filter is <em>not</em> the fix in <code>shelved_drift.md</code>.</li>
 <li><b>Jammers inside the guard sector.</b> Refused by construction, not attempted. The guard is
-derived per (array, target) from the array's own beamwidth, and spans 12.2° to 30.4° across these
+derived per (array, target) from the array's own beamwidth, and spans 11.0° to 30.4° across these
 three arrays.</li>
 <li><b>Geometries where the array cannot separate the two directions.</b> Detected on the steering
 <em>vectors</em>, not the angles: <code>patchs_with_monopoles</code> at φ = 0 has coherence 1.000
 everywhere outside its guard, and is correctly reported as not a test rather than run and scored.</li>
 <li><b>Releasing the null during silences.</b> The system reads the jammer as transmitting 100% of
 the time against a true duty cycle of 25%, so it never releases. At 50% duty that costs 0.01 to
-1.16 dB on the 16-element arrays and <b>1.3 dB on the 6-element one</b> (2.0 at 25% duty) —
+1.19 dB on the 16-element arrays and <b>1.3 dB on the 6-element one</b> (2.0 at 25% duty) —
 nearly all of Approach 1's remaining gap everywhere, and predicted exactly by the steering
 coherence between the two directions (§7). Collecting it needs the fast presence covariance described in
 <code>MATLAB/antijam_clear/README.md</code>, and that detector must average enough not to see
 phantoms.</li>
+<li><b>The pole is not a limit</b> — for Approach 1. Once the guard measured the φ beamwidth as
+an angle, 88 cells with the signal or the jammer on θ = 0 all tracked at 100 (§8).</li>
 <li><b>Approach 2 at strong signal.</b> Gap up to 8.1 dB, track score down to 36, from a single
 fixed diagonal loading. A loading that adapted to signal strength would recover some of it — but
 <em>data-driven</em> adaptive loading is a closed question: measured at +0.00 pp across 90 cells in

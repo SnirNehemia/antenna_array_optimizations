@@ -202,17 +202,26 @@ Nulling it cancels the wanted signal along with it, so that geometry is outside 
 claims to do, and it has to be recognised rather than scored as a failure.</p>
 <p>The guard is half the wider 3&nbsp;dB beamwidth. It is not a global number, and cannot be:</p>
 </div>
+<div class="note derr"><b>The φ beamwidth must be an angle, not a count of azimuth degrees.</b>
+The φ cut runs round a ring of constant elevation, whose radius is sin θ. A beam 10° across on the
+sky spans 20° of azimuth at θ = 30°, 40° at 15°, and all 360° at the pole, where the ring is a
+single point. Measured in azimuth degrees, the guard was inflated near the pole and reached 180°
+at θ = 0, where every jammer was refused. The width is now converted to the true angle between
+its two half-power points, <code>2·asin(sin θ · sin(Δφ/2))</code>. That halved the guard of
+Monopoles and ManyDipoles in this table, and it is what makes a target on the pole testable at
+all &mdash; tested since on 88 cells with the signal or the jammer at θ = 0, all of which Approach 1
+tracked at 100 (<a href="analysis.html#pole">analysis §8</a>).</div>
 <div class="tw"><table>
 <thead><tr><th>array</th><th>elements</th><th>HPBW θ</th><th>HPBW φ</th><th>guard</th><th>mirror coherence</th></tr></thead>
 <tbody>
-<tr><td class="lbl">Monopoles</td><td>14</td><td>32.1°</td><td>54.1°</td><td>27.0°</td><td>0.185</td></tr>
-<tr><td class="lbl">ManyDipoles</td><td>20</td><td>23.0°</td><td>49.4°</td><td>24.7°</td><td class="warn">1.000000</td></tr>
-<tr><td class="lbl">spacing0.6</td><td>16</td><td>25.2°</td><td>20.9°</td><td>12.6°</td><td>0.769</td></tr>
-<tr><td class="lbl">patchs_with_monopoles</td><td>6</td><td>165.6°</td><td>47.7°</td><td>82.8°</td><td class="warn">1.000000</td></tr>
-<tr><td class="lbl">Dipole</td><td>1</td><td>129.4°</td><td>360.0°</td><td>180.0°</td><td>—</td></tr>
-<tr><td class="lbl">patch_back2back</td><td>2</td><td>53.9°</td><td>180.0°</td><td>90.0°</td><td>0.706</td></tr>
+<tr><td class="lbl">Monopoles</td><td>14</td><td>32.1°</td><td>26.3°</td><td>16.1°</td><td>0.185</td></tr>
+<tr><td class="lbl">ManyDipoles</td><td>20</td><td>23.0°</td><td>24.1°</td><td>12.1°</td><td class="warn">1.000000</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>16</td><td>25.2°</td><td>10.4°</td><td>12.6°</td><td>0.769</td></tr>
+<tr><td class="lbl">patchs_with_monopoles</td><td>6</td><td>165.6°</td><td>23.3°</td><td>82.8°</td><td class="warn">1.000000</td></tr>
+<tr><td class="lbl">Dipole</td><td>1</td><td>129.4°</td><td>60.0°</td><td>64.7°</td><td>—</td></tr>
+<tr><td class="lbl">patch_back2back</td><td>2</td><td>53.9°</td><td>60.0°</td><td>30.0°</td><td>0.706</td></tr>
 </tbody>
-<caption>Measured at target (θ = 30°, φ = 0°). The true guard spans 12.6° to 82.8° across these
+<caption>Measured at target (θ = 30°, φ = 0°). The true guard spans 12.1° to 82.8° across these
 arrays. The global 5° in <code>config.yaml</code> is wrong on every one of them.</caption>
 </table></div>
 
@@ -598,9 +607,9 @@ mean of three seeds. The full sweep, its metric definitions and the video exampl
 <tr><td class="lbl" rowspan="2">spacing0.6</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.3 dB</td><td class="ok">100 in every cell</td><td>10.7 &ndash; 32.2 dB</td></tr>
 <tr><td>max SINR</td><td>0.2 &ndash; 3.5 dB</td><td>59 &ndash; 100</td><td>&nbsp;</td></tr>
 <tr><td class="lbl" rowspan="2">spacing0.6_disturbed3</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.8 dB</td><td class="ok">100 in every cell</td><td>16.1 &ndash; 37.9 dB</td></tr>
-<tr><td>max SINR</td><td>0.5 &ndash; 6.0 dB</td><td>55 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td>max SINR</td><td>0.6 &ndash; 6.0 dB</td><td>55 &ndash; 100</td><td>&nbsp;</td></tr>
 <tr><td class="lbl" rowspan="2">patchs_with_monopoles</td><td>detect + null</td><td class="ok">0.0 &ndash; 1.4 dB</td><td class="ok">100 in every cell</td><td>16.9 &ndash; 37.4 dB</td></tr>
-<tr><td>max SINR</td><td>0.9 &ndash; 8.1 dB</td><td>36 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td>max SINR</td><td>0.9 &ndash; 8.1 dB</td><td>36 &ndash; 97</td><td>&nbsp;</td></tr>
 </tbody>
 <caption>Track score = percent of settled steps within 3 dB of the perfect-knowledge solution.
 <code>results/analysis_sweep.csv</code>.</caption>
@@ -676,7 +685,7 @@ while the jammer is silent. Order of work: presence detector first, shorter memo
 presence detection. Without it the system reads the jammer as transmitting 100% of the time against
 a true 25%, and so never releases the null during a silence. <b>Priced by a bound</b> &mdash;
 re-scoring every on/off run with the null released on exactly the silent steps: at 50% duty,
-worth 0.01 to 1.16 dB on 16 elements and <b>1.3 dB on 6</b> (2.0 at 25% duty) &mdash; nearly all of
+worth 0.01 to 1.19 dB on 16 elements and <b>1.3 dB on 6</b> (2.0 at 25% duty) &mdash; nearly all of
 Approach 1's remaining gap on every array, and exactly the cost of section 6 times the silent
 fraction. It is the next thing to build wherever ρ is large. One caution for whoever builds
 it: at λ = 0.5 the same eigenvalue test sees a phantom jammer on 6% of jammer-free steps, so it
@@ -698,7 +707,7 @@ the <em>adaptive</em> variant that is worthless.</p>
 <div class="col">
 <ul class="tight">
 <li><b>Jammers inside the guard sector</b>, which is derived per (array, target) from the array's own
-beamwidth and spans 12.2&deg; to 30.4&deg; across the three arrays analysed.</li>
+beamwidth and spans 11.0&deg; to 30.4&deg; across the three arrays analysed.</li>
 <li><b>Targets sitting in a pattern null</b> &mdash; <code>patch_back2back</code> at (30&deg;, 0&deg;)
 is 113 dB below the array's best direction.</li>
 <li><b>Geometries where the array cannot separate the two directions at all</b> &mdash;

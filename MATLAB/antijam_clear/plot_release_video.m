@@ -14,9 +14,10 @@ function video_path = plot_release_video(array, scenario, results, video_path, .
 %   Each frame has three panels:
 %
 %   LEFT          the elevation cut of the pattern at this step: the plain beam,
-%                 Approach 1 holding its null, and Approach 1 with the null
-%                 released on exactly the silent steps.
-%   TOP RIGHT     output SINR so far against the oracle, jammer bursts shaded.
+%                 Approach 1 holding its null, Approach 1 with the null released
+%                 on exactly the silent steps, and Approach 2.
+%   TOP RIGHT     output SINR so far for all of them against the oracle, jammer
+%                 bursts shaded.
 %   BOTTOM RIGHT  the same, as GAP TO THE ORACLE on a zoomed axis. A held null
 %                 on a large array costs tenths of a dB, which is invisible on
 %                 the SINR axis and plain on this one.
@@ -48,12 +49,15 @@ function video_path = plot_release_video(array, scenario, results, video_path, .
 FRAMES_PER_SECOND = 8;
 PATTERN_FLOOR_DBI = -40;
 
-% The gap axis is sized to the held null's cost on silent steps, with headroom,
-% and never smaller than this -- so a 0.1 dB cost is still a visible band.
+% The gap axis is sized to Approach 1's largest gap, with headroom: never
+% smaller than the first -- so a 0.1 dB cost is still a visible band -- and never
+% larger than the second, so one bad step cannot flatten everything else.
 MIN_GAP_AXIS_DB = 0.5;
+MAX_GAP_AXIS_DB = 10.0;
 
 COLOURS = struct('quiescent', [0.55 0.55 0.55], 'approach1', [0.85 0.33 0.10], ...
-                 'released', [0.47 0.11 0.60], 'oracle', [0 0 0], ...
+                 'released', [0.47 0.11 0.60], 'approach2', [0.00 0.45 0.74], ...
+                 'oracle', [0 0 0], ...
                  'signal', [0 0.5 0], 'jammer', [0.8 0 0], ...
                  'guard', [0.93 0.93 0.85], 'jammer_on', [0.97 0.90 0.90]);
 
@@ -74,10 +78,10 @@ released_gap_db = results.oracle_sinr_db - released_sinr_db;
 % ────────────────────────── PATTERN CUTS ──────────────────────────
 
 phi_index   = nearest_index(array.phi_deg, signal_phi_deg);
-weight_sets = {results.weights{1}, results.weights{2}, released_weights};
-pattern_dbi = nan(numel(array.theta_deg), 3, scenario.n_steps);
+weight_sets = {results.weights{1}, results.weights{2}, released_weights, results.weights{3}};
+pattern_dbi = nan(numel(array.theta_deg), 4, scenario.n_steps);
 for step = 1:scenario.n_steps
-    for k = 1:3
+    for k = 1:4
         % conj(): this folder's w is for y = w'x -- see steering_vector.
         array_factor = compute_array_factor(conj(weight_sets{k}(:, step)), ...
                                             array.element_patterns);
@@ -98,7 +102,7 @@ guard_right  = min(signal_theta_deg + array.profile.guard_deg, array.theta_deg(e
 
 step_number = (1:scenario.n_steps).';
 is_scored   = step_number >= first_scored_step;
-gap_high    = max(MIN_GAP_AXIS_DB, 1.5 * max(held_gap_db(is_scored & is_silent)));
+gap_high    = min(MAX_GAP_AXIS_DB, max(MIN_GAP_AXIS_DB, 1.2 * max(held_gap_db(is_scored))));
 
 % ────────────────────────── RENDER ────────────────────────────────
 
@@ -121,6 +125,8 @@ for step = 1:scenario.n_steps
           'FaceColor', COLOURS.guard, 'EdgeColor', 'none');
     plot(axes_pattern, array.theta_deg, pattern_dbi(:, 1, step), ...
          'Color', COLOURS.quiescent, 'LineWidth', 1.2);
+    plot(axes_pattern, array.theta_deg, pattern_dbi(:, 4, step), ...
+         'Color', COLOURS.approach2, 'LineWidth', 1.3);
     plot(axes_pattern, array.theta_deg, pattern_dbi(:, 2, step), ...
          'Color', COLOURS.approach1, 'LineWidth', 1.7);
     plot(axes_pattern, array.theta_deg, pattern_dbi(:, 3, step), ...
@@ -158,13 +164,15 @@ for step = 1:scenario.n_steps
     set(axes_sinr, 'Color', 'w', 'XColor', 'k', 'YColor', 'k');
     hold(axes_sinr, 'on');
     shade_bursts(axes_sinr, starts, stops, [sinr_low sinr_high], COLOURS.jammer_on);
-    line_handles = gobjects(1, 4);
+    line_handles = gobjects(1, 5);
     line_handles(1) = plot(axes_sinr, shown, results.oracle_sinr_db(shown), ...
                            'Color', COLOURS.oracle, 'LineWidth', 1.8);
     line_handles(2) = plot(axes_sinr, shown, results.sinr_db(shown, 1), ...
                            'Color', COLOURS.quiescent, 'LineWidth', 1.2);
     line_handles(3) = plot(axes_sinr, shown, results.sinr_db(shown, 2), ...
                            'Color', COLOURS.approach1, 'LineWidth', 1.7);
+    line_handles(5) = plot(axes_sinr, shown, results.sinr_db(shown, 3), ...
+                           'Color', COLOURS.approach2, 'LineWidth', 1.3);
     line_handles(4) = plot(axes_sinr, shown, released_sinr_db(shown), ...
                            'Color', COLOURS.released, 'LineWidth', 1.6, 'LineStyle', '--');
     xlim(axes_sinr, [1 scenario.n_steps]);
@@ -178,7 +186,8 @@ for step = 1:scenario.n_steps
     % Handles passed explicitly, or legend labels the shading patches instead.
     legend_handle = legend(axes_sinr, line_handles, ...
         {'oracle (achievable)', 'no adaptation', 'Approach 1: holds the null', ...
-         'Approach 1 + perfect release (bound)'}, 'Location', 'southeast', 'FontSize', 7);
+         'Approach 1 + perfect release (bound)', 'Approach 2: max SINR'}, ...
+        'Location', 'southeast', 'FontSize', 7);
     set(legend_handle, 'TextColor', 'k', 'Color', 'w', 'EdgeColor', [0.7 0.7 0.7]);
 
     % ── BOTTOM RIGHT: gap to the oracle, zoomed ──

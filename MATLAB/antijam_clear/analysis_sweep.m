@@ -51,7 +51,7 @@ SIGNAL_THETA_DEG = [30,              30,                      60];
 SIGNAL_PHI_DEG   = [0,               0,                       45];
 
 % Jammer separations, one per array, each comfortably outside that array's own
-% guard sector (12.6, 12.2 and 30.4 degrees respectively).
+% guard sector (12.6, 11.0 and 30.4 degrees respectively).
 NOMINAL_SEPARATION_DEG = [25, 25, 40];
 
 n_arrays = numel(ARRAY_FOLDERS);

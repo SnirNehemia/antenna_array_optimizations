@@ -19,8 +19,9 @@ function profile = array_profile(element_patterns, theta_deg, phi_deg, ...
 %      claims to do, and it must be recognised rather than scored as a failure.
 %      The guard is derived per (array, target) as half the wider 3 dB
 %      beamwidth. It is NOT a global constant: measured across the arrays here
-%      the true value spans roughly 16 to 72 degrees, so any single number is
-%      wrong on nearly every array.
+%      at theta 30 it spans 12 to 83 degrees, so any single number is wrong on
+%      nearly every array. Both beamwidths are true angles on the sky -- see the
+%      phi-cut note below.
 %
 %   2. MIRROR AMBIGUITY (profile.mirror_coherence). Some arrays -- planar ones
 %      especially -- have e(theta, phi) and e(180 - theta, phi) essentially
@@ -75,7 +76,9 @@ function profile = array_profile(element_patterns, theta_deg, phi_deg, ...
 %           quiescent_dbi         : directivity of the plain beam at the target.
 %                                   Units: dBi.
 %           hpbw_theta_deg        : 3 dB beamwidth in the theta cut. Units: deg.
-%           hpbw_phi_deg          : 3 dB beamwidth in the phi cut.   Units: deg.
+%           hpbw_phi_deg          : 3 dB beamwidth in the phi cut, as the true
+%                                   angle between its half-power points (not
+%                                   degrees of azimuth). Units: deg.
 %           guard_deg             : derived guard half-sector. Units: degrees.
 %           mirror_coherence      : 0..1 similarity of e(theta) and e(180-theta).
 %           is_mirror_ambiguous   : logical, mirror_coherence > 0.99.
@@ -153,9 +156,18 @@ phi_cut_centred = circshift(phi_cut_dbi, shift_amount);
 centred_peak_index_0based = floor(numel(phi_deg) / 2);
 
 phi_full_span_deg = numel(phi_deg) * phi_step_deg;
-hpbw_phi_deg = full_span_if_no_crossing( ...
+hpbw_phi_azimuth_deg = full_span_if_no_crossing( ...
     compute_hpbw(phi_cut_centred, centred_peak_index_0based, []) * phi_step_deg, ...
     phi_full_span_deg);
+
+% The phi cut runs round a ring of constant elevation, and a width in degrees of
+% AZIMUTH is not an angle on the sky: the ring's radius is sin(theta), so near
+% the pole a few degrees of arc span tens of degrees of azimuth, and at the pole
+% the ring is a single point. Converted to the true angle between the two
+% half-power points before it is compared with the theta width. Without this, a
+% target at theta = 0 got a 180 degree guard and every jammer was refused, and
+% targets within ~30 degrees of the pole got guards inflated by up to 1/sin(theta).
+hpbw_phi_deg = azimuth_width_as_angle(hpbw_phi_azimuth_deg, signal_theta_deg);
 
 guard_deg = GUARD_FRACTION_OF_BEAMWIDTH * max(hpbw_theta_deg, hpbw_phi_deg);
 
@@ -234,4 +246,18 @@ function width_deg = full_span_if_no_crossing(width_deg, full_span_deg)
 if ~isfinite(width_deg) || width_deg <= 0
     width_deg = full_span_deg;
 end
+end
+
+
+function width_deg = azimuth_width_as_angle(azimuth_width_deg, theta_deg)
+% The great-circle angle between (theta, -w/2) and (theta, +w/2):
+%
+%     2 * asin( sin(theta) * sin(w/2) )
+%
+% Exact, not the small-angle w * sin(theta). A width of 180 degrees of azimuth
+% already reaches across the ring, so it is capped there: the widest a ring can
+% be is its own diameter. At the pole the ring is a point and the width is 0,
+% leaving the theta cut -- which runs through the pole -- to set the guard.
+half_width_deg = min(azimuth_width_deg, 180.0) / 2;
+width_deg = 2 * asind(abs(sind(theta_deg)) * sind(half_width_deg));
 end

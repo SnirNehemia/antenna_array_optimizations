@@ -27,8 +27,10 @@ function scenario = make_scenario(profile, behaviour, signal_theta_deg, signal_p
 %
 %   GEOMETRY (a deliberate simplification, stated rather than hidden). The
 %   jammer sits at the SAME AZIMUTH as the signal, offset in elevation by
-%   jammer_separation_deg, and when it drifts it drifts in elevation, away from
-%   the signal. One angular axis is enough to show every effect that matters and
+%   jammer_separation_deg -- positive for a jammer further from the pole than
+%   the signal, negative for one nearer it (a separation of -signal_theta_deg
+%   puts the jammer on the pole itself) -- and when it drifts it drifts in
+%   elevation, away from the signal. One angular axis is enough to show every effect that matters and
 %   it keeps every plot a single readable cut. A jammer offset in azimuth is a
 %   change to two lines here and nothing else.
 %
@@ -52,8 +54,9 @@ function scenario = make_scenario(profile, behaviour, signal_theta_deg, signal_p
 %       behaviour             : 'steady' | 'onoff' | 'drift'.
 %       signal_theta_deg      : wanted-signal elevation. Units: degrees.
 %       signal_phi_deg        : wanted-signal azimuth.   Units: degrees.
-%       jammer_separation_deg : jammer elevation offset from the signal, > 0.
-%                               Must exceed profile.guard_deg. Units: degrees.
+%       jammer_separation_deg : jammer elevation offset from the signal, either
+%                               sign. Its size must exceed profile.guard_deg.
+%                               Units: degrees.
 %       signal_to_noise_db    : wanted-signal power over noise power. Units: dB.
 %       jammer_to_noise_db    : jammer power over noise power.        Units: dB.
 %       forgetting_lambda     : the covariance memory factor the run will use.
@@ -140,22 +143,22 @@ if nargin < 8 || isempty(forgetting_lambda)
          'told which lambda the run will use.']);
 end
 
-if jammer_separation_deg <= 0
+if jammer_separation_deg == 0
     error('make_scenario:BadSeparation', ...
-        'jammer_separation_deg must be positive; got %.1f.', jammer_separation_deg);
+        'jammer_separation_deg must be non-zero: the jammer cannot sit on the signal.');
 end
 
 % A jammer closer to the target than the guard sector is INSIDE the main lobe.
 % Nulling it cancels the wanted signal, so the geometry is outside what this
 % method claims to do. Refuse it here rather than score it as a failure later.
-if jammer_separation_deg <= profile.guard_deg
+if abs(jammer_separation_deg) <= profile.guard_deg
     error('make_scenario:JammerInsideGuard', ...
         ['Jammer separation %.1f deg is inside this array''s guard sector of ' ...
          '%.1f deg (half the wider 3 dB beamwidth, %.1f deg in theta and ' ...
          '%.1f deg in phi). A jammer that close is inside the main lobe and ' ...
          'cannot be nulled without cancelling the wanted signal. Separate them ' ...
          'further, or accept that this geometry is out of scope.'], ...
-        jammer_separation_deg, profile.guard_deg, ...
+        abs(jammer_separation_deg), profile.guard_deg, ...
         profile.hpbw_theta_deg, profile.hpbw_phi_deg);
 end
 
