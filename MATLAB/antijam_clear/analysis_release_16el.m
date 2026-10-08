@@ -1,14 +1,15 @@
 % ══════════════════════════════════════════════════════════════════
 % ANALYSIS_RELEASE_16EL
 % Does "holding the null costs 0.15-0.54 dB on 16 elements" survive other
-% strengths and other angles? (It did not: 0.01-1.19 dB, set by geometry.)
+% strengths and other angles? (It did not: 0.00-2.80 dB, set by geometry.)
 %
 % Part of: Antenna Array Pattern Optimization Tool -- anti-jam (clear rewrite)
 % ══════════════════════════════════════════════════════════════════
 %
 % Reporting only. The claim came from four on/off cells, all with the signal at
 % theta 30 and the jammer 25 or 45 degrees away. This tests it wider, on both
-% 16-element arrays:
+% 16-element arrays -- or, with ARRAY_SET = 'irregular' (below), on the two
+% 23-element irregular arrays, into their own files:
 %
 %   1. GRID. Signal at theta 15, 30 and 45; signal weak/strong x jammer
 %      weak/strong (the Matrix A levels); jammer at 1.5, 2.5 and 4 guard
@@ -54,30 +55,60 @@ SEEDS             = [20260912, 7, 101];
 FIRST_SCORED_STEP = 21;      % same start-up rule as analysis_onoff
 DUTY_CYCLE        = 0.5;
 
-ARRAY_FOLDERS      = {'spacing0.6', 'spacing0.6_disturbed3'};
+% Which arrays. 'original' reproduces the committed results/release_16el.csv
+% and videos R1-R9; 'irregular' runs the two 23-element arrays into
+% release_irregular.csv and videos RI1-RI4.
+ARRAY_SET = 'irregular';
+
 SIGNAL_THETAS_DEG  = [15, 30, 45];   % all three leave room for a jammer at 4 guards
 SIGNAL_PHI_DEG     = 0;
 SIGNAL_LEVELS_DB   = [0, 20];        % weak, strong -- as Matrix A
 JAMMER_LEVELS_DB   = [10, 30];       % weak, strong -- as Matrix A
 SEPARATION_FACTORS = [1.5, 2.5, 4.0];   % x guard_deg -- as Matrix B
 
-% Eight cells to watch: both arrays, all three signal angles, all four
-% strength corners, and the closest and farthest separations.
-video_specs = struct( ...
-    'folder',    {'spacing0.6', 'spacing0.6', 'spacing0.6', 'spacing0.6', 'spacing0.6', ...
-                  'spacing0.6_disturbed3', 'spacing0.6_disturbed3', 'spacing0.6_disturbed3'}, ...
-    'theta_deg', {30,   30,   30,   15,   45,   30,   45,   15}, ...
-    'signal_db', {0,    0,    20,   20,   0,    0,    20,   20}, ...
-    'jammer_db', {30,   30,   10,   30,   10,   30,   10,   30}, ...
-    'factor',    {1.5,  4.0,  1.5,  2.5,  2.5,  1.5,  4.0,  1.5});
+% Cells to watch: both arrays, all three signal angles, all four strength
+% corners, and the closest and farthest separations.
+switch ARRAY_SET
+    case 'original'
+        ARRAY_FOLDERS = {'spacing0.6', 'spacing0.6_disturbed3'};
+        % The patches' own polarization. CST's 'Copol' in these .txt exports
+        % is the weak one (8-34% of the radiated power); see load_array.
+        COMPONENT     = 'Cross';
+        CSV_NAME      = 'release_16el.csv';
+        VIDEO_PREFIX  = 'R';
+        video_specs = struct( ...
+            'folder',    {'spacing0.6', 'spacing0.6', 'spacing0.6', 'spacing0.6', 'spacing0.6', ...
+                          'spacing0.6_disturbed3', 'spacing0.6_disturbed3', ...
+                          'spacing0.6_disturbed3', 'spacing0.6'}, ...
+            'theta_deg', {30,   30,   30,   15,   45,   30,   45,   15,   45}, ...
+            'signal_db', {0,    0,    20,   20,   0,    0,    20,   20,   0}, ...
+            'jammer_db', {30,   30,   10,   30,   10,   30,   10,   30,   30}, ...
+            'factor',    {1.5,  4.0,  1.5,  2.5,  2.5,  1.5,  4.0,  1.5,  1.5});   % R9: rho 0.82
+    case 'irregular'
+        ARRAY_FOLDERS = {'irregular_array_1', 'irregular_array_2'};
+        % x-referenced Ludwig-3, the elements' own polarization (93% / 78%).
+        COMPONENT     = 'Copol';
+        CSV_NAME      = 'release_irregular.csv';
+        VIDEO_PREFIX  = 'RI';
+        video_specs = struct( ...
+            'folder',    {'irregular_array_1', 'irregular_array_1', ...
+                          'irregular_array_2', 'irregular_array_2'}, ...
+            'theta_deg', {30,   15,   30,   45}, ...
+            'signal_db', {0,    20,   0,    20}, ...
+            'jammer_db', {30,   30,   30,   10}, ...
+            'factor',    {1.5,  4.0,  1.5,  2.5});
+    otherwise
+        error('analysis_release_16el:ArraySet', ...
+              'ARRAY_SET must be ''original'' or ''irregular''.');
+end
 
 arrays = containers.Map();
 
 %% ────────────────────────── PART 1: GRID ────────────────────────
 
-fprintf('PART 1 -- release bound on the 16-element arrays\n');
+fprintf('PART 1 -- release bound on %s\n', strjoin(ARRAY_FOLDERS, ' and '));
 
-csv_path = fullfile(results_dir, 'release_16el.csv');
+csv_path = fullfile(results_dir, CSV_NAME);
 if ~isempty(SIGNAL_THETAS_DEG)
     file_id = fopen(csv_path, 'w');
     fprintf(file_id, ['array,signal_theta_deg,guard_deg,signal_db,jammer_db,separation_factor,' ...
@@ -89,7 +120,7 @@ end
 largest_miss_db = 0;
 for folder = ARRAY_FOLDERS
     for signal_theta_deg = SIGNAL_THETAS_DEG
-        array = get_array(arrays, this_folder, folder{1}, signal_theta_deg, SIGNAL_PHI_DEG);
+        array = get_array(arrays, this_folder, COMPONENT, folder{1}, signal_theta_deg, SIGNAL_PHI_DEG);
         fprintf('\n  %s, signal at theta %d, guard %.1f deg\n', array.name, ...
                 signal_theta_deg, array.profile.guard_deg);
         fprintf('  %-10s %8s %8s | %8s %8s %8s\n', 'S / J', 'sep', 'oracle', 'A1 gap', ...
@@ -138,7 +169,7 @@ fprintf('\nPART 2 -- videos\n');
 
 for k = 1:numel(video_specs)
     spec  = video_specs(k);
-    array = get_array(arrays, this_folder, spec.folder, spec.theta_deg, SIGNAL_PHI_DEG);
+    array = get_array(arrays, this_folder, COMPONENT, spec.folder, spec.theta_deg, SIGNAL_PHI_DEG);
     separation_deg = spec.factor * array.profile.guard_deg;
 
     % Default seed: the same run every time the video is rendered.
@@ -147,7 +178,7 @@ for k = 1:numel(video_specs)
     results  = run_closed_loop(array, scenario, FORGETTING_LAMBDA, ...
                                COVARIANCE_HORIZON_STEPS, LOADING_FACTOR);
 
-    video_name = sprintf('video_R%d_%s_t%d_S%d_J%d_%sg.mp4', k, ...
+    video_name = sprintf('video_%s%d_%s_t%d_S%d_J%d_%sg.mp4', VIDEO_PREFIX, k, ...
                          strrep(array.name, '.', 'p'), spec.theta_deg, spec.signal_db, ...
                          spec.jammer_db, strrep(sprintf('%.1f', spec.factor), '.', 'p'));
     description = sprintf(['%s, %d elements  |  signal at theta %d deg, %d dB  |  jammer %d dB, ' ...
@@ -159,7 +190,8 @@ for k = 1:numel(video_specs)
                                     fullfile(results_dir, video_name), ...
                                     FIRST_SCORED_STEP, description);
     m = release_numbers(results, scenario, FIRST_SCORED_STEP);
-    fprintf('  R%d  %s\n      A1 gap %.2f dB, release worth %.2f dB\n', k, video_path, m(2), m(3));
+    fprintf('  %s%d  %s\n      A1 gap %.2f dB, release worth %.2f dB\n', VIDEO_PREFIX, k, ...
+            video_path, m(2), m(3));
 end
 
 fprintf('\nDone.\n');
@@ -167,12 +199,12 @@ fprintf('\nDone.\n');
 
 %% ────────────────────────── HELPERS ──────────────────────────────
 
-function array = get_array(arrays, this_folder, folder, theta_deg, phi_deg)
+function array = get_array(arrays, this_folder, component, folder, theta_deg, phi_deg)
 % Load each (array, target) once; loading the CST files dominates short runs.
 key = sprintf('%s|%g|%g', folder, theta_deg, phi_deg);
 if ~isKey(arrays, key)
     arrays(key) = make_array(fullfile(this_folder, '..', '..', 'data', folder), ...
-                             'Copol', theta_deg, phi_deg);
+                             component, theta_deg, phi_deg);
 end
 array = arrays(key);
 end

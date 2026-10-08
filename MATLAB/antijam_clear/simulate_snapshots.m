@@ -59,7 +59,8 @@ function snapshot_block = simulate_snapshots(scenario, step_index, array)
 %
 %   Outputs:
 %       snapshot_block : (n_elements x K) complex received samples.
-%                        Units: V/m times dimensionless amplitude.
+%                        Units: sqrt(noise power) -- noise is 1, and a source's
+%                        power is quoted for an isotropic antenna.
 
 if step_index < 1 || step_index > scenario.n_steps
     error('simulate_snapshots:StepOutOfRange', ...

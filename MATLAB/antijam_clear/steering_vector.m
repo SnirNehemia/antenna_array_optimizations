@@ -62,14 +62,15 @@ function steering = steering_vector(element_patterns, theta_deg, phi_deg, ...
 %   sum(abs(w' * e).^2) / n_components.
 %
 %   Inputs:
-%       element_patterns : (n_elements x n_theta x n_phi) complex. Units: V/m.
+%       element_patterns : (n_elements x n_theta x n_phi) complex. Units: sqrt(realized gain), see load_array.
 %       theta_deg        : (n_theta x 1) elevation grid. Units: degrees.
 %       phi_deg          : (n_phi x 1)   azimuth grid.   Units: degrees.
 %       look_theta_deg   : look-direction elevation. Units: degrees.
 %       look_phi_deg     : look-direction azimuth.   Units: degrees.
 %
 %   Outputs:
-%       steering : (n_elements x 1) complex array response. Units: V/m.
+%       steering : (n_elements x 1) complex array response.
+%                  Units: sqrt(realized gain).
 
 % ────────────────────────── SNAP TO GRID ──────────────────────────
 

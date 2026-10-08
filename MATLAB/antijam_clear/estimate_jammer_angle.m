@@ -100,9 +100,9 @@ function jammer_estimate = estimate_jammer_angle(covariance, array)
 %   miss a marginal source, never invent one.
 %
 %   PRESENCE IS LATE, AND BY MORE THAN IT LOOKS. The threshold sits just above
-%   the noise floor, but a strong jammer's eigenvalue starts far above it -- 23.7
+%   the noise floor, but a strong jammer's eigenvalue starts far above it -- 27.5
 %   dB on spacing0.6 at JNR 20 dB -- and the covariance decays it by only
-%   -10*log10(lambda) = 0.46 dB per step. It therefore needs about 52 steps to
+%   -10*log10(lambda) = 0.46 dB per step. It therefore needs about 60 steps to
 %   fall below the threshold, so a jammer toggling every 10 steps never appears
 %   to switch off at all. The lateness is set by JAMMER STRENGTH, not by the
 %   toggle period. This is the accepted cost of leaving out the fast presence

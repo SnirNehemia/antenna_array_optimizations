@@ -14,7 +14,8 @@
 %
 % Both are run on three arrays chosen to be genuinely different: a narrow-beam
 % 16-element array, the same array with element disturbances, and a small
-% 6-element mixed array.
+% 6-element mixed array. ARRAY_SET = 'irregular' (below) runs the same two
+% sweeps on the two 23-element irregular arrays instead, into their own CSV.
 %
 % Run it: analysis_sweep
 %
@@ -41,18 +42,41 @@ SETTLE_STEPS             = 3 * COVARIANCE_HORIZON_STEPS;
 % differences of this size, and every cell below is repeated across all three.
 SEEDS = [20260912, 7, 101];
 
-% The three arrays, each with a target that is a real test for it. The azimuth
-% matters: phi = 0 is a symmetry plane for patchs_with_monopoles, where every
-% direction outside its guard sector has steering coherence 1.000 with the
-% target -- no jammer could be nulled there at all. phi = 45 is not degenerate.
-ARRAY_FOLDERS    = {'spacing0.6',    'spacing0.6_disturbed3', 'patchs_with_monopoles'};
-ARRAY_COMPONENTS = {'Copol',         'Copol',                 'Copol'};
-SIGNAL_THETA_DEG = [30,              30,                      60];
-SIGNAL_PHI_DEG   = [0,               0,                       45];
+% Which arrays. 'original' reproduces the committed results/analysis_sweep.csv;
+% 'irregular' writes analysis_sweep_irregular.csv.
+ARRAY_SET = 'irregular';
 
-% Jammer separations, one per array, each comfortably outside that array's own
-% guard sector (12.6, 11.0 and 30.4 degrees respectively).
-NOMINAL_SEPARATION_DEG = [25, 25, 40];
+switch ARRAY_SET
+    case 'original'
+        % The three arrays, each with a target that is a real test for it.
+        % patchs_with_monopoles is aimed at phi = 45: in the old (weak) Copol
+        % component phi = 0 was a symmetry plane with coherence 1.000 to every
+        % off-guard direction. In Cross it is not (0.59-0.78), but phi = 45 is
+        % kept so the rows stay comparable.
+        ARRAY_FOLDERS    = {'spacing0.6', 'spacing0.6_disturbed3', 'patchs_with_monopoles'};
+        % The patches' own polarization: CST's 'Copol' in these .txt exports
+        % is the weak one (8-34% of the radiated power); see load_array.
+        ARRAY_COMPONENTS = {'Cross',      'Cross',                 'Cross'};
+        SIGNAL_THETA_DEG = [30,           30,                      60];
+        SIGNAL_PHI_DEG   = [0,            0,                       45];
+        % Jammer separations, one per array, each outside that array's own
+        % guard sector (11.5, 18.1 and 40.8 degrees respectively). patchs was
+        % 40 when its guard was 30.4 (1.3 guards); 55 keeps it at 1.3.
+        NOMINAL_SEPARATION_DEG = [25, 25, 55];
+        CSV_NAME = 'analysis_sweep.csv';
+    case 'irregular'
+        % Same target and the same 25 degrees as the 16-element arrays, so the
+        % Matrix A rows compare directly. Guards 8.0 and 3.4 degrees.
+        ARRAY_FOLDERS    = {'irregular_array_1', 'irregular_array_2'};
+        % x-referenced Ludwig-3: the elements' own polarization (93% / 78%).
+        ARRAY_COMPONENTS = {'Copol',             'Copol'};
+        SIGNAL_THETA_DEG = [30,                  30];
+        SIGNAL_PHI_DEG   = [0,                   0];
+        NOMINAL_SEPARATION_DEG = [25, 25];
+        CSV_NAME = 'analysis_sweep_irregular.csv';
+    otherwise
+        error('analysis_sweep:ArraySet', 'ARRAY_SET must be ''original'' or ''irregular''.');
+end
 
 n_arrays = numel(ARRAY_FOLDERS);
 
@@ -69,7 +93,7 @@ for array_index = 1:n_arrays
         p.guard_deg, p.mirror_coherence, p.quiescent_dbi);
 end
 
-csv_path = fullfile(results_dir, 'analysis_sweep.csv');
+csv_path = fullfile(results_dir, CSV_NAME);
 file_id  = fopen(csv_path, 'w');
 fprintf(file_id, ['sweep,array,n_elements,cell,signal_to_noise_db,jammer_to_noise_db,' ...
                   'duty_cycle,separation_deg,approach,mean_sinr_db,achievable_db,' ...

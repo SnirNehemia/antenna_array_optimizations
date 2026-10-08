@@ -58,7 +58,7 @@ function profile = array_profile(element_patterns, theta_deg, phi_deg, ...
 %      ~97 dB gap, so its exact value cannot change any conclusion.
 %
 %   Inputs:
-%       element_patterns : (n_elements x n_theta x n_phi) complex. Units: V/m.
+%       element_patterns : (n_elements x n_theta x n_phi) complex. Units: sqrt(realized gain), see load_array.
 %       theta_deg        : (n_theta x 1) elevation grid. Units: degrees.
 %       phi_deg          : (n_phi x 1)   azimuth grid.   Units: degrees.
 %       signal_theta_deg : wanted-signal elevation. Units: degrees.
@@ -78,7 +78,9 @@ function profile = array_profile(element_patterns, theta_deg, phi_deg, ...
 %           hpbw_theta_deg        : 3 dB beamwidth in the theta cut. Units: deg.
 %           hpbw_phi_deg          : 3 dB beamwidth in the phi cut, as the true
 %                                   angle between its half-power points (not
-%                                   degrees of azimuth). Units: deg.
+%                                   degrees of azimuth). At the pole, the
+%                                   width in the phi + 90 plane instead.
+%                                   Units: deg.
 %           guard_deg             : derived guard half-sector. Units: degrees.
 %           mirror_coherence      : 0..1 similarity of e(theta) and e(180-theta).
 %           is_mirror_ambiguous   : logical, mirror_coherence > 0.99.
@@ -105,6 +107,11 @@ GUARD_FRACTION_OF_BEAMWIDTH = 0.5;
 % test. See note 4 above -- the measured values are bimodal with a ~97 dB gap,
 % and this sits inside the gap, so the precise number is not load-bearing.
 TARGET_VISIBILITY_FLOOR_DB = -40.0;
+
+% A target this close to a pole (as |sin(theta)|) is ON it: the ring of constant
+% theta has shrunk to a point. The grid is 1 degree, so this only ever catches
+% theta = 0 or 180 exactly.
+POLE_TOLERANCE = 1e-9;
 
 n_elements = size(element_patterns, 1);
 theta_deg  = theta_deg(:);
@@ -167,7 +174,24 @@ hpbw_phi_azimuth_deg = full_span_if_no_crossing( ...
 % half-power points before it is compared with the theta width. Without this, a
 % target at theta = 0 got a 180 degree guard and every jammer was refused, and
 % targets within ~30 degrees of the pole got guards inflated by up to 1/sin(theta).
-hpbw_phi_deg = azimuth_width_as_angle(hpbw_phi_azimuth_deg, signal_theta_deg);
+%
+% AT THE POLE ITSELF the ring is a point and says nothing, so the width across
+% the beam is read instead from the theta cut in the plane at right angles,
+% phi + 90 (completed by phi + 270) -- like the first cut, a great circle
+% through the pole. Without this the across-width read 0 and only the theta cut
+% set the guard: harmless for a round beam, but an array long in one direction
+% has a beam narrow one way and wide the other, and the guard came out half
+% the NARROW width.
+if abs(sind(signal_theta_deg)) < POLE_TOLERANCE
+    across_index          = nearest_index(phi_deg, wrap_phi(signal_phi_deg + 90.0, phi_deg));
+    across_opposite_index = nearest_index(phi_deg, wrap_phi(signal_phi_deg + 270.0, phi_deg));
+    hpbw_phi_deg = full_span_if_no_crossing( ...
+        compute_hpbw(directivity_dbi_grid(:, across_index), theta_index - 1, ...
+                     directivity_dbi_grid(:, across_opposite_index)) * theta_step_deg, ...
+        theta_full_span_deg);
+else
+    hpbw_phi_deg = azimuth_width_as_angle(hpbw_phi_azimuth_deg, signal_theta_deg);
+end
 
 guard_deg = GUARD_FRACTION_OF_BEAMWIDTH * max(hpbw_theta_deg, hpbw_phi_deg);
 
@@ -256,8 +280,8 @@ function width_deg = azimuth_width_as_angle(azimuth_width_deg, theta_deg)
 %
 % Exact, not the small-angle w * sin(theta). A width of 180 degrees of azimuth
 % already reaches across the ring, so it is capped there: the widest a ring can
-% be is its own diameter. At the pole the ring is a point and the width is 0,
-% leaving the theta cut -- which runs through the pole -- to set the guard.
+% be is its own diameter. At the pole the ring is a point; the caller measures
+% the across-width on a second cut through the pole instead of calling this.
 half_width_deg = min(azimuth_width_deg, 180.0) / 2;
 width_deg = 2 * asind(abs(sind(theta_deg)) * sind(half_width_deg));
 end

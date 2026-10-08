@@ -14,7 +14,29 @@ nothing in `MATLAB/antijam_utils/`. Results are written to
 `MATLAB/antijam_clear/results/`, separate from the repository-level `results/`.
 
 Runs on MATLAB R2020a. Background and the settled facts this is built on:
-`docs/antijam_rewrite_brief.md`.
+`docs/antijam_rewrite_brief.md`. Results and figures: `docs/antijam_clear/analysis.html`;
+the method step by step: `docs/antijam_clear/walkthrough.html`.
+
+---
+
+## Units and polarization
+
+`load_array` converts every pattern, once, to the square root of **realized gain**:
+
+    G_n(theta, phi) = (2*pi / eta0) * |E_n(theta, phi)|^2 / P_in      (E at 1 m)
+
+so an isotropic matched element has |e| = 1, and a source quoted at "S dB over noise" is
+what an *isotropic* antenna would receive; each element's own gain adds to it. `P_in` is
+the stimulated power: read from `.ffs` files (`load_ffs_array`), assumed to be CST's
+default 0.5 W for `.txt` exports, which do not record it — `load_array` warns when it
+assumes. With no jammer the ceiling is `S + 10 log10(sum_n G_n)`.
+
+**The component is the polarization of the incoming waves**, so each array uses its
+own: `Cross` for the `.txt` patch arrays (CST's `Copol` column there is their weak
+component — 6.0 against −14.5 dBi per element at the target on `spacing0.6`),
+x-referenced Ludwig-3 `Copol` for the `.ffs` arrays, `Theta` for the dipoles and
+monopoles. Before 2026-10-08 every study ran in CST's `Copol`; all numbers below are
+from the re-runs, except where marked.
 
 ---
 
@@ -36,12 +58,12 @@ smooths.
   The anticipatory branch went from firing on ≤1.3% of steps to 1.4–4.7%.
 - **Cost of omitting it — measured here, and worse than "one horizon late".**
   The source threshold sits just above the *noise floor*, but a strong jammer's
-  eigenvalue starts far above it: on `spacing0.6` at JNR 20 dB it peaks **23.7 dB**
+  eigenvalue starts far above it: on `spacing0.6` at JNR 20 dB it peaks **27.5 dB**
   above the threshold. The EMA decays it by only `−10·log10(λ) = 0.46 dB/step`,
-  so the residual needs **≈52 steps** to fall below the threshold. The jammer is
+  so the residual needs **≈60 steps** to fall below the threshold. The jammer is
   off for 10 steps at a time, so **the off state is never observed at all** —
-  presence reads 100% against a true duty cycle of 50%, at every JNR from 3 to
-  20 dB. The general form is
+  presence reads 100% against a true duty cycle of 50%, and the demo's on/off
+  jammer is classified `steady`. The general form is
 
   `steps to notice the jammer left = (jammer eigenvalue excess in dB) / (0.46 dB per step)`
 
@@ -55,18 +77,21 @@ smooths.
 
   | array | elements | release worth |
   |---|---|---|
-  | spacing0.6 | 16 | 0.01 – 1.19 dB |
-  | spacing0.6_disturbed3 | 16 | 0.01 – 1.17 dB |
-  | patchs_with_monopoles | 6 | 1.30 dB (1.95 at 25% duty) |
+  | spacing0.6 | 16 | 0.00 – 2.80 dB |
+  | spacing0.6_disturbed3 | 16 | 0.02 – 2.71 dB |
+  | patchs_with_monopoles | 6 | 0.43 – 0.46 dB (0.70 at 25% duty) |
+  | irregular_array_1 | 23 | 0.01 – 0.83 dB |
+  | irregular_array_2 | 23 | 0.03 – 0.52 dB |
 
-  **Nearly all of Approach 1's remaining gap is the held null, on every array**
-  (within 0.07 dB). What sets it is geometry alone: on every silent step a held
-  two-point null costs exactly `-10 log10(1 - rho^2)` dB, with
-  `rho = |e_s' e_j| / (|e_s| |e_j|)` — measured against that over 72 cells,
-  within 0.006 dB, independent of signal and jammer strength. Farther from the
-  signal is not cheaper; lower rho is. Earlier versions of this note said the
-  omission cost nothing, then 0.15–0.54 dB on 16 elements — both were read off
-  too few geometries.
+  **Approach 1's remaining gap is the held null**: with a 30 dB jammer, equal to
+  this bound within 0.01 dB. What sets it is geometry alone: on every silent step a
+  held two-point null costs exactly `-10 log10(1 - rho^2)` dB, with
+  `rho = |e_s' e_j| / (|e_s| |e_j|)` — measured against that over 308 cells on four
+  arrays, 298 agree within 0.014 dB at every strength; the ten that do not are a
+  10 dB jammer the elements receive at −5 to −15 dBi, where the null lands a few
+  degrees off or is never placed. Farther from the signal is not cheaper; lower
+  rho is. Above 3 dB per silent step (rho > 0.7) the track score halves, because
+  every silent step is scored off track.
 - **How to add it back:** call `sample_covariance` a second time with its own
   `previous_covariance` and its own lambda, and feed it only to the presence
   test in `classify_jammer_motion`. One extra line of carried state; it must
@@ -74,9 +99,9 @@ smooths.
   within a step or two of silence, rather than after the classifier window.
 - **The trap in building it — measured.** A thin covariance invents jammers.
   In a run with no jammer at all, the existing eigenvalue test reports one on
-  **100%** of steps at lambda 0, **6.2%** at 0.5, and **0%** from 0.7 up,
-  because the noise-floor estimate (median of the smaller half of the
-  eigenvalues) reads 0.42, 0.68 and 0.77 of the truth. A lambda-0.5 presence
+  **100%** of steps at lambda 0, **6–20%** at 0.5 (spacing0.6, irregular_array_1),
+  and **0%** from 0.7 up, because the noise-floor estimate (median of the smaller
+  half of the eigenvalues) reads 0.40–0.42, 0.66–0.68 and 0.76–0.77 of the truth. A lambda-0.5 presence
   covariance therefore must not supply its own noise-floor reference. One
   option, not yet tested: take the reference from the slow covariance and only
   the eigenvalue from the fast one.
@@ -116,8 +141,8 @@ Only one polarization component is loaded. With two, each source becomes rank-2
 instead of rank-1, MUSIC needs a model order of two per source, and every
 `|wᴴe|²` becomes a sum over components.
 
-- **Cost of omitting it:** results are co-pol (or θ-pol) only, and do not
-  account for a jammer arriving on the orthogonal polarization.
+- **Cost of omitting it:** each array is simulated in its own polarization only,
+  and a jammer arriving in the orthogonal one is not modelled.
 - **How to add it back:** call `load_array` twice and carry a second cube; see
   the `[FUTURE]` notes in `load_array`, `steering_vector` and
   `simulate_snapshots` for the exact shape changes.
@@ -150,7 +175,9 @@ switch between them — the comparison is an output, not a setting.
   error 13.5° against the power scan's 6.0°.
 
 Drift is shelved, which removes the power scan's only advantage. MUSIC was better or equal in all 12
-strength cells and reached a track score of 100 in every one:
+strength cells and reached a track score of 100 in every one (measured 2026-09-14 in CST's weak
+`Copol` component, before the change to realized gain; not re-run — in the re-runs MUSIC's aim is
+exact wherever the jammer reaches the elements above ~5 dB over noise):
 
 | array | cell | power scan | MUSIC | achievable |
 |---|---|---|---|---|

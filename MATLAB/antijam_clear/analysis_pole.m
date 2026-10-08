@@ -12,7 +12,8 @@
 % measured the phi beamwidth in degrees of azimuth, which is 360 at the pole,
 % so every jammer was refused. See array_profile.)
 %
-% TWO FAMILIES, on both 16-element arrays:
+% TWO FAMILIES, on the two arrays of the chosen ARRAY_SET (below) -- the two
+% 16-element arrays, or the two 23-element irregular ones:
 %
 %   A. SIGNAL ON THE POLE. Beam at theta = 0; jammer at theta 15 to 90.
 %   B. JAMMER ON THE POLE. Jammer at theta = 0; signal at theta 15 to 60.
@@ -26,7 +27,7 @@
 % burst found it with no null up; and the held-null cost against its
 % prediction -10 log10(1 - rho^2).
 %
-% Then six videos, three from each family.
+% Then videos from each family (six for 'original', four for 'irregular').
 %
 % Then a check on Approach 2, the one that struggles here: its gap split into
 % jammed and silent steps, at the delivered loading and at a light one, at the
@@ -57,7 +58,11 @@ FIRST_SCORED_STEP = 21;      % same start-up rule as analysis_onoff
 DUTY_CYCLE        = 0.5;
 TRACKING_TOLERANCE_DB = 3.0;
 
-ARRAY_FOLDERS    = {'spacing0.6', 'spacing0.6_disturbed3'};
+% Which arrays. 'original' reproduces the committed results/pole.csv and videos
+% P1-P6; 'irregular' runs the two 23-element arrays into pole_irregular.csv and
+% videos PI1-PI4. Everything else below is the same for both.
+ARRAY_SET = 'irregular';
+
 SIGNAL_LEVELS_DB = [0, 20];      % weak, strong -- as Matrix A
 JAMMER_LEVELS_DB = [10, 30];     % weak, strong -- as Matrix A
 
@@ -76,14 +81,49 @@ for theta = POLE_JAMMER_SIGNAL_THETAS_DEG
     cells(end + 1, :) = {'jammer_on_pole', theta, -theta};   %#ok<SAGROW>
 end
 
-% Six to watch: {family, array, signal theta, separation, signal dB, jammer dB}.
-video_specs = { ...
-    'signal_on_pole', 'spacing0.6',            0,  15,  0, 30; ...
-    'signal_on_pole', 'spacing0.6',            0,  45, 20, 10; ...
-    'signal_on_pole', 'spacing0.6_disturbed3', 0,  30,  0, 30; ...
-    'jammer_on_pole', 'spacing0.6',           15, -15,  0, 30; ...
-    'jammer_on_pole', 'spacing0.6',           45, -45, 20, 30; ...
-    'jammer_on_pole', 'spacing0.6_disturbed3', 30, -30, 20, 10};
+% Per set: the arrays; the videos to watch, {family, array, signal theta,
+% separation, signal dB, jammer dB}; and Part 3's cases, {array, signal theta,
+% separation, signal dB, jammer dB}, each pole case beside the same strengths
+% with the signal at theta 30.
+switch ARRAY_SET
+    case 'original'
+        ARRAY_FOLDERS = {'spacing0.6', 'spacing0.6_disturbed3'};
+        % The patches' own polarization. CST's 'Copol' in these .txt exports
+        % is the weak one (8-34% of the radiated power); see load_array.
+        COMPONENT     = 'Cross';
+        OUTPUT_SUFFIX = '';
+        VIDEO_PREFIX  = 'P';
+        video_specs = { ...
+            'signal_on_pole', 'spacing0.6',            0,  15,  0, 30; ...
+            'signal_on_pole', 'spacing0.6',            0,  45, 20, 10; ...
+            'signal_on_pole', 'spacing0.6_disturbed3', 0,  30,  0, 30; ...
+            'jammer_on_pole', 'spacing0.6',           15, -15,  0, 30; ...
+            'jammer_on_pole', 'spacing0.6',           45, -45, 20, 30; ...
+            'jammer_on_pole', 'spacing0.6_disturbed3', 30, -30, 20, 10};
+        loading_cases = { ...
+            'spacing0.6',            0, 15,  0, 10; ...
+            'spacing0.6',           30, 25,  0, 10; ...
+            'spacing0.6_disturbed3', 0, 30, 20, 30; ...
+            'spacing0.6_disturbed3', 30, 25, 20, 30};
+    case 'irregular'
+        ARRAY_FOLDERS = {'irregular_array_1', 'irregular_array_2'};
+        % x-referenced Ludwig-3, the elements' own polarization (93% / 78%).
+        COMPONENT     = 'Copol';
+        OUTPUT_SUFFIX = '_irregular';
+        VIDEO_PREFIX  = 'PI';
+        video_specs = { ...
+            'signal_on_pole', 'irregular_array_1',  0,  15,  0, 30; ...
+            'signal_on_pole', 'irregular_array_2',  0,  30, 20, 10; ...
+            'jammer_on_pole', 'irregular_array_1', 30, -30, 20, 30; ...
+            'jammer_on_pole', 'irregular_array_2', 15, -15,  0, 30};
+        loading_cases = { ...
+            'irregular_array_1',  0, 15,  0, 10; ...
+            'irregular_array_1', 30, 25,  0, 10; ...
+            'irregular_array_2',  0, 30, 20, 30; ...
+            'irregular_array_2', 30, 25, 20, 30};
+    otherwise
+        error('analysis_pole:ArraySet', 'ARRAY_SET must be ''original'' or ''irregular''.');
+end
 
 arrays = containers.Map();
 
@@ -91,7 +131,7 @@ arrays = containers.Map();
 
 fprintf('PART 1 -- the pole geometries\n');
 
-csv_path = fullfile(results_dir, 'pole.csv');
+csv_path = fullfile(results_dir, ['pole', OUTPUT_SUFFIX, '.csv']);
 if ~isempty(cells)
     file_id = fopen(csv_path, 'w');
     fprintf(file_id, ['family,array,signal_theta_deg,jammer_theta_deg,guard_deg,' ...
@@ -105,7 +145,7 @@ end
 for folder = ARRAY_FOLDERS
     for c = 1:size(cells, 1)
         [family, signal_theta_deg, separation_deg] = cells{c, :};
-        array = get_array(arrays, this_folder, folder{1}, signal_theta_deg);
+        array = get_array(arrays, this_folder, COMPONENT, folder{1}, signal_theta_deg);
         jammer_theta_deg  = signal_theta_deg + separation_deg;
         separation_guards = abs(separation_deg) / array.profile.guard_deg;
 
@@ -161,7 +201,7 @@ fprintf('\nPART 2 -- videos\n');
 
 for k = 1:size(video_specs, 1)
     [family, folder, signal_theta_deg, separation_deg, signal_db, jammer_db] = video_specs{k, :};
-    array = get_array(arrays, this_folder, folder, signal_theta_deg);
+    array = get_array(arrays, this_folder, COMPONENT, folder, signal_theta_deg);
     jammer_theta_deg = signal_theta_deg + separation_deg;
 
     % Default seed: the same run every time the video is rendered.
@@ -170,7 +210,7 @@ for k = 1:size(video_specs, 1)
     results  = run_closed_loop(array, scenario, FORGETTING_LAMBDA, ...
                                COVARIANCE_HORIZON_STEPS, LOADING_FACTOR);
 
-    video_name  = sprintf('video_P%d_%s_%s_s%d_j%d_S%d_J%d.mp4', k, family, ...
+    video_name  = sprintf('video_%s%d_%s_%s_s%d_j%d_S%d_J%d.mp4', VIDEO_PREFIX, k, family, ...
                           strrep(array.name, '.', 'p'), signal_theta_deg, jammer_theta_deg, ...
                           signal_db, jammer_db);
     description = sprintf(['%s  |  %s  |  signal at theta %d, %d dB  |  jammer at theta %d, ' ...
@@ -183,28 +223,22 @@ for k = 1:size(video_specs, 1)
                                     fullfile(results_dir, video_name), ...
                                     FIRST_SCORED_STEP, description);
     m = score_cell(results, scenario, FIRST_SCORED_STEP, TRACKING_TOLERANCE_DB);
-    fprintf('  P%d  %s\n      A1 gap %.2f, A2 gap %.2f, aim error %.1f deg, release %.2f dB\n', ...
-            k, video_path, m(2), m(4), m(9), m(7));
+    fprintf('  %s%d  %s\n      A1 gap %.2f, A2 gap %.2f, aim error %.1f deg, release %.2f dB\n', ...
+            VIDEO_PREFIX, k, video_path, m(2), m(4), m(9), m(7));
 end
 
 %% ────────────────────────── PART 3: WHY APPROACH 2 STRUGGLES ─────
 
 fprintf('\nPART 3 -- Approach 2: the pole, the loading, or the signal strength?\n');
 
-% {array, signal theta, separation, signal dB, jammer dB}: each pole case
-% beside the same strengths with the signal at theta 30.
-loading_cases = { ...
-    'spacing0.6',            0, 15,  0, 10; ...
-    'spacing0.6',           30, 25,  0, 10; ...
-    'spacing0.6_disturbed3', 0, 30, 20, 30; ...
-    'spacing0.6_disturbed3', 30, 25, 20, 30};
+% The cases are set per ARRAY_SET, at the top.
 LIGHT_LOADING_FACTOR = 3;
 
 fprintf('  %-22s %6s %6s %6s | %7s | %11s %11s | %6s\n', 'array', 'signal', 'jammer', ...
         'S/J', 'loading', 'gap jammed', 'gap silent', 'track');
 for c = 1:size(loading_cases, 1)
     [folder, signal_theta_deg, separation_deg, signal_db, jammer_db] = loading_cases{c, :};
-    array = get_array(arrays, this_folder, folder, signal_theta_deg);
+    array = get_array(arrays, this_folder, COMPONENT, folder, signal_theta_deg);
     for loading_factor = [LIGHT_LOADING_FACTOR, LOADING_FACTOR]
         gaps = [];
         jammed = [];
@@ -231,12 +265,12 @@ fprintf('\nDone.\n');
 
 %% ────────────────────────── HELPERS ──────────────────────────────
 
-function array = get_array(arrays, this_folder, folder, signal_theta_deg)
+function array = get_array(arrays, this_folder, component, folder, signal_theta_deg)
 % Load each (array, target) once; loading the CST files dominates short runs.
 key = sprintf('%s|%g', folder, signal_theta_deg);
 if ~isKey(arrays, key)
     arrays(key) = make_array(fullfile(this_folder, '..', '..', 'data', folder), ...
-                             'Copol', signal_theta_deg, 0);
+                             component, signal_theta_deg, 0);
 end
 array = arrays(key);
 end

@@ -57,8 +57,11 @@ function scenario = make_scenario(profile, behaviour, signal_theta_deg, signal_p
 %       jammer_separation_deg : jammer elevation offset from the signal, either
 %                               sign. Its size must exceed profile.guard_deg.
 %                               Units: degrees.
-%       signal_to_noise_db    : wanted-signal power over noise power. Units: dB.
-%       jammer_to_noise_db    : jammer power over noise power.        Units: dB.
+%       signal_to_noise_db    : wanted-signal power over noise power, as an
+%                               ISOTROPIC antenna would receive it (the
+%                               patterns are in realized gain, see
+%                               load_array). Units: dB.
+%       jammer_to_noise_db    : jammer power over noise power, likewise. Units: dB.
 %       forgetting_lambda     : the covariance memory factor the run will use.
 %                               Required: every run length here is derived from
 %                               it, so the scenario and the algorithm cannot

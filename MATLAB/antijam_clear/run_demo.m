@@ -64,10 +64,13 @@ SETTLE_STEPS = 3 * COVARIANCE_HORIZON_STEPS;
 %
 % Real CST element patterns. The component must be named: the patch arrays
 % export Copol/Cross, the dipole and monopole arrays export Theta/Phi, and there
-% is no default that is right for both.
+% is no default that is right for both. For these patches it is 'Cross': CST's
+% 'Copol' in the .txt exports is the weak polarization (8% of the power here).
+% The patterns arrive in realized gain, so the signal and jammer levels below
+% are what an isotropic antenna would receive (see load_array).
 
 array_folder     = fullfile(this_folder, '..', '..', 'data', 'spacing0.6');
-component_name   = 'Copol';
+component_name   = 'Cross';
 signal_theta_deg = 30;
 signal_phi_deg   = 0;
 
@@ -165,7 +168,7 @@ end
 fprintf('\n\nARRAYS AT THEIR LIMITS\n');
 
 limited_folders    = {'Dipole', 'patch_back2back'};
-limited_components = {'Theta',  'Copol'};
+limited_components = {'Theta',  'Cross'};
 
 for limited_index = 1:numel(limited_folders)
 

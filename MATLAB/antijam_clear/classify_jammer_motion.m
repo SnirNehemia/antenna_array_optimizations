@@ -45,9 +45,9 @@ function motion = classify_jammer_motion(theta_history_deg, phi_history_deg, ...
 %
 %       -10 log10(1 - rho^2) dB,    rho = |e_s' e_j| / (|e_s| |e_j|)
 %
-%   -- geometry only, no powers (see detect_and_null). Measured: from 0.02 to
-%   2.4 dB per silent step on the 16-element arrays, 2.6 dB on the 6-element
-%   one, and nearly all of Approach 1's remaining gap wherever it is large.
+%   -- geometry only, no powers (see detect_and_null). Measured: from 0.00 to
+%   5.4 dB per silent step on the 16-element arrays, up to 1.65 dB on the
+%   23-element ones -- Approach 1's whole remaining gap wherever it holds a null.
 %   Releasing needs a presence verdict that notices a silence, which this
 %   version does not have -- see README.md, "Deliberate omissions".
 %

@@ -205,6 +205,230 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-10-08 — [ROOM-R0] New sub-project: beam-steering in a multipath room (analysis only)
+
+A new customer request: optimal array steering in a 4 × 4 m room with multipath and no jammer.
+The customer supplied a TR 38.901 TDL-D room model, its Python code, and the TR. All material
+lives in `Room-optimization/`; its README and `notes.md` hold the details.
+
+Key finding: the supplied TDL has no directions (TDL = CDL through isotropic antennas, §7.7.4),
+so the proposal moves to CDL-D. CDL-D has the same taps plus angles, so the customer's numbers
+become the validation gate. Nothing is implemented; nine questions are open in
+`Room-optimization/request_analysis.md` §9.
+
+### 2026-10-08 — [OFDM] antijam_clear approaches on 20 MHz Wi-Fi: the single-frequency null fills in
+
+The customer asked for OFDM testing, with no toolboxes. The user chose Wi-Fi 20 MHz at 2.4 GHz and
+the linear-phase approximation, with the code in a new folder `MATLAB/anti-jammer-OFDM/`
+(README there). The antijam_clear algorithms are called unmodified, via addpath. Base MATLAB only;
+the full demo runs on R2020a (exit 0, ~10 min).
+
+**Implemented**: phase-centre fit from the pattern phase (positions are not in the exports); the
+wideband steering vector `e(f0)·exp(j2π Δf/f0 · d·u)`; the 802.11a/g frame (64-FFT, CP 16, 52/48/4,
+L-LTF); Gray QAM map/demap; a per-element frequency-domain packet simulator; a per-subcarrier SINR
+scorer; two truth ceilings (best single weight vs best weight per subcarrier); a closed loop, a
+summary and a band plot. Experiments E0–E3 in `run_ofdm_demo.m`.
+
+**Checks**: the phase-centre fit recovers the known geometry (spacing0.6 4×4 at 0.59λ; irregular_1
+0.79λ block + 1.2λ line; coherence ≥0.97, 0.85 for array 2's y-polarised elements). At zero
+bandwidth every subcarrier equals centre + 0.90 dB (64/52), tilt 0. Measured (demodulated) SINR sits
+1.76 dB below pattern SINR, which is exactly the 2-symbol LTF estimation penalty.
+
+**Findings** (signal at (30, 0), jammer at 55°, SNR 0, steady barrage unless stated; band =
+capacity-equivalent SINR):
+- **Detect-and-null (Approach 1) is structurally narrowband.** It equals the narrowband oracle
+  exactly and collapses as JNR rises. spacing0.6: band 17.8 / 11.8 / −2.3 dB at JNR 20/40/60, worst
+  subcarrier −13 dB at 60. irregular_1: band 14.8 / −0.2 at JNR 40/60. CW: worst subcarrier
+  −3 / −0.3 dB. Approach 1's lead in the narrowband studies does NOT carry over to wideband jammers.
+- **Max-SINR (Approach 2) adapts** because the sample covariance contains the jammer's
+  rank spread. On irregular_1 it is within 0.2–0.7 dB of the single-weight ceiling at every JNR and
+  jammer type (BER ≤1.2e-4 at JNR 60).
+- **On spacing0.6 at JNR 40 the diagonal loading blocks it.** The jammer covariance eigenvalues are
+  +52, +10, −41 dB over noise; the second, frequency-derivative eigenvalue lies under the 30× (14.8 dB)
+  loading. Loading 30 / 3 / 1 gives band 12.2 / 13.5 / 13.7 dB and worst subcarrier
+  6.9 / 9.8 / 11.3 dB. The loading tuned for narrowband self-cancellation is too high for a wideband
+  jammer on a small array.
+- **The algorithm-change question:** the per-subcarrier ceiling minus the single-weight ceiling is
+  0.1–0.6 dB on irregular_1 (no change needed) but **4.4 dB at JNR 40 and 5.1 dB at JNR 60 on
+  spacing0.6**, and 1.8 dB band / 6 dB worst-subcarrier for a partial-band jammer. So a frequency-
+  domain (per-subband) beamformer would only pay off on the small array against strong jammers.
+- **Stale equaliser is a non-issue:** the worst weight-jump EVM between packets is ≤ −81 dB, even
+  on/off (λ = 0.9 changes the weights slowly).
+- antijam_clear's centre-frequency SINR misreports off-centre jammers (CW: max-SINR centre 12.2 dB
+  vs band 18.0 dB). Use the per-subcarrier metrics for OFDM.
+
+**Decisions made**: the band metric is capacity-equivalent, not a linear mean. A first run used the
+linear mean, and a partial-band jammer then made the quiescent beam look as good as max-SINR (its
+log is kept as `results/run_v1_linear_band.log`). Stale EVM is reported as the worst case, not the
+median. K (`snapshots_per_step`) is set to the packet length so the detector threshold matches the
+covariance. Powers are per sample over 20 MHz.
+
+**Open questions / known issues**: linear-phase only, so element frequency response is ignored
+(multi-frequency CST exports would fix it). One geometry (jammer at 55° in elevation, φ = 0); the
+irregular array's long axis lies along this cut. Single seed. Loading for wideband is not swept
+beyond the 3-point check, and it is not decided whether to change it (it trades against
+self-cancellation at high SNR). Nothing committed.
+
+### 2026-10-08 — [CLEAR] Explainer page for the leading approach
+
+User asked what the leading approach is, and for an HTML page explaining the latest tests, their
+performance, and how the best approach works, at three levels of simplification. Wrote
+`docs/antijam_clear/leading_approach.html`: Level 1 (no maths), Level 2 (the loop and why it beats
+max-SINR), Level 3 (equations, including the −10·log10(1 − ρ²) held-null law), then tests,
+performance tables and limits. Numbers come from the completed runs logged 2026-09-14 to 09-25. The
+pattern illustration is an idealised 16-element ULA computed with the two-point formula and is
+labelled as such. A MATLAB batch was rewriting the result CSVs at the time (Cross polarization /
+isotropic-level re-run), so the page carries a banner saying its dB values may move. Docs only; no
+code changed, nothing committed.
+
+### 2026-10-08 — [CLEAR] Docs rewritten from the re-runs; three of my numbers corrected
+
+User asked for analysis.html, deck.html, walkthrough.html and README rewritten from the
+realized-gain / own-polarization runs, clearer and more concise, with the important equations and
+figures displayed, then a commit.
+
+**Docs.** `analysis.html` rewritten (9 sections, from 10 + long tables): units and polarization
+first (the realized-gain equations, a polarization figure, the five-array profile, the irregular
+layout), Matrix A as a figure, Matrix B compact, the held-null law as equation + measured-vs-predicted
+figure + release-worth figure + two contrasting frames, the pole, memory, Approach 2, limits.
+`deck.html` 20 → 14 slides, one equation or figure each. `walkthrough.html` edited in place
+(method doc): units/polarization in §1, recomputed tables (e at (55°,0°) in Cross: 5.4 dB amplitude
+spread, 12.8° RMS phase departure — was 11.3 dB / 68.5° in Copol; guard table for nine arrays;
+ManyDipoles mirror LCMV now −117.2 dB vs −20.1 quiescent), presence lateness 27.5 dB / ≈60 steps,
+results tables for five arrays. Decisions not re-measured (MUSIC vs power scan, δ = 30 loading
+sweep, drift) are labelled "measured before the change, not re-run". README: new "Units and
+polarization" section, updated release table and law statistics. All three HTML files gained
+`<meta charset="utf-8">` (they rendered as mojibake when served) and a doctype.
+
+**Figures** (`docs/antijam_clear/assets/`, made by a scratch matplotlib script from the results
+CSVs; palette checked with a Python port of the dataviz validator — node is not installed):
+`fig_polarization`, `fig_matrixA`, `fig_law`, `fig_release`, `fig_lambda`; frames re-copied from
+the re-runs, A–D extracted from the new MP4s. New video **R9** (spacing0.6, θ 45°, jammer 1.5
+guards, ρ 0.82, 4.81 dB per silent step) added to `analysis_release_16el` 'original' specs and
+rendered alone. R5 no longer illustrates "costs almost nothing" (it is now a weak-jammer cell); R4
+(ρ 0.04) does.
+
+**Corrections found while checking every claim against the CSVs.**
+- Upper-hemisphere component shares were wrong in my 2026-09-25 and 2026-10-08 reports and the
+  first entry above (corrected in place): 8/16/34% for CST `Copol`, 93/78% for the irregular arrays.
+- The law: 298 of 308 cells within **0.014 dB** (not 0.005); ten hollow cells, all θ_s 45°, J 10.
+- Gap = release bound within 0.01 dB holds for J 30; a 10 dB jammer on the 16-element arrays adds
+  0.02–0.16 dB while it transmits.
+- λ plateau: Approach 1 within **0.14 dB** from λ 0.8 to 0.95 (was quoted 0.04 dB).
+
+### 2026-10-08 — [CLEAR] Realized-gain units, the patches' own polarization, everything re-run
+
+Resolves the two open questions of the 2026-09-25 entry. User decisions: (1) patterns in **realized
+gain**, normalized by the stimulated power (option A); (2) the `.txt` patch arrays switch to
+**`Cross`**, their dominant polarization.
+
+**Units.** `load_array` multiplies each element by sqrt(2π/(η0·P_in)), so |e|² is realized gain and
+an isotropic matched element has |e| = 1. S/J labels now mean SNR/JNR *as an isotropic antenna would
+receive it*. `.ffs`: P_in = the file's stimulated power (`load_ffs_array` now returns it). `.txt`: P_in
+assumed 0.5 W (CST's default) with a `load_array:AssumedInputPower` warning pointing to `.ffs`.
+Checked before deciding: both formats were already E at 1 m for 0.5 W — integrated radiated power of
+the `.ffs` elements equals the header (0.4908 W) — so the 21 dB gap was **entirely the component**,
+not the units. After conversion: efficiency 0.98–0.99 (irregular), 0.83–0.93 (spacing0.6); peak
+element gains 7–10 dBi.
+
+**Component.** `COMPONENT` / `ARRAY_COMPONENTS` per array set in the four analyses; `analysis_video`,
+`run_demo` (incl. patch_back2back, Cross share 0.72 of the full sphere) on `Cross`; irregular arrays stay on x-ref
+`Copol`; Dipole stays `Theta`.
+
+**Profiles moved** (Cross vs old Copol): spacing0.6 @30 18.3 dBi (was 3.8), guard 11.5 (12.6);
+disturbed3 @30 guard **18.1** (11.0 — its Cross beam is 36° wide in θ); patchs @(60,45) guard **40.8**
+(30.4). patchs' nominal separation 40 → **55** (same 1.3 guards; 40 was now inside the guard) in
+sweep, on/off and video. The φ = 0 "symmetry plane, coherence 1.000" for patchs held only in the old
+component (Cross: 0.59–0.78); φ = 45 kept for comparability, comment corrected.
+
+**Re-run** (R2020a, smoke-tested through the loops first): all four studies × both array sets,
+`analysis_video` (A–D), `run_demo`. Old CSVs kept in scratch for comparison only.
+
+**Results.**
+- **Approach 1** tracks 100 in every Matrix A/B cell on all five arrays; at the pole 44/44 on spacing0.6 and on each
+  irregular array; disturbed3 32 in scope (12 inside its 18–21° guard), 28 at 100. Held-null law exact wherever a null is held on a detectable jammer
+  (miss ≤ 0.005 dB). Irregular arrays: gap ≤ 0.31 (pole), ≤ 0.83 (release), ≤ 0.61 (sweep).
+- **New on the 16-element arrays: track 50% in high-ρ geometries**, law exact — e.g. spacing0.6 θ45 at
+  1.5 guards (ρ 0.82, 4.81 dB per silent step) and disturbed3 signal 20° / jammer on the pole (ρ 0.83,
+  4.30 dB). Held cost > the 3 dB tolerance, so every silent step is off track. Release would recover
+  all of it (gap − bound ≤ 0.001 in those cells): the strongest case for releasing yet.
+- **Law misses (+0.73 / −4.75 dB) only with a weak jammer where the patches barely receive**:
+  spacing0.6 jammer at 65° (element gain −5.3 dBi → MUSIC aim 59–66°, null slightly off) and
+  disturbed3 jammer at 91° (−14.8 dBi → mostly undetected, no null held; track 94 regardless). Visible
+  only now that J is quoted against an isotropic antenna.
+- **Release worth**: 16 el 0.00–2.80 dB (median 0.62 / 0.45); irregular 0.01–0.83 (median 0.06 /
+  0.12). Dearest held null: disturbed3 θ45 2.5 guards, ρ 0.84, 5.42 dB per silent step. Farther still
+  not cheaper (disturbed3 θ45: 28° 2.39, 46° 5.42, 74° 0.06 dB).
+- **Approach 2**: weak signal fine on the irregular arrays (gap 0.35–0.59, track 98–100) and on Matrix
+  B (93–100); strong signal (now really strong: 40 dB oracle) self-cancels on every array, 4–9 dB.
+  Weak jammer (J 10) on spacing0.6 now hides under the loading more (track 58, was 86).
+- **patchs_with_monopoles** oracle only 4.4 dB at S 0 (target (60,45) is 4.9 dB below its best
+  direction in Cross); A1 gap 0.50–0.52 (was 1.40).
+- **Memory**: λ = 0 → 100% false detections on both families; flat from λ 0.8 up. **The on/off
+  classifier now labels the demo's on/off jammer "steady"**: with realistic levels its covariance
+  residue (0.9¹⁰ ≈ −4.6 dB) stays above threshold through a 10-step silence. Label only — both
+  branches hold the same null — but a release rule cannot be built on this presence verdict.
+
+**Not yet done:** analysis.html, deck.html, walkthrough.html and README carry the old (weak-Copol)
+numbers throughout and need rewriting against these runs. Nothing committed.
+
+### 2026-09-25 — [CLEAR] Two irregular 23-element arrays: Approach 1 transfers intact; the labels do not
+
+User added `data/irregular_array_1` and `irregular_array_2` and asked for the four studies (pole,
+release grid, core sweep, on/off memory) on them.
+
+**New format, parser first.** CST far-field source files (`.ffs`): one shared `Position` header for
+all 23 elements (a common phase reference, which cancels), E_θ/E_φ only, φ 0..360 inclusive. New
+`load_ffs_array.m` forms Ludwig-3 Copol/Cross referenced to x and drops the φ = 360 copy (checked
+bit-identical); `load_array` dispatches on the extension. Checked: same grid as the `.txt` arrays,
+Copol = E_θ on φ = 0 exactly, pole consistent to 1e-8. Geometry from phase slopes: array 1 = 4×4
+block at 0.8λ + a 7-element line at 1.2λ (aperture 10.8λ × 2.4λ); array 2 = three clusters over
+10.8λ × 10.6λ, **elements 9–12 rotated 90° (y-polarized)**. User chose x-copol (asked).
+
+**Defect in my own 2026-09-23 guard fix.** At θ = 0 exactly the ring width is 0 by construction, so
+only the θ cut set the guard — right for the square 16-element arrays, wrong for array 1 (narrow in x,
+wide in y: guard 2.3° from the narrow side). Now, at the pole only, the across-width is the θ cut at
+φ + 90 (a great circle through the pole). Pole guards 8.0 / 3.6°; all committed guards unchanged.
+
+**Scripts.** A visible `ARRAY_SET = 'original' | 'irregular'` in the four analyses picks folders,
+videos and output names (`*_irregular.csv`, videos PI1–4, RI1–4, EI). Smoke-tested through the loops
+on R2020a, then full runs (R2020a, parallel, ~2 h).
+
+**Results.**
+- **Approach 1: track 100 in every cell of every study** (pole 88/88, release 72/72, sweep 26/26,
+  on/off at λ ≥ 0.5). Gap ≤ 0.31 dB at the pole, ≤ 0.83 in the release grid, ≤ 0.61 in the sweep.
+  Aim error 0.0° in all pole cells. Held-null law exact (max miss 0.000 dB), strength-independent,
+  signal/jammer swap symmetric to 0.001 dB.
+- **Held null cheaper than on 16 elements**: release worth median 0.06 / 0.12 dB (vs 0.26), max
+  0.83 (vs 1.19). Dearest: array 1, θ 45, 1.5 guards, ρ 0.56 → 1.65 dB per silent step. Farther
+  still not cheaper (array 2 θ 30: 4 guards costs 0.47, 2.5 guards 0.23; pole: jammer at 60° costs
+  0.48 / 0.61, at 15–45° ≤ 0.10).
+- **Approach 2 at the raw labels**: gap 4–6 dB at S 0 and 11–21 dB at S 20, track 0–79%, worse
+  than no adaptation in 28 of 88 pole cells.
+
+**Why the labels mislead — a pre-existing convention, exposed here.** `signal_to_noise_db` multiplies
+a steering vector in raw export units with noise = 1, so the per-element SNR is the label +
+10·log10(mean |e_n|²) at the target. That offset is +0.3 dB on spacing0.6 but +21.8 / +20.9 dB here,
+so "S 0" on these arrays is effectively a strong signal (self-cancellation regime). Root cause: CST's
+`Copol` column in the `.txt` exports is the **weak** polarization of those patches — share of
+upper-hemisphere power 8% (spacing0.6), 16% (disturbed3), 34% (patchs); the irregular arrays' x-copol
+is 93% / 78%. [Corrected 2026-10-08: first written as 2/8/19% and 99/82%, from a computation that
+broadcast a row against a column and so dropped the sin θ area weight.] So every committed study ran
+signal and jammer in the patches' cross-pol.
+**Matched-level check** (scratch, not committed): Matrix A with labels shifted by −21.5 / −20.5 dB
+→ Approach 2 gap 0.06–0.16 dB at S 0 and 2.1–3.9 at S 20, i.e. as on spacing0.6 (0.34–1.23 /
+2.5–3.5); the spacing0.6 control reproduced the committed rows exactly. Approach 2's losses on the
+irregular arrays are the level, not the array.
+
+**Memory (λ):** same shape as before: λ = 0 → 100% false detections, A1 track 50–80%; flat from
+λ = 0.5 up (A1 gap ≤ 0.11). Approach 2's loss is in the jammed steps (8–9 dB at δ 30), barely at onset
+(+0.9 dB), and rises with lighter loading.
+
+**Open, for the user:** (1) whether the committed 16-element studies should move to the dominant
+polarization (`Cross` in those exports), which changes every committed number; (2) whether S/J
+labels should be referenced per element (normalize by the target's mean |e_n|²) so they mean the same
+on every export. Docs (analysis.html, deck) not yet updated — waiting on (1)–(2). Nothing committed.
+
 ### 2026-09-23 — [CLEAR] The pole: a guard defect, then nothing — Approach 1 tracks 88/88
 
 User asked for harder scenarios: beam at θ = 0 with the jammer at several θ, and the jammer at

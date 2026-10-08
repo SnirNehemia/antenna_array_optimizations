@@ -39,7 +39,8 @@ function array = make_array(array_folder, component_name, signal_theta_deg, sign
 %                                in printouts, titles and result filenames.
 %           folder             : the full source path, for reporting.
 %           component          : the polarization component loaded.
-%           element_patterns   : (n_elements x n_theta x n_phi) complex. V/m.
+%           element_patterns   : (n_elements x n_theta x n_phi) complex.
+%                                Units: sqrt(realized gain), see load_array.
 %           theta_deg          : (n_theta x 1) elevation grid. Units: degrees.
 %           phi_deg            : (n_phi x 1)   azimuth grid.   Units: degrees.
 %           n_elements         : element count.

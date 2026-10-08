@@ -20,11 +20,11 @@ function weights = quiescent_weights(signal_steering)
 %
 %   Inputs:
 %       signal_steering : (n_elements x 1) complex array response in the signal
-%                         direction, from steering_vector. Units: V/m.
+%                         direction, from steering_vector. Units: sqrt(gain).
 %
 %   Outputs:
 %       weights : (n_elements x 1) complex weights, unit gain on the signal.
-%                 Units: dimensionless (1/(V/m)).
+%                 Units: 1/sqrt(gain).
 
 signal_steering = signal_steering(:);
 
