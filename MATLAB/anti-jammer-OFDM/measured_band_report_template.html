@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured-Band Nulling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab; --band:rgba(42,120,214,.07);
+  /* methods, fixed order: 1 max SINR, 2 no nulling, 3 detect & null; oracle in neutral ink */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#4a5466;
+  /* improvements: 4 frequency-aware null, 5 band null */
+  --s4:#7c5cd6; --s5:#b07d0a;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec; --band:rgba(57,135,229,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec; --band:rgba(57,135,229,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.kpi,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.sw.ring{background:transparent;border:2px solid var(--ink2);}
+.sw.solid{background:var(--ink2);}
+.sw.line{width:18px;height:0;border-radius:0;border-top:2px solid;}
+.sw.dash{width:18px;height:0;border-radius:0;border-top:2px dashed;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+svg .thr{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 4;opacity:.8;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:760px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.eq{overflow-x:auto;margin:0 0 1em;}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;}
+.who .card{margin:0;}
+.who .card h4{font-family:var(--sans);font-size:.92rem;margin:0 0 4px;display:flex;align-items:center;gap:8px;}
+.who .card p{font-size:.92rem;margin:0;}
+ol.props{padding-left:1.2em;} ol.props>li{margin-bottom:1.4em;}
+ol.props h4{font-family:var(--sans);font-size:1rem;margin:0 0 .3em;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps</p>
+  <h1>Measured across the band: how the anti-jam methods do when the antenna is simulated at five frequencies instead of one</h1>
+  <p class="lede col">Until now, every Wi-Fi result came from CST patterns at one frequency (2400&nbsp;MHz). The other frequencies in the 20&nbsp;MHz channel were extrapolated with a simple delay model. Two arrays now have CST patterns at 2390, 2395, 2400, 2405 and 2410&nbsp;MHz. This report reruns the oracle, both approaches and both fixes on the measured band, and asks how far the extrapolation was off.</p>
+  <div class="answer col">
+    <p><b>The ranking holds, and the best two methods are unaffected.</b> On the measured band the frequency-aware null (fix&nbsp;1) equals the oracle in all 8 cases, and max SINR (approach&nbsp;2) is within 0.3&nbsp;dB of it. Both still support 54&nbsp;Mb/s on both arrays.</p>
+    <p><b>On the small array the extrapolation was too optimistic.</b> The real band is harder than the model predicted. Detect &amp; null (approach&nbsp;1) drops from a predicted 17.0 to a measured <b>3.2&nbsp;dB</b> against a strong jammer at 75&deg;, which is below Wi-Fi's slowest rate. The band null (fix&nbsp;2) drops by up to 8.5&nbsp;dB.</p>
+    <p><b>Model-based nulls need multi-frequency data.</b> Fix&nbsp;1 reaches the oracle only when its null is computed from the measured patterns. Built from the one-frequency model and run on the real array, it falls to 4.8&nbsp;dB in that same case. The large array is barely affected: the model is accurate there.</p>
+  </div>
+</header>
+
+<section>
+  <h2>1. What was run</h2>
+  <div class="col">
+    <p>The scenario is the one from the earlier narrowband-vs-Wi-Fi report. A 64-QAM Wi-Fi packet arrives from 30&deg;. A CW tone jammer sits at +3.28&nbsp;MHz, between subcarriers 10 and 11, at 75&deg; or 90&deg;. Jammer power at the element ports is 20 or 40&nbsp;dB above the signal (port JSR), and the SNR is 20&nbsp;dB. MER is measured on the data subcarriers after the beamformer, averaged over the last packets once the loop has settled.</p>
+    <p>Higher MER is better. Wi-Fi's top rate (54&nbsp;Mb/s) needs about 25&nbsp;dB, 24&nbsp;Mb/s about 16&nbsp;dB, and the lowest rate (6&nbsp;Mb/s) about 5&nbsp;dB.</p>
+  </div>
+  <div class="who">
+    <div class="card"><h4><span class="sw" style="background:var(--ref)"></span>Oracle</h4><p>The best single weight set, computed from perfect knowledge of both directions. The ceiling.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s3)"></span>Approach 1: detect &amp; null</h4><p>Finds the jammer's direction and puts a null on it, built at the carrier frequency.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s1)"></span>Approach 2: max SINR</h4><p>One adaptive solve on the received covariance (MPDR). It uses no frequency model at all.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s4)"></span>Fix 1: frequency-aware null</h4><p>Detect &amp; null, with the null built at the tone's own frequency, found from an FFT.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s5)"></span>Fix 2: band null</h4><p>Nulls the jammer's response across the whole 20&nbsp;MHz. It uses as many null directions as the jammer's strength demands.</p></div>
+  </div>
+  <div class="col">
+    <h3>Two descriptions of the band</h3>
+    <ul class="tight">
+      <li><b>One-frequency model (before).</b> The 2400&nbsp;MHz pattern, with each element's response shifted in frequency as a pure delay from its fitted phase centre. Gain and element phase are frozen at their 2400&nbsp;MHz values.</li>
+      <li><b>Measured band (now).</b> The CST patterns at all five frequencies, interpolated between them. No delay model is involved.</li>
+    </ul>
+    <p>The two arrays:</p>
+    <ul class="tight">
+      <li><b>irregular_array_4</b>: 8 patch elements, Copol (<code>data/Sparse_sweep</code>).</li>
+      <li><b>patchs_with_monopoles</b>: 2 patches and 4 monopoles, Cross polarization (<code>data/patchs_with_monopoles_sweep</code>).</li>
+    </ul>
+    <p>In both sweeps the 2400&nbsp;MHz files are byte-identical to the single-frequency exports used before.</p>
+  </div>
+</section>
+
+<section>
+  <h2>2. MER on the measured band</h2>
+  <div class="ctlrow">
+    <div class="ctl" id="arraySel1"><span class="lab">Array</span></div>
+  </div>
+  <div class="legend" id="legend1"></div>
+  <div class="card"><div id="chart1"></div></div>
+  <p class="note col">Each group is one jammer case. The grey bar is the oracle and each dot is a method. The dashed lines mark 54&nbsp;Mb/s (25&nbsp;dB) and 6&nbsp;Mb/s (5&nbsp;dB). No nulling sits at &minus;10 to &minus;37&nbsp;dB, off the bottom of the chart. Hover any dot for its number.</p>
+  <div class="tablewrap"><table id="table1"></table></div>
+  <p class="note col">The first number is MER on the measured band. Below it in grey is what the one-frequency model predicted for the same method and case.</p>
+</section>
+
+<section>
+  <h2>3. What the one-frequency model got wrong</h2>
+  <div class="col">
+    <p>Each method has up to three numbers per case:</p>
+    <ul class="tight">
+      <li><span class="sw ring" style="vertical-align:middle"></span> <b>predicted</b>: the method and the world both on the one-frequency model. This is how every earlier Wi-Fi number was made.</li>
+      <li><span class="sw solid" style="vertical-align:middle"></span> <b>measured</b>: the method and the world both on the measured band.</li>
+      <li><span style="display:inline-block;width:10px;height:10px;transform:rotate(45deg);background:var(--ink2);vertical-align:middle;margin:0 2px"></span> <b>model-built</b>: the null computed from the one-frequency model, applied to the real band. This is what happens if a model-based method is fielded without multi-frequency data.</li>
+    </ul>
+    <p>Max SINR has no model-built point, because it adapts to what the antennas actually receive. On real hardware it always behaves like its measured point. Detect &amp; null builds its null at the carrier only, so its model-built and measured points coincide.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="arraySel2"><span class="lab">Array</span></div>
+  </div>
+  <div class="multiples" id="chart2"></div>
+  <p class="note col">Values below 0&nbsp;dB are clipped to the left edge. A long line from ring to dot means the model mis-predicted that method.</p>
+</section>
+
+<section>
+  <h2>4. Why: the real band changes more than a delay</h2>
+  <div class="col">
+    <p>A null built for one frequency leaks at the others, because the jammer's steering vector rotates across the channel. The curves below show the deepest null a carrier-frequency weight can hold toward the jammer, at each frequency in the channel (dB relative to one element). The solid line is that leak on the measured band. The dashed line is what the one-frequency model predicts. The dotted line is the model's own error, the distance between its steering vector and the measured one.</p>
+  </div>
+  <div class="legend">
+    <span><span class="sw line" style="border-color:var(--accent)"></span>measured leak</span>
+    <span><span class="sw dash" style="border-color:var(--ink2)"></span>model-predicted leak</span>
+    <span><span class="sw line" style="border-top:2px dotted var(--s2)"></span>model error</span>
+    <span><span class="sw line" style="border-color:var(--s5)"></span>the tone, +3.28&nbsp;MHz</span>
+  </div>
+  <div class="multiples" id="chart3"></div>
+  <div class="col">
+    <h3>What the curves say</h3>
+    <ul class="tight">
+      <li><b>irregular_array_4:</b> the model tracks the measured leak to within about 6&nbsp;dB, and its error stays 33&ndash;54&nbsp;dB down. Its frequency behaviour really is mostly path delay, so the earlier results stand.</li>
+      <li><b>patchs_with_monopoles:</b> at 75&deg; the measured leak at the tone is &minus;41.9&nbsp;dB, while the model predicts &minus;51.8&nbsp;dB. The model's error (&minus;42.0&nbsp;dB) is as large as the whole effect, so it explains essentially none of it. The monopoles' own phase response and the coupling between elements change across the band, and that is not a delay. The phase-centre fit warned of this: two monopoles reached a coherence of only 0.79.</li>
+      <li><b>What it costs:</b> with the jammer 40&nbsp;dB up, its power at the patchs elements is about 71&nbsp;dB over noise. A &minus;42&nbsp;dB leak leaves it about 29&nbsp;dB over noise, enough to swamp the subcarriers near the tone: detect &amp; null measures 3.2&nbsp;dB. The model's &minus;52&nbsp;dB leak is 10&nbsp;dB weaker, and it had predicted 17&nbsp;dB.</li>
+      <li><b>Why the band null fell short:</b> it chooses how many null directions to spend from the jammer's measured strength and the band's spread. On the measured patchs band it needs 4 of 6 elements at 75&deg; and 3 at 90&deg;, against 2 on the model. That leaves few degrees of freedom for the signal, while a single tone needs only one null.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>5. Verdict on each solution</h2>
+  <div class="who">
+    <div class="card"><h4><span class="sw" style="background:var(--s4)"></span>Fix 1: frequency-aware null</h4><p><span class="pill">best</span>Equal to the oracle in all 8 cases on the measured band. The condition is that it is fed multi-frequency patterns, i.e. a calibrated band. On the one-frequency model it loses up to 22&nbsp;dB on the small array.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s1)"></span>Approach 2: max SINR</h4><p><span class="pill">robust default</span>Within 0.3&nbsp;dB of the oracle everywhere. It needs no band model at all, so the measured band changes nothing for it. This is the safe choice for any array without a frequency sweep.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s5)"></span>Fix 2: band null</h4><p><span class="pill">for wideband jammers</span>0.9&ndash;3.5&nbsp;dB short of the oracle on the large array and 2.0&ndash;9.3&nbsp;dB short on the small one. Against a tone it spends nulls covering 20&nbsp;MHz it does not need. Keep it for barrage jammers, where it was measured to beat max SINR.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s3)"></span>Approach 1: detect &amp; null</h4><p><span class="pill">not for Wi-Fi</span>11&ndash;26&nbsp;dB below the oracle whenever the jammer is 40&nbsp;dB up: 3.2&ndash;14.6&nbsp;dB on the small array and about 10&nbsp;dB on the large one. The measured band makes it worse than predicted. Fix&nbsp;1 replaces it.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>6. Limits of this study</h2>
+  <ul class="tight col">
+    <li>One random seed. One azimuth cut (&phi;&nbsp;=&nbsp;0). Jammer directions sit exactly on the 1&deg; pattern grid.</li>
+    <li>MER is the closed-form prediction (pattern plus FFT leakage), which earlier matched the simulated constellation to within 0.16&nbsp;dB.</li>
+    <li>The sweep has five frequencies 5&nbsp;MHz apart. Between them the patterns are interpolated: on irregular_array_4, a fit on three frequencies predicted the held-out two to &minus;79&nbsp;dB or better.</li>
+    <li>The patchs <code>.txt</code> exports do not record input power, so CST's default 0.5&nbsp;W was assumed. It is the same at every frequency, so the band's shape is unaffected.</li>
+    <li>Other arrays (irregular_array_1&ndash;3, spacing0.6) have no sweep. Their published Wi-Fi numbers remain one-frequency-model results.</li>
+  </ul>
+  <p class="note col">Reproduce: in <code>MATLAB/anti-jammer-OFDM</code>, <code>run('run_sweep_ab_study.m')</code> then <code>build_cw_report('results/sweep_ab_study.json', 'measured_band_report_template.html', '../../docs/anti-jammer-OFDM/measured_band_comparison.html')</code>.</p>
+</section>
+
+<footer>Antenna array pattern optimization &middot; anti-jam OFDM test &middot; generated from <code>results/sweep_ab_study.json</code></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+/* ── constants and helpers ───────────────────────────────── */
+const METHODS = [
+  {key:'detect_and_null',      label:'Approach 1: detect & null', short:'Detect & null', color:'--s3'},
+  {key:'max_sinr',             label:'Approach 2: max SINR',      short:'Max SINR',      color:'--s1'},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null', short:'Fix 1',       color:'--s4'},
+  {key:'band_null',            label:'Fix 2: band null',          short:'Fix 2',         color:'--s5'}
+];
+const ARRAYS = [].concat(STUDY.arrays);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const caseLabel = c => `${c.jammer_theta_deg}&deg;, +${c.jsr_port_db} dB`;
+const caseText  = c => `${c.jammer_theta_deg}°, +${c.jsr_port_db} dB`;
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+
+function arraySelector(id, onChange){
+  const box = document.getElementById(id);
+  ARRAYS.forEach((a, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = `${a.array} (${a.n_elements} el)`;
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(i); });
+    box.appendChild(b); });
+}
+
+/* ── chart 1: MER per case on the measured band ──────────── */
+let sel1 = 0;
+function drawChart1(){
+  const a = ARRAYS[sel1], cases = a.cases;
+  const box = document.getElementById('chart1'); box.innerHTML = '';
+  const W = 900, H = 340, m = {l:44, r:16, t:14, b:40};
+  const yMin = 0, yMax = 40;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`MER by method and case, ${a.array}, measured band`}, box);
+  const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+  for (let v = yMin; v <= yMax; v += 10){
+    el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, y(v) + 4, String(v), {'text-anchor':'end'}); }
+  txt(svg, 12, m.t + (H - m.t - m.b) / 2, 'MER [dB]', {transform:`rotate(-90 12 ${m.t + (H - m.t - m.b) / 2})`, 'text-anchor':'middle'});
+  [[25, '54 Mb/s'], [5, '6 Mb/s']].forEach(([v, s]) => {
+    el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'thr'}, svg);
+    txt(svg, W - m.r - 2, y(v) - 4, s, {'text-anchor':'end', 'font-size':'10'}); });
+  const gw = (W - m.l - m.r) / cases.length;
+  cases.forEach((c, i) => {
+    const x0 = m.l + i * gw, cx = x0 + gw / 2;
+    const o = c.oracle.measured_measured;
+    const bar = el('rect', {x:x0 + gw * 0.12, width:gw * 0.76, y:y(o) - 2, height:4, rx:2, fill:css('--ref'), opacity:.55}, svg);
+    hover(bar, `<b>Oracle</b><br>${caseLabel(c)}: ${fmt(o)} dB`);
+    txt(svg, cx, H - m.b + 18, caseText(c), {'text-anchor':'middle', 'font-size':'11.5', fill:css('--ink2')});
+    METHODS.forEach((mm, k) => {
+      const v = c[mm.key].measured_measured;
+      const px = x0 + gw * (0.24 + 0.52 * k / (METHODS.length - 1));
+      const clipped = v < yMin;
+      const dot = el('circle', {cx:px, cy:y(v), r:6.5, fill:clipped ? 'none' : css(mm.color),
+        stroke:css(mm.color), 'stroke-width':2}, svg);
+      if (clipped) txt(svg, px, y(yMin) - 10, fmt(v).replace('&minus;', '−'), {'text-anchor':'middle', 'font-size':'9.5', fill:css(mm.color)});
+      hover(dot, `<b>${mm.label}</b><br>${caseLabel(c)}<br>measured band: <b>${fmt(v)} dB</b><br>oracle: ${fmt(o)} dB (gap ${fmt(o - v)} dB)`);
+    });
+  });
+  // table
+  const t = document.getElementById('table1');
+  let h = `<thead><tr><th class="l">${a.array}</th>` + cases.map(c => `<th>${caseLabel(c)}</th>`).join('') + '</tr></thead><tbody>';
+  h += '<tr><td>Oracle</td>' + cases.map(c => `<td><b>${fmt(c.oracle.measured_measured)}</b><span class="d">model ${fmt(c.oracle.linear_linear)}</span></td>`).join('') + '</tr>';
+  [{key:'no_nulling', label:'No nulling'}].concat(METHODS).forEach(mm => {
+    h += `<tr><td>${mm.label}</td>` + cases.map(c => {
+      const r = c[mm.key], gap = c.oracle.measured_measured - r.measured_measured;
+      const cls = mm.key === 'no_nulling' ? 'bad' : (gap <= 0.5 ? 'good' : (gap > 5 ? 'bad' : ''));
+      return `<td><span class="${cls}">${fmt(r.measured_measured)}</span><span class="d">model ${fmt(r.linear_linear)}</span></td>`; }).join('') + '</tr>'; });
+  t.innerHTML = h + '</tbody>';
+}
+
+/* ── chart 2: predicted vs measured vs model-built ───────── */
+let sel2 = 0;
+function drawChart2(){
+  const a = ARRAYS[sel2];
+  const box = document.getElementById('chart2'); box.innerHTML = '';
+  a.cases.forEach(c => {
+    const div = document.createElement('div');
+    div.innerHTML = `<h4>Jammer ${caseLabel(c)}</h4><p class="sub">oracle ${fmt(c.oracle.measured_measured)} dB (grey line)</p>`;
+    box.appendChild(div);
+    const W = 420, H = 190, m = {l:96, r:14, t:6, b:28};
+    const xMin = 0, xMax = 40;
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Predicted vs measured MER, ${a.array}, ${caseText(c)}`}, div);
+    const x = v => m.l + (Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin) * (W - m.l - m.r);
+    for (let v = xMin; v <= xMax; v += 10){
+      el('line', {x1:x(v), x2:x(v), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+      txt(svg, x(v), H - m.b + 14, String(v), {'text-anchor':'middle'}); }
+    txt(svg, W - m.r, H - 2, 'MER [dB]', {'text-anchor':'end', 'font-size':'10'});
+    el('line', {x1:x(25), x2:x(25), y1:m.t, y2:H - m.b, class:'thr'}, svg);
+    el('line', {x1:x(c.oracle.measured_measured), x2:x(c.oracle.measured_measured), y1:m.t, y2:H - m.b,
+      stroke:css('--ref'), 'stroke-width':2, opacity:.5}, svg);
+    const rh = (H - m.t - m.b) / METHODS.length;
+    METHODS.forEach((mm, k) => {
+      const r = c[mm.key], cy = m.t + rh * (k + 0.5), col = css(mm.color);
+      txt(svg, m.l - 8, cy + 4, mm.short, {'text-anchor':'end', 'font-size':'11', fill:css('--ink2')});
+      const p = r.linear_linear, q = r.measured_measured, b = r.linear_measured;
+      el('line', {x1:x(p), x2:x(q), y1:cy, y2:cy, stroke:col, 'stroke-width':2.5, opacity:.45}, svg);
+      const ring = el('circle', {cx:x(p), cy, r:5.5, fill:css('--surface'), stroke:col, 'stroke-width':2}, svg);
+      const dot  = el('circle', {cx:x(q), cy, r:5.5, fill:col}, svg);
+      const lines = `<b>${mm.label}</b><br>${caseLabel(c)}<br>predicted (model): ${fmt(p)} dB<br>measured band: <b>${fmt(q)} dB</b>`;
+      if (mm.key === 'frequency_aware_null' || mm.key === 'band_null'){
+        const s = 5.2, cx = x(b);
+        const dia = el('rect', {x:cx - s, y:cy - s, width:2 * s, height:2 * s, fill:col, opacity:.8,
+          transform:`rotate(45 ${cx} ${cy})`}, svg);
+        hover(dia, lines + `<br>model-built, on real band: ${fmt(b)} dB`);
+      }
+      hover(ring, lines); hover(dot, lines);
+    });
+  });
+}
+
+/* ── chart 3: null leakage across the band ───────────────── */
+function drawChart3(){
+  const box = document.getElementById('chart3'); box.innerHTML = '';
+  const toneMhz = STUDY.tone_mhz;
+  ARRAYS.forEach(a => {
+    const L = a.leak, f = [].concat(L.offsets_mhz);
+    const rows = v => (Array.isArray(v[0]) ? v : [v]);
+    const meas = rows(L.measured_db), mod = rows(L.model_db), err = rows(L.model_error_db);
+    [].concat(L.jammer_theta_deg).forEach((th, t) => {
+      const div = document.createElement('div');
+      div.innerHTML = `<h4>${a.array}, jammer ${th}&deg;</h4><p class="sub">deepest null a carrier weight holds, per frequency</p>`;
+      box.appendChild(div);
+      const W = 420, H = 230, m = {l:40, r:12, t:8, b:30};
+      const yMin = -80, yMax = -20;
+      const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Null leakage across the band, ${a.array}, jammer ${th} degrees`}, div);
+      const x = v => m.l + (v - f[0]) / (f[f.length - 1] - f[0]) * (W - m.l - m.r);
+      const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+      for (let v = yMin; v <= yMax; v += 20){
+        el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+        txt(svg, m.l - 6, y(v) + 4, String(v), {'text-anchor':'end'}); }
+      [-10, -5, 0, 5, 10].forEach(v => txt(svg, x(v), H - m.b + 14, (v > 0 ? '+' : '') + v, {'text-anchor':'middle'}));
+      txt(svg, W - m.r, H - 2, 'offset from 2400 MHz [MHz]', {'text-anchor':'end', 'font-size':'10'});
+      txt(svg, m.l + 4, m.t + 10, 'dB', {'font-size':'10'});
+      el('line', {x1:x(toneMhz), x2:x(toneMhz), y1:m.t, y2:H - m.b, stroke:css('--s5'), 'stroke-width':1.5, opacity:.8}, svg);
+      const path = (vals, attrs) => el('path', Object.assign({d:vals.map((v, i) => (i ? 'L' : 'M') + x(f[i]).toFixed(1) + ' ' + y(v).toFixed(1)).join(' '),
+        fill:'none', 'stroke-width':2}, attrs), svg);
+      path(err[t],  {stroke:css('--s2'), 'stroke-dasharray':'2 3'});
+      path(mod[t],  {stroke:css('--ink2'), 'stroke-dasharray':'6 4'});
+      path(meas[t], {stroke:css('--accent')});
+      // hover strip: nearest frequency
+      const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+      hit.addEventListener('mousemove', ev => {
+        const r = svg.getBoundingClientRect(), vx = (ev.clientX - r.left) / r.width * W;
+        let i = 0, best = Infinity; f.forEach((v, j) => { const d = Math.abs(x(v) - vx); if (d < best){ best = d; i = j; } });
+        showTip(ev, `<b>${f[i] > 0 ? '+' : ''}${fmt(f[i], 1)} MHz</b><br>measured leak ${fmt(meas[t][i])} dB<br>model-predicted ${fmt(mod[t][i])} dB<br>model error ${fmt(err[t][i])} dB`); });
+      hit.addEventListener('mouseleave', hideTip);
+    });
+  });
+}
+
+/* ── legends and wiring ──────────────────────────────────── */
+document.getElementById('legend1').innerHTML =
+  `<span><span class="sw" style="background:var(--ref);border-radius:2px;width:18px;height:4px;opacity:.6"></span>Oracle</span>` +
+  METHODS.map(mm => `<span><span class="sw" style="background:var(${mm.color})"></span>${mm.label}</span>`).join('');
+arraySelector('arraySel1', i => { sel1 = i; drawChart1(); });
+arraySelector('arraySel2', i => { sel2 = i; drawChart2(); });
+function drawAll(){ drawChart1(); drawChart2(); drawChart3(); }
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>

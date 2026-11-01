@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leading Anti-Jam Approach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5; --eqbg:#f4f6f9;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da;
+  --accent:#1c5cab; --warn:#c0392f; --ok:#1d7a1d; --amber:#9a6200; --amberbg:#fdf5e6;
+  --l1:#1d7a1d; --l2:#1c5cab; --l3:#7a3fa8;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b; --eqbg:#1a212b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49;
+    --accent:#6da7ec; --warn:#e07068; --ok:#4fb64f; --amber:#e0a84a; --amberbg:#2a2214;
+    --l1:#4fb64f; --l2:#6da7ec; --l3:#b98ae0;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b; --eqbg:#1a212b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49;
+  --accent:#6da7ec; --warn:#e07068; --ok:#4fb64f; --amber:#e0a84a; --amberbg:#2a2214;
+  --l1:#4fb64f; --l2:#6da7ec; --l3:#b98ae0;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:720px;}
+h1,h2,h3,h4,.eyebrow{font-family:var(--sans);text-wrap:balance;}
+h1{font-size:2.2rem;line-height:1.12;font-weight:600;letter-spacing:-.02em;margin:0 0 .35em;}
+h2{font-size:1.42rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .5em;}
+h3{font-size:1.05rem;font-weight:600;margin:1.8em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.12rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.87em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:60px 0 26px;border-bottom:1px solid var(--rule);margin-bottom:14px;}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+section:first-of-type{border-top:none;}
+a{color:var(--accent);}
+.toc{background:var(--surface);border:1px solid var(--rule);border-radius:5px;
+  padding:18px 22px;margin:24px 0 0;font-family:var(--sans);font-size:.9rem;}
+.toc ol{margin:0;padding-left:1.3em;columns:2;column-gap:36px;}
+.toc li{margin-bottom:.35em;} .toc a{color:var(--ink2);text-decoration:none;}
+.toc a:hover{color:var(--accent);text-decoration:underline;}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:24px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.answer .k{font-family:var(--sans);font-weight:600;font-size:.78rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:.4em;}
+.status{background:var(--amberbg);border:1px solid var(--rule2);border-left:4px solid var(--amber);
+  border-radius:5px;padding:14px 20px;margin:18px 0 0;font-family:var(--sans);font-size:.88rem;color:var(--ink2);}
+.status b{color:var(--amber);}
+.lvl{display:inline-block;font-family:var(--sans);font-size:.72rem;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;padding:.25em .7em;border-radius:99px;border:1.5px solid currentColor;margin-bottom:.8em;}
+.lvl1{color:var(--l1);} .lvl2{color:var(--l2);} .lvl3{color:var(--l3);}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0;}
+.levels a{display:block;background:var(--surface);border:1px solid var(--rule);border-radius:5px;
+  padding:14px 16px;text-decoration:none;color:var(--ink2);font-family:var(--sans);font-size:.86rem;line-height:1.45;}
+.levels a:hover{border-color:var(--accent);}
+.levels b{display:block;font-size:.95rem;color:var(--ink);margin:.1em 0 .25em;}
+.tw{overflow-x:auto;margin:18px 0;}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.85rem;font-variant-numeric:tabular-nums;}
+caption{caption-side:bottom;text-align:left;color:var(--ink3);font-size:.79rem;padding-top:9px;}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--rule);vertical-align:top;}
+th{font-weight:600;color:var(--ink2);border-bottom:1.5px solid var(--rule2);background:var(--surface);}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+tr.a1 td{background:color-mix(in srgb,var(--ok) 7%,transparent);}
+.good{color:var(--ok);font-weight:600;} .bad{color:var(--warn);font-weight:600;}
+.eq{font-family:var(--mono);background:var(--eqbg);border:1px solid var(--rule);border-radius:4px;
+  padding:12px 16px;margin:14px 0;font-size:.9rem;overflow-x:auto;white-space:pre;line-height:1.55;}
+.note{font-family:var(--sans);font-size:.85rem;color:var(--ink3);}
+.steps{counter-reset:s;list-style:none;padding:0;margin:18px 0;}
+.steps li{counter-increment:s;position:relative;padding:0 0 14px 44px;}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;
+  background:var(--sunken);border:1px solid var(--rule2);font-family:var(--sans);font-weight:600;font-size:.85rem;
+  display:flex;align-items:center;justify-content:center;color:var(--ink2);}
+.steps b{font-family:var(--sans);}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:16px 18px;}
+.card .big{font-family:var(--sans);font-size:1.7rem;font-weight:600;line-height:1.1;color:var(--ink);}
+.card .lab{font-family:var(--sans);font-size:.8rem;color:var(--ink3);margin-top:.35em;line-height:1.4;}
+figure{margin:22px 0;}
+figure img{max-width:100%;border:1px solid var(--rule);border-radius:4px;display:block;background:#fff;}
+figcaption{font-family:var(--sans);font-size:.8rem;color:var(--ink3);margin-top:8px;line-height:1.45;}
+svg text{font-family:var(--sans);}
+.fig-svg{background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:10px;}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+footer{border-top:1px solid var(--rule);padding-top:22px;font-family:var(--sans);font-size:.82rem;color:var(--ink3);}
+@media (max-width:760px){
+  .wrap{padding:0 16px 80px;} h1{font-size:1.7rem;}
+  .levels,.two{grid-template-columns:1fr;} .toc ol{columns:1;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam · clear reimplementation · status as of 2026-10-08</p>
+  <h1>The leading approach: find the jammer, then put a zero on it</h1>
+  <p class="lede col">What we currently use, how the latest tests went, and exactly how it solves the problem —
+  explained three times, each at a different depth. Read only the level you need; each one stands on its own.</p>
+
+  <div class="answer col">
+    <div class="k">The short answer</div>
+    <p><b>Approach 1, “detect, then null.”</b> Every step, the array works out where the jammer is with
+    <b>MUSIC</b> (a subspace direction finder), then solves in closed form for the smallest set of element weights
+    that keeps <b>full gain on our signal</b> and an <b>exact zero on the jammer</b> (a two-point LCMV). The null is
+    held through the jammer’s silences. In every completed study it tracked the perfect-knowledge
+    ceiling within 3&nbsp;dB on <b>100% of scored steps in every cell</b>, with a mean gap of
+    <b>0.0–1.8&nbsp;dB</b>.</p>
+  </div>
+
+  <div class="status col">
+    <b>Re-run in progress.</b> Since 10:47 today a MATLAB batch has been rewriting the result CSVs. The
+    scripts now use the patches’ dominant polarization (<code>Cross</code> in the <code>.txt</code> exports),
+    and source levels are quoted for an isotropic antenna. The numbers below come from the last
+    <i>completed</i> runs (2026-09-14 to 09-25). The ranking and the mechanisms rest on geometry and should
+    hold; individual dB values, especially Approach&nbsp;2’s, may move. Rows the re-run has written so far still
+    show Approach&nbsp;1 at a track score of 100.
+  </div>
+
+  <div class="levels">
+    <a href="#level1"><span class="lvl lvl1">Level 1</span><b>The everyday picture</b>No maths. What the problem is, and the trick that solves it.</a>
+    <a href="#level2"><span class="lvl lvl2">Level 2</span><b>The engineer’s picture</b>The loop, step by step, and why it beats the alternative.</a>
+    <a href="#level3"><span class="lvl lvl3">Level 3</span><b>The exact picture</b>The equations, the constants, and the one law that prices the null.</a>
+  </div>
+
+  <nav class="toc col">
+    <ol>
+      <li><a href="#level1">Level 1: the everyday picture</a></li>
+      <li><a href="#level2">Level 2: the engineer’s picture</a></li>
+      <li><a href="#level3">Level 3: the exact picture</a></li>
+      <li><a href="#tests">The latest tests</a></li>
+      <li><a href="#performance">How it performs</a></li>
+      <li><a href="#limits">Where it stops, and what’s left</a></li>
+      <li><a href="#sources">Sources</a></li>
+    </ol>
+  </nav>
+</header>
+
+<!-- ═════════════════════════ LEVEL 1 ═════════════════════════ -->
+<section id="level1">
+  <span class="lvl lvl1">Level 1 · the everyday picture</span>
+  <h2>A room full of microphones and one person shouting</h2>
+  <div class="col">
+    <p>Picture sixteen microphones on a wall, all listening at once. Somewhere in the room is a friend
+    you want to hear. Somewhere else is a person shouting nonsense on purpose to drown them out. That is
+    the jammer.</p>
+    <p>Each microphone hears both voices, but at very slightly different moments, because the sound
+    reaches each one from a different angle. Add the microphones’ outputs together with the right delays
+    and volume settings and something useful happens: sound from some directions adds up, while sound from
+    other directions <b>cancels itself out exactly</b>. Our antenna array does the same with radio waves.</p>
+    <p>The leading approach does two things, over and over, several times a second:</p>
+    <ol class="steps">
+      <li><b>Find the shouter.</b> Listen to the room and work out which direction the loud,
+      unwanted voice is coming from. A careless method gets fooled by echoes of our friend. Ours separates
+      the voices by their “fingerprints” first, so it doesn’t mistake an echo for the jammer.</li>
+      <li><b>Point a deaf spot at them.</b> Pick the settings that keep the friend at full volume
+      <i>and</i> make the shouter’s direction perfectly silent. Of all the settings that do both, pick the gentlest
+      one, because aggressive settings also amplify background hiss.</li>
+    </ol>
+    <p>The shouter often goes quiet and starts again. We <b>keep the deaf spot in place while they’re quiet</b>,
+    so the first word of their next outburst is already blocked. That costs a little: while nobody is shouting,
+    the deaf spot lets in slightly more hiss than a plain setting would. How much depends only on how
+    similar the friend’s and the shouter’s directions “look” to the array. On most of our arrays it’s a fraction
+    of a decibel.</p>
+    <p><b>How well does it work?</b> We compare it against a cheating version that is told the jammer’s exact
+    position and timing. On every scenario we have finished testing, ours stays within a hair of the cheater.</p>
+    <p><b>The alternative we also tested</b> skips the “find the shouter” step. It simply turns down
+    everything that isn’t coming from the friend’s direction. That sounds smarter, but if its idea of the
+    friend’s direction is even slightly off, it starts turning down <i>the friend</i>. The louder the friend,
+    the worse this gets. That is why the explicit “find, then silence” approach leads.</p>
+  </div>
+</section>
+
+<!-- ═════════════════════════ LEVEL 2 ═════════════════════════ -->
+<section id="level2">
+  <span class="lvl lvl2">Level 2 · the engineer’s picture</span>
+  <h2>A closed loop of five calls, one direction finder, one closed-form null</h2>
+  <div class="col">
+    <p>The simulation runs an adaptive beamformer on a real CST-exported array, so the element
+    patterns are measured and the array is not an idealised line. At each time step the receiver gets a block of
+    snapshots, updates what it has been hearing lately, and recomputes its weights. The algorithm sees only those
+    snapshots and its own antenna model. It never sees the scenario’s true jammer angle.</p>
+  </div>
+
+  <figure class="fig-svg">
+    <svg viewBox="0 0 1000 300" width="100%" role="img" aria-label="Per-step loop: snapshots, covariance, detect, null, weights">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--ink3)"/></marker>
+      </defs>
+      <style>
+        .bx{fill:var(--surface);stroke:var(--rule2);stroke-width:1.3}
+        .bxa{fill:var(--surface);stroke:var(--accent);stroke-width:2}
+        .t1{fill:var(--ink);font-size:14px;font-weight:600}
+        .t2{fill:var(--ink3);font-size:11.5px}
+        .ln{stroke:var(--ink3);stroke-width:1.4;fill:none}
+        .tr{fill:var(--warn);font-size:11.5px;font-weight:600}
+      </style>
+      <rect class="bx" x="10" y="40" width="150" height="80" rx="6"/>
+      <text class="t1" x="85" y="70" text-anchor="middle">Snapshots</text>
+      <text class="t2" x="85" y="90" text-anchor="middle">K = 2N samples</text>
+      <text class="t2" x="85" y="106" text-anchor="middle">per element</text>
+
+      <rect class="bx" x="200" y="40" width="160" height="80" rx="6"/>
+      <text class="t1" x="280" y="70" text-anchor="middle">Covariance R</text>
+      <text class="t2" x="280" y="90" text-anchor="middle">exponential memory</text>
+      <text class="t2" x="280" y="106" text-anchor="middle">λ = 0.90 · ≈10 steps</text>
+
+      <rect class="bxa" x="400" y="20" width="190" height="120" rx="6"/>
+      <text class="t1" x="495" y="46" text-anchor="middle">Detect</text>
+      <text class="t2" x="495" y="68" text-anchor="middle">eigenvalues → is it there?</text>
+      <text class="t2" x="495" y="86" text-anchor="middle">MUSIC scan → where?</text>
+      <text class="t2" x="495" y="104" text-anchor="middle">guard sector excluded</text>
+      <text class="t2" x="495" y="122" text-anchor="middle">10-step median → aim</text>
+
+      <rect class="bxa" x="630" y="20" width="170" height="120" rx="6"/>
+      <text class="t1" x="715" y="46" text-anchor="middle">Null</text>
+      <text class="t2" x="715" y="68" text-anchor="middle">gain 1 on signal</text>
+      <text class="t2" x="715" y="86" text-anchor="middle">gain 0 on jammer</text>
+      <text class="t2" x="715" y="104" text-anchor="middle">minimum ‖w‖</text>
+      <text class="t2" x="715" y="122" text-anchor="middle">refuse if inseparable</text>
+
+      <rect class="bx" x="840" y="40" width="150" height="80" rx="6"/>
+      <text class="t1" x="915" y="70" text-anchor="middle">Weights w</text>
+      <text class="t2" x="915" y="90" text-anchor="middle">applied this step;</text>
+      <text class="t2" x="915" y="106" text-anchor="middle">held through silence</text>
+
+      <path class="ln" d="M160,80 H198" marker-end="url(#ar)"/>
+      <path class="ln" d="M360,80 H398" marker-end="url(#ar)"/>
+      <path class="ln" d="M590,80 H628" marker-end="url(#ar)"/>
+      <path class="ln" d="M800,80 H838" marker-end="url(#ar)"/>
+      <path class="ln" d="M280,120 V175 H250 V120" marker-end="url(#ar)"/>
+      <text class="t2" x="290" y="170">carried to next step</text>
+      <path class="ln" d="M495,140 V175 H470 V140" marker-end="url(#ar)"/>
+      <text class="t2" x="505" y="170">angle history carried</text>
+
+      <rect class="bx" x="200" y="210" width="390" height="70" rx="6" style="stroke-dasharray:4 3"/>
+      <text class="t1" x="395" y="237" text-anchor="middle">Array profile (once, before any data)</text>
+      <text class="t2" x="395" y="258" text-anchor="middle">guard sector from the array’s own beamwidth · degrees of freedom · target visibility</text>
+      <path class="ln" d="M495,210 V142" marker-end="url(#ar)" style="stroke-dasharray:4 3"/>
+
+      <text class="tr" x="630" y="236">The scenario’s truth never</text>
+      <text class="tr" x="630" y="252">enters Detect or Null.</text>
+    </svg>
+    <figcaption>One time step of Approach 1 (<code>run_closed_loop.m</code>). The alternative, Approach 2, replaces Detect + Null with one solve on R.</figcaption>
+  </figure>
+
+  <div class="col">
+    <h3>What each stage does, and why it is there</h3>
+    <ol class="steps">
+      <li><b>Covariance with a 10-step memory.</b> An exponentially-weighted average of
+      what each pair of elements heard together. The memory averages and does not delay: with no memory
+      (λ&nbsp;=&nbsp;0) the noise estimate is so ragged that a jammer-free run reports a jammer on <b>100%</b>
+      of steps. At λ&nbsp;≥&nbsp;0.7 that falls to 0%, and Approach&nbsp;1 is flat across λ&nbsp;=&nbsp;0.8–0.95.</li>
+      <li><b>Is a jammer there?</b> Strong sources show up as eigenvalues sticking out above
+      a flat floor of noise eigenvalues. Count them against a threshold derived from random-matrix
+      theory, never a tuned number.</li>
+      <li><b>Where is it? MUSIC.</b> Scan every direction of the sky with the array’s own
+      measured (unit-normalised) response and find where it is most orthogonal to the noise subspace,
+      excluding a guard sector around our own beam. MUSIC replaced a plain power scan because the power
+      scan was <b>confidently wrong</b> when our signal was strong. Its largest peak sat at azimuth 302°, a sidelobe
+      of our own signal, 6.87&nbsp;dB above the real jammer at 0°. Switching to MUSIC took those cells from
+      a track score of 0–53 to <b>100</b>.</li>
+      <li><b>What is it doing?</b> Look at the last 10 estimates. Seen never → <i>absent</i>
+      (plain beam). Seen intermittently → <i>on/off</i>. Seen always → <i>steady</i>. Both of the last two aim
+      at the <b>median</b> of the angles actually seen, which removes grid jitter and ignores outliers. A
+      drift predictor used to live here. It was <b>deleted</b> because during silences it read estimator wander as
+      motion and threw the null up to 12° off. Removing it improved the on/off case by up to 5.8&nbsp;dB.</li>
+      <li><b>Place the null.</b> Solve for the minimum-norm weights with gain 1 toward the
+      signal and gain 0 toward the jammer. This step contains no covariance and no inverse of anything
+      estimated, so nothing has to converge. If the two directions look almost identical to the array (high steering
+      coherence, e.g. a mirror direction), it <b>refuses</b> rather than cancel our own signal.</li>
+    </ol>
+
+    <h3>Why this leads over “maximise SINR directly” (Approach 2)</h3>
+    <p>Approach 2 is the textbook adaptive beamformer (MPDR): minimise total output power subject to unit
+    gain on the signal. It needs no direction finding at all and is ~500× cheaper to compute. Its weakness
+    is structural. Our wanted signal is <i>inside</i> the covariance, so any small mismatch between
+    the assumed and the true signal steering vector makes the solver treat part of our signal as interference
+    and cancel it. The stronger our signal, the more it cancels. Diagonal loading (fixed at 30× the noise floor)
+    limits the damage but cannot remove it.</p>
+    <p>Approach&nbsp;1 is immune to this because it never inverts the measured covariance. It uses the
+    covariance only to <i>find</i> the jammer, then builds the weights from two steering vectors. With the
+    angle right, the two-point null sits within 0.1–0.3&nbsp;dB of the oracle. Of everything that could go wrong,
+    the angle is the only one with a large effect, and MUSIC gets it right: median aim error 0.00° across the 88 pole cells.</p>
+  </div>
+
+  <figure class="fig-svg">
+    <svg viewBox="0 0 700 270" width="100%" role="img" aria-label="Pattern cut: plain beam versus two-point null">
+      <style>
+        .ax{stroke:var(--rule2);stroke-width:1}
+        .gd{stroke:var(--rule);stroke-width:1}
+        .tk{fill:var(--ink3);font-size:11px}
+        .pq{stroke:var(--ink3);stroke-width:1.6;fill:none;stroke-dasharray:5 3}
+        .pn{stroke:var(--accent);stroke-width:2;fill:none}
+        .ms{stroke-width:1.2;stroke-dasharray:2 3}
+        .lg{font-size:12px}
+      </style>
+      <line class="gd" x1="40" y1="60" x2="660" y2="60"/>
+      <line class="gd" x1="40" y1="100" x2="660" y2="100"/>
+      <line class="gd" x1="40" y1="140" x2="660" y2="140"/>
+      <line class="gd" x1="40" y1="180" x2="660" y2="180"/>
+      <line class="ax" x1="40" y1="20" x2="40" y2="220"/>
+      <line class="ax" x1="40" y1="220" x2="660" y2="220"/>
+      <text class="tk" x="34" y="24" text-anchor="end">0</text>
+      <text class="tk" x="34" y="104" text-anchor="end">−20</text>
+      <text class="tk" x="34" y="184" text-anchor="end">−40</text>
+      <text class="tk" x="34" y="224" text-anchor="end">dB</text>
+      <text class="tk" x="40" y="238" text-anchor="middle">−90°</text>
+      <text class="tk" x="195" y="238" text-anchor="middle">−45°</text>
+      <text class="tk" x="350" y="238" text-anchor="middle">0°</text>
+      <text class="tk" x="505" y="238" text-anchor="middle">45°</text>
+      <text class="tk" x="660" y="238" text-anchor="middle">90°</text>
+      <line class="ms" x1="453.3" y1="20" x2="453.3" y2="220" style="stroke:var(--ok)"/>
+      <line class="ms" x1="519.5" y1="20" x2="519.5" y2="220" style="stroke:var(--warn)"/>
+      <text class="tk" x="449" y="34" text-anchor="end" style="fill:var(--ok);font-weight:600">signal 30°</text>
+      <text class="tk" x="524" y="34" style="fill:var(--warn);font-weight:600">jammer 49°</text>
+      <path class="pq" d="M40.0,77.3 L40.9,77.3 L41.7,77.3 L42.6,77.3 L43.4,77.4 L44.3,77.4 L45.2,77.5 L46.0,77.5 L46.9,77.6 L47.8,77.7 L48.6,77.8 L49.5,77.9 L50.3,78.0 L51.2,78.2 L52.1,78.3 L52.9,78.5 L53.8,78.7 L54.6,78.9 L55.5,79.1 L56.4,79.3 L57.2,79.6 L58.1,79.9 L58.9,80.1 L59.8,80.4 L60.7,80.8 L61.5,81.1 L62.4,81.5 L63.2,81.9 L64.1,82.3 L65.0,82.8 L65.8,83.2 L66.7,83.7 L67.6,84.3 L68.4,84.9 L69.3,85.5 L70.1,86.1 L71.0,86.8 L71.9,87.5 L72.7,88.3 L73.6,89.2 L74.4,90.0 L75.3,91.0 L76.2,92.0 L77.0,93.1 L77.9,94.2 L78.8,95.4 L79.6,96.7 L80.5,98.1 L81.3,99.6 L82.2,101.2 L83.1,103.0 L83.9,104.9 L84.8,106.9 L85.6,109.1 L86.5,111.6 L87.4,114.2 L88.2,117.2 L89.1,120.5 L89.9,124.2 L90.8,128.4 L91.7,133.3 L92.5,139.0 L93.4,146.0 L94.2,154.8 L95.1,166.9 L96.0,185.6 L96.8,220.0 L97.7,214.2 L98.6,180.4 L99.4,163.6 L100.3,152.3 L101.1,143.8 L102.0,137.1 L102.9,131.4 L103.7,126.6 L104.6,122.5 L105.4,118.8 L106.3,115.6 L107.2,112.6 L108.0,110.0 L108.9,107.6 L109.8,105.5 L110.6,103.5 L111.5,101.7 L112.3,100.1 L113.2,98.6 L114.1,97.3 L114.9,96.0 L115.8,94.9 L116.6,94.0 L117.5,93.1 L118.4,92.4 L119.2,91.7 L120.1,91.2 L120.9,90.7 L121.8,90.4 L122.7,90.1 L123.5,90.0 L124.4,90.0 L125.2,90.0 L126.1,90.2 L127.0,90.5 L127.8,90.9 L128.7,91.4 L129.6,92.0 L130.4,92.7 L131.3,93.6 L132.1,94.6 L133.0,95.8 L133.9,97.2 L134.7,98.7 L135.6,100.4 L136.4,102.3 L137.3,104.5 L138.2,106.9 L139.0,109.7 L139.9,112.8 L140.8,116.4 L141.6,120.6 L142.5,125.4 L143.3,131.2 L144.2,138.3 L145.1,147.3 L145.9,159.6 L146.8,179.1 L147.6,220.0 L148.5,203.0 L149.4,171.5 L150.2,155.4 L151.1,144.6 L151.9,136.6 L152.8,130.3 L153.7,125.1 L154.5,120.8 L155.4,117.1 L156.2,114.0 L157.1,111.3 L158.0,109.0 L158.8,107.0 L159.7,105.3 L160.6,103.9 L161.4,102.8 L162.3,101.9 L163.1,101.2 L164.0,100.7 L164.9,100.5 L165.7,100.4 L166.6,100.6 L167.4,101.0 L168.3,101.6 L169.2,102.4 L170.0,103.5 L170.9,104.8 L171.8,106.5 L172.6,108.4 L173.5,110.7 L174.3,113.3 L175.2,116.5 L176.1,120.2 L176.9,124.5 L177.8,129.8 L178.6,136.2 L179.5,144.4 L180.4,155.4 L181.2,171.9 L182.1,204.6 L182.9,220.0 L183.8,178.6 L184.7,159.7 L185.5,147.8 L186.4,139.2 L187.2,132.6 L188.1,127.3 L189.0,123.0 L189.8,119.4 L190.7,116.5 L191.6,114.0 L192.4,112.0 L193.3,110.4 L194.1,109.1 L195.0,108.2 L195.9,107.6 L196.7,107.4 L197.6,107.4 L198.4,107.7 L199.3,108.4 L200.2,109.4 L201.0,110.7 L201.9,112.4 L202.8,114.5 L203.6,117.1 L204.5,120.2 L205.3,124.0 L206.2,128.6 L207.1,134.3 L207.9,141.5 L208.8,150.9 L209.6,164.3 L210.5,186.8 L211.4,220.0 L212.2,193.0 L213.1,167.6 L213.9,153.3 L214.8,143.6 L215.7,136.3 L216.5,130.6 L217.4,126.0 L218.2,122.4 L219.1,119.4 L220.0,117.0 L220.8,115.1 L221.7,113.7 L222.6,112.7 L223.4,112.1 L224.3,111.9 L225.1,112.1 L226.0,112.7 L226.9,113.7 L227.7,115.2 L228.6,117.1 L229.4,119.5 L230.3,122.6 L231.2,126.3 L232.0,131.0 L232.9,136.9 L233.8,144.4 L234.6,154.6 L235.5,169.6 L236.3,197.3 L237.2,220.0 L238.1,184.2 L238.9,163.3 L239.8,150.7 L240.6,141.8 L241.5,135.1 L242.4,129.8 L243.2,125.7 L244.1,122.4 L244.9,119.8 L245.8,117.8 L246.7,116.3 L247.5,115.4 L248.4,114.9 L249.2,114.8 L250.1,115.3 L251.0,116.1 L251.8,117.5 L252.7,119.5 L253.6,122.0 L254.4,125.2 L255.3,129.3 L256.1,134.5 L257.0,141.1 L257.9,149.9 L258.7,162.4 L259.6,182.9 L260.4,220.0 L261.3,198.6 L262.2,170.1 L263.0,155.0 L263.9,144.8 L264.8,137.4 L265.6,131.7 L266.5,127.2 L267.3,123.7 L268.2,121.0 L269.1,119.0 L269.9,117.5 L270.8,116.6 L271.6,116.2 L272.5,116.3 L273.4,116.9 L274.2,118.1 L275.1,119.9 L275.9,122.3 L276.8,125.4 L277.7,129.4 L278.5,134.6 L279.4,141.3 L280.2,150.3 L281.1,163.3 L282.0,185.2 L282.8,220.0 L283.7,193.1 L284.6,167.1 L285.4,152.7 L286.3,142.9 L287.1,135.7 L288.0,130.2 L288.9,126.0 L289.7,122.6 L290.6,120.1 L291.4,118.2 L292.3,117.0 L293.2,116.3 L294.0,116.2 L294.9,116.6 L295.8,117.6 L296.6,119.3 L297.5,121.6 L298.3,124.6 L299.2,128.6 L300.1,133.8 L300.9,140.6 L301.8,149.9 L302.6,163.4 L303.5,186.9 L304.4,220.0 L305.2,187.4 L306.1,163.3 L306.9,149.6 L307.8,140.2 L308.7,133.2 L309.5,127.9 L310.4,123.7 L311.2,120.5 L312.1,118.1 L313.0,116.4 L313.8,115.3 L314.7,114.8 L315.6,114.9 L316.4,115.6 L317.3,116.9 L318.1,118.9 L319.0,121.6 L319.9,125.2 L320.7,129.9 L321.6,136.2 L322.4,144.5 L323.3,156.5 L324.2,176.1 L325.0,220.0 L325.9,195.5 L326.8,165.5 L327.6,149.9 L328.5,139.5 L329.3,132.0 L330.2,126.2 L331.1,121.8 L331.9,118.4 L332.8,115.8 L333.6,113.9 L334.5,112.6 L335.4,112.0 L336.2,112.0 L337.1,112.6 L337.9,113.8 L338.8,115.7 L339.7,118.4 L340.5,122.0 L341.4,126.7 L342.2,132.9 L343.1,141.4 L344.0,153.5 L344.8,173.7 L345.7,220.0 L346.6,189.2 L347.4,160.4 L348.3,145.2 L349.1,134.9 L350.0,127.4 L350.9,121.7 L351.7,117.3 L352.6,113.8 L353.4,111.2 L354.3,109.3 L355.2,108.1 L356.0,107.4 L356.9,107.4 L357.8,108.0 L358.6,109.2 L359.5,111.1 L360.3,113.8 L361.2,117.4 L362.1,122.2 L362.9,128.5 L363.8,137.2 L364.6,149.8 L365.5,171.3 L366.4,220.0 L367.2,179.2 L368.1,152.8 L368.9,138.1 L369.8,128.2 L370.7,120.8 L371.5,115.1 L372.4,110.7 L373.2,107.2 L374.1,104.6 L375.0,102.6 L375.8,101.3 L376.7,100.6 L377.6,100.4 L378.4,100.9 L379.3,102.0 L380.1,103.8 L381.0,106.3 L381.9,109.7 L382.7,114.3 L383.6,120.3 L384.4,128.6 L385.3,140.5 L386.2,160.5 L387.0,218.5 L387.9,175.7 L388.8,146.7 L389.6,131.2 L390.5,120.7 L391.3,112.9 L392.2,106.9 L393.1,102.2 L393.9,98.4 L394.8,95.4 L395.6,93.2 L396.5,91.5 L397.4,90.5 L398.2,90.0 L399.1,90.1 L399.9,90.7 L400.8,92.0 L401.7,93.9 L402.5,96.7 L403.4,100.4 L404.2,105.3 L405.1,112.0 L406.0,121.3 L406.8,135.4 L407.7,162.0 L408.6,216.6 L409.4,148.9 L410.3,127.1 L411.1,113.7 L412.0,104.2 L412.9,96.9 L413.7,91.1 L414.6,86.4 L415.4,82.6 L416.3,79.5 L417.2,77.0 L418.0,75.1 L418.9,73.8 L419.8,72.9 L420.6,72.6 L421.5,72.8 L422.3,73.5 L423.2,74.9 L424.1,76.9 L424.9,79.8 L425.8,83.8 L426.6,89.2 L427.5,96.7 L428.4,107.7 L429.2,126.4 L430.1,178.6 L430.9,143.1 L431.8,111.9 L432.7,95.0 L433.5,83.3 L434.4,74.2 L435.2,66.8 L436.1,60.6 L437.0,55.3 L437.8,50.6 L438.7,46.5 L439.6,42.9 L440.4,39.7 L441.3,36.8 L442.1,34.2 L443.0,31.9 L443.9,29.9 L444.7,28.1 L445.6,26.4 L446.4,25.0 L447.3,23.8 L448.2,22.8 L449.0,21.9 L449.9,21.2 L450.8,20.7 L451.6,20.3 L452.5,20.1 L453.3,20.0 L454.2,20.1 L455.1,20.3 L455.9,20.7 L456.8,21.2 L457.6,21.9 L458.5,22.7 L459.4,23.7 L460.2,24.8 L461.1,26.1 L461.9,27.6 L462.8,29.3 L463.7,31.2 L464.5,33.2 L465.4,35.5 L466.2,38.1 L467.1,40.9 L468.0,44.0 L468.8,47.4 L469.7,51.2 L470.6,55.5 L471.4,60.3 L472.3,65.7 L473.1,72.1 L474.0,79.6 L474.9,88.8 L475.7,100.8 L476.6,118.1 L477.4,150.7 L478.3,177.4 L479.2,129.8 L480.0,111.6 L480.9,100.6 L481.8,93.0 L482.6,87.5 L483.5,83.2 L484.3,79.9 L485.2,77.4 L486.1,75.5 L486.9,74.2 L487.8,73.3 L488.6,72.7 L489.5,72.6 L490.4,72.8 L491.2,73.3 L492.1,74.2 L492.9,75.3 L493.8,76.9 L494.7,78.7 L495.5,80.9 L496.4,83.6 L497.2,86.6 L498.1,90.2 L499.0,94.4 L499.8,99.3 L500.7,105.3 L501.6,112.5 L502.4,121.6 L503.3,134.0 L504.1,153.2 L505.0,197.3 L505.9,183.5 L506.7,150.2 L507.6,134.1 L508.4,123.6 L509.3,116.0 L510.2,110.2 L511.0,105.6 L511.9,101.9 L512.8,98.9 L513.6,96.5 L514.5,94.5 L515.3,92.9 L516.2,91.7 L517.1,90.9 L517.9,90.3 L518.8,90.0 L519.6,90.0 L520.5,90.2 L521.4,90.7 L522.2,91.4 L523.1,92.3 L523.9,93.6 L524.8,95.0 L525.7,96.8 L526.5,98.9 L527.4,101.2 L528.2,104.0 L529.1,107.1 L530.0,110.8 L530.8,115.0 L531.7,119.9 L532.6,125.8 L533.4,133.0 L534.3,142.2 L535.1,154.6 L536.0,173.9 L536.9,220.0 L537.7,201.1 L538.6,168.7 L539.4,152.6 L540.3,142.0 L541.2,134.1 L542.0,128.0 L542.9,123.1 L543.8,119.0 L544.6,115.6 L545.5,112.7 L546.3,110.2 L547.2,108.2 L548.1,106.4 L548.9,104.9 L549.8,103.7 L550.6,102.7 L551.5,101.8 L552.4,101.2 L553.2,100.8 L554.1,100.5 L554.9,100.4 L555.8,100.5 L556.7,100.7 L557.5,101.0 L558.4,101.5 L559.2,102.1 L560.1,102.9 L561.0,103.8 L561.8,104.9 L562.7,106.2 L563.6,107.6 L564.4,109.1 L565.3,110.9 L566.1,112.8 L567.0,115.0 L567.9,117.4 L568.7,120.0 L569.6,123.0 L570.4,126.2 L571.3,129.9 L572.2,134.1 L573.0,139.0 L573.9,144.6 L574.8,151.3 L575.6,159.6 L576.5,170.5 L577.3,186.2 L578.2,215.3 L579.1,220.0 L579.9,199.9 L580.8,179.5 L581.6,167.0 L582.5,158.0 L583.4,151.1 L584.2,145.4 L585.1,140.7 L585.9,136.7 L586.8,133.3 L587.7,130.3 L588.5,127.6 L589.4,125.2 L590.2,123.1 L591.1,121.2 L592.0,119.5 L592.8,118.0 L593.7,116.6 L594.6,115.4 L595.4,114.3 L596.3,113.3 L597.1,112.4 L598.0,111.6 L598.9,110.9 L599.7,110.3 L600.6,109.7 L601.4,109.2 L602.3,108.8 L603.2,108.4 L604.0,108.1 L604.9,107.9 L605.8,107.7 L606.6,107.5 L607.5,107.4 L608.3,107.4 L609.2,107.3 L610.1,107.4 L610.9,107.4 L611.8,107.5 L612.6,107.6 L613.5,107.8 L614.4,108.0 L615.2,108.2 L616.1,108.4 L616.9,108.7 L617.8,109.0 L618.7,109.3 L619.5,109.6 L620.4,110.0 L621.2,110.4 L622.1,110.7 L623.0,111.2 L623.8,111.6 L624.7,112.0 L625.6,112.5 L626.4,112.9 L627.3,113.4 L628.1,113.9 L629.0,114.4 L629.9,114.9 L630.7,115.4 L631.6,115.9 L632.4,116.4 L633.3,116.9 L634.2,117.4 L635.0,117.9 L635.9,118.4 L636.8,119.0 L637.6,119.5 L638.5,120.0 L639.3,120.5 L640.2,121.0 L641.1,121.4 L641.9,121.9 L642.8,122.4 L643.6,122.8 L644.5,123.2 L645.4,123.7 L646.2,124.1 L647.1,124.4 L647.9,124.8 L648.8,125.1 L649.7,125.5 L650.5,125.8 L651.4,126.1 L652.2,126.3 L653.1,126.5 L654.0,126.7 L654.8,126.9 L655.7,127.1 L656.6,127.2 L657.4,127.3 L658.3,127.4 L659.1,127.4 L660.0,127.4"/>
+      <path class="pn" d="M40.0,73.2 L40.9,73.2 L41.7,73.2 L42.6,73.2 L43.4,73.3 L44.3,73.3 L45.2,73.3 L46.0,73.3 L46.9,73.4 L47.8,73.4 L48.6,73.4 L49.5,73.5 L50.3,73.6 L51.2,73.6 L52.1,73.7 L52.9,73.8 L53.8,73.8 L54.6,73.9 L55.5,74.0 L56.4,74.1 L57.2,74.3 L58.1,74.4 L58.9,74.5 L59.8,74.7 L60.7,74.8 L61.5,75.0 L62.4,75.2 L63.2,75.3 L64.1,75.6 L65.0,75.8 L65.8,76.0 L66.7,76.2 L67.6,76.5 L68.4,76.8 L69.3,77.1 L70.1,77.4 L71.0,77.7 L71.9,78.1 L72.7,78.4 L73.6,78.8 L74.4,79.2 L75.3,79.7 L76.2,80.1 L77.0,80.6 L77.9,81.1 L78.8,81.7 L79.6,82.2 L80.5,82.8 L81.3,83.5 L82.2,84.1 L83.1,84.8 L83.9,85.5 L84.8,86.3 L85.6,87.1 L86.5,88.0 L87.4,88.9 L88.2,89.8 L89.1,90.8 L89.9,91.8 L90.8,92.9 L91.7,94.0 L92.5,95.2 L93.4,96.5 L94.2,97.8 L95.1,99.2 L96.0,100.7 L96.8,102.2 L97.7,103.8 L98.6,105.5 L99.4,107.3 L100.3,109.2 L101.1,111.1 L102.0,113.2 L102.9,115.4 L103.7,117.8 L104.6,120.2 L105.4,122.9 L106.3,125.6 L107.2,128.6 L108.0,131.7 L108.9,135.1 L109.8,138.7 L110.6,142.6 L111.5,146.7 L112.3,151.2 L113.2,156.1 L114.1,161.4 L114.9,167.3 L115.8,173.8 L116.6,181.0 L117.5,189.2 L118.4,198.6 L119.2,209.6 L120.1,220.0 L120.9,220.0 L121.8,220.0 L122.7,220.0 L123.5,220.0 L124.4,220.0 L125.2,220.0 L126.1,220.0 L127.0,220.0 L127.8,220.0 L128.7,214.4 L129.6,202.3 L130.4,192.0 L131.3,183.1 L132.1,175.2 L133.0,168.2 L133.9,161.9 L134.7,156.2 L135.6,151.0 L136.4,146.2 L137.3,141.8 L138.2,137.7 L139.0,133.9 L139.9,130.4 L140.8,127.1 L141.6,124.1 L142.5,121.2 L143.3,118.6 L144.2,116.1 L145.1,113.9 L145.9,111.7 L146.8,109.8 L147.6,107.9 L148.5,106.2 L149.4,104.7 L150.2,103.3 L151.1,102.0 L151.9,100.9 L152.8,99.9 L153.7,99.0 L154.5,98.2 L155.4,97.5 L156.2,97.0 L157.1,96.6 L158.0,96.4 L158.8,96.2 L159.7,96.3 L160.6,96.4 L161.4,96.7 L162.3,97.1 L163.1,97.7 L164.0,98.5 L164.9,99.4 L165.7,100.5 L166.6,101.9 L167.4,103.4 L168.3,105.2 L169.2,107.3 L170.0,109.7 L170.9,112.5 L171.8,115.7 L172.6,119.4 L173.5,123.8 L174.3,129.0 L175.2,135.3 L176.1,143.2 L176.9,153.7 L177.8,169.1 L178.6,197.4 L179.5,220.0 L180.4,183.1 L181.2,162.3 L182.1,149.7 L182.9,140.6 L183.8,133.7 L184.7,128.2 L185.5,123.6 L186.4,119.9 L187.2,116.7 L188.1,114.1 L189.0,111.9 L189.8,110.1 L190.7,108.7 L191.6,107.5 L192.4,106.7 L193.3,106.2 L194.1,105.9 L195.0,105.9 L195.9,106.3 L196.7,106.9 L197.6,107.8 L198.4,109.0 L199.3,110.6 L200.2,112.5 L201.0,114.9 L201.9,117.7 L202.8,121.1 L203.6,125.3 L204.5,130.3 L205.3,136.5 L206.2,144.4 L207.1,155.0 L207.9,170.8 L208.8,201.0 L209.6,220.0 L210.5,181.2 L211.4,161.4 L212.2,149.2 L213.1,140.5 L213.9,133.8 L214.8,128.5 L215.7,124.3 L216.5,120.8 L217.4,118.0 L218.2,115.8 L219.1,114.0 L220.0,112.7 L220.8,111.7 L221.7,111.2 L222.6,111.0 L223.4,111.3 L224.3,111.8 L225.1,112.8 L226.0,114.2 L226.9,116.1 L227.7,118.4 L228.6,121.4 L229.4,125.0 L230.3,129.5 L231.2,135.1 L232.0,142.2 L232.9,151.6 L233.8,165.2 L234.6,188.4 L235.5,220.0 L236.3,191.4 L237.2,166.9 L238.1,152.9 L238.9,143.3 L239.8,136.2 L240.6,130.6 L241.5,126.2 L242.4,122.7 L243.2,119.9 L244.1,117.8 L244.9,116.1 L245.8,115.0 L246.7,114.3 L247.5,114.1 L248.4,114.4 L249.2,115.0 L250.1,116.2 L251.0,117.9 L251.8,120.1 L252.7,122.9 L253.6,126.6 L254.4,131.1 L255.3,136.9 L256.1,144.4 L257.0,154.6 L257.9,169.7 L258.7,198.1 L259.6,220.0 L260.4,182.9 L261.3,162.3 L262.2,149.8 L263.0,141.0 L263.9,134.4 L264.8,129.3 L265.6,125.3 L266.5,122.1 L267.3,119.7 L268.2,117.8 L269.1,116.6 L269.9,115.9 L270.8,115.6 L271.6,115.9 L272.5,116.7 L273.4,118.0 L274.2,120.0 L275.1,122.5 L275.9,125.9 L276.8,130.2 L277.7,135.7 L278.5,142.8 L279.4,152.5 L280.2,166.9 L281.1,192.8 L282.0,220.0 L282.8,185.0 L283.7,163.0 L284.6,149.9 L285.4,140.9 L286.3,134.1 L287.1,128.9 L288.0,124.8 L288.9,121.7 L289.7,119.3 L290.6,117.5 L291.4,116.4 L292.3,115.8 L293.2,115.8 L294.0,116.3 L294.9,117.4 L295.8,119.1 L296.6,121.5 L297.5,124.6 L298.3,128.7 L299.2,134.0 L300.1,141.0 L300.9,150.5 L301.8,164.4 L302.6,189.4 L303.5,220.0 L304.4,184.6 L305.2,161.9 L306.1,148.6 L306.9,139.4 L307.8,132.5 L308.7,127.3 L309.5,123.2 L310.4,120.1 L311.2,117.7 L312.1,116.0 L313.0,114.9 L313.8,114.5 L314.7,114.6 L315.6,115.2 L316.4,116.5 L317.3,118.5 L318.1,121.2 L319.0,124.8 L319.9,129.5 L320.7,135.6 L321.6,143.9 L322.4,155.7 L323.3,174.8 L324.2,220.0 L325.0,197.6 L325.9,166.2 L326.8,150.3 L327.6,139.7 L328.5,132.1 L329.3,126.3 L330.2,121.8 L331.1,118.3 L331.9,115.6 L332.8,113.7 L333.6,112.4 L334.5,111.8 L335.4,111.7 L336.2,112.2 L337.1,113.3 L337.9,115.2 L338.8,117.7 L339.7,121.2 L340.5,125.7 L341.4,131.7 L342.2,139.8 L343.1,151.2 L344.0,169.7 L344.8,214.7 L345.7,196.3 L346.6,163.3 L347.4,146.9 L348.3,136.1 L349.1,128.3 L350.0,122.3 L350.9,117.7 L351.7,114.1 L352.6,111.4 L353.4,109.4 L354.3,108.0 L355.2,107.3 L356.0,107.1 L356.9,107.6 L357.8,108.6 L358.6,110.4 L359.5,112.9 L360.3,116.3 L361.2,120.7 L362.1,126.7 L362.9,134.7 L363.8,146.1 L364.6,164.6 L365.5,210.1 L366.4,190.3 L367.2,157.5 L368.1,141.0 L368.9,130.2 L369.8,122.3 L370.7,116.3 L371.5,111.6 L372.4,107.9 L373.2,105.0 L374.1,102.9 L375.0,101.4 L375.8,100.5 L376.7,100.2 L377.6,100.5 L378.4,101.4 L379.3,102.9 L380.1,105.2 L381.0,108.3 L381.9,112.5 L382.7,118.0 L383.6,125.4 L384.4,135.8 L385.3,152.1 L386.2,186.7 L387.0,196.2 L387.9,154.2 L388.8,135.7 L389.6,123.9 L390.5,115.3 L391.3,108.8 L392.2,103.6 L393.1,99.6 L393.9,96.3 L394.8,93.8 L395.6,92.0 L396.5,90.7 L397.4,90.0 L398.2,89.8 L399.1,90.2 L399.9,91.2 L400.8,92.9 L401.7,95.3 L402.5,98.5 L403.4,102.9 L404.2,108.7 L405.1,116.6 L406.0,128.0 L406.8,146.9 L407.7,197.1 L408.6,167.0 L409.4,135.8 L410.3,119.5 L411.1,108.4 L412.0,100.2 L412.9,93.7 L413.7,88.6 L414.6,84.3 L415.4,80.9 L416.3,78.2 L417.2,76.0 L418.0,74.4 L418.9,73.2 L419.8,72.6 L420.6,72.5 L421.5,73.0 L422.3,73.9 L423.2,75.6 L424.1,77.9 L424.9,81.2 L425.8,85.6 L426.6,91.7 L427.5,100.2 L428.4,113.1 L429.2,137.1 L430.1,220.0 L430.9,129.5 L431.8,105.5 L432.7,90.9 L433.5,80.2 L434.4,71.8 L435.2,64.9 L436.1,59.0 L437.0,54.0 L437.8,49.5 L438.7,45.6 L439.6,42.1 L440.4,39.0 L441.3,36.2 L442.1,33.7 L443.0,31.5 L443.9,29.5 L444.7,27.8 L445.6,26.2 L446.4,24.9 L447.3,23.7 L448.2,22.7 L449.0,21.8 L449.9,21.2 L450.8,20.7 L451.6,20.3 L452.5,20.1 L453.3,20.0 L454.2,20.1 L455.1,20.3 L455.9,20.6 L456.8,21.2 L457.6,21.8 L458.5,22.6 L459.4,23.5 L460.2,24.6 L461.1,25.9 L461.9,27.3 L462.8,28.9 L463.7,30.7 L464.5,32.6 L465.4,34.8 L466.2,37.2 L467.1,39.8 L468.0,42.7 L468.8,45.8 L469.7,49.4 L470.6,53.2 L471.4,57.6 L472.3,62.5 L473.1,68.1 L474.0,74.5 L474.9,82.2 L475.7,91.6 L476.6,103.9 L477.4,122.0 L478.3,158.0 L479.2,170.2 L480.0,129.1 L480.9,111.9 L481.8,101.3 L482.6,93.9 L483.5,88.3 L484.3,84.1 L485.2,80.7 L486.1,78.1 L486.9,76.1 L487.8,74.6 L488.6,73.4 L489.5,72.6 L490.4,72.2 L491.2,72.0 L492.1,72.1 L492.9,72.5 L493.8,73.0 L494.7,73.9 L495.5,74.9 L496.4,76.2 L497.2,77.6 L498.1,79.3 L499.0,81.2 L499.8,83.3 L500.7,85.7 L501.6,88.3 L502.4,91.1 L503.3,94.2 L504.1,97.6 L505.0,101.3 L505.9,105.2 L506.7,109.6 L507.6,114.3 L508.4,119.5 L509.3,125.2 L510.2,131.5 L511.0,138.5 L511.9,146.2 L512.8,155.0 L513.6,165.1 L514.5,176.9 L515.3,191.1 L516.2,208.8 L517.1,220.0 L517.9,220.0 L518.8,220.0 L519.6,220.0 L520.5,220.0 L521.4,220.0 L522.2,213.9 L523.1,196.9 L523.9,183.6 L524.8,172.6 L525.7,163.5 L526.5,155.6 L527.4,148.8 L528.2,142.7 L529.1,137.4 L530.0,132.6 L530.8,128.4 L531.7,124.5 L532.6,121.0 L533.4,117.9 L534.3,115.1 L535.1,112.5 L536.0,110.2 L536.9,108.1 L537.7,106.2 L538.6,104.5 L539.4,103.0 L540.3,101.7 L541.2,100.5 L542.0,99.5 L542.9,98.6 L543.8,97.9 L544.6,97.3 L545.5,96.8 L546.3,96.5 L547.2,96.3 L548.1,96.2 L548.9,96.3 L549.8,96.4 L550.6,96.7 L551.5,97.1 L552.4,97.7 L553.2,98.3 L554.1,99.1 L554.9,100.0 L555.8,101.0 L556.7,102.2 L557.5,103.5 L558.4,105.0 L559.2,106.7 L560.1,108.5 L561.0,110.5 L561.8,112.7 L562.7,115.1 L563.6,117.8 L564.4,120.8 L565.3,124.2 L566.1,128.0 L567.0,132.2 L567.9,137.1 L568.7,142.9 L569.6,149.7 L570.4,158.3 L571.3,169.6 L572.2,186.2 L573.0,218.6 L573.9,220.0 L574.8,194.4 L575.6,175.4 L576.5,163.4 L577.3,154.7 L578.2,148.0 L579.1,142.5 L579.9,137.9 L580.8,133.9 L581.6,130.5 L582.5,127.6 L583.4,125.0 L584.2,122.6 L585.1,120.6 L585.9,118.7 L586.8,117.1 L587.7,115.6 L588.5,114.2 L589.4,113.0 L590.2,112.0 L591.1,111.0 L592.0,110.2 L592.8,109.4 L593.7,108.7 L594.6,108.2 L595.4,107.7 L596.3,107.2 L597.1,106.9 L598.0,106.5 L598.9,106.3 L599.7,106.1 L600.6,106.0 L601.4,105.9 L602.3,105.9 L603.2,105.9 L604.0,106.0 L604.9,106.1 L605.8,106.2 L606.6,106.4 L607.5,106.6 L608.3,106.9 L609.2,107.2 L610.1,107.5 L610.9,107.9 L611.8,108.3 L612.6,108.7 L613.5,109.2 L614.4,109.6 L615.2,110.1 L616.1,110.7 L616.9,111.2 L617.8,111.8 L618.7,112.4 L619.5,113.0 L620.4,113.6 L621.2,114.3 L622.1,115.0 L623.0,115.7 L623.8,116.4 L624.7,117.1 L625.6,117.9 L626.4,118.6 L627.3,119.4 L628.1,120.2 L629.0,120.9 L629.9,121.7 L630.7,122.5 L631.6,123.3 L632.4,124.2 L633.3,125.0 L634.2,125.8 L635.0,126.6 L635.9,127.4 L636.8,128.3 L637.6,129.1 L638.5,129.9 L639.3,130.7 L640.2,131.5 L641.1,132.2 L641.9,133.0 L642.8,133.7 L643.6,134.5 L644.5,135.2 L645.4,135.9 L646.2,136.5 L647.1,137.2 L647.9,137.8 L648.8,138.4 L649.7,138.9 L650.5,139.4 L651.4,139.9 L652.2,140.3 L653.1,140.7 L654.0,141.1 L654.8,141.4 L655.7,141.7 L656.6,141.9 L657.4,142.1 L658.3,142.2 L659.1,142.3 L660.0,142.3"/>
+      <line class="pq" x1="70" y1="258" x2="100" y2="258"/><text class="tk lg" x="106" y="262">plain beam (no adaptation)</text>
+      <line class="pn" x1="300" y1="258" x2="330" y2="258"/><text class="tk lg" x="336" y="262">two-point null: same gain on signal, zero on jammer</text>
+    </svg>
+    <figcaption>Illustration only: an idealised 16-element line array at 0.6&nbsp;λ spacing, computed with the same
+    two-point formula. The real runs use full 2-D CST patterns. The jammer sits on a −17.5&nbsp;dB sidelobe of the plain beam. The blue curve keeps unit gain at 30° and puts an exact
+    zero at 49° (plotted floor −50&nbsp;dB). Elsewhere it barely moves. Here ρ&nbsp;=&nbsp;0.13, so holding this null costs 0.08&nbsp;dB per silent step.</figcaption>
+  </figure>
+</section>
+
+<!-- ═════════════════════════ LEVEL 3 ═════════════════════════ -->
+<section id="level3">
+  <span class="lvl lvl3">Level 3 · the exact picture</span>
+  <h2>The equations, in the order the loop runs them</h2>
+  <div class="col">
+    <h3>Signal model</h3>
+    <p>N elements, measured complex co-polar patterns from CST at 1° on the full (θ,&nbsp;φ) sphere. The steering
+    vector <code>e(θ,φ)</code> is the column of element responses toward that direction. Per step, K&nbsp;=&nbsp;2N
+    snapshots (Reed–Mallett–Brennan: the sample covariance is then within 3&nbsp;dB of the true one):</p>
+    <div class="eq">x[k] = e_s·s[k] + b[k]·e_j·j[k] + n[k],     n ~ CN(0, I),   b[k] ∈ {0,1}  (jammer on/off)</div>
+
+    <h3>1 · Covariance with forgetting</h3>
+    <div class="eq">R_block = X Xᴴ / K
+R_t     = λ R_(t−1) + (1 − λ) R_block          λ = 0.90
+memory  = 1/(1−λ) = 10 steps     mean age of the data = λ/(1−λ) = 9 steps</div>
+
+    <h3>2 · Presence: count eigenvalues above the noise floor</h3>
+    <div class="eq">σ̂² = median of the smaller half of eig(R)
+threshold = σ̂² · (1 + √(N/K))²                 Marchenko–Pastur upper edge
+n_sources = #{ eig(R) > threshold }            2 → signal + jammer; 1 → signal alone</div>
+
+    <h3>3 · Direction: MUSIC over the measured manifold, outside the guard</h3>
+    <div class="eq">V_n      = eigenvectors of R beyond the n_sources largest   (noise subspace)
+ê(θ,φ)   = e(θ,φ) / ‖e(θ,φ)‖                      unit-norm: mandatory
+P_MU(θ,φ) = 1 / ‖V_nᴴ ê(θ,φ)‖²
+(θ̂_j, φ̂_j) = argmax P_MU   over great-circle distance from target > guard</div>
+    <p>The guard is half the array’s own −3&nbsp;dB beamwidth at the target, measured as a true angle. The
+    φ width is the great-circle chord <code>2·asin(sin θ · sin(Δφ/2))</code>, not degrees of azimuth, which
+    blow up near the pole. Unit normalisation matters: a raw-vector scan reports where the array <i>hears
+    best</i>, not where the source is (it put a jammer at 132° instead of 55°).</p>
+
+    <h3>4 · Behaviour and aim from the last 10 estimates</h3>
+    <div class="eq">seen = fraction of the window with n_sources = 2
+seen = 0        → absent  → w = quiescent beam
+0 &lt; seen &lt; 1    → onoff   ┐
+seen = 1        → steady  ┘→ aim = median of the angles seen in the window</div>
+
+    <h3>5 · The null: minimum-norm two-point LCMV</h3>
+    <div class="eq">C = [ e_s , e_ĵ ],    g = [1 ; 0]
+w = C (Cᴴ C)⁻¹ g                     the minimum-‖w‖ solution of Cᴴw = g</div>
+    <p>Output noise power is <code>σ²‖w‖²</code>, so among all weights that satisfy the two constraints this is
+    the best one. The constraints make the signal gain exactly 1 and the jammer gain exactly 0, independent of
+    either source’s power. Feasibility is tested on the vectors, not the angles: the solve is refused when the
+    steering coherence ρ is close to 1 (mirror-ambiguous arrays have ρ&nbsp;=&nbsp;1 a hundred degrees away).</p>
+
+    <h3>The one law that prices holding the null</h3>
+    <p>Define the steering coherence between signal and jammer:</p>
+    <div class="eq">ρ = |e_sᴴ e_j| / (‖e_s‖ ‖e_j‖)
+‖w_null‖²  = 1 / ( ‖e_s‖² (1 − ρ²) )        plain beam: ‖w_q‖² = 1/‖e_s‖²
+
+cost of a held null on a silent step  =  −10 log10(1 − ρ²)  dB</div>
+    <p>It is pure geometry, with no signal or jammer power in it. Measured against the simulation it holds
+    to within <b>0.006&nbsp;dB over 72 cells</b> on the 16-element arrays, and to 0.000&nbsp;dB on the pole and irregular-array
+    studies. It is symmetric (swapping signal and jammer gives the same cost to 0.001&nbsp;dB). It is <b>not</b> monotone in
+    angular separation: a jammer farther away can cost more if its steering vector happens to resemble the
+    signal’s. Because Approach 1 already sits on the oracle while the jammer transmits, this term is
+    essentially all of its remaining gap on on/off runs (agreement within 0.07&nbsp;dB).</p>
+
+    <h3>For comparison: Approach 2</h3>
+    <div class="eq">R_L = R + δ I,      δ = 30 · σ̂²
+w   = R_L⁻¹ e_s / (e_sᴴ R_L⁻¹ e_s)              MPDR</div>
+    <p>δ was set by sweeping steering <i>mismatch</i> (0–3°) and signal strength, never by null depth. It is
+    the only tuned constant in the folder. Everything else (K, the threshold, the guard, the window)
+    is derived from λ or from the array.</p>
+
+    <h3>Scoring</h3>
+    <div class="eq">oracle  = max-SINR weights from the TRUE covariance (truth-timed, truth-angled)
+gap     = mean(oracle SINR) − mean(achieved SINR)               dB
+track   = % of scored steps with SINR within 3 dB of the oracle</div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ TESTS ═════════════════════════ -->
+<section id="tests">
+  <h2>The latest tests</h2>
+  <div class="col">
+    <p>Every cell is the mean of three seeds and is scored against the oracle for the same conditions. The
+    jammer is on/off at 50% duty unless stated. Five arrays in all: two 16-element patch arrays
+    (<code>spacing0.6</code> and a disturbed variant), a 6-element mixed array, and, newest, two irregular
+    23-element arrays from <code>.ffs</code> exports.</p>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th class="l">study</th><th class="l">what it varies</th><th>cells</th><th class="l">arrays</th><th class="l">date</th></tr></thead>
+      <tbody>
+        <tr><td>Core sweep, Matrix A</td><td class="l">signal weak/strong × jammer weak/strong</td><td>12</td><td class="l">16, 16, 6 el.</td><td class="l">09-14</td></tr>
+        <tr><td>Core sweep, Matrix B</td><td class="l">duty cycle × arrival angle</td><td>18</td><td class="l">16, 16, 6 el.</td><td class="l">09-14, re-run 09-23</td></tr>
+        <tr><td>Held-null grid</td><td class="l">signal θ 15/30/45 × strengths × jammer at 1.5/2.5/4 guards</td><td>72</td><td class="l">both 16 el.</td><td class="l">09-23</td></tr>
+        <tr><td>The pole</td><td class="l">signal on θ=0 with jammer 15–90°, and jammer on θ=0</td><td>88</td><td class="l">both 16 el.</td><td class="l">09-23</td></tr>
+        <tr><td>Memory (λ) sweep</td><td class="l">λ from 0 to 0.95, plus diagonal loading</td><td>51 rows</td><td class="l">16, 16, 6 el.</td><td class="l">09-23</td></tr>
+        <tr><td>All four again, irregular arrays</td><td class="l">pole, held-null grid, core sweep, memory</td><td>88 + 72 + 26 + sweep</td><td class="l">two 23 el.</td><td class="l">09-25</td></tr>
+        <tr><td>Polarization / level re-run</td><td class="l">the studies above in the dominant polarization</td><td>—</td><td class="l">all</td><td class="l"><b>running now</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═════════════════════════ PERFORMANCE ═════════════════════════ -->
+<section id="performance">
+  <h2>How it performs</h2>
+
+  <div class="cards">
+    <div class="card"><div class="big good">100</div><div class="lab">Approach 1 track score in <b>every</b> completed cell, on all five arrays and every study</div></div>
+    <div class="card"><div class="big">0.0–1.8 dB</div><div class="lab">Approach 1 gap to perfect knowledge, core sweep (30 cells)</div></div>
+    <div class="card"><div class="big">0.00°</div><div class="lab">median aim error at the pole (88 cells); worst single step 1.3°</div></div>
+    <div class="card"><div class="big">0.006 dB</div><div class="lab">worst miss of the −10·log10(1−ρ²) law over 72 cells</div></div>
+  </div>
+
+  <h3>Matrix A: signal × jammer strength</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th class="l">array</th><th class="l">approach</th><th>S weak / J weak</th><th>S weak / J strong</th><th>S strong / J weak</th><th>S strong / J strong</th></tr></thead>
+      <tbody>
+        <tr class="a1"><td>spacing0.6 (16)</td><td class="l">1 · detect + null</td><td>12.1 · 0.2 · 100</td><td>12.1 · 0.2 · 100</td><td>32.1 · 0.2 · 100</td><td>32.1 · 0.2 · 100</td></tr>
+        <tr><td></td><td class="l">2 · max SINR</td><td>11.0 · 1.2 · 87</td><td>11.9 · 0.3 · 100</td><td>29.7 · 2.5 · 62</td><td>28.7 · 3.5 · 59</td></tr>
+        <tr class="a1"><td>disturbed3 (16)</td><td class="l">1 · detect + null</td><td>17.3 · 0.6 · 100</td><td>17.3 · 0.6 · 100</td><td>37.3 · 0.6 · 100</td><td>37.3 · 0.6 · 100</td></tr>
+        <tr><td></td><td class="l">2 · max SINR</td><td>15.6 · 2.3 · 66</td><td>17.0 · 0.9 · 99</td><td>32.8 · 5.1 · 58</td><td>31.9 · 6.0 · 55</td></tr>
+        <tr class="a1"><td>patchs_with_monopoles (6)</td><td class="l">1 · detect + null</td><td>16.0 · 1.4 · 100</td><td>16.0 · 1.4 · 100</td><td>36.0 · 1.4 · 100</td><td>36.0 · 1.4 · 100</td></tr>
+        <tr><td></td><td class="l">2 · max SINR</td><td>13.9 · 3.5 · 61</td><td>15.4 · 2.0 · 95</td><td>30.2 · 7.2 · 37</td><td>29.3 · 8.1 · 36</td></tr>
+      </tbody>
+      <caption>mean SINR (dB) · gap to oracle (dB) · track score (%). Mean of 3 seeds, 50% duty. From analysis.html §3.</caption>
+    </table>
+  </div>
+  <div class="col">
+    <p>Approach&nbsp;1 is flat across 20&nbsp;dB of signal change and 20&nbsp;dB of jammer change. On the 6-element array its
+    whole 1.4&nbsp;dB gap is the held null. Approach&nbsp;2 loses most where the signal is strong, which is the self-cancellation
+    signature.</p>
+  </div>
+
+  <h3>Across all studies</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th class="l">study</th><th>A1 track</th><th>A1 gap</th><th>A2 track</th><th>A2 gap</th><th class="l">note</th></tr></thead>
+      <tbody>
+        <tr><td>Core sweep, 3 arrays (30 cells)</td><td class="good">100</td><td>0.0–1.8</td><td>36–100</td><td>0.2–8.1</td><td class="l">A2 worst at strong signal</td></tr>
+        <tr><td>Pole, 16 el. (88)</td><td class="good">100</td><td>0.01–0.70</td><td>≥ 50</td><td>≤ 6.6</td><td class="l">A2 worse than no adaptation in 5/88</td></tr>
+        <tr><td>Held-null grid, 16 el. (72)</td><td class="good">100</td><td>≈ release worth</td><td>—</td><td>—</td><td class="l">release worth 0.01–1.19, median 0.26</td></tr>
+        <tr><td>Pole, 23 el. irregular (88)</td><td class="good">100</td><td>≤ 0.31</td><td>see note</td><td>see note</td><td class="l">aim error 0.0° in every cell</td></tr>
+        <tr><td>Held-null grid, 23 el. (72)</td><td class="good">100</td><td>≤ 0.83</td><td>—</td><td>—</td><td class="l">release worth median 0.06 / 0.12</td></tr>
+        <tr><td>Core sweep, 23 el. (26)</td><td class="good">100</td><td>≤ 0.61</td><td>see note</td><td>see note</td><td class="l"></td></tr>
+      </tbody>
+      <caption>Gaps in dB, track scores in %. Note on the irregular arrays: their raw S/J labels sit ≈21&nbsp;dB hotter per element than the 16-element exports, so “S 0” there is effectively a strong signal and A2 loses 4–21&nbsp;dB. With levels matched it behaves as on spacing0.6. That convention is what today’s re-run corrects.</caption>
+    </table>
+  </div>
+
+  <h3>The direction finder was the decisive change</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th class="l">array</th><th class="l">cell</th><th>power scan aims</th><th>MUSIC aims</th><th>achievable</th></tr></thead>
+      <tbody>
+        <tr><td>spacing0.6</td><td class="l">S strong / J weak</td><td class="bad">20.1 dB · 5</td><td class="good">32.1 dB · 100</td><td>32.2 dB</td></tr>
+        <tr><td>spacing0.6</td><td class="l">S strong / J strong</td><td class="bad">21.0 dB · 53</td><td class="good">32.1 dB · 100</td><td>32.2 dB</td></tr>
+        <tr><td>spacing0.6_disturbed3</td><td class="l">S strong / J weak</td><td class="bad">26.8 dB · 0</td><td class="good">37.3 dB · 100</td><td>37.9 dB</td></tr>
+        <tr><td>patchs_with_monopoles</td><td class="l">S strong / J weak</td><td class="bad">14.8 dB · 0</td><td class="good">36.0 dB · 100</td><td>37.4 dB</td></tr>
+      </tbody>
+      <caption>Mean SINR · track score. Same null solver; only the direction finder differs. MUSIC was better or equal in all 12 cells.</caption>
+    </table>
+  </div>
+
+  <div class="two">
+    <figure>
+      <img src="assets/frame_A_easy_16el.png" alt="Pattern and SINR trace, 16-element array, on/off jammer">
+      <figcaption>Video A frame, 16 elements: the adapted pattern with its null, and the SINR trace against the oracle.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/frame_E_null_release.png" alt="Held null versus released null on silent steps">
+      <figcaption>Video E frame, 6 elements: held null versus a truth-timed release. The 2.6&nbsp;dB on silent steps is the −10·log10(1−ρ²) price.</figcaption>
+    </figure>
+  </div>
+
+  <h3>Compute</h3>
+  <div class="col">
+    <p>One step on 16 elements and a 181×360 grid takes 31.7&nbsp;ms in MATLAB, and <b>96% of it is the angle search</b>.
+    The null solve itself takes 0.065&nbsp;ms. Three free reductions are measured but not applied. Precomputing the unit manifold saves 16%.
+    Taking the report-only power scan out of the hot path saves its 15.0&nbsp;ms. A coarse-to-fine search (5° then ±5° at 1°) is 69× cheaper and found the identical
+    peak on every step tested, which takes a single-spectrum search from about 32&nbsp;Hz to about 2&nbsp;kHz.</p>
+  </div>
+</section>
+
+<!-- ═════════════════════════ LIMITS ═════════════════════════ -->
+<section id="limits">
+  <h2>Where it stops, and what’s left</h2>
+  <div class="col">
+    <p><b>The remaining gap has a name: the held null.</b> The presence detector reads the jammer as
+    transmitting 100% of the time, because a strong jammer’s eigenvalue takes about 52 steps to decay below threshold
+    at λ&nbsp;=&nbsp;0.9, so the null is never released. Releasing it would be worth up to 1.19&nbsp;dB on 16 elements, 1.3–2.0&nbsp;dB
+    on the 6-element array, and ≤&nbsp;0.83&nbsp;dB on the irregular ones. The planned fix is a second, fast covariance
+    (λ&nbsp;≈&nbsp;0.5) used <i>only</i> for presence. It must borrow its noise-floor reference from the slow one, because a thin covariance
+    invents jammers (6.2% false detections at λ&nbsp;=&nbsp;0.5). Still unmeasured: what a real release rule costs at the next onset
+    if it sees the returning jammer late.</p>
+    <p><b>Moving jammers: shelved by decision (2026-09-14).</b> The envelope is about 0.5°/step, against
+    about 10°/step for the old CV-Kalman stack. A Kalman filter is not the lever. Feeding the loop the <i>true</i> rate is worth at most 1.5&nbsp;dB;
+    8–10&nbsp;dB sits in the angle. The lever is a shorter memory, which first needs the fast presence detector.</p>
+    <p><b>Refused, not attempted:</b> jammers inside the guard sector, and geometries where signal and jammer steering vectors
+    are nearly identical. Both are detected from the array’s profile before any data arrives.</p>
+    <p><b>Out of scope:</b> multiple simultaneous jammers, a jammer on the orthogonal polarization (only one component is loaded),
+    calibration error (real nulls are held near −30&nbsp;dB, so null depth is floored at −60&nbsp;dB in reporting).</p>
+    <p><b>Closed, do not reopen:</b> graded/confidence-weighted release (capped at +0.9 score points by the
+    best-of-{none, binary} bound) and data-driven adaptive loading (+0.00&nbsp;pp across 90 cells).</p>
+  </div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <div class="col note">
+    <p>Code: <code>MATLAB/antijam_clear/</code>, especially <code>run_closed_loop.m</code>, <code>detect_jammer.m</code>,
+    <code>estimate_jammer_angle.m</code>, <code>classify_jammer_motion.m</code>, <code>detect_and_null.m</code>,
+    <code>max_sinr_weights.m</code>. Omissions register: <code>MATLAB/antijam_clear/README.md</code>.</p>
+    <p>Results: <a href="analysis.html">analysis.html</a> (full performance report),
+    <a href="walkthrough.html">walkthrough.html</a> (step-by-step derivation), <a href="deck.html">deck.html</a>,
+    <a href="shelved_drift.md">shelved_drift.md</a>, and session log entries [CLEAR] 2026-09-13 to 2026-09-25 in
+    <code>docs/notes.md</code>. Raw CSVs in <code>MATLAB/antijam_clear/results/</code> (being rewritten by today’s run).</p>
+  </div>
+</section>
+
+<footer>Part of: Antenna Array Pattern Optimization Tool · anti-jam clear reimplementation · written 2026-10-08.</footer>
+</div>
+</body>
+</html>

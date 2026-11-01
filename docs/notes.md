@@ -205,6 +205,259 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-01 — [OFDM] Both swept arrays: Oracle, approaches 1/2 and fixes 1/2 on the measured band
+
+The user added `data/patchs_with_monopoles_sweep` (6 el, CST `.txt`, 2390–2410 MHz in 5 MHz steps)
+next to `Sparse_sweep` (irregular_array_4). They asked for: the Oracle, approach 1 (detect & null)
+and approach 2 (max SINR), plus fixes 1 and 2, under a CW jammer on the Wi-Fi signal. Then a
+comparison with the one-frequency linear-phase extrapolation, reported in MER.
+
+**Built**: `load_ffs_sweep` also reads `.txt` sweeps. The frequency comes from the name; there is
+no header, so the input power is the assumed 0.5 W, the same at every frequency. `run_sweep_ab_study`
+now loops over both arrays (irr4 Copol, patchs Cross).
+
+**Parser check**: cube 5x6x181x360. The 2400 files are byte-identical to `data/patchs_with_monopoles`,
+and the slice equals `load_array` exactly. Peak gain drifts smoothly (patches 9.44→9.51 dBi). Phase
+moves about −7°/5 MHz on every element.
+
+**Results** (MER dB, closed form, tone +3.28 MHz, SNR 20, signal 30°; jammer 75/+20, 75/+40, 90/+20,
+90/+40). irr4 reproduces the earlier run exactly. Patchs linear/linear reproduces the 2026-10-30
+numbers.
+- Patchs, measured/measured: oracle 26.7/26.7/25.8/25.8. Max SINR 26.6/26.7/25.7/25.8. Fix 1 = oracle.
+  D&n 21.6/**3.2**/25.3/14.6; the linear model had predicted 26.3/17.0/25.8/24.1. Band null
+  23.9/17.4/23.8/21.4.
+- Patchs, linear-model weights on the measured band: fix 1 22.6/**4.8**/25.5/16.3, band null
+  3.1–24.9.
+- Why: the linear model predicts almost none of patchs' band variation. Leak through a carrier null
+  at the tone (75°) is −41.9 dB measured. The model predicts −51.8; its own residual is −42.0, so it
+  explains essentially nothing. The monopoles' and coupling's phase is not a delay (coherence 0.79).
+- Band null on measured patchs picks rank 4 (75°) / 3 (90°) of 6, because the measured band response
+  is less low-rank (ρ3 −76 vs −99 dB). That spends the DOFs on a tone it could null with 1.
+
+Conclusion: on the measured band the ranking is the same on both arrays: fix 1 = oracle ≥ max SINR
+(≤0.3 dB) > band null > d&n. The extrapolation was optimistic for d&n and band null, and invalid for
+building model-based nulls on patchs. Fix 1 needs the multi-frequency calibration. Max SINR needs no
+model. Output: `results/sweep_ab_study.json/.mat/.log`.
+
+**Report** (same day): `docs/anti-jammer-OFDM/measured_band_comparison.html`, from
+`measured_band_report_template.html` via `build_cw_report`. It has a MER-per-case chart and table, a
+predicted / measured / model-built dumbbell chart, and null-leak-vs-frequency curves. For the curves,
+the study now also stores 41-point leak curves per array and angle (`leak` field). Checked in the
+browser pane: no console errors, no overflow at 1200 or 375 px. Committed with all pending work.
+
+### 2026-11-01 — [OFDM] CST frequency sweep: the linear-phase band model measured against CST
+
+The user ran CST at 5 frequencies (2390–2410 MHz, 5 MHz steps, `data/Sparse_sweep`, 8 elements,
+`.ffs`) to replace the one-frequency linear-phase approximation. The sweep is `irregular_array_4`:
+its 2400 files are byte-identical to that folder's. The earlier chat answer guessed a 3° element
+residual (null cap about −26 dB); the measurement below is better on this array.
+
+**Built** (`MATLAB/anti-jammer-OFDM/`, antijam_clear unchanged):
+- `load_ffs_sweep.m`: one component at every frequency, `(n_freq x n_el x n_theta x n_phi)`, in
+  sqrt(realized gain) via `load_array` itself (files of one frequency are copied to a temp folder,
+  since `load_array` reads a whole folder). Checks: header frequency = file name; same elements and
+  grid at every frequency; the CST `Position` phase reference identical in all 40 files.
+- `run_sweep_validation.m`: predicts the held-out frequencies four ways and scores each against CST.
+
+**Parser check** (done before anything else, CLAUDE.md rule 3): cube 5x8x181x360, reference
+(0.1775, 0.1775, 0.003) m in every file, peak 9.1–10.2 dB per element drifting smoothly with
+frequency, and the 2400 slice equals `load_array(irregular_array_4)` exactly (difference 0).
+
+**Metric**: per direction, 20 log10 of the sine of the angle between predicted and CST steering
+vectors. It is the deepest null the model permits (dB below one element), a floor on the model
+alone. Scored over the 24954 of 32760 upper-hemisphere directions within 15 dB of the peak.
+
+**Results (dB; median / worst over directions; at jammer 75°)**:
+- narrowband (2400 pattern unchanged): −38.7 / −30.5 at the band edges; −29.7 at jammer 75°.
+- linear phase (current model): −48.7 / −33.9 at 2390 and 2410; −33.4 at jammer 75°, −43.5 at 90°.
+  Halfway to the edge (2395/2405): −54.7 / −39.7.
+- de-embedded quadratic from 2390/2400/2410, tested at 2395/2405: −102.7 / −79.3.
+- raw quadratic, same data, no delay model: −99.4 / −79.2.
+So the linear-phase model is good for most directions but limits a null to about −33 dB at the
+band edge toward the 75° jammer, within the range of the oracle's 38 dB MER. Interpolating CST
+removes the error (to −80 dB at worst). Element amplitude drift over the band is only 0.01–0.03 dB;
+the model's error is element phase that is not a pure delay, plus coupling. Phase-centre coherence
+on this array is 0.99+, the arrays with poor fits (patchs_with_monopoles, 0.79–1.00) are untested.
+
+Jammer phi taken as 0 in the named directions (the studies state only theta).
+Output: `results/sweep_validation.json`, `.mat`.
+
+**Wired in (same day, user go-ahead)**: `add_sweep_patterns.m` attaches the sweep to an array;
+`wideband_steering` then reads the element vector at the look direction at every swept frequency
+and interpolates with the polynomial through all of them (Lagrange, 5 points here). No delay model
+or phase centres are used; offsets outside the swept range raise `OutsideSweep` (never
+extrapolated). All 16 callers go through `wideband_steering`, so none changed. Without a sweep the
+linear-phase path is untouched (`rmfield` of the two sweep fields restores it).
+`test_sweep_steering.m` passes: offset 0 = `steering_vector` exactly, every node returns CST's own
+vector, fitted on 2390/2400/2410 it predicts 2395/2405 to −93..−100 dB (linear phase −39..−56 dB;
+at least 43 dB better), six guards fire.
+
+**End-to-end** (`run_sweep_ab_study.m`, irregular_array_4, CW tone +3.28 MHz, SNR 20, jammer 75°/90°,
+~40 s; MER dB, closed form). Oracle 36.4 / 36.2 under both models, so the ceiling does not move.
+- JSR +20: all approaches within 0.3 dB between models, except band null (35.1 → 33.7 at 75°).
+- JSR +40, algorithms and truth both on the measured band: detect & null 10.8 / 10.2, max SINR 36.1 /
+  35.9, frequency-aware null 36.4 / 36.2 (oracle), band null 32.9 / 34.5 (linear model: 30.4 / 30.9).
+- JSR +40, weights built on the linear model, scored on the measured band: max SINR 27.6 / 25.7,
+  frequency-aware null 27.9 / 25.3, band null 0.6 / 14.1.
+The report's conclusions hold on the measured band (frequency-aware null reaches the oracle, detect &
+null does not, band null is within about 3.5 dB). The last row is the cost of trusting the linear
+model: its simulated world is easier than the hardware at deep nulls. Read it with care: max SINR
+adapts to whatever data it gets, so on real hardware it would see the measured covariance, not the
+simulated one; the null-from-model methods (frequency-aware, band null) are the ones that really lose
+that accuracy. Not re-run: the published studies on other arrays (no sweep for them), so their
+numbers stand as linear-phase results.
+
+### 2026-10-30 — [OFDM] Fixes 1 and 2 built: frequency-aware null and band null
+
+The user asked to implement proposals 1 and 2 of the comparison report, run the tests and report the
+improvement. Everything is in `MATLAB/anti-jammer-OFDM/`; antijam_clear is unchanged.
+
+**Implemented.**
+- `frequency_aware_null.m` (fix 1): a beam on the detected direction, then a 16×-zero-padded FFT;
+  the peak gives f̂_t. It nulls e_j(θ̂', f̂_t).
+- `band_null.m` (fix 2): the SVD of e_j(θ̂', f) at 33 frequencies across ±10 MHz. It nulls the
+  first r singular vectors, with the smallest r such that ρ_r·(λmax/σ̂² − 1) ≤ 0.1 (leftover jammer
+  10 dB under the noise at the worst frequency), capped at n−2.
+- `refine_jammer_direction.m`: re-aims within ±2 grid steps by matching the covariance's top
+  eigenvector to the steering at f̂_t (fix 1) or over the band (fix 2).
+- `null_constraint_weights.m`: the d&n solve for m columns, with the same 0.99 refusal.
+- `run_ofdm_closed_loop.m`: optional `extra_approaches` (default behaviour unchanged).
+- The study adds a barrage jammer (same total power) per case, scored by pattern-level
+  per-subcarrier SINR for every contestant.
+
+**Results (Wi-Fi tone, MER dB; d&n → fix 1 / fix 2; oracle).** Rerun of the original contestants
+reproduced the earlier numbers exactly.
+- **irr3:** 23.9→37.9/37.5; 4.0→37.9/37.5; 26.9→37.8/37.5; 7.3→37.8/37.5. Oracle 38.0/38.0/37.9/37.9.
+- **patchs:** 26.3→26.7/25.8; 17.0→26.7/25.8; 25.8→25.8/25.0; 24.1→25.8/25.0. Oracle 26.7/26.7/25.8/25.8.
+- Fix 1 is within 0.15 dB of the oracle and 0.1–0.3 dB above max SINR.
+- Fix 2 is within 0.84 dB of the oracle (r=2 on patchs, r=3 on irr3).
+- f̂_t = 3.281 MHz in every case.
+
+**Barrage.**
+- **Fix 2:** within 0.74 dB of the oracle in all 8 cases. It beats max SINR by 0.8–1.3 dB (irr3)
+  and 1.2–2.3 dB (patchs at +40), and is 0.2–0.7 dB below it on patchs at +20.
+- **Fix 1:** 0.0–3.8 dB *worse* than d&n, because the peak of a flat spectrum is random.
+
+**Re-aiming was load-bearing.** Before it existed, the detector's 91° at 90° on irr3 left fix 1 at
+30.0/10.8 dB and fix 2 at 25.8/6.1 dB. The squinted direction has sin > 1 there, so the f0 scan
+lands one grid step off. With re-aiming, both report 90°.
+
+**Report.** Section 6 "Fixes 1 and 2, built and measured" was added to
+`docs/anti-jammer-OFDM/cw_vs_ofdm_comparison.html`. It has the equations, tone and barrage tables,
+and two new curves on the null chart. KaTeX renders 54 equations with 0 errors; no overflow at
+1200 or 375 px.
+
+**Caveats.**
+- Jammers sit on the 1° pattern grid, as do the direction searches. An off-grid jammer would cost
+  every angle-based null, which this study does not measure.
+- One seed; linear-phase model.
+
+**Open.** A tone-vs-wideband test to switch between fix 1 and fix 2 (spectral peak fraction) was
+not built. Nothing committed.
+
+### 2026-10-30 — [OFDM] Narrowband vs Wi-Fi: max SINR holds, detect & null misses by beam squint
+
+The user asked for both approaches plus the oracle on a small array (patchs_with_monopoles, 6 el,
+Cross) and a larger one (irregular_array_3, 11 el, Copol), scored by one metric (MER). Each array was
+evaluated twice, narrowband ("CW evaluation") and as Wi-Fi OFDM, with an explained HTML report,
+improvement proposals and LaTeX equations. The user chose: the same CW jammer in both evaluations;
+signal 30°, jammer 75°/90°; SNR 20; port JSR +20/+40.
+
+**Interpretation, stated in the report.** The narrowband tone must sit on the signal's frequency (off
+it, a narrowband receiver filters it out). The Wi-Fi tone stays at +3.28 MHz, because on the carrier
+it hits the empty DC subcarrier. Both evaluations use 1760 samples per weight update, so bandwidth is
+the only difference. Narrowband MER = pattern SINR; OFDM MER = ideal-channel constellation MER.
+
+**Implemented**: `estimate_phase_centres` now chains through the best-overlapping fitted element
+when an element shares too few strong directions with element 1 (patchs: element 2 is a
+down-facing patch). irregular_array_3's fit reproduces exactly. Patchs coherence is 0.79–1.00:
+its monopoles are not pure delays. Also `run_cw_vs_ofdm_study.m` (R2020a, exit 0) and
+`cw_vs_ofdm_report_template.html` → `docs/anti-jammer-OFDM/cw_vs_ofdm_comparison.html` (KaTeX from
+jsdelivr; 36 equations render; checked at 1200 and 375 px).
+
+**Results (MER dB, narrowband / OFDM)**: no jammer: patchs 27.5/28.4, irr3 37.3/38.0. No nulling −5 to
+−37. Narrowband: d&n = oracle to 0.1 dB, max SINR −0.1..−0.6. OFDM: max SINR within 0.5 dB of the
+oracle in all 8 cases. **D&n on irr3: 23.9/4.0 (75°, +20/+40), 26.9/7.3 (90°)** vs oracle 38; on
+patchs it is fine except 75°/+40 (17.0 vs 26.7). D&n equals the "oracle at carrier" (true angle, null
+at f0) in 6/8 cases. At 90° on irr3 the detector's 91° grid answer recovers 3.7–4 dB by chance.
+
+**Mechanism**: beam squint. At f_t the jammer looks like sinθ' = sinθ·f_t/f0 (75° → 75.3°), and
+the leakage through a carrier null grows as (aperture × Δf)². The large array's narrow null misses;
+the small array's broad one barely notices. Max SINR's covariance contains the tone at its real
+frequency.
+
+**Proposals in the report, not implemented**: (1) frequency-aware detect & null, nulling e_j(θ̂, f̂_t)
+with f̂_t from the FFT peak (up to 34 dB here); (2) multi-frequency/derivative null constraints for
+wideband jammers (costs DOFs); (3) max SINR as the OFDM default, with eigenvalue-based loading;
+(4) per-subband beamforming (0 dB for CW, ≤5 dB for wideband per the earlier tests); (5) a
+jammer-only covariance from LTF subtraction or the empty subcarriers (MVDR, not MPDR); (6) update
+weights between packets and erase the subcarriers next to the tone.
+
+**Open questions / known issues**: one seed; one azimuth plane; linear phase (patchs fit only
+0.79–1.00). Proposal 1 is the obvious next build, pending user approval. Nothing committed.
+
+### 2026-10-08 — [ROOM-R1/R2] Room beamforming, stage 1 (narrowband) built and run
+
+Built in `Room-optimization/matlab/` (R2020a, base MATLAB; reuses antijam_clear's loaders
+unmodified):
+- a CDL-A/D room channel at the device, with the customer's K/DS scaling ported exactly;
+- the arrays spacing0.6 (Cross) and irregular_array_4 (Copol), face-up and upright;
+- a snapshot boundary;
+- five receivers, from a single element to the true-channel oracle.
+
+Gates G1–G6 pass, including parity with the customer's Python to round-off.
+
+Results: in LOS, steering ≈ eigen-beam ≈ ceiling. In NLOS the blind eigen-beam beats steering by
+about 4 dB (spacing0.6) and gives 26 dB over a single element at the 1% point. At low SNR the blind
+estimate has a √(N/K) threshold, matching spiked-covariance theory.
+
+Details are in `Room-optimization/stage1_narrowband_findings.md` and `Room-optimization/notes.md`.
+
+### 2026-10-08 — [OFDM] CW jammer EVM/MER study for the customer; HTML report
+
+The customer (by phone, via the user) wants to understand how jammer-avoiding beamforming affects an
+OFDM signal: a CW jammer 20 dB above the signal, scored by EVM/MER in the IQ plane rather than BER.
+The user chose SNR 20 dB (so JNR 40 dB); a tone between subcarriers (+3.28125 MHz = subcarrier 10.5);
+signal at 30°, jammer at +15/+30/+60° (45/60/90°); JSR referenced **both** at the element ports and
+isotropically. Arrays: spacing0.6 (Cross), irregular_array_2 and the new irregular_array_3 (Copol).
+
+**Parser first, irregular_array_3**: 11 .ffs files ([1]–[4], [24]–[30]), same grid, 93% copol, shared
+Position header. Fitted phase centres match `Array_img.png`: a 4-element 0.8λ line plus 7 scattered
+elements over 10.8 × 5.2λ (coherence ≥0.99).
+
+**Implemented** (`MATLAB/anti-jammer-OFDM/`): `predict_cw_mer_db.m`, a closed form from the pattern
+plus Dirichlet FFT leakage; an ideal-channel mode in `ofdm_demodulate`; IQ points, weights and
+ideal-channel error stored by `run_ofdm_closed_loop`; `run_cw_evm_study.m` (27 runs, R2020a, exit 0);
+`build_cw_report.m` and a template that write `docs/anti-jammer-OFDM/cw_jammer_evm.html`
+(self-contained, interactive, light/dark, checked in the browser pane at 1200 and 375 px).
+
+**Results** (ideal-channel MER; port-referenced JSR 20 dB): no jammer 38.0–40.6 dB; **no nulling
+−17.3 to +4.0** (below the 6 Mb/s limit in 9/9 cases); **max SINR 35.7–40.2**, within 0.4–3.2 dB of
+the clean link, jammer 49–54 dB below the signal after the beam, 54 Mb/s with ≥10 dB margin;
+**detect & null 23.2–32.3** (48–54 Mb/s). Isotropic: elements attenuate the 90° jammer to ~0 dB
+port JSR, so the unprotected link keeps 12.5–23 dB. The prediction equals the ideal-channel simulation
+to within 0.16 dB in all 54 jammed conditions. The LTF receiver costs 1.7–3.0 dB when nulling is on.
+
+**Findings**:
+- Detect & null's shortfall is the **tone's frequency offset**, not the angle. It detects the true
+  angle (45.000° exactly) and its null at the carrier is −320 dB, but at +3.28 MHz the same null is
+  only 48–74 dB below the beam peak. Max SINR's covariance contains the tone at its real frequency.
+  This is the same mechanism as the wideband finding above.
+- **The receiver-measured MER is non-monotonic without nulling**: the jammed LTF gives near-zero
+  channel estimates on the subcarriers next to the tone, which then dominate the RMS
+  (irregular_array_3 at 90°: −4.0 dB measured at port JSR 0 dB vs −2.5 dB at +20 dB; ideal 12.5 vs
+  −7.5). The report therefore headlines the ideal-channel MER and shows the receiver figure as a
+  second view, with this explained.
+- Unprotected damage tracks the conventional beam's sidelobe: only 3 dB of discrimination for the
+  45° jammer on spacing0.6, up to 24 dB elsewhere.
+
+**Decisions made**: ideal-channel MER as the headline (monotonic, equals the closed form); 64-QAM for
+the constellations (EVM against known symbols does not depend on it); 802.11a/g transmitter EVM
+limits used only as a rate yardstick, labelled as such.
+
+**Open questions / known issues**: one seed; one azimuth cut; linear-phase approximation; a tone ON a
+subcarrier was not run (it would hit one subcarrier only). Not committed.
+
 ### 2026-10-08 — [ROOM-R0] New sub-project: beam-steering in a multipath room (analysis only)
 
 A new customer request: optimal array steering in a 4 × 4 m room with multipath and no jammer.
@@ -213,8 +466,14 @@ lives in `Room-optimization/`; its README and `notes.md` hold the details.
 
 Key finding: the supplied TDL has no directions (TDL = CDL through isotropic antennas, §7.7.4),
 so the proposal moves to CDL-D. CDL-D has the same taps plus angles, so the customer's numbers
-become the validation gate. Nothing is implemented; nine questions are open in
-`Room-optimization/request_analysis.md` §9.
+become the validation gate.
+
+Later the same day the user decided: the array is on the user's device, 2.4 GHz, the device sees
+only its own samples (no channel, no position, no assumed direction), and the work is in MATLAB.
+The method is therefore a blind eigen-beam (dominant eigenvector of the sample covariance, i.e.
+MRC). The customer proposal is `Room-optimization/room_optimization_proposal.html`, published
+privately as an artifact. Nothing is implemented. The open points are with the customer; the main
+one is the operating point, since the per-element SNR in this room is already 43–67 dB.
 
 ### 2026-10-08 — [OFDM] antijam_clear approaches on 20 MHz Wi-Fi: the single-frequency null fills in
 

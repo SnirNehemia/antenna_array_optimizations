@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured-Band Nulling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab; --band:rgba(42,120,214,.07);
+  /* methods, fixed order: 1 max SINR, 2 no nulling, 3 detect & null; oracle in neutral ink */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#4a5466;
+  /* improvements: 4 frequency-aware null, 5 band null */
+  --s4:#7c5cd6; --s5:#b07d0a;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec; --band:rgba(57,135,229,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec; --band:rgba(57,135,229,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.kpi,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.sw.ring{background:transparent;border:2px solid var(--ink2);}
+.sw.solid{background:var(--ink2);}
+.sw.line{width:18px;height:0;border-radius:0;border-top:2px solid;}
+.sw.dash{width:18px;height:0;border-radius:0;border-top:2px dashed;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+svg .thr{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 4;opacity:.8;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:760px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.eq{overflow-x:auto;margin:0 0 1em;}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;}
+.who .card{margin:0;}
+.who .card h4{font-family:var(--sans);font-size:.92rem;margin:0 0 4px;display:flex;align-items:center;gap:8px;}
+.who .card p{font-size:.92rem;margin:0;}
+ol.props{padding-left:1.2em;} ol.props>li{margin-bottom:1.4em;}
+ol.props h4{font-family:var(--sans);font-size:1rem;margin:0 0 .3em;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps</p>
+  <h1>Measured across the band: how the anti-jam methods do when the antenna is simulated at five frequencies instead of one</h1>
+  <p class="lede col">Until now, every Wi-Fi result came from CST patterns at one frequency (2400&nbsp;MHz). The other frequencies in the 20&nbsp;MHz channel were extrapolated with a simple delay model. Two arrays now have CST patterns at 2390, 2395, 2400, 2405 and 2410&nbsp;MHz. This report reruns the oracle, both approaches and both fixes on the measured band, and asks how far the extrapolation was off.</p>
+  <div class="answer col">
+    <p><b>The ranking holds, and the best two methods are unaffected.</b> On the measured band the frequency-aware null (fix&nbsp;1) equals the oracle in all 8 cases, and max SINR (approach&nbsp;2) is within 0.3&nbsp;dB of it. Both still support 54&nbsp;Mb/s on both arrays.</p>
+    <p><b>On the small array the extrapolation was too optimistic.</b> The real band is harder than the model predicted. Detect &amp; null (approach&nbsp;1) drops from a predicted 17.0 to a measured <b>3.2&nbsp;dB</b> against a strong jammer at 75&deg;, which is below Wi-Fi's slowest rate. The band null (fix&nbsp;2) drops by up to 8.5&nbsp;dB.</p>
+    <p><b>Model-based nulls need multi-frequency data.</b> Fix&nbsp;1 reaches the oracle only when its null is computed from the measured patterns. Built from the one-frequency model and run on the real array, it falls to 4.8&nbsp;dB in that same case. The large array is barely affected: the model is accurate there.</p>
+  </div>
+</header>
+
+<section>
+  <h2>1. What was run</h2>
+  <div class="col">
+    <p>The scenario is the one from the earlier narrowband-vs-Wi-Fi report. A 64-QAM Wi-Fi packet arrives from 30&deg;. A CW tone jammer sits at +3.28&nbsp;MHz, between subcarriers 10 and 11, at 75&deg; or 90&deg;. Jammer power at the element ports is 20 or 40&nbsp;dB above the signal (port JSR), and the SNR is 20&nbsp;dB. MER is measured on the data subcarriers after the beamformer, averaged over the last packets once the loop has settled.</p>
+    <p>Higher MER is better. Wi-Fi's top rate (54&nbsp;Mb/s) needs about 25&nbsp;dB, 24&nbsp;Mb/s about 16&nbsp;dB, and the lowest rate (6&nbsp;Mb/s) about 5&nbsp;dB.</p>
+  </div>
+  <div class="who">
+    <div class="card"><h4><span class="sw" style="background:var(--ref)"></span>Oracle</h4><p>The best single weight set, computed from perfect knowledge of both directions. The ceiling.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s3)"></span>Approach 1: detect &amp; null</h4><p>Finds the jammer's direction and puts a null on it, built at the carrier frequency.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s1)"></span>Approach 2: max SINR</h4><p>One adaptive solve on the received covariance (MPDR). It uses no frequency model at all.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s4)"></span>Fix 1: frequency-aware null</h4><p>Detect &amp; null, with the null built at the tone's own frequency, found from an FFT.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s5)"></span>Fix 2: band null</h4><p>Nulls the jammer's response across the whole 20&nbsp;MHz. It uses as many null directions as the jammer's strength demands.</p></div>
+  </div>
+  <div class="col">
+    <h3>Two descriptions of the band</h3>
+    <ul class="tight">
+      <li><b>One-frequency model (before).</b> The 2400&nbsp;MHz pattern, with each element's response shifted in frequency as a pure delay from its fitted phase centre. Gain and element phase are frozen at their 2400&nbsp;MHz values.</li>
+      <li><b>Measured band (now).</b> The CST patterns at all five frequencies, interpolated between them. No delay model is involved.</li>
+    </ul>
+    <p>The two arrays:</p>
+    <ul class="tight">
+      <li><b>irregular_array_4</b>: 8 patch elements, Copol (<code>data/Sparse_sweep</code>).</li>
+      <li><b>patchs_with_monopoles</b>: 2 patches and 4 monopoles, Cross polarization (<code>data/patchs_with_monopoles_sweep</code>).</li>
+    </ul>
+    <p>In both sweeps the 2400&nbsp;MHz files are byte-identical to the single-frequency exports used before.</p>
+  </div>
+</section>
+
+<section>
+  <h2>2. MER on the measured band</h2>
+  <div class="ctlrow">
+    <div class="ctl" id="arraySel1"><span class="lab">Array</span></div>
+  </div>
+  <div class="legend" id="legend1"></div>
+  <div class="card"><div id="chart1"></div></div>
+  <p class="note col">Each group is one jammer case. The grey bar is the oracle and each dot is a method. The dashed lines mark 54&nbsp;Mb/s (25&nbsp;dB) and 6&nbsp;Mb/s (5&nbsp;dB). No nulling sits at &minus;10 to &minus;37&nbsp;dB, off the bottom of the chart. Hover any dot for its number.</p>
+  <div class="tablewrap"><table id="table1"></table></div>
+  <p class="note col">The first number is MER on the measured band. Below it in grey is what the one-frequency model predicted for the same method and case.</p>
+</section>
+
+<section>
+  <h2>3. What the one-frequency model got wrong</h2>
+  <div class="col">
+    <p>Each method has up to three numbers per case:</p>
+    <ul class="tight">
+      <li><span class="sw ring" style="vertical-align:middle"></span> <b>predicted</b>: the method and the world both on the one-frequency model. This is how every earlier Wi-Fi number was made.</li>
+      <li><span class="sw solid" style="vertical-align:middle"></span> <b>measured</b>: the method and the world both on the measured band.</li>
+      <li><span style="display:inline-block;width:10px;height:10px;transform:rotate(45deg);background:var(--ink2);vertical-align:middle;margin:0 2px"></span> <b>model-built</b>: the null computed from the one-frequency model, applied to the real band. This is what happens if a model-based method is fielded without multi-frequency data.</li>
+    </ul>
+    <p>Max SINR has no model-built point, because it adapts to what the antennas actually receive. On real hardware it always behaves like its measured point. Detect &amp; null builds its null at the carrier only, so its model-built and measured points coincide.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="arraySel2"><span class="lab">Array</span></div>
+  </div>
+  <div class="multiples" id="chart2"></div>
+  <p class="note col">Values below 0&nbsp;dB are clipped to the left edge. A long line from ring to dot means the model mis-predicted that method.</p>
+</section>
+
+<section>
+  <h2>4. Why: the real band changes more than a delay</h2>
+  <div class="col">
+    <p>A null built for one frequency leaks at the others, because the jammer's steering vector rotates across the channel. The curves below show the deepest null a carrier-frequency weight can hold toward the jammer, at each frequency in the channel (dB relative to one element). The solid line is that leak on the measured band. The dashed line is what the one-frequency model predicts. The dotted line is the model's own error, the distance between its steering vector and the measured one.</p>
+  </div>
+  <div class="legend">
+    <span><span class="sw line" style="border-color:var(--accent)"></span>measured leak</span>
+    <span><span class="sw dash" style="border-color:var(--ink2)"></span>model-predicted leak</span>
+    <span><span class="sw line" style="border-top:2px dotted var(--s2)"></span>model error</span>
+    <span><span class="sw line" style="border-color:var(--s5)"></span>the tone, +3.28&nbsp;MHz</span>
+  </div>
+  <div class="multiples" id="chart3"></div>
+  <div class="col">
+    <h3>What the curves say</h3>
+    <ul class="tight">
+      <li><b>irregular_array_4:</b> the model tracks the measured leak to within about 6&nbsp;dB, and its error stays 33&ndash;54&nbsp;dB down. Its frequency behaviour really is mostly path delay, so the earlier results stand.</li>
+      <li><b>patchs_with_monopoles:</b> at 75&deg; the measured leak at the tone is &minus;41.9&nbsp;dB, while the model predicts &minus;51.8&nbsp;dB. The model's error (&minus;42.0&nbsp;dB) is as large as the whole effect, so it explains essentially none of it. The monopoles' own phase response and the coupling between elements change across the band, and that is not a delay. The phase-centre fit warned of this: two monopoles reached a coherence of only 0.79.</li>
+      <li><b>What it costs:</b> with the jammer 40&nbsp;dB up, its power at the patchs elements is about 71&nbsp;dB over noise. A &minus;42&nbsp;dB leak leaves it about 29&nbsp;dB over noise, enough to swamp the subcarriers near the tone: detect &amp; null measures 3.2&nbsp;dB. The model's &minus;52&nbsp;dB leak is 10&nbsp;dB weaker, and it had predicted 17&nbsp;dB.</li>
+      <li><b>Why the band null fell short:</b> it chooses how many null directions to spend from the jammer's measured strength and the band's spread. On the measured patchs band it needs 4 of 6 elements at 75&deg; and 3 at 90&deg;, against 2 on the model. That leaves few degrees of freedom for the signal, while a single tone needs only one null.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>5. Verdict on each solution</h2>
+  <div class="who">
+    <div class="card"><h4><span class="sw" style="background:var(--s4)"></span>Fix 1: frequency-aware null</h4><p><span class="pill">best</span>Equal to the oracle in all 8 cases on the measured band. The condition is that it is fed multi-frequency patterns, i.e. a calibrated band. On the one-frequency model it loses up to 22&nbsp;dB on the small array.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s1)"></span>Approach 2: max SINR</h4><p><span class="pill">robust default</span>Within 0.3&nbsp;dB of the oracle everywhere. It needs no band model at all, so the measured band changes nothing for it. This is the safe choice for any array without a frequency sweep.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s5)"></span>Fix 2: band null</h4><p><span class="pill">for wideband jammers</span>0.9&ndash;3.5&nbsp;dB short of the oracle on the large array and 2.0&ndash;9.3&nbsp;dB short on the small one. Against a tone it spends nulls covering 20&nbsp;MHz it does not need. Keep it for barrage jammers, where it was measured to beat max SINR.</p></div>
+    <div class="card"><h4><span class="sw" style="background:var(--s3)"></span>Approach 1: detect &amp; null</h4><p><span class="pill">not for Wi-Fi</span>11&ndash;26&nbsp;dB below the oracle whenever the jammer is 40&nbsp;dB up: 3.2&ndash;14.6&nbsp;dB on the small array and about 10&nbsp;dB on the large one. The measured band makes it worse than predicted. Fix&nbsp;1 replaces it.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>6. Limits of this study</h2>
+  <ul class="tight col">
+    <li>One random seed. One azimuth cut (&phi;&nbsp;=&nbsp;0). Jammer directions sit exactly on the 1&deg; pattern grid.</li>
+    <li>MER is the closed-form prediction (pattern plus FFT leakage), which earlier matched the simulated constellation to within 0.16&nbsp;dB.</li>
+    <li>The sweep has five frequencies 5&nbsp;MHz apart. Between them the patterns are interpolated: on irregular_array_4, a fit on three frequencies predicted the held-out two to &minus;79&nbsp;dB or better.</li>
+    <li>The patchs <code>.txt</code> exports do not record input power, so CST's default 0.5&nbsp;W was assumed. It is the same at every frequency, so the band's shape is unaffected.</li>
+    <li>Other arrays (irregular_array_1&ndash;3, spacing0.6) have no sweep. Their published Wi-Fi numbers remain one-frequency-model results.</li>
+  </ul>
+  <p class="note col">Reproduce: in <code>MATLAB/anti-jammer-OFDM</code>, <code>run('run_sweep_ab_study.m')</code> then <code>build_cw_report('results/sweep_ab_study.json', 'measured_band_report_template.html', '../../docs/anti-jammer-OFDM/measured_band_comparison.html')</code>.</p>
+</section>
+
+<footer>Antenna array pattern optimization &middot; anti-jam OFDM test &middot; generated from <code>results/sweep_ab_study.json</code></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = {"tone_mhz":3.28125,"snr_db":20,"arrays":[{"array":"irregular_array_4","component":"Copol","n_elements":8,"sweep_mhz":[2390,2395,2400,2405,2410],"leak":{"offsets_mhz":[-10,-9.5,-9,-8.5,-8,-7.5,-7,-6.5,-6,-5.5,-5,-4.5,-4,-3.5,-3,-2.5,-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10],"jammer_theta_deg":[75,90],"measured_db":[[-29.698054153285369,-30.148428860324515,-30.622960990888682,-31.12440600553991,-31.656020966594404,-32.221694185671552,-32.826119668939356,-33.475036323172475,-34.17556310297126,-34.936680334281732,-35.769941095417707,-36.69055868903169,-37.719137319419659,-38.8845645085931,-40.229148282875194,-41.81848057619726,-43.762447252770933,-46.267047093742171,-49.794755719251796,-55.821297050596918,-156.53559774527022,-55.833352336843554,-49.818865543388789,-46.303209960230433,-43.810660918319435,-41.878742050208324,-40.301453828235239,-38.9689096421801,-37.81551681291397,-36.79896656985968,-35.890370647721483,-35.069124100211774,-34.320012883902194,-33.631483181193929,-32.994553928398346,-32.402105434859138,-31.848398059590878,-31.32873706414906,-30.839233406715106,-30.376629296957272,-29.938168548642565],[-34.011738215561522,-34.459300009401055,-34.930961405980995,-35.429478125764071,-35.958107499577913,-36.520738115947154,-37.122064266263521,-37.767825150623324,-38.465140025029605,-39.222989524584989,-40.052927044568854,-40.970166212101432,-41.99531156339966,-43.157250959629813,-44.498292773457322,-46.084029291923443,-48.024346739701656,-50.525244264346128,-54.049197860064922,-60.07193182461819,-156.53559774527022,-60.0762169330083,-54.057768112480318,-50.538099748242395,-48.041487581223976,-46.105455658691163,-44.524004873294473,-43.18724904086092,-42.029595912955671,-41.008737154896707,-40.095784941966421,-39.270134773265781,-38.516573055171783,-37.823546424356081,-37.182074275679419,-36.585037381114567,-36.026696566307017,-35.502357563295426,-35.008131804434605,-34.54076197715964,-34.097492376433223]],"model_db":[[-35.691877198697306,-36.137355790842506,-36.606930934085312,-37.103358363186544,-37.62989542055913,-38.19043070381781,-38.78965851094533,-39.43331804627875,-40.128528567679105,-40.8842707099988,-41.712097866023441,-42.627223658365125,-43.650252616798625,-44.810072594095217,-46.148991952825554,-47.7326029681015,-49.670791850885827,-52.169557734227254,-55.691376593879653,-61.711972714763725,-156.53559774527022,-61.711972714763725,-55.69137659548872,-52.169557733988874,-49.670791850885827,-47.7326029681015,-46.148991952825554,-44.810072594066028,-43.650252616798625,-42.627223658382782,-41.712097866023441,-40.884270710022442,-40.128528567679105,-39.43331804627028,-38.78965851094533,-38.19043070381781,-37.629895420547953,-37.1033583631816,-36.606930934085312,-36.137355790836565,-35.691877198697306],[-34.806607404263225,-35.252083866690057,-35.721656989442721,-36.218082507236424,-36.744617762538361,-37.305151352930935,-37.904377576408869,-38.548035637287789,-39.243244793466232,-39.998985679759961,-40.826811688982517,-41.741936443747434,-42.764964473840607,-43.924783631980368,-45.263702280763532,-46.847312695319658,-48.785501086635804,-51.284266587386291,-54.806085175246068,-60.826681131683841,-156.53559774527022,-60.826681131683841,-54.806085175246068,-51.2842665875159,-48.785501086708713,-46.847312695342993,-45.26370228081214,-43.924783631980368,-42.764964473822374,-41.741936443783445,-40.826811688970857,-39.998985679779246,-39.243244793454075,-38.548035637287789,-37.904377576396968,-37.305151352930935,-36.744617762538361,-36.218082507240453,-35.721656989437321,-35.252083866690057,-34.806607404263225]],"model_error_db":[[-33.370042414379093,-33.819789989115023,-34.2937186562194,-34.794583850874666,-35.325642609631188,-35.890783217913679,-36.4946996553287,-37.143130801712942,-37.843195584361069,-38.603874301525437,-39.436720003544508,-40.356945964709624,-41.385156360627711,-42.550238684403325,-43.894500932926036,-45.483535010725191,-47.427226751988627,-49.93157490774523,-53.45905506767663,-59.485391122230418,-156.53559774527022,-59.497105299340831,-53.482482611570454,-49.966714196830928,-47.47407535602693,-45.54208968964376,-43.964757637873007,-42.632192558086743,-41.478801738812045,-40.46227637683846,-39.553728174211734,-38.732552151810694,-37.983534233242068,-37.295120567900661,-36.65833005898083,-36.066042982613716,-35.512519664537542,-34.9930653330012,-34.503790912813429,-34.041438580244254,-33.603252115641283],[-43.4516128161892,-43.915093586787364,-44.402659734865054,-44.917066670241105,-45.461571426675711,-46.040062309257088,-46.657233339490752,-47.318823460664341,-48.031951684777582,-48.805598416497233,-49.6513168319113,-50.58432035220369,-51.625213320845525,-52.8028834155208,-54.1596388387741,-55.761071719615742,-57.717068135575886,-60.23362709720962,-63.773224476182406,-69.811584447953919,-156.53559774527022,-69.84706786324584,-63.844191161064174,-60.340076784196114,-57.859000418946692,-55.938486051888042,-54.372534532961225,-53.05125964170329,-51.909069103078124,-50.903654562959346,-50.006128186723672,-49.195885471991886,-48.457712831393273,-47.780056915933784,-47.153937142205805,-46.572234311892529,-46.029209287233392,-45.520167844066734,-45.041221465223167,-44.589112895580946,-44.161086493727346]]},"cases":[{"jammer_theta_deg":75,"jsr_port_db":20,"no_nulling":{"linear_linear":-10.215938987377823,"linear_measured":-10.255536040191533,"measured_measured":-10.255536040191533},"detect_and_null":{"linear_linear":29.6205427492361,"linear_measured":29.733851666818435,"measured_measured":29.733851666818435},"max_sinr":{"linear_linear":35.825697274209141,"linear_measured":36.085725862309424,"measured_measured":36.139188379063974},"frequency_aware_null":{"linear_linear":36.3978075706998,"linear_measured":36.142578118621664,"measured_measured":36.396013993771533},"band_null":{"linear_linear":35.139383194511268,"linear_measured":29.728663263224078,"measured_measured":33.729270202137108},"oracle":{"linear_linear":36.397808398936732,"measured_measured":36.39601481399891}},{"jammer_theta_deg":75,"jsr_port_db":40,"no_nulling":{"linear_linear":-30.215854453130632,"linear_measured":-30.255452233268979,"measured_measured":-30.255452233268979},"detect_and_null":{"linear_linear":10.63086582971,"linear_measured":10.774919825985716,"measured_measured":10.774919825985716},"max_sinr":{"linear_linear":35.842117468033223,"linear_measured":27.588955284600246,"measured_measured":36.125156360070342},"frequency_aware_null":{"linear_linear":36.397807569699438,"linear_measured":27.943826281892107,"measured_measured":36.396013992763294},"band_null":{"linear_linear":30.409939334584752,"linear_measured":0.60926332345840206,"measured_measured":32.940733034857324},"oracle":{"linear_linear":36.397807577890518,"measured_measured":36.396014000873166}},{"jammer_theta_deg":90,"jsr_port_db":20,"no_nulling":{"linear_linear":-11.890128480509954,"linear_measured":-12.031976968672819,"measured_measured":-12.031976968672819},"detect_and_null":{"linear_linear":28.4462688895505,"linear_measured":29.215243044721,"measured_measured":29.215243044721},"max_sinr":{"linear_linear":35.609486625657837,"linear_measured":35.853358043789868,"measured_measured":35.924111452483},"frequency_aware_null":{"linear_linear":36.168768864767188,"linear_measured":35.705609575611177,"measured_measured":36.167845307334431},"band_null":{"linear_linear":34.812530837793048,"linear_measured":33.9184483856555,"measured_measured":35.332077516186182},"oracle":{"linear_linear":36.168770150025779,"measured_measured":36.167846546408093}},{"jammer_theta_deg":90,"jsr_port_db":40,"no_nulling":{"linear_linear":-31.890070987851857,"linear_measured":-32.031921296984272,"measured_measured":-32.031921296984272},"detect_and_null":{"linear_linear":9.2389888402423423,"linear_measured":10.180303616597243,"measured_measured":10.180303616597243},"max_sinr":{"linear_linear":35.638486440635496,"linear_measured":25.727030596296849,"measured_measured":35.910197459787277},"frequency_aware_null":{"linear_linear":36.168768863872359,"linear_measured":25.303028379115421,"measured_measured":36.167845305564789},"band_null":{"linear_linear":30.922813404958593,"linear_measured":14.114717489410239,"measured_measured":34.476274388608992},"oracle":{"linear_linear":36.168768876654958,"measured_measured":36.167845317792917}}]},{"array":"patchs_with_monopoles","component":"Cross","n_elements":6,"sweep_mhz":[2390,2395,2400,2405,2410],"leak":{"offsets_mhz":[-10,-9.5,-9,-8.5,-8,-7.5,-7,-6.5,-6,-5.5,-5,-4.5,-4,-3.5,-3,-2.5,-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10],"jammer_theta_deg":[75,90],"measured_db":[[-32.185279230255091,-32.633531072315606,-33.106055409699806,-33.605599622281943,-34.135400940028148,-34.699318540407631,-35.302010305140065,-35.949174199573108,-36.647885455255704,-37.407079790981975,-38.238266553022669,-39.156617807251052,-40.182700495645022,-41.345370189491312,-42.686909467871,-44.272892366139295,-46.21319529471522,-48.713816771064025,-52.237241934583977,-58.259214450145656,-156.53559774527022,-58.26140770687342,-52.241720144352144,-48.72076315776706,-46.222884276435074,-44.285689074904084,-42.703269137724988,-41.365837437879655,-40.207908526714384,-39.187287567023745,-38.275205867952231,-37.451182520325254,-36.700130685710768,-36.010625504945487,-35.37381508732409,-34.782707458230469,-34.231687420144169,-33.7161794312363,-33.23240624767719,-32.777212126972771,-32.3479306028265],[-43.635051645756505,-44.04210112128947,-44.483090067120862,-44.960897831945118,-45.478561668659474,-46.039482112221741,-46.647656511638544,-47.307964858240794,-48.026542651630777,-48.811293961958995,-49.6726308969247,-50.6245872894938,-51.686574985545079,-52.88630206733967,-54.264936369422621,-55.886995639709632,-57.861384235083264,-60.393237863239278,-63.9443112290912,-69.989770001018854,-156.53559774527022,-70.024989043661563,-64.014561224905492,-60.498144530685352,-58.000390721853663,-56.059367296426018,-54.46976612431871,-53.122515629121914,-51.952935169274184,-50.919696772155554,-49.994932869099522,-49.159070302476088,-48.397909489346532,-47.700865656640978,-47.059853160431871,-46.468544941306995,-45.921859883352596,-45.415592668857023,-44.946134074171354,-44.510248498684739,-44.104886658558939]],"model_db":[[-42.129046196486982,-42.574559427317439,-43.044167432848788,-43.540625947857578,-44.067192314831104,-44.627755131275563,-45.227008695226985,-45.870692211044428,-46.565924936572088,-47.321687506690928,-48.149533314127552,-49.064675981636654,-50.087720038903136,-51.247553338682948,-52.586484243247334,-54.170105028333253,-56.10830190476392,-58.607074004973455,-62.128897306606454,-68.149496092617937,-156.53559774527022,-68.149496092617937,-62.128897308180854,-58.607074006023048,-56.108301904173523,-54.170105028333253,-52.58648424298493,-51.247553338682948,-50.087720038903136,-49.064675981636654,-48.1495333142535,-47.321687506690928,-46.565924936572088,-45.87069221100716,-45.227008695275181,-44.627755131275563,-44.067192314831104,-43.540625947857578,-43.044167432877948,-42.574559427317439,-42.129046196486982],[-54.395806154535961,-54.841331014501193,-55.310950052921555,-55.807419004924412,-56.333995212242883,-56.89456727250878,-57.49382948316331,-58.137521050117762,-58.832761230598152,-59.58853065902094,-60.416382728308776,-61.331531063308034,-62.35458018644664,-63.514417960823373,-64.853352742918247,-66.436976799334957,-68.375176355947929,-70.873950530532156,-74.395775310688151,-80.416375064764026,-156.53559774527022,-80.416375064764026,-74.395775310688151,-70.8739505541179,-68.375176355947929,-66.436976799334957,-64.853352742918247,-63.514417960823373,-62.35458018644664,-61.331531061342559,-60.416382728308776,-59.58853065902094,-58.832761230598152,-58.137521050745782,-57.49382948316331,-56.89456727156535,-56.333995212242883,-55.807419004557161,-55.310950052921555,-54.841331014501193,-54.395806154535961]],"model_error_db":[[-32.32531864539434,-32.772773191994425,-33.24407995025377,-33.742038050481909,-34.269933843634604,-34.83167301303736,-35.431957355434349,-36.076526187506836,-36.772493553483415,-37.528831465214978,-38.357083053701125,-39.272451663738615,-40.2955330038516,-41.455208884807092,-42.793785576652084,-44.376858229949278,-46.314321763909525,-48.812190566014628,-52.332962973823562,-58.35239314708825,-156.53559774527022,-58.349861261101509,-52.327998134655843,-48.804990429258595,-46.305182299111927,-44.366173119392,-42.782045442018955,-41.443000361470226,-40.283537689185394,-39.261444965023728,-38.347932962084343,-37.522497281104414,-36.770024584271823,-36.079060432287221,-35.440720183312571,-34.847975830008934,-34.295172728473695,-33.777692323213905,-33.291710615439065,-32.834021174684885,-32.401902709163068],[-45.480449619380032,-45.8777683716394,-46.310592740080295,-46.782372486851969,-47.296487567155523,-47.856509342576146,-48.466475000083371,-49.131202607675881,-49.856684597959173,-50.650615460478392,-51.523142039200309,-52.48798603788493,-53.564208566059236,-54.779137170928919,-56.1735395117837,-57.8115254381262,-59.801597441460814,-62.348510561031091,-65.913675910636528,-71.97196805007097,-156.53559774527022,-72.028256677079085,-66.025854201969707,-62.515791853236955,-60.022827970204276,-58.085212805543478,-56.497885738515151,-55.152073144809421,-53.983426626814087,-52.9509678337287,-52.027179302135551,-51.192822061053647,-50.433998927047909,-49.740380036929714,-49.10407086148286,-48.518853632406966,-47.979653520236162,-47.482142486213434,-47.022426979045242,-46.59678460169755,-46.201426559509088]]},"cases":[{"jammer_theta_deg":75,"jsr_port_db":20,"no_nulling":{"linear_linear":-15.355091783790449,"linear_measured":-15.334950853565669,"measured_measured":-15.334950853565669},"detect_and_null":{"linear_linear":26.326826558589662,"linear_measured":21.617788255505545,"measured_measured":21.617788255505545},"max_sinr":{"linear_linear":26.488951058429734,"linear_measured":22.525860107829612,"measured_measured":26.633667072024423},"frequency_aware_null":{"linear_linear":26.678123191627815,"linear_measured":22.624202379247652,"measured_measured":26.686843473916895},"band_null":{"linear_linear":25.853939470441567,"linear_measured":21.290876685035197,"measured_measured":23.93924912853501},"oracle":{"linear_linear":26.678148499429575,"measured_measured":26.686868660595753}},{"jammer_theta_deg":75,"jsr_port_db":40,"no_nulling":{"linear_linear":-35.35490911840774,"linear_measured":-35.334767323337893,"measured_measured":-35.334767323337893},"detect_and_null":{"linear_linear":16.99095863069974,"linear_measured":3.2239045626131575,"measured_measured":3.2239045626131575},"max_sinr":{"linear_linear":26.592798600896085,"linear_measured":4.76088306723307,"measured_measured":26.671505919536393},"frequency_aware_null":{"linear_linear":26.678123190655732,"linear_measured":4.7658565145717136,"measured_measured":26.686843473767439},"band_null":{"linear_linear":25.853822406249066,"linear_measured":3.1366365697532164,"measured_measured":17.409709608584265},"oracle":{"linear_linear":26.678123443640132,"measured_measured":26.686843725642831}},{"jammer_theta_deg":90,"jsr_port_db":20,"no_nulling":{"linear_linear":-16.793243767683283,"linear_measured":-16.935735072609688,"measured_measured":-16.935735072609688},"detect_and_null":{"linear_linear":25.764334735641672,"linear_measured":25.282366657323937,"measured_measured":25.282366657323937},"max_sinr":{"linear_linear":25.551301298139467,"linear_measured":25.200308934432076,"measured_measured":25.699381703506482},"frequency_aware_null":{"linear_linear":25.784221667318157,"linear_measured":25.453696580638816,"measured_measured":25.781907137762087},"band_null":{"linear_linear":25.014387062503825,"linear_measured":24.855267046069081,"measured_measured":23.762924950716133},"oracle":{"linear_linear":25.784265038295938,"measured_measured":25.781949162719748}},{"jammer_theta_deg":90,"jsr_port_db":40,"no_nulling":{"linear_linear":-36.793112596487411,"linear_measured":-36.93560812446664,"measured_measured":-36.93560812446664},"detect_and_null":{"linear_linear":24.125891416151998,"linear_measured":14.56187476436229,"measured_measured":14.56187476436229},"max_sinr":{"linear_linear":25.709837295177913,"linear_measured":16.33723047157758,"measured_measured":25.769108416018639},"frequency_aware_null":{"linear_linear":25.784221667306948,"linear_measured":16.28910783693691,"measured_measured":25.781907138448243},"band_null":{"linear_linear":25.014385578679374,"linear_measured":18.265955554774035,"measured_measured":21.420393225495694},"oracle":{"linear_linear":25.784222101021083,"measured_measured":25.781907558772971}}]}]};
+
+/* ── constants and helpers ───────────────────────────────── */
+const METHODS = [
+  {key:'detect_and_null',      label:'Approach 1: detect & null', short:'Detect & null', color:'--s3'},
+  {key:'max_sinr',             label:'Approach 2: max SINR',      short:'Max SINR',      color:'--s1'},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null', short:'Fix 1',       color:'--s4'},
+  {key:'band_null',            label:'Fix 2: band null',          short:'Fix 2',         color:'--s5'}
+];
+const ARRAYS = [].concat(STUDY.arrays);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const caseLabel = c => `${c.jammer_theta_deg}&deg;, +${c.jsr_port_db} dB`;
+const caseText  = c => `${c.jammer_theta_deg}°, +${c.jsr_port_db} dB`;
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+
+function arraySelector(id, onChange){
+  const box = document.getElementById(id);
+  ARRAYS.forEach((a, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = `${a.array} (${a.n_elements} el)`;
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(i); });
+    box.appendChild(b); });
+}
+
+/* ── chart 1: MER per case on the measured band ──────────── */
+let sel1 = 0;
+function drawChart1(){
+  const a = ARRAYS[sel1], cases = a.cases;
+  const box = document.getElementById('chart1'); box.innerHTML = '';
+  const W = 900, H = 340, m = {l:44, r:16, t:14, b:40};
+  const yMin = 0, yMax = 40;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`MER by method and case, ${a.array}, measured band`}, box);
+  const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+  for (let v = yMin; v <= yMax; v += 10){
+    el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, y(v) + 4, String(v), {'text-anchor':'end'}); }
+  txt(svg, 12, m.t + (H - m.t - m.b) / 2, 'MER [dB]', {transform:`rotate(-90 12 ${m.t + (H - m.t - m.b) / 2})`, 'text-anchor':'middle'});
+  [[25, '54 Mb/s'], [5, '6 Mb/s']].forEach(([v, s]) => {
+    el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'thr'}, svg);
+    txt(svg, W - m.r - 2, y(v) - 4, s, {'text-anchor':'end', 'font-size':'10'}); });
+  const gw = (W - m.l - m.r) / cases.length;
+  cases.forEach((c, i) => {
+    const x0 = m.l + i * gw, cx = x0 + gw / 2;
+    const o = c.oracle.measured_measured;
+    const bar = el('rect', {x:x0 + gw * 0.12, width:gw * 0.76, y:y(o) - 2, height:4, rx:2, fill:css('--ref'), opacity:.55}, svg);
+    hover(bar, `<b>Oracle</b><br>${caseLabel(c)}: ${fmt(o)} dB`);
+    txt(svg, cx, H - m.b + 18, caseText(c), {'text-anchor':'middle', 'font-size':'11.5', fill:css('--ink2')});
+    METHODS.forEach((mm, k) => {
+      const v = c[mm.key].measured_measured;
+      const px = x0 + gw * (0.24 + 0.52 * k / (METHODS.length - 1));
+      const clipped = v < yMin;
+      const dot = el('circle', {cx:px, cy:y(v), r:6.5, fill:clipped ? 'none' : css(mm.color),
+        stroke:css(mm.color), 'stroke-width':2}, svg);
+      if (clipped) txt(svg, px, y(yMin) - 10, fmt(v).replace('&minus;', '−'), {'text-anchor':'middle', 'font-size':'9.5', fill:css(mm.color)});
+      hover(dot, `<b>${mm.label}</b><br>${caseLabel(c)}<br>measured band: <b>${fmt(v)} dB</b><br>oracle: ${fmt(o)} dB (gap ${fmt(o - v)} dB)`);
+    });
+  });
+  // table
+  const t = document.getElementById('table1');
+  let h = `<thead><tr><th class="l">${a.array}</th>` + cases.map(c => `<th>${caseLabel(c)}</th>`).join('') + '</tr></thead><tbody>';
+  h += '<tr><td>Oracle</td>' + cases.map(c => `<td><b>${fmt(c.oracle.measured_measured)}</b><span class="d">model ${fmt(c.oracle.linear_linear)}</span></td>`).join('') + '</tr>';
+  [{key:'no_nulling', label:'No nulling'}].concat(METHODS).forEach(mm => {
+    h += `<tr><td>${mm.label}</td>` + cases.map(c => {
+      const r = c[mm.key], gap = c.oracle.measured_measured - r.measured_measured;
+      const cls = mm.key === 'no_nulling' ? 'bad' : (gap <= 0.5 ? 'good' : (gap > 5 ? 'bad' : ''));
+      return `<td><span class="${cls}">${fmt(r.measured_measured)}</span><span class="d">model ${fmt(r.linear_linear)}</span></td>`; }).join('') + '</tr>'; });
+  t.innerHTML = h + '</tbody>';
+}
+
+/* ── chart 2: predicted vs measured vs model-built ───────── */
+let sel2 = 0;
+function drawChart2(){
+  const a = ARRAYS[sel2];
+  const box = document.getElementById('chart2'); box.innerHTML = '';
+  a.cases.forEach(c => {
+    const div = document.createElement('div');
+    div.innerHTML = `<h4>Jammer ${caseLabel(c)}</h4><p class="sub">oracle ${fmt(c.oracle.measured_measured)} dB (grey line)</p>`;
+    box.appendChild(div);
+    const W = 420, H = 190, m = {l:96, r:14, t:6, b:28};
+    const xMin = 0, xMax = 40;
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Predicted vs measured MER, ${a.array}, ${caseText(c)}`}, div);
+    const x = v => m.l + (Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin) * (W - m.l - m.r);
+    for (let v = xMin; v <= xMax; v += 10){
+      el('line', {x1:x(v), x2:x(v), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+      txt(svg, x(v), H - m.b + 14, String(v), {'text-anchor':'middle'}); }
+    txt(svg, W - m.r, H - 2, 'MER [dB]', {'text-anchor':'end', 'font-size':'10'});
+    el('line', {x1:x(25), x2:x(25), y1:m.t, y2:H - m.b, class:'thr'}, svg);
+    el('line', {x1:x(c.oracle.measured_measured), x2:x(c.oracle.measured_measured), y1:m.t, y2:H - m.b,
+      stroke:css('--ref'), 'stroke-width':2, opacity:.5}, svg);
+    const rh = (H - m.t - m.b) / METHODS.length;
+    METHODS.forEach((mm, k) => {
+      const r = c[mm.key], cy = m.t + rh * (k + 0.5), col = css(mm.color);
+      txt(svg, m.l - 8, cy + 4, mm.short, {'text-anchor':'end', 'font-size':'11', fill:css('--ink2')});
+      const p = r.linear_linear, q = r.measured_measured, b = r.linear_measured;
+      el('line', {x1:x(p), x2:x(q), y1:cy, y2:cy, stroke:col, 'stroke-width':2.5, opacity:.45}, svg);
+      const ring = el('circle', {cx:x(p), cy, r:5.5, fill:css('--surface'), stroke:col, 'stroke-width':2}, svg);
+      const dot  = el('circle', {cx:x(q), cy, r:5.5, fill:col}, svg);
+      const lines = `<b>${mm.label}</b><br>${caseLabel(c)}<br>predicted (model): ${fmt(p)} dB<br>measured band: <b>${fmt(q)} dB</b>`;
+      if (mm.key === 'frequency_aware_null' || mm.key === 'band_null'){
+        const s = 5.2, cx = x(b);
+        const dia = el('rect', {x:cx - s, y:cy - s, width:2 * s, height:2 * s, fill:col, opacity:.8,
+          transform:`rotate(45 ${cx} ${cy})`}, svg);
+        hover(dia, lines + `<br>model-built, on real band: ${fmt(b)} dB`);
+      }
+      hover(ring, lines); hover(dot, lines);
+    });
+  });
+}
+
+/* ── chart 3: null leakage across the band ───────────────── */
+function drawChart3(){
+  const box = document.getElementById('chart3'); box.innerHTML = '';
+  const toneMhz = STUDY.tone_mhz;
+  ARRAYS.forEach(a => {
+    const L = a.leak, f = [].concat(L.offsets_mhz);
+    const rows = v => (Array.isArray(v[0]) ? v : [v]);
+    const meas = rows(L.measured_db), mod = rows(L.model_db), err = rows(L.model_error_db);
+    [].concat(L.jammer_theta_deg).forEach((th, t) => {
+      const div = document.createElement('div');
+      div.innerHTML = `<h4>${a.array}, jammer ${th}&deg;</h4><p class="sub">deepest null a carrier weight holds, per frequency</p>`;
+      box.appendChild(div);
+      const W = 420, H = 230, m = {l:40, r:12, t:8, b:30};
+      const yMin = -80, yMax = -20;
+      const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Null leakage across the band, ${a.array}, jammer ${th} degrees`}, div);
+      const x = v => m.l + (v - f[0]) / (f[f.length - 1] - f[0]) * (W - m.l - m.r);
+      const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+      for (let v = yMin; v <= yMax; v += 20){
+        el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+        txt(svg, m.l - 6, y(v) + 4, String(v), {'text-anchor':'end'}); }
+      [-10, -5, 0, 5, 10].forEach(v => txt(svg, x(v), H - m.b + 14, (v > 0 ? '+' : '') + v, {'text-anchor':'middle'}));
+      txt(svg, W - m.r, H - 2, 'offset from 2400 MHz [MHz]', {'text-anchor':'end', 'font-size':'10'});
+      txt(svg, m.l + 4, m.t + 10, 'dB', {'font-size':'10'});
+      el('line', {x1:x(toneMhz), x2:x(toneMhz), y1:m.t, y2:H - m.b, stroke:css('--s5'), 'stroke-width':1.5, opacity:.8}, svg);
+      const path = (vals, attrs) => el('path', Object.assign({d:vals.map((v, i) => (i ? 'L' : 'M') + x(f[i]).toFixed(1) + ' ' + y(v).toFixed(1)).join(' '),
+        fill:'none', 'stroke-width':2}, attrs), svg);
+      path(err[t],  {stroke:css('--s2'), 'stroke-dasharray':'2 3'});
+      path(mod[t],  {stroke:css('--ink2'), 'stroke-dasharray':'6 4'});
+      path(meas[t], {stroke:css('--accent')});
+      // hover strip: nearest frequency
+      const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+      hit.addEventListener('mousemove', ev => {
+        const r = svg.getBoundingClientRect(), vx = (ev.clientX - r.left) / r.width * W;
+        let i = 0, best = Infinity; f.forEach((v, j) => { const d = Math.abs(x(v) - vx); if (d < best){ best = d; i = j; } });
+        showTip(ev, `<b>${f[i] > 0 ? '+' : ''}${fmt(f[i], 1)} MHz</b><br>measured leak ${fmt(meas[t][i])} dB<br>model-predicted ${fmt(mod[t][i])} dB<br>model error ${fmt(err[t][i])} dB`); });
+      hit.addEventListener('mouseleave', hideTip);
+    });
+  });
+}
+
+/* ── legends and wiring ──────────────────────────────────── */
+document.getElementById('legend1').innerHTML =
+  `<span><span class="sw" style="background:var(--ref);border-radius:2px;width:18px;height:4px;opacity:.6"></span>Oracle</span>` +
+  METHODS.map(mm => `<span><span class="sw" style="background:var(${mm.color})"></span>${mm.label}</span>`).join('');
+arraySelector('arraySel1', i => { sel1 = i; drawChart1(); });
+arraySelector('arraySel2', i => { sel2 = i; drawChart2(); });
+function drawAll(){ drawChart1(); drawChart2(); drawChart3(); }
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>
