@@ -241,9 +241,20 @@ Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):
   - It scales with the signal at the ports: irr4 (~9 dB stronger) loses 3 dB at 0.67°, while
     patchs passes > 5° / > 1 dB.
   - Combined point: irr4 18.1 dB MER (best of four by 4–24 dB); patchs 25.1 dB (54 Mb/s kept).
-- **Loading: keep 30.** At SNR 20 with errors, loading 30 beats 10 by 4–9 dB and 3 by 11–18 dB (gap
-  to the oracle on the truth, combined point). At 5/5, loading 3 is better by 1.8 / 4.7 dB, but
-  errors barely matter there. This closes point 1's open question.
+- **Loading: lighter is worse at SNR 20.** With errors, loading 30 beats 10 by 4–9 dB and 3 by
+  11–18 dB (gap to the oracle on the truth, combined point). At 5/5, loading 3 is better by
+  1.8 / 4.7 dB, but errors barely matter there.
+- **Follow-up, heavier loading (user asked; 2,688 more cases).** Loadings 100 / 300 / 1000, both
+  arrays, at SNR 20 / JSR +20 and at 5/5. The shared columns are checked equal to the main run.
+  - irr4, SNR 20, combined point: gap 18.1 / 8.7 / 3.1 / 2.5 dB at 30 / 100 / 300 / 1000. The clean
+    cost at 300 is 1.0 dB, and loading 300 tolerates > 5° phase / 0.88 dB gain.
+  - patchs, SNR 20: best at 100 (1.1 dB), then 30 (1.4 dB). Loading 300 / 1000 costs 4 / 12 dB even
+    on clean hardware.
+  - 5/5: heavier loading costs more (irr4 2.6 → 5.1 dB at 300).
+  - Worst of the two cells: irr4 is best at 300 (5.1 dB, against 18.1 at 30); patchs at 10–30.
+  - **The best loading tracks the signal at the ports.** It sits about 11 dB below N·SNR_port
+    (36 / 26 dB from the clean oracle). Set it per deployment, not adaptively: the
+    adaptive-loading question stays closed.
 - **At 5/5, hardware error barely matters:** ≤ 0.2 dB at loading 30 at the combined point, ≤ 1.7 dB
   at the largest knobs.
 - **Detection holds:** 100 % of scored packets under every error; the angle error grows to 2–5° at
@@ -258,7 +269,8 @@ Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):
 - About 45 min per shard with 3 in parallel; 4,032 cases in about 1.6 h of wall time.
 
 **Not done / open.**
-- Loading above 30 for irr4 at strong signal: not tested.
+- The loading rule (≈ 11 dB below N·SNR_port) is fitted on 2 arrays × 2 signal levels; check it
+  on the other arrays before adopting it.
 - Robust model-based nulls (derivative constraints / widened null): new algorithm work, not
   tuning.
 

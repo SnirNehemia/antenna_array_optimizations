@@ -23,6 +23,11 @@
 % between knob points (sigma in dB). Inf = not reached at the largest knob;
 % -Inf = already lost at the smallest.
 %
+% HEAVIER LOADINGS (follow-up, 2026-11-03). Where a shard run with
+% extra_loadings = HEAVY_LOADINGS exists (<array>_<cell>_l100-300-1000.mat), its
+% max-SINR columns join the main shard's rows as further methods. The two runs
+% share seeds, so their common columns must agree exactly; that is checked.
+%
 % OUTPUT: results/pattern_noise.json (+ .mat).
 
 clear; clc;
@@ -39,6 +44,9 @@ METHODS        = {'no_nulling', 'detect_and_null', 'max_sinr', 'max_sinr_l10', '
                   'frequency_aware_null'};
 FAMILY_NAMES   = {'baseline', 'phase', 'gain', 'sigma', 'combined'};
 FAMILY_COLUMN  = [0, 2, 3, 4, 0];         % knob_points column that is the family's axis
+HEAVY_LOADINGS = [100, 300, 1000];
+HEAVY_METHODS  = arrayfun(@(l) sprintf('max_sinr_l%d', l), HEAVY_LOADINGS, 'UniformOutput', false);
+HEAVY_SUFFIX   = ['_l' strjoin(arrayfun(@num2str, HEAVY_LOADINGS, 'UniformOutput', false), '-')];
 
 [~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design();
 n_runs = 1 + (size(knob_points, 1) - 1) * numel(hardware_seeds);
@@ -61,12 +69,35 @@ for i = 1:size(arrays, 1)
             error('analyze_pattern_noise:Incomplete', '%s has %d cases; the design has %d.', ...
                   file, shard.row, expected);
         end
+        shard.methods = METHODS;
+        shard.heavy_cases = 0;
+        heavy_file = strrep(file, '.mat', [HEAVY_SUFFIX '.mat']);
+        if exist(heavy_file, 'file')
+            heavy = load(heavy_file);
+            if heavy.row ~= expected || ~isequal(heavy.pairs, shard.pairs)
+                error('analyze_pattern_noise:Heavy', '%s is incomplete or of another design.', heavy_file);
+            end
+            for common = {'knob', 'build', 'signal_deg', 'jammer_deg', 'oracle', 'max_sinr_mer', 'detect_and_null_mer'}
+                a = shard.rows(1:expected, strcmp(shard.columns, common{1}));
+                b = heavy.rows(1:expected, strcmp(heavy.columns, common{1}));
+                if ~isequal(a, b)
+                    error('analyze_pattern_noise:HeavyMismatch', '%s differs from the main shard in %s.', ...
+                          heavy_file, common{1});
+                end
+            end
+            new_columns = [strcat(HEAVY_METHODS, '_mer'), strcat(HEAVY_METHODS, '_ltf')];
+            take = cellfun(@(n) find(strcmp(heavy.columns, n)), new_columns);
+            shard.rows = [shard.rows(1:expected, :), heavy.rows(1:expected, take)];
+            shard.columns = [shard.columns, new_columns];
+            shard.methods = [METHODS, HEAVY_METHODS];
+            shard.heavy_cases = heavy.row;
+        end
         shards{i, c} = shard;
     end
 end
-columns = shards{1, 1}.columns;
-col = @(name) find(strcmp(columns, name));
-fprintf('%d shards loaded, %d cases\n', numel(shards), sum(cellfun(@(s) s.row, shards(:))));
+n_main  = sum(cellfun(@(s) s.row, shards(:)));
+n_heavy = sum(cellfun(@(s) s.heavy_cases, shards(:)));
+fprintf('%d shards loaded, %d cases, plus %d heavier-loading cases\n', numel(shards), n_main, n_heavy);
 
 %% ────────────────────── REDUCE ───────────────────────────────────
 
@@ -77,6 +108,7 @@ for i = 1:size(arrays, 1)
         shard = shards{i, c};
         rows = shard.rows(1:shard.row, :);
         n_pairs = size(shard.pairs, 1);
+        col = @(name) find(strcmp(shard.columns, name));
         pair_of = @(r) match_pair(r, shard.pairs, col);
         rows_pair = pair_of(rows);
         if any(rows(:, col('build')) == 0 & rows(:, col('knob')) ~= 1)
@@ -101,7 +133,7 @@ for i = 1:size(arrays, 1)
                                                     [n_pairs, 1], @median, NaN), 50));
         end
 
-        for m = METHODS
+        for m = shard.methods
             name = m{1};
             base_mer = baseline_rows(:, col([name '_mer']));
             points = struct('knob', {}, 'loss', {}, 'gap', {}, 'mer_p50', {}, 'ltf_p50', {}, ...
@@ -157,9 +189,9 @@ end
 meta = struct('knob_points', knob_points, 'family_names', {FAMILY_NAMES}, ...
               'hardware_seeds', hardware_seeds, 'noise_seed', noise_seed, ...
               'correlation_deg', correlation_deg, 'loss_db', LOSS_DB, 'n_bootstrap', N_BOOTSTRAP, ...
-              'methods', {METHODS}, 'cells', cells, 'arrays', {arrays(:, 1).'}, ...
+              'methods', {[METHODS, HEAVY_METHODS]}, 'heavy_loadings', HEAVY_LOADINGS, 'cells', cells, 'arrays', {arrays(:, 1).'}, ...
               'pairs', {cellfun(@(s) s.pairs, shards(:, 1), 'UniformOutput', false).'}, ...
-              'n_cases', sum(cellfun(@(s) s.row, shards(:))));
+              'n_cases', n_main, 'n_heavy_cases', n_heavy);
 % jsonencode writes -Inf/Inf as null; carry the sigma axis as text-safe numbers.
 meta.knob_points(isinf(meta.knob_points)) = -999;
 pattern_noise = struct('meta', meta, 'entries', {entries});

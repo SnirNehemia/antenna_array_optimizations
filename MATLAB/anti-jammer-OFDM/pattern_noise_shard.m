@@ -1,4 +1,4 @@
-function out_path = pattern_noise_shard(array_index, cell_index, pair_limit)
+function out_path = pattern_noise_shard(array_index, cell_index, pair_limit, extra_loadings)
 % ══════════════════════════════════════════════════════════════════
 % PATTERN_NOISE_SHARD
 % One slice of the hardware pattern-noise study [C2], for headless runs.
@@ -8,6 +8,7 @@ function out_path = pattern_noise_shard(array_index, cell_index, pair_limit)
 %
 %   out_path = PATTERN_NOISE_SHARD(array_index, cell_index)
 %   out_path = PATTERN_NOISE_SHARD(array_index, cell_index, pair_limit)
+%   out_path = PATTERN_NOISE_SHARD(array_index, cell_index, pair_limit, extra_loadings)
 %
 %   One array, one power cell of pattern_noise_design: every knob point x
 %   every hardware build x every pair. A CW tone at +3.28 MHz on the MEASURED
@@ -33,13 +34,19 @@ function out_path = pattern_noise_shard(array_index, cell_index, pair_limit)
 %   (knob, build) runs and the shard continues from there.
 %
 %   pair_limit (optional) runs only the first pair_limit pairs: the smoke test.
+%   [] runs them all.
+%
+%   extra_loadings (optional) replaces the two lighter max-SINR loadings
+%   (10, 3) by others, e.g. [100 300 1000] for the heavier-loading follow-up;
+%   the file name then ends in _l<loadings>.
 %
 %   Launch: matlab -batch "cd <this folder>; pattern_noise_shard(1, 3)"
 %
 %   Inputs:
 %       array_index : row of the design's arrays.
 %       cell_index  : entry of the design's cells.
-%       pair_limit  : OPTIONAL, positive integer.
+%       pair_limit     : OPTIONAL, positive integer or [].
+%       extra_loadings : OPTIONAL, (1 x n) loading factors for extra max-SINR runs.
 %
 %   Outputs:
 %       out_path : results/pattern_noise/<array>_<cell>.mat, holding rows
@@ -60,6 +67,10 @@ if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 FORGETTING_LAMBDA        = 0.90;
 LOADING_FACTOR           = 30;
 EXTRA_LOADINGS           = [10, 3];
+if nargin >= 4
+    EXTRA_LOADINGS = extra_loadings;
+end
+smoke = nargin >= 3 && ~isempty(pair_limit);
 COVARIANCE_HORIZON_STEPS = round(1 / (1 - FORGETTING_LAMBDA));
 SETTLE_STEPS             = 3 * COVARIANCE_HORIZON_STEPS;
 CARRIER_HZ         = 2.4e9;
@@ -73,11 +84,14 @@ power_cell = cells(cell_index);
 ofdm    = wifi_numerology(MODULATION_ORDER, N_DATA_SYMBOLS);
 tone_hz = TONE_SUBCARRIERS * ofdm.subcarrier_spacing_hz;
 
-EXTRAS = struct('name', {'frequency_aware_null', 'max_sinr_l10', 'max_sinr_l3'}, 'weights_fn', ...
-    {@(arr, jammer_state, covariance, samples) frequency_aware_null(arr, jammer_state, covariance, samples, ofdm), ...
-     @(arr, jammer_state, covariance, samples) loaded_max_sinr(arr, covariance, EXTRA_LOADINGS(1)), ...
-     @(arr, jammer_state, covariance, samples) loaded_max_sinr(arr, covariance, EXTRA_LOADINGS(2))});
-NAMES = {'no_nulling', 'detect_and_null', 'max_sinr', 'frequency_aware_null', 'max_sinr_l10', 'max_sinr_l3'};
+loading_names = arrayfun(@(l) sprintf('max_sinr_l%d', l), EXTRA_LOADINGS, 'UniformOutput', false);
+EXTRAS = struct('name', 'frequency_aware_null', 'weights_fn', ...
+    @(arr, jammer_state, covariance, samples) frequency_aware_null(arr, jammer_state, covariance, samples, ofdm));
+for l = 1:numel(EXTRA_LOADINGS)
+    EXTRAS(end + 1) = struct('name', loading_names{l}, 'weights_fn', ...
+        @(arr, jammer_state, covariance, samples) loaded_max_sinr(arr, covariance, EXTRA_LOADINGS(l))); %#ok<AGROW>
+end
+NAMES = [{'no_nulling', 'detect_and_null', 'max_sinr', 'frequency_aware_null'}, loading_names];
 
 columns = [{'knob', 'family', 'phase_rms_deg', 'gain_rms_db', 'sigma_db', 'build', ...
             'set', 'signal_deg', 'jammer_deg', 'snr_iso_db', 'jnr_iso_db', 'oracle'}, ...
@@ -96,7 +110,7 @@ for signal_deg = 0:60
     end
 end
 pairs = pattern_noise_design(guard_deg);
-if nargin >= 3
+if smoke
     pairs = pairs(1:pair_limit, :);
 end
 cache = load(fullfile(this_folder, 'results', sprintf('phase_centres_%s.mat', base.name)), ...
@@ -141,7 +155,10 @@ end
 n_cases = size(runs, 1) * size(pairs, 1);
 rows = zeros(n_cases, numel(columns));
 out_path = fullfile(out_dir, sprintf('%s_%s.mat', base.name, power_cell.name));
-if nargin >= 3
+if nargin >= 4
+    out_path = strrep(out_path, '.mat', ['_l' strjoin(arrayfun(@num2str, EXTRA_LOADINGS, 'UniformOutput', false), '-') '.mat']);
+end
+if smoke
     out_path = strrep(out_path, '.mat', '_smoke.mat');
 end
 fprintf('%s, %s: %d (knob, build) x %d pairs\n', base.name, power_cell.name, size(runs, 1), size(pairs, 1));

@@ -107,8 +107,8 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
   <p class="lede col">The client asked what happens when the hardware's element patterns are not the ones the receiver was calibrated on. The algorithms kept the clean CST patterns, while the packets came from perturbed ones. We varied one kind of error at a time on both arrays: <span data-n="cases"></span> cases in all, with bootstrap 95&nbsp;% confidence intervals.</p>
   <div class="answer col">
     <p><b>With any realistic calibration error, max SINR is the only method that still nulls a strong jammer.</b> Detect &amp; null and fix&nbsp;1 build their null from the receiver's model of the jammer's steering vector. On real hardware that null is only as deep as the calibration. On irregular_array_4 a few tenths of a degree is already too much, and on both arrays at port JSR&nbsp;+40 fix&nbsp;1 loses 3&nbsp;dB at <b>0.06&deg;</b> RMS phase error on irregular_array_4 and 0.16&deg; on patchs_with_monopoles. At the combined point (1&deg;, 0.5&nbsp;dB, &minus;30&nbsp;dB) and JSR&nbsp;+40, both model-based methods end up below 0&nbsp;dB MER: the link is lost. At JSR&nbsp;+20 they keep 9&ndash;14&nbsp;dB.</p>
-    <p><b>Max SINR places its null from the received data, so its null follows the real hardware.</b> Its loss is the same at JSR +20 and +40. What it pays is self-cancellation of the wanted signal, whose steering vector it still takes from the model, and that grows with the signal's power at the ports. On patchs_with_monopoles it loses 1.1&nbsp;dB at the combined point and keeps 54&nbsp;Mb/s. On irregular_array_4, where the signal arrives about 9&nbsp;dB stronger at the ports, it loses 3&nbsp;dB at 0.67&deg; and is at 18&nbsp;dB MER (24&nbsp;Mb/s) at the combined point. That is still the best of the four, by 4&ndash;24&nbsp;dB.</p>
-    <p><b>Keep max SINR's loading at 30.</b> This settles point&nbsp;1's open question. Lighter loading recovers 2&ndash;5&nbsp;dB at 5/5, where hardware error costs almost nothing. But at SNR&nbsp;20 it multiplies the self-cancellation: at the combined point, loading 10 loses 4&ndash;9&nbsp;dB more than loading 30, and loading 3 loses 11&ndash;18&nbsp;dB more.</p>
+    <p><b>Max SINR places its null from the received data, so its null follows the real hardware.</b> Its loss is the same at JSR +20 and +40. What it pays is self-cancellation of the wanted signal, whose steering vector it still takes from the model, and that grows with the signal's power at the ports. On patchs_with_monopoles it loses 1.1&nbsp;dB at the combined point and keeps 54&nbsp;Mb/s. On irregular_array_4, where the signal arrives about 9&nbsp;dB stronger at the ports, it loses 3&nbsp;dB at 0.67&deg; and is at 18&nbsp;dB MER (24&nbsp;Mb/s) at the combined point. That is still the best of the four, by 4&ndash;24&nbsp;dB, and a heavier loading recovers most of it (next paragraph).</p>
+    <p><b>Max SINR's loading should follow the signal's power at the ports, not stay at 30 everywhere.</b> Loading is what keeps max SINR from cancelling a mismatched signal. A follow-up run at loadings 100 / 300 / 1000 shows that on irregular_array_4 at SNR&nbsp;20, loading 300 cuts the gap to the oracle at the combined point from 18.1 to 3.1&nbsp;dB, for 1.0&nbsp;dB on clean hardware. On patchs_with_monopoles, whose signal arrives about 9&nbsp;dB weaker at the ports, 30&ndash;100 is already right and 300 costs 4&nbsp;dB. Lighter loading (10, 3) is worse at SNR&nbsp;20 on both arrays. At 5/5 heavier loading costs 2&ndash;3&nbsp;dB, which is point&nbsp;1's weak-jammer effect (section&nbsp;5).</p>
     <p><b>At 5/5 hardware error hardly matters.</b> At the combined point every method loses &le;&nbsp;0.2&nbsp;dB at loading 30 and &le;&nbsp;0.9&nbsp;dB at loading 3; even the largest knobs cost at most 1.7&nbsp;dB. The jammer is too weak for a shallow null to show, and the signal too weak to cancel itself. Fix&nbsp;1's and detect &amp; null's clean-hardware advantage there survives.</p>
   </div>
 </header>
@@ -162,12 +162,12 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
 <section>
   <h2>5. Max SINR's loading, with both risks measured</h2>
   <div class="col">
-    <p>Point&nbsp;1 found that loading 30 hides a weak jammer from max SINR and costs 3&ndash;6&nbsp;dB at 5/5. Lighter loading closes that gap, but loading is also what keeps max SINR from cancelling the wanted signal when its steering vector is wrong. This study measures that second risk. The table gives max SINR's gap to the oracle on the true hardware, so both effects are counted.</p>
+    <p>Point&nbsp;1 found that loading 30 hides a weak jammer from max SINR and costs 3&ndash;6&nbsp;dB at 5/5. Lighter loading closes that gap, but loading is also what keeps max SINR from cancelling the wanted signal when its steering vector is wrong. This study measures that second risk. Loadings 3 / 10 / 30 ran on every cell, and a follow-up ran 100 / 300 / 1000 at SNR&nbsp;20 / JSR&nbsp;+20 and at 5/5 (<span data-n="heavy"></span> more cases; max SINR's loss does not depend on JSR, so +40 was left out). The table gives max SINR's gap to the oracle on the true hardware, so both effects are counted.</p>
     <ul class="tight">
-      <li><b>At SNR&nbsp;20, loading 30 wins in every column with hardware error</b>, by 4&ndash;9&nbsp;dB over loading 10 and 11&ndash;18&nbsp;dB over loading 3 at the combined point. On clean hardware the three are within 0.1&ndash;0.2&nbsp;dB.</li>
-      <li><b>At 5/5, loading 3 wins</b>, by 1.8 / 4.7&nbsp;dB over loading 30 at the combined point. Hardware error changes almost nothing here.</li>
+      <li><b>At SNR&nbsp;20 with hardware error, the best loading depends on the array.</b> On irregular_array_4 the gap at the combined point falls from 18.1&nbsp;dB at 30 to 8.7 / 3.1 / 2.5&nbsp;dB at 100 / 300 / 1000, and loading 300 passes 5&deg; of phase error and 0.88&nbsp;dB of gain error before losing 3&nbsp;dB. On patchs_with_monopoles the best is 100 (1.1&nbsp;dB), with 30 close behind (1.4&nbsp;dB). Above that, the loading itself starts to hide the jammer: 4.0&nbsp;dB at 300, 12&nbsp;dB at 1000, even on clean hardware.</li>
+      <li><b>At 5/5, lighter is better</b> and hardware error changes almost nothing: the gap is 0.2&ndash;1.0&nbsp;dB at loading 3, 2.6&ndash;5.9&nbsp;dB at 30 and 5.1&ndash;7.9&nbsp;dB at 300.</li>
     </ul>
-    <p><b>Recommendation: keep 30.</b> Lighter loading would trade at most 5&nbsp;dB at 5/5 for a 10&ndash;35&nbsp;dB collapse at strong signal on imperfect hardware. A loading that adapts to the data stays closed (rewrite brief). Loadings above 30 were not tested; on irregular_array_4 at SNR&nbsp;20 they might reduce its self-cancellation further (section&nbsp;7).</p>
+    <p><b>The best loading scales with the signal's power at the ports.</b> irregular_array_4 receives the signal about 9&nbsp;dB stronger at its ports than patchs_with_monopoles, and its best loading is about 10&times; higher. Taking the worse of the two cells (SNR&nbsp;20 at the combined error, and 5/5), the best is <b>300 on irregular_array_4</b> (5.1&nbsp;dB worst case, against 18.1&nbsp;dB at 30) and <b>10&ndash;30 on patchs_with_monopoles</b> (5.1 / 5.9&nbsp;dB). <b>Recommendation:</b> set the loading once per deployment from the nominal port SNR, about 11&nbsp;dB below the signal's array eigenvalue N&middot;SNR<sub>port</sub> (36&nbsp;dB on irregular_array_4 and 26&nbsp;dB on patchs_with_monopoles here, read off the clean oracle), rather than one value for every array. It is fixed per deployment, not adapted to the data, so the closed adaptive-loading question stays closed. The 5/5 cell is where this costs: 2&ndash;3&nbsp;dB on irregular_array_4 at 300.</p>
   </div>
   <div class="tablewrap"><table id="tableLoading"></table></div>
   <p class="note">Median gap to the oracle on the true patterns (dB), over the angle pairs; the best loading in each column is bold. This gap is the clean gap and the hardware loss together, which is what decides the loading.</p>
@@ -189,8 +189,8 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
   <h2>7. What follows</h2>
   <ul class="tight col">
     <li><b>Tell the client:</b> with a clean model and imperfect hardware, max SINR is the method to deploy. Fix&nbsp;1 is the best method <i>on paper</i>, but against a jammer 40&nbsp;dB above the signal it needs phase calibration to 0.06&ndash;0.16&deg; and gain to 0.02&ndash;0.03&nbsp;dB RMS, which is not realistic.</li>
-    <li><b>Max SINR's loading stays at 30</b> (section&nbsp;5). Its 3&ndash;6&nbsp;dB at 5/5 is the price of robustness.</li>
-    <li><b>Possible follow-up:</b> loading above 30 on irregular_array_4 at strong signal, where max SINR still loses 3&nbsp;dB at 0.67&deg;. Not run here.</li>
+    <li><b>Set max SINR's loading per array from the nominal port SNR</b> (section&nbsp;5): about 300 on irregular_array_4, and 30 kept on patchs_with_monopoles. That costs 2&ndash;3&nbsp;dB at 5/5 on irregular_array_4 and removes most of its self-cancellation on imperfect hardware.</li>
+    <li><b>Check the loading rule on the other arrays</b> before adopting it: it is fitted to two arrays and two signal levels here.</li>
     <li>The model-based nulls could be made robust by widening the null (constraints on derivatives, or several directions around the jammer) at the cost of degrees of freedom. That is new algorithm work, not a tuning change.</li>
   </ul>
 </section>
@@ -269,6 +269,7 @@ const tolText = (v, F) => {
 document.querySelectorAll('[data-n]').forEach(n => {
   if (n.dataset.n === 'cases') n.textContent = META.n_cases.toLocaleString('en-US');
   if (n.dataset.n === 'ell') n.textContent = META.correlation_deg;
+  if (n.dataset.n === 'heavy') n.textContent = (META.n_heavy_cases || 0).toLocaleString('en-US');
 });
 
 /* ── 2. tolerance table ── */
@@ -353,16 +354,17 @@ function drawCombo(){
 }
 
 /* ── 5. loading ── */
-const LOADINGS = [{key:'max_sinr', l:30}, {key:'max_sinr_l10', l:10}, {key:'max_sinr_l3', l:3}];
+const LOADINGS = [1000, 300, 100, 30, 10, 3].map(l => ({key:l === 30 ? 'max_sinr' : `max_sinr_l${l}`, l}));
 const WORST = FAMILIES.map(F => { const p = familyPoints(F); return {F, k:p[p.length - 1].k, x:p[p.length - 1].x}; });
 function drawLoading(){
   const cols = [{k:0, label:'clean'}, {k:COMBO, label:'combined'}].concat(WORST.map(w => ({k:w.k, label:`${w.F.key} ${w.x}${w.F.unit}`})));
   let h = '<thead><tr><th class="l">Array, cell, loading</th>' + cols.map(c => `<th>${c.label}</th>`).join('') + '</tr></thead><tbody>';
   ARRAYS.forEach(a => CELLS.forEach(c => {
     h += `<tr><td class="l" colspan="${1 + cols.length}"><b>${a}</b>, ${CELL_LABEL[c.name]}</td></tr>`;
-    const gaps = LOADINGS.map(L => cols.map(col => arr(entryOf(a, c.name, L.key).points)[col.k].gap.p50));
-    LOADINGS.forEach((L, i) => {
-      h += `<tr><td class="l">&nbsp;&nbsp;loading ${L.l}</td>` + gaps[i].map((g, j) => {
+    const here = LOADINGS.filter(L => entryOf(a, c.name, L.key));
+    const gaps = here.map(L => cols.map(col => arr(entryOf(a, c.name, L.key).points)[col.k].gap.p50));
+    here.forEach((L, i) => {
+      h += `<tr><td class="l">&nbsp;&nbsp;loading ${L.l}${L.l === 30 ? ' (delivered)' : ''}</td>` + gaps[i].map((g, j) => {
         const best = Math.min(...gaps.map(r => r[j]));
         return `<td>${g - best < 0.05 ? '<b>' + fmt(g) + '</b>' : fmt(g)}</td>`; }).join('') + '</tr>';
     });

@@ -204,7 +204,9 @@ depend on SNR, which links this point to point 1.
   phase RMS, and are lost at JSR +40 with 1° / 0.5 dB / −30 dB.
 - **Max SINR's loss is JSR-independent self-cancellation:** 3 dB at 0.67° on irr4, > 5° on patchs.
   It is the robust method.
-- **Max SINR's loading stays at 30.** Lighter loading costs 4–18 dB at SNR 20 with errors.
+- **Max SINR's loading should be set per array from the nominal port SNR** (≈ 11 dB below
+  N·SNR_port): about 300 on irr4, which cuts its loss at the combined error from 18 to 3 dB, and 30
+  on patchs. Lighter loading costs 4–18 dB at SNR 20 with errors.
 - **At 5/5, hardware error barely matters.**
 - The combined point was run as proposed (1°, 0.5 dB, −30 dB).
 

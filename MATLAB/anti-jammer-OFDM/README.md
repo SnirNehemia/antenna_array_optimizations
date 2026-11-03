@@ -37,8 +37,8 @@ called **unmodified** from `../antijam_clear`. This folder adds only:
 | `perturb_array_patterns.m` | Client point 2: one hardware build. The clean patterns times a frozen, band-flat per-element gain/phase bias and a smooth relative pattern error (σ, correlation ℓ over the sphere); the truth array for `run_ofdm_closed_loop` |
 | `test_perturb_array_patterns.m` | Zero is identity, the drawn spreads and correlation are as asked, the pole is single-valued, one multiplier per sweep node, paired across knobs |
 | `pattern_noise_design.m` | Client point 2 design: one knob at a time (phase / gain / σ, plus a combined point), 5 hardware builds, cells SNR 20 / JSR +20, +40 and the 5/5 headline, 2 published + 10 random pairs |
-| `pattern_noise_shard.m` | One (array, cell) slice: algorithms on the clean measured array, packets and scores on the perturbed one; max SINR at loading 30 / 10 / 3; writes `results/pattern_noise/*.mat` |
-| `analyze_pattern_noise.m` | Loss vs the method's own clean MER per knob point, cluster-bootstrap CIs, the knob at which each method loses 3 dB; writes `results/pattern_noise.json` |
+| `pattern_noise_shard.m` | One (array, cell) slice: algorithms on the clean measured array, packets and scores on the perturbed one; max SINR at loading 30 / 10 / 3 (or other extra loadings, e.g. 100 / 300 / 1000); resumable; writes `results/pattern_noise/*.mat` |
+| `analyze_pattern_noise.m` | Loss vs the method's own clean MER per knob point, cluster-bootstrap CIs, the knob at which each method loses 3 dB; joins the heavier-loading shards where present; writes `results/pattern_noise.json` |
 | `pattern_noise_report_template.html` | Report of point 2: `docs/anti-jammer-OFDM/pattern_noise.html` (built with `build_cw_report`) |
 | `add_wideband_geometry.m` | Adds the fitted geometry to an antijam_clear array; sets K to the packet length |
 | `wifi_numerology.m` | The 802.11a/g 20 MHz frame: 64-FFT, CP 16, 52 used / 48 data / 4 pilots, L-LTF |
