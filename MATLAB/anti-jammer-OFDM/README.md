@@ -34,6 +34,12 @@ called **unmodified** from `../antijam_clear`. This folder adds only:
 | `weak_signal_shard.m` | One (array, SNR) slice of the weak-signal grid on the measured band; powers at the element port; writes `results/weak_signal/*.mat` after every pair |
 | `analyze_weak_signal.m` | Pools the weak-signal shards per (array, SNR, JNR) cell with cluster-bootstrap CIs; writes `results/weak_signal.json` |
 | `weak_signal_report_template.html` | Report of point 1: `docs/anti-jammer-OFDM/weak_signal_weak_jammer.html` (built with `build_cw_report`) |
+| `perturb_array_patterns.m` | Client point 2: one hardware build. The clean patterns times a frozen, band-flat per-element gain/phase bias and a smooth relative pattern error (σ, correlation ℓ over the sphere); the truth array for `run_ofdm_closed_loop` |
+| `test_perturb_array_patterns.m` | Zero is identity, the drawn spreads and correlation are as asked, the pole is single-valued, one multiplier per sweep node, paired across knobs |
+| `pattern_noise_design.m` | Client point 2 design: one knob at a time (phase / gain / σ, plus a combined point), 5 hardware builds, cells SNR 20 / JSR +20, +40 and the 5/5 headline, 2 published + 10 random pairs |
+| `pattern_noise_shard.m` | One (array, cell) slice: algorithms on the clean measured array, packets and scores on the perturbed one; max SINR at loading 30 / 10 / 3; writes `results/pattern_noise/*.mat` |
+| `analyze_pattern_noise.m` | Loss vs the method's own clean MER per knob point, cluster-bootstrap CIs, the knob at which each method loses 3 dB; writes `results/pattern_noise.json` |
+| `pattern_noise_report_template.html` | Report of point 2: `docs/anti-jammer-OFDM/pattern_noise.html` (built with `build_cw_report`) |
 | `add_wideband_geometry.m` | Adds the fitted geometry to an antijam_clear array; sets K to the packet length |
 | `wifi_numerology.m` | The 802.11a/g 20 MHz frame: 64-FFT, CP 16, 52 used / 48 data / 4 pilots, L-LTF |
 | `qam_map.m`, `qam_demap.m` | Gray-coded square QAM (4/16/64), no Communications Toolbox |
@@ -42,7 +48,7 @@ called **unmodified** from `../antijam_clear`. This folder adds only:
 | `simulate_ofdm_packet.m` | One packet at every element; sources filtered per element in the frequency domain |
 | `subcarrier_sinr_db.m` | `output_sinr_db`, once per subcarrier |
 | `wideband_oracles.m` | Two ceilings: the best single weight, and the best weight per subcarrier |
-| `run_ofdm_closed_loop.m` | antijam_clear's loop, with one Wi-Fi packet per step |
+| `run_ofdm_closed_loop.m` | antijam_clear's loop, with one Wi-Fi packet per step. Optional `truth_array` (8th argument): packets, scorers and oracles on the hardware, algorithms on the clean calibration |
 | `summarize_ofdm.m`, `plot_subcarrier_sinr.m` | Table and band plot |
 | `run_ofdm_demo.m` | Experiments E0–E3; writes `results/` |
 | `predict_cw_mer_db.m` | Closed-form MER under a CW jammer: beam pattern plus FFT leakage (Dirichlet kernel) |

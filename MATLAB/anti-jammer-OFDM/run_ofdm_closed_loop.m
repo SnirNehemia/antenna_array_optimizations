@@ -1,6 +1,6 @@
 function results = run_ofdm_closed_loop(array, scenario, ofdm, forgetting_lambda, ...
                                         covariance_horizon_steps, loading_factor, ...
-                                        extra_approaches)
+                                        extra_approaches, truth_array)
 % ══════════════════════════════════════════════════════════════════
 % RUN_OFDM_CLOSED_LOOP
 % antijam_clear's closed loop, fed Wi-Fi packets and scored per subcarrier.
@@ -11,6 +11,7 @@ function results = run_ofdm_closed_loop(array, scenario, ofdm, forgetting_lambda
 %   results = RUN_OFDM_CLOSED_LOOP(array, scenario, ofdm, forgetting_lambda, ...
 %                                  covariance_horizon_steps, loading_factor)
 %   results = RUN_OFDM_CLOSED_LOOP(..., extra_approaches)
+%   results = RUN_OFDM_CLOSED_LOOP(..., extra_approaches, truth_array)
 %
 %   THE ALGORITHMS ARE UNTOUCHED. Each step is the same five calls as
 %   antijam_clear/run_closed_loop -- sample_covariance, detect_jammer,
@@ -19,6 +20,14 @@ function results = run_ofdm_closed_loop(array, scenario, ofdm, forgetting_lambda
 %   different (one OFDM packet across 20 MHz instead of K narrowband
 %   snapshots) and so is the scoring. Nothing here is passed the scenario
 %   except the simulator and the scorers.
+%
+%   TRUTH ARRAY [C2]. By default the hardware is the model: one array for
+%   everything. With truth_array (perturb_array_patterns) the packets, the
+%   scorers, the oracles and the true channel use the hardware's patterns,
+%   while the algorithms, the quiescent beam and the extras keep the clean
+%   calibration (array). Rescoring the weights afterwards would not do: max
+%   SINR learns from the received data, so that data must come from the
+%   hardware while the loop runs.
 %
 %   PER STEP, PER APPROACH, it records
 %     - the per-subcarrier pattern-level SINR (subcarrier_sinr_db);
@@ -51,6 +60,9 @@ function results = run_ofdm_closed_loop(array, scenario, ofdm, forgetting_lambda
 %                        the antijam_clear approaches. diagnostic is a
 %                        (1 x 2) row kept per step (e.g. the estimated tone
 %                        frequency and the null's direction).
+%       truth_array              : OPTIONAL, the hardware the packets come
+%                                  from; same struct as array, other patterns.
+%                                  Default: array. [] also means array.
 %
 %   Outputs:
 %       results : struct with fields (n_app = 3 + numel(extra_approaches))
@@ -73,8 +85,11 @@ function results = run_ofdm_closed_loop(array, scenario, ofdm, forgetting_lambda
 %           extra_diagnostic   : (n_steps x numel(extra_approaches) x 2).
 %   The arrays documented with a last dimension of 3 have n_app there.
 
-if nargin < 7
+if nargin < 7 || isempty(extra_approaches)
     extra_approaches = struct('name', {}, 'weights_fn', {});
+end
+if nargin < 8 || isempty(truth_array)
+    truth_array = array;
 end
 n_extra   = numel(extra_approaches);
 n_app     = 3 + n_extra;
@@ -105,8 +120,8 @@ results = struct( ...
 
 signal_centre  = steering_vector(array.element_patterns, array.theta_deg, array.phi_deg, ...
                                  array.profile.signal_theta_deg, array.profile.signal_phi_deg);
-signal_per_bin = wideband_steering(array, array.profile.signal_theta_deg, ...
-                                   array.profile.signal_phi_deg, bin_hz);
+signal_per_bin = wideband_steering(truth_array, array.profile.signal_theta_deg, ...
+                                   array.profile.signal_phi_deg, bin_hz);      % the hardware's
 quiescent_beam = quiescent_weights(signal_centre);
 
 covariance       = [];
@@ -115,7 +130,7 @@ detector_history = [];
 for step_index = 1:n_steps
 
     % ── what the receiver sees, and the unchanged algorithms ──
-    packet     = simulate_ofdm_packet(scenario, step_index, array, ofdm);
+    packet     = simulate_ofdm_packet(scenario, step_index, truth_array, ofdm);
     covariance = sample_covariance(covariance, packet.samples, forgetting_lambda);
     [jammer_state, detector_history] = detect_jammer(covariance, detector_history, ...
                                                      array, covariance_horizon_steps);
@@ -132,8 +147,8 @@ for step_index = 1:n_steps
     for a = 1:n_app
         w = weights{a};
         results.subcarrier_sinr_db(step_index, :, a) = ...
-            subcarrier_sinr_db(w, scenario, step_index, array, ofdm);
-        results.centre_sinr_db(step_index, a) = output_sinr_db(w, scenario, step_index, array);
+            subcarrier_sinr_db(w, scenario, step_index, truth_array, ofdm);
+        results.centre_sinr_db(step_index, a) = output_sinr_db(w, scenario, step_index, truth_array);
         results.effective_channel(step_index, :, a) = w' * signal_per_bin;
 
         output = w' * packet.samples;
@@ -150,11 +165,11 @@ for step_index = 1:n_steps
         results.bit_errors(step_index, a) = sum(decided ~= packet.data_bits);
     end
 
-    [one_weight, per_subcarrier] = wideband_oracles(scenario, step_index, array, ofdm);
-    ceilings = {oracle_weights(scenario, step_index, array), one_weight, per_subcarrier};
+    [one_weight, per_subcarrier] = wideband_oracles(scenario, step_index, truth_array, ofdm);
+    ceilings = {oracle_weights(scenario, step_index, truth_array), one_weight, per_subcarrier};
     for c = 1:3
         results.ceiling_subcarrier_sinr_db(step_index, :, c) = ...
-            subcarrier_sinr_db(ceilings{c}, scenario, step_index, array, ofdm);
+            subcarrier_sinr_db(ceilings{c}, scenario, step_index, truth_array, ofdm);
     end
 
     results.music_theta_deg(step_index) = jammer_state.measured_theta_deg;

@@ -1,0 +1,228 @@
+% ══════════════════════════════════════════════════════════════════
+% ANALYZE_PATTERN_NOISE
+% Statistics of the hardware pattern-noise study [C2].
+%
+% Part of: Antenna Array Pattern Optimization Tool -- anti-jam OFDM test
+% ══════════════════════════════════════════════════════════════════
+%
+% Reads every shard written by pattern_noise_shard, checks the design is
+% complete, and reduces each (array, cell, method, knob point) to the numbers
+% the report draws.
+%
+% THE UNIT OF ANALYSIS IS THE ANGLE PAIR (as analyze_weak_signal). Per pair:
+%   loss  = MER at zero error - MER on this hardware, for the SAME method,
+%           pair and noise seed (decided with the user: a method is judged
+%           against its own clean MER, so a clean gap is not counted twice).
+%           Median over the 5 builds. Positive = worse.
+%   gap   = oracle on the true patterns - MER (median over builds).
+% Across pairs: median with a cluster-bootstrap 95 % CI, the 90th percentile
+% and the worst pair.
+%
+% TOLERANCE per method and knob family: the error at which the median pair
+% (and the 90th-percentile pair) first loses 3 dB, linearly interpolated
+% between knob points (sigma in dB). Inf = not reached at the largest knob;
+% -Inf = already lost at the smallest.
+%
+% OUTPUT: results/pattern_noise.json (+ .mat).
+
+clear; clc;
+
+this_folder = fileparts(mfilename('fullpath'));
+addpath(this_folder);
+results_dir = fullfile(this_folder, 'results');
+shard_dir   = fullfile(results_dir, 'pattern_noise');
+
+N_BOOTSTRAP    = 2000;
+BOOTSTRAP_SEED = 20261103;
+LOSS_DB        = 3;
+METHODS        = {'no_nulling', 'detect_and_null', 'max_sinr', 'max_sinr_l10', 'max_sinr_l3', ...
+                  'frequency_aware_null'};
+FAMILY_NAMES   = {'baseline', 'phase', 'gain', 'sigma', 'combined'};
+FAMILY_COLUMN  = [0, 2, 3, 4, 0];         % knob_points column that is the family's axis
+
+[~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design();
+n_runs = 1 + (size(knob_points, 1) - 1) * numel(hardware_seeds);
+
+%% ────────────────────── LOAD AND CHECK ───────────────────────────
+
+shards = cell(size(arrays, 1), numel(cells));
+for i = 1:size(arrays, 1)
+    for c = 1:numel(cells)
+        file = fullfile(shard_dir, sprintf('%s_%s.mat', arrays{i, 1}, cells(c).name));
+        if ~exist(file, 'file')
+            error('analyze_pattern_noise:MissingShard', 'Missing shard %s', file);
+        end
+        shard = load(file);
+        if ~isequal(shard.knob_points, knob_points)
+            error('analyze_pattern_noise:Design', 'Knob points differ in %s.', file);
+        end
+        expected = n_runs * size(shard.pairs, 1);
+        if shard.row ~= expected
+            error('analyze_pattern_noise:Incomplete', '%s has %d cases; the design has %d.', ...
+                  file, shard.row, expected);
+        end
+        shards{i, c} = shard;
+    end
+end
+columns = shards{1, 1}.columns;
+col = @(name) find(strcmp(columns, name));
+fprintf('%d shards loaded, %d cases\n', numel(shards), sum(cellfun(@(s) s.row, shards(:))));
+
+%% ────────────────────── REDUCE ───────────────────────────────────
+
+stream = RandStream('mt19937ar', 'Seed', BOOTSTRAP_SEED);
+entries = {};
+for i = 1:size(arrays, 1)
+    for c = 1:numel(cells)
+        shard = shards{i, c};
+        rows = shard.rows(1:shard.row, :);
+        n_pairs = size(shard.pairs, 1);
+        pair_of = @(r) match_pair(r, shard.pairs, col);
+        rows_pair = pair_of(rows);
+        if any(rows(:, col('build')) == 0 & rows(:, col('knob')) ~= 1)
+            error('analyze_pattern_noise:Order', 'Build 0 outside the baseline in %s.', cells(c).name);
+        end
+
+        baseline_rows = rows(rows(:, col('knob')) == 1, :);
+        baseline_pair = rows_pair(rows(:, col('knob')) == 1);
+        [~, order] = sort(baseline_pair);
+        baseline_rows = baseline_rows(order, :);
+
+        diagnostics = struct('knob', {}, 'detect_fraction_mean', {}, 'detector_error_p50', {}, ...
+                             'detector_error_max', {}, 'oracle_p50', {});
+        for k = 1:size(knob_points, 1)
+            in_knob = rows(:, col('knob')) == k;
+            errors = rows(in_knob, col('detector_error_deg'));
+            diagnostics(k) = struct('knob', k, ...
+                'detect_fraction_mean', mean(rows(in_knob, col('detect_fraction'))), ...
+                'detector_error_p50', percentile(errors, 50), ...
+                'detector_error_max', max([errors(~isnan(errors)); NaN]), ...
+                'oracle_p50', percentile(accumarray(rows_pair(in_knob), rows(in_knob, col('oracle')), ...
+                                                    [n_pairs, 1], @median, NaN), 50));
+        end
+
+        for m = METHODS
+            name = m{1};
+            base_mer = baseline_rows(:, col([name '_mer']));
+            points = struct('knob', {}, 'loss', {}, 'gap', {}, 'mer_p50', {}, 'ltf_p50', {}, ...
+                            'build_sd_max', {});
+            for k = 1:size(knob_points, 1)
+                in_knob = rows(:, col('knob')) == k;
+                mer = rows(in_knob, col([name '_mer']));
+                pair = rows_pair(in_knob);
+                loss_cases = base_mer(pair) - mer;
+                loss = accumarray(pair, loss_cases, [n_pairs, 1], @median, NaN);
+                gap  = accumarray(pair, rows(in_knob, col('oracle')) - mer, [n_pairs, 1], @median, NaN);
+                pair_mer = accumarray(pair, mer, [n_pairs, 1], @median, NaN);
+                ltf = accumarray(pair, rows(in_knob, col([name '_ltf'])), [n_pairs, 1], @median, NaN);
+                loss_d = describe(loss);
+                loss_d.median_ci = bootstrap_ci(loss, @median, stream, N_BOOTSTRAP);
+                points(k) = struct('knob', k, 'loss', loss_d, 'gap', describe(gap), ...
+                    'mer_p50', percentile(pair_mer, 50), 'ltf_p50', percentile(ltf, 50), ...
+                    'build_sd_max', max(accumarray(pair, mer, [n_pairs, 1], @std, NaN)));
+            end
+
+            tolerance = struct();
+            for f = 2:4
+                in_family = find(knob_points(:, 1) == f - 1);
+                axis_values = knob_points(in_family, FAMILY_COLUMN(f)).';
+                median_loss = arrayfun(@(k) points(k).loss.p50, in_family).';
+                p90_loss    = arrayfun(@(k) points(k).loss.p90, in_family).';
+                if f == 4
+                    tolerance.(FAMILY_NAMES{f}) = struct( ...
+                        'median', crossing(axis_values, median_loss, LOSS_DB), ...
+                        'p90',    crossing(axis_values, p90_loss,    LOSS_DB));
+                else
+                    % the zero baseline is the family's first point (loss 0 by definition)
+                    tolerance.(FAMILY_NAMES{f}) = struct( ...
+                        'median', crossing([0, axis_values], [0, median_loss], LOSS_DB), ...
+                        'p90',    crossing([0, axis_values], [0, p90_loss],    LOSS_DB));
+                end
+            end
+
+            entries{end + 1} = struct('array', arrays{i, 1}, 'cell', cells(c).name, 'method', name, ...
+                'baseline_mer_p50', percentile(base_mer, 50), 'points', points, ...
+                'tolerance', tolerance); %#ok<SAGROW>
+            fprintf('%-22s %-12s %-21s clean %5.1f  loss p50 at 1 deg %5.2f, 0.5 dB %5.2f, -30 dB %5.2f, combo %5.2f\n', ...
+                arrays{i, 1}, cells(c).name, name, percentile(base_mer, 50), points(3).loss.p50, ...
+                points(7).loss.p50, points(10).loss.p50, points(12).loss.p50);
+        end
+        entries{end + 1} = struct('array', arrays{i, 1}, 'cell', cells(c).name, 'method', '_diagnostics', ...
+            'baseline_mer_p50', NaN, 'points', diagnostics, 'tolerance', struct()); %#ok<SAGROW>
+    end
+end
+
+%% ────────────────────── SAVE ─────────────────────────────────────
+
+meta = struct('knob_points', knob_points, 'family_names', {FAMILY_NAMES}, ...
+              'hardware_seeds', hardware_seeds, 'noise_seed', noise_seed, ...
+              'correlation_deg', correlation_deg, 'loss_db', LOSS_DB, 'n_bootstrap', N_BOOTSTRAP, ...
+              'methods', {METHODS}, 'cells', cells, 'arrays', {arrays(:, 1).'}, ...
+              'pairs', {cellfun(@(s) s.pairs, shards(:, 1), 'UniformOutput', false).'}, ...
+              'n_cases', sum(cellfun(@(s) s.row, shards(:))));
+% jsonencode writes -Inf/Inf as null; carry the sigma axis as text-safe numbers.
+meta.knob_points(isinf(meta.knob_points)) = -999;
+pattern_noise = struct('meta', meta, 'entries', {entries});
+save(fullfile(results_dir, 'pattern_noise.mat'), 'pattern_noise');
+handle = fopen(fullfile(results_dir, 'pattern_noise.json'), 'w');
+fwrite(handle, jsonencode(pattern_noise));
+fclose(handle);
+fprintf('wrote results/pattern_noise.json\n');
+
+
+% ────────────────────────── HELPERS ───────────────────────────────
+
+function pair = match_pair(rows, pairs, col)
+% Index of each row's (signal, jammer) pair in the design.
+[found, pair] = ismember(rows(:, [col('signal_deg'), col('jammer_deg')]), pairs(:, 2:3), 'rows');
+if ~all(found)
+    error('analyze_pattern_noise:Pairs', 'Rows with a pair outside the design.');
+end
+end
+
+function value = crossing(x, y, level)
+% First x at which y reaches level, linear between points; Inf if never,
+% -Inf if already at the first point. Encoded for JSON: 1e9 / -1e9.
+value = 1e9;
+if y(1) >= level
+    value = -1e9;
+    return
+end
+for k = 2:numel(x)
+    if y(k) >= level
+        value = x(k - 1) + (level - y(k - 1)) * (x(k) - x(k - 1)) / (y(k) - y(k - 1));
+        return
+    end
+end
+end
+
+function d = describe(values)
+% Percentiles, mean, min and max of a vector.
+values = values(~isnan(values));
+d = struct('p5', percentile(values, 5), 'p25', percentile(values, 25), 'p50', percentile(values, 50), ...
+           'p75', percentile(values, 75), 'p90', percentile(values, 90), 'p95', percentile(values, 95), ...
+           'mean', mean(values), 'min', min(values), 'max', max(values));
+end
+
+function q = percentile(values, p)
+% Linear interpolation between order statistics at (n-1)p/100.
+% [MATLAB] prctile needs the Statistics Toolbox; this does not.
+values = sort(values(~isnan(values(:))));
+n = numel(values);
+if n == 0, q = NaN; return; end
+position = 1 + (n - 1) * p / 100;
+low = floor(position);
+high = min(low + 1, n);
+q = values(low) + (position - low) * (values(high) - values(low));
+end
+
+function ci = bootstrap_ci(pair_values, statistic, stream, n_bootstrap)
+% 95 % percentile bootstrap of statistic over resampled pairs.
+pair_values = pair_values(~isnan(pair_values));
+n = numel(pair_values);
+draws = zeros(n_bootstrap, 1);
+for b = 1:n_bootstrap
+    draws(b) = statistic(pair_values(randi(stream, n, n, 1)));
+end
+ci = [percentile(draws, 2.5), percentile(draws, 97.5)];
+end

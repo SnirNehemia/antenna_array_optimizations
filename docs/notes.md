@@ -205,6 +205,63 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-03 — [C2] Hardware pattern noise: 4,032 cases, clean calibration vs perturbed hardware
+
+Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):
+- multiplicative error;
+- frozen per build;
+- the same draw at every sweep frequency;
+- ℓ = 20°;
+- loading 30/10/3 as an axis;
+- a method's loss is measured against its own clean MER;
+- one knob at a time, 5 builds, 1 noise seed.
+
+**Built.**
+- `perturb_array_patterns`: the per-element gain/phase bias times (1 + σ z). z is a sum of Gaussian
+  bumps on a Fibonacci sphere, so it is isotropic and single-valued at the poles. One multiplier
+  covers the carrier and all sweep nodes. A seed draws the same normals at every knob value.
+  `test_perturb_array_patterns`: 6/6 PASS (drawn RMS 0.99 dB / 2.01° vs 1 / 2; σ −20.11 dB vs −20;
+  correlation at 20° 0.62 vs 0.61).
+- `run_ofdm_closed_loop` takes an optional 8th argument `truth_array`. Packets, scorers, oracles and
+  the true channel use the truth; the algorithms use the clean array.
+  - Rescoring afterwards is not enough, because max SINR learns from the data.
+  - Default and zero-knob runs give `isequaln`-identical results to HEAD's loop.
+- `pattern_noise_design` / `_shard` (resumable) / `analyze_pattern_noise`, the report template, and
+  `docs/anti-jammer-OFDM/pattern_noise.html`.
+  - The zero baseline reproduces point 1's published 5/5 rows exactly (oracle and four methods,
+    difference 0).
+
+**Findings.**
+- **Model-based nulls are capped by calibration.**
+  - Detect & null and fix 1 lose 3 dB at 0.06–1.8° phase RMS and 0.02–0.20 dB gain RMS. The
+    tightest are irr4 and JSR +40, where fix 1 needs 0.06° (irr4) / 0.16° (patchs).
+  - Their loss grows with JSR.
+  - At the combined point (1°, 0.5 dB, −30 dB) and JSR +40, both are below 0 dB MER.
+- **Max SINR's loss is independent of JSR.** It is self-cancellation through the model's e_s.
+  - It scales with the signal at the ports: irr4 (~9 dB stronger) loses 3 dB at 0.67°, while
+    patchs passes > 5° / > 1 dB.
+  - Combined point: irr4 18.1 dB MER (best of four by 4–24 dB); patchs 25.1 dB (54 Mb/s kept).
+- **Loading: keep 30.** At SNR 20 with errors, loading 30 beats 10 by 4–9 dB and 3 by 11–18 dB (gap
+  to the oracle on the truth, combined point). At 5/5, loading 3 is better by 1.8 / 4.7 dB, but
+  errors barely matter there. This closes point 1's open question.
+- **At 5/5, hardware error barely matters:** ≤ 0.2 dB at loading 30 at the combined point, ≤ 1.7 dB
+  at the largest knobs.
+- **Detection holds:** 100 % of scored packets under every error; the angle error grows to 2–5° at
+  the largest knobs.
+
+**Run notes.**
+- The first launch got doubled: a process check (`tasklist | head`) hid the running shards and I
+  relaunched them. Twelve MATLABs on 16 GB ran out of memory, and two hit MathWorks error 5001 at
+  start-up.
+- Fixed by killing them all by command line, adding resume, and running three chains of two with
+  staggered starts.
+- About 45 min per shard with 3 in parallel; 4,032 cases in about 1.6 h of wall time.
+
+**Not done / open.**
+- Loading above 30 for irr4 at strong signal: not tested.
+- Robust model-based nulls (derivative constraints / widened null): new algorithm work, not
+  tuning.
+
 ### 2026-11-03 — [C1] Fix-1 refinement: project the look direction out; grid re-run
 
 The user approved fixing finding 2 of the entry below.

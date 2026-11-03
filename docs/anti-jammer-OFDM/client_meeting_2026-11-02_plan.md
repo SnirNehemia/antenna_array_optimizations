@@ -181,11 +181,11 @@ the knobs enter through the study's SETTINGS block, never as defaults):
 ```
 e_true_n(θ, φ, f) = e_n(θ, φ, f) · g_n · (1 + σ · z_n(θ, φ, f))
 g_n = 10^(b_dB,n/20) · exp(j·b_deg,n)        per-element bias (drawn once per array build)
-z_n ~ CN(0, 1), correlated over angle with length ℓ_deg (and optionally over frequency)
+z_n ~ CN(0, 1), correlated over angle with length ℓ_deg; the same draw at every frequency
 ```
 
 - **Bias** = a systematic per-element gain/phase error. It is the classical channel
-  calibration error, angle-independent. Knobs: mean and spread of `b_dB` and `b_deg`.
+  calibration error, angle-independent. Knobs: the RMS spread of `b_dB` and `b_deg` (a common mean cancels).
 - **Variance** = σ, the angle-dependent pattern error. An uncorrelated draw at every
   1° grid point is unphysical speckle. ℓ sets how smooth it is (ℓ → ∞ collapses to a
   per-element constant).
@@ -199,27 +199,80 @@ SINR places its null from data and uses the model only for `e_s`, so it pays onl
 signal-mismatch (self-cancellation) term, which grows with SNR. Expect the crossover to
 depend on SNR, which links this point to point 1.
 
-**Quick robustness test.** Both arrays, the published 30/75 and 30/90 pairs plus ~10
-random ones, at SNR 20 / JSR +20 and +40, and the point-1 headline cell. Sweep phase
-bias RMS ∈ {0, 0.5, 1, 2, 5}°, gain bias RMS ∈ {0, 0.25, 0.5, 1} dB, and σ ∈ {0, −40,
-−30, −20} dB at one ℓ. Use 5 hardware draws × 3 noise seeds. Report the oracle gap and
-MER vs each knob, per method, with the oracle on the *true* patterns. Check: at all
-knobs = 0 the run must reproduce the published numbers bit-for-bit.
+**Status: done 2026-11-03.** Report: `docs/anti-jammer-OFDM/pattern_noise.html`. Log: `notes.md` `[C2]`.
+- **Model-based nulls are capped by calibration.** Detect & null and fix 1 lose 3 dB at 0.06–1.8°
+  phase RMS, and are lost at JSR +40 with 1° / 0.5 dB / −30 dB.
+- **Max SINR's loss is JSR-independent self-cancellation:** 3 dB at 0.67° on irr4, > 5° on patchs.
+  It is the robust method.
+- **Max SINR's loading stays at 30.** Lighter loading costs 4–18 dB at SNR 20 with errors.
+- **At 5/5, hardware error barely matters.**
+- The combined point was run as proposed (1°, 0.5 dB, −30 dB).
 
-**Done.** The knob exists, is documented, and reproduces the clean results at zero. One
-figure per knob family. A sentence per method saying the tolerance at which it loses
-3 dB.
+**Decisions (confirmed 2026-11-03):**
 
-**Decisions to confirm at the start:**
+- **Multiplicative** error, as in the formula above. An additive error would swamp the
+  pattern in its deep nulls.
+- **Frozen per hardware build.** Each build is drawn once and kept for the whole run;
+  5 builds per condition. It is a calibration error, not receiver noise.
+- **The same draw at every frequency.** One multiplier is applied to all 5 sweep nodes
+  and to the carrier pattern (which `add_sweep_patterns` requires to equal the
+  2.4 GHz node). The band is 0.8 % wide, so no frequency correlation knob.
+- **ℓ = 20°**, one value.
+- **Loading is an axis.** Max SINR runs at loading 30 / 10 / 3. This settles point 1's
+  open question with both risks measured. It costs no extra packets: loadings 10 and 3
+  go in as `extra_approaches` calling the unmodified `max_sinr_weights`.
+- **"Loses 3 dB" is measured against the method's own clean MER** (the same method,
+  pair, cell and seed at zero error). The gap to the oracle on the true patterns is
+  reported alongside.
+- **Clean calibration covers everything the receiver knows:** detection scan, `e_s`,
+  quiescent beam, fix 1's tone-frequency steering and the receiver profile all come
+  from the clean (model) array.
 
-- **Multiplicative** (above, scales with the pattern) or **additive**
-  (`e + σ·z`, same absolute error everywhere, so it dominates in pattern nulls)?
-  Recommend multiplicative. Additive overstates the error deep in nulls.
-- Is the error **frozen per hardware build** (recommended: it is a calibration
-  error) or **redrawn every packet** (that is just extra receiver noise)?
-- Correlated over the 5 sweep frequencies, or independent per frequency?
-- Does "clean calibration" also mean fix 1's tone-frequency steering comes from the
-  clean sweep? (Yes, by construction, unless the client meant something else.)
+**How it will be built.**
+
+1. `perturb_array_patterns(array, knobs, seed)` returns the truth array. It multiplies
+   `element_patterns` and every node of `sweep_patterns` by the same `g_n·(1+σ·z_n)`.
+   `z_n` is unit-variance complex white noise on the (θ, φ) grid, smoothed by a
+   separable Gaussian of width ℓ (circular in φ) and renormalised. The bias is
+   `b_dB,n ~ N(0, gain RMS)` and `b_deg,n ~ N(0, phase RMS)`. Only the spread matters:
+   a factor common to all elements cancels in every SINR and MER, so there is no mean
+   knob. A missing knob is an error, never a default.
+   - Test: zero knobs return the array unchanged (`isequal`), and the drawn RMS matches
+     the request over many seeds.
+2. `run_ofdm_closed_loop` gets an optional 8th argument, `truth_array`. Its default
+   is `array`, so every existing call is unchanged. The simulator, both scorers, the
+   oracles, and the `e_s(f_k)` used for the effective and true channel take
+   `truth_array`. The algorithms, the quiescent beam and the extras take `array`.
+   - **Rescoring afterwards is not enough** (this is where it departs from the
+     "linear / MEASURED" precedent). Max SINR learns from the received data, so the
+     packets must come from the true patterns while the loop runs.
+   - Check: zero knobs reproduce the published 30/75 case (36.396) bit-for-bit.
+3. `pattern_noise_design` / `_shard` / `analyze_pattern_noise`, on the
+   `weak_signal_*` model, writing `results/pattern_noise/`. Then a report template
+   built with `build_cw_report` into `docs/anti-jammer-OFDM/pattern_noise.html`, and
+   checked in the browser pane.
+
+**Robustness sweep (one knob at a time).**
+- Arrays and pairs: both arrays; the published 30/75 and 30/90 pairs plus the first
+  10 random pairs of the statistics design.
+- Cells: SNR 20 / JSR +20, SNR 20 / JSR +40, and the point-1 headline 5/5.
+- Knob points:
+  - phase bias RMS {0.5, 1, 2, 5}°;
+  - gain bias RMS {0.25, 0.5, 1} dB;
+  - σ {−40, −30, −20} dB at ℓ = 20°;
+  - one combined point (proposed: 1°, 0.5 dB, −30 dB; confirm when the design is written);
+  - the zero baseline.
+- Seeds: 5 hardware builds × 1 noise seed.
+- Size: 12 × 12 × 3 × 2 × 5 = 4,320 cases, about 20 core-hours, roughly 3.5 h on
+  6 workers. Run at most 6 shards at once (8 ran out of memory in point 1).
+- Contestants: max SINR (loading 30/10/3), fix 1, d&n (reference), no nulling; the
+  oracle on the true patterns.
+
+**Done.**
+- The knob exists, is documented, and reproduces the clean results at zero.
+- One figure per knob family.
+- A sentence per method giving the tolerance at which it loses 3 dB.
+- A recommended max-SINR loading.
 
 ---
 
