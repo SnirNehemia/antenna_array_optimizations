@@ -26,6 +26,14 @@ called **unmodified** from `../antijam_clear`. This folder adds only:
 | `test_sweep_steering.m` | Regression (offset 0 = `steering_vector`), node exactness, held-out accuracy, guards |
 | `run_sweep_ab_study.m` | MER of every approach on both swept arrays (irregular_array_4, patchs_with_monopoles) under linear-phase vs measured band, incl. the linear weights scored on the measured band; writes `results/sweep_ab_study.json` |
 | `measured_band_report_template.html` | Report of `run_sweep_ab_study`: `docs/anti-jammer-OFDM/measured_band_comparison.html` (built with `build_cw_report`) |
+| `sweep_statistics_design.m` | The statistics study's fixed design: grid pairs (signal 0:15:60 × jammer 0:5:90) plus 100 seeded random pairs per array, each inside that array's scope; 5 seeds; JSR +20/+40 dB |
+| `sweep_statistics_shard.m` | One parallel slice (array, JSR, shard) of `run_sweep_ab_study`'s comparison over the design; paired fresh streams per seed; writes `results/sweep_statistics/*.mat` after every pair |
+| `analyze_sweep_statistics.m` | Pools the shards: per-pair seed medians, cluster-bootstrap 95 % CIs, Wi-Fi rate success, head-to-head vs max SINR, model error, grid heatmaps; writes `results/sweep_statistics.json` |
+| `statistics_report_template.html` | Report of the statistics study: `docs/anti-jammer-OFDM/measured_band_statistics.html` (built with `build_cw_report`) |
+| `weak_signal_design.m` | Client point 1 design: port SNR {0,5,10,20} × port JNR {−5,0,5,10,20}, the 2 published + first 20 random statistics pairs, 3 seeds |
+| `weak_signal_shard.m` | One (array, SNR) slice of the weak-signal grid on the measured band; powers at the element port; writes `results/weak_signal/*.mat` after every pair |
+| `analyze_weak_signal.m` | Pools the weak-signal shards per (array, SNR, JNR) cell with cluster-bootstrap CIs; writes `results/weak_signal.json` |
+| `weak_signal_report_template.html` | Report of point 1: `docs/anti-jammer-OFDM/weak_signal_weak_jammer.html` (built with `build_cw_report`) |
 | `add_wideband_geometry.m` | Adds the fitted geometry to an antijam_clear array; sets K to the packet length |
 | `wifi_numerology.m` | The 802.11a/g 20 MHz frame: 64-FFT, CP 16, 52 used / 48 data / 4 pilots, L-LTF |
 | `qam_map.m`, `qam_demap.m` | Gray-coded square QAM (4/16/64), no Communications Toolbox |

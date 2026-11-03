@@ -205,6 +205,161 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-03 — [C1] Fix-1 refinement: project the look direction out; grid re-run
+
+The user approved fixing finding 2 of the entry below.
+
+**Approach chosen by test.** Three variants of `refine_jammer_direction` were run on the worst case
+(irr4 26°→13°, SNR 20, JNR 10/20/30):
+- largest eigenvector (old): null at 15/15/14°;
+- eigenvector most aligned with the detector's steering: no help (15° at JNR 20 and 30, 11° at
+  JNR 10). At similar powers, both eigenvectors of a correlated pair are mixtures;
+- **projection**: P = I − e_s e_s'/‖e_s‖², with e_s the look direction at f0. The signature is the
+  largest eigenvector of P R P, and the candidates are scored as P e(θ). Null at 13° every time;
+  fix-1 MER 28.11 = oracle.
+
+The look direction is the receiver's own knowledge, so the truth boundary holds.
+
+**Applied** to `refine_jammer_direction.m`, which fix 1 and fix 2 share.
+
+**Regression.** 236 sweep_statistics cases (both arrays, JSR +20/+40, seed 20260912; every grid pair
+plus the closest and most-endfire random pairs) gave the same refined angle and MER (0.000 dB) for
+fix 1 and band null. Published irr4 30/75 still reproduces at 36.396.
+
+**Grid re-run** (8 shards). The first launch hit out-of-memory in 4 shards: 8 batch MATLABs plus an
+interactive session holding both swept arrays. Those 4 were rerun two at a time. The old shards are
+kept in `results/weak_signal_largest_eigenvector/`. No other method changed.
+
+Fix-1 gap, old → new:
+- 5/5: 0.36 → 0.02 (irr4) and 0.47 → 0.07 (patchs). Cell medians are now 0.0 / 0.1, equal to d&n.
+- SNR 20 / JNR 20: median 4.37 → 0.00, worst 14.65 → 0.01 (irr4); median 3.85 → 0.00, worst
+  8.25 → 1.70 (patchs). The 1.70 was already there at SNR 0, so it is not a refinement error.
+- The ~2 dB worst case left at JNR −5 is the known band-edge tone mis-peak.
+
+Report and plan updated.
+
+### 2026-11-02 — [C1] Weak signal, weak jammer: 2,640 cases on both swept arrays
+
+The client asked about 5 dB SNR / 5 dB JNR (plan point 1). Decided with the user:
+- Powers are at the element **port**. The elements see a 75–90° jammer at −10 to −18 dBi, so an
+  isotropic 5 dB jammer would sit below the noise.
+- The grid is SNR {0, 5, 10, 20} × JNR {−5, 0, 5, 10, 20}.
+- Angle pairs: the 2 published pairs plus the first 20 random pairs of the statistics design.
+- 3 seeds, 64-QAM, MER as the readout.
+
+Measured band only, CW tone at +3.28 MHz, delivered tuning (λ 0.9, loading 30).
+
+**Built**:
+- `weak_signal_design` and `weak_signal_shard` (one shard per array × SNR, finite-score assert).
+- `analyze_weak_signal`, which writes `results/weak_signal.json`.
+- `weak_signal_report_template.html`, which produces `docs/anti-jammer-OFDM/weak_signal_weak_jammer.html`.
+
+The shard's code path reproduced the published 30/75 irr4 case to 1e-13 dB. The run took 3.2 s per
+case, 2.3 core-hours in all, as 8 parallel shards of about 55 min each.
+
+**Results at 5/5** (median gap to oracle, irr4 / patchs):
+- Oracle MER is 14.4 / 12.0 dB.
+- No nulling 6.6 / 8.0, d&n 0.0 / 0.1, fix 1 0.3 / 0.5, max SINR **3.3 / 5.5** dB.
+- 6 Mb/s holds in 100 % of cases for d&n and fix 1, and in 91 / 94 % for max SINR.
+- Detection was 100 % in every case down to −5 dB JNR, with angle error ≤ 1°.
+
+**Finding 1, H1.1 confirmed: max SINR's loss is the loading.**
+- The gap is identical at every SNR. It peaks at JNR 5–10 (worst pair 8.9 dB) and drops to
+  0.8 / 2.6 dB at JNR 20.
+- A one-seed loading sweep at 30/75, 5/5 closes it: 30 → 10 → 3 → 1 gives gaps of 2.80 → 1.02 →
+  0.19 → 0.04 dB (irr4) and 5.41 → 2.94 → 0.79 → 0.17 dB (patchs).
+- Not changed. Lower loading costs robustness to mismatch, so the value should be set in [C2] with
+  both risks measured. Adaptive loading stays closed.
+
+**Finding 2: a new fix-1 defect.**
+- `refine_jammer_direction` matches against the covariance's *largest* eigenvector.
+- When the signal eigenvalue is comparable to the jammer's, the refinement re-aims the null toward
+  the signal. On irr4 at 26°→13°, MUSIC reads 13° but the null goes to 15° (JNR 10, 20) and to
+  14° even at JNR 30.
+- Fix-1 gap at SNR 20 / JNR 20: 4.4 dB median (irr4), 14.7 max.
+- The published studies ran at JNR ≫ SNR, so they could not see it.
+- Proposed fix: match against the eigenvector closest to the detector's steering vector, or
+  project out e_s. Not applied; it needs a re-run of this grid and the published smoke case.
+- Separately, harmless: at JNR ≤ 0 and SNR ≥ 10, fix 1's FFT peak sometimes picks a signal
+  band-edge bin (9.8 MHz off). It costs ≤ 2.8 dB because the jammer is that weak.
+
+H1.3 is moot (no self-cancellation on the measured band). H1.4 is rare: d&n and fix 1 lose to no
+nulling in 1 of 22 pairs, only at −5 dB JNR. Report checked in the browser pane: no console errors.
+
+### 2026-11-02 — [C0] Client meeting: plan for four follow-up points
+
+The client raised four points: (1) weak signal and weak jammer (5 dB SNR / 5 dB JNR, CW, both
+swept arrays); (2) complex Gaussian noise on the element patterns at inference time, against clean
+calibration, with bias and variance knobs; (3) how fast the covariance settles when the jammer has
+a low duty cycle, in samples and in time; (4) a scheduler that re-tests the jammer angle when the
+jammer moves or reappears at a new angle. Nothing was run or built. The plan is
+`docs/anti-jammer-OFDM/client_meeting_2026-11-02_plan.md`. For each point it gives hypotheses,
+the build, the experiments, what done looks like, and the decisions to confirm first. The IDs are
+`[C1]`–`[C4]`.
+
+Points worth carrying into the sessions:
+- **Push back on 5/5.** At 5 dB SNR, 64-QAM is out of reach even with no jammer. A 5 dB CW tone is
+  about +23 dB in its own subcarrier. The plan therefore proposes an SNR × JNR grid, with 5/5 as
+  the headline cell.
+- **Loading vs a weak jammer.** `LOADING_FACTOR = 30` (about 15 dB) may be at the jammer's
+  eigenvalue at JNR 5 dB, so max SINR may barely null it (H1.1).
+- **Settling.** By the sample count (RMB, about 2N), settling takes under 1 µs. The likely limits
+  are the once-per-packet update (88 µs), the λ = 0.9 memory and the 30-packet classifier window.
+- **The scheduler's value.** It saves compute (MUSIC costs 42–126× the reactive path) and can
+  flush stale memory after a hop. It is re-acquisition, not release, which stays closed.
+
+Sessions: A = point 1, B = point 2 (truth array beside model array), C = points 3 + 4 merged.
+Order A → B → C.
+
+### 2026-11-02 — [OFDM] Measured-band study at population scale: 3,070 cases with bootstrap CIs
+
+The user asked for the four-case measured-band comparison to be retested with more seeds and more
+signal and jammer angles, in a statistically sound report. Choices made: both grid and random
+pairs; 100 random pairs × 5 seeds; directions kept on the 1° CST grid.
+
+**Design** (`sweep_statistics_design`): the grid pairs are signal 0:15:60 × jammer 0:5:90. The
+random pairs are 100 per array, signal U[0,60] and jammer U[0,90] in whole degrees, from their own
+seeded stream. Each array's pairs are restricted to its own scope (|sep| > guard and ≥ 10°). That
+leaves irr4 70 + 100 pairs and patchs 37 + 100, because the patchs guard is 27–38°. Seeds
+{20260912, 7, 101, 1009, 4242}, JSR +20/+40 dB, 3,070 cases in all. The linear and measured runs get
+fresh, identical streams, so the comparison is paired. The smoke test reproduced the published
+30/75 case. The run was 8 headless shards (`sweep_statistics_shard`): 2.1 h wall clock,
+14.5 core-hours.
+
+**Statistics** (`analyze_sweep_statistics`): the unit is the angle pair, reduced to its seed median.
+Intervals are 95 % cluster-bootstrap CIs over pairs (2000 resamples); base MATLAB only.
+
+**Results** (random pairs, measured/measured, median gap to the oracle, dB [CI]):
+- irr4 +20 / +40 dB:
+  - d&n 7.2 [6.0, 8.2] / 26.3 [24.6, 27.5];
+  - max SINR 0.37 / 0.37;
+  - fix 1 0.00 / 0.00;
+  - band null 2.1 / 3.6.
+- patchs +20 / +40 dB: d&n 3.9 / 21.6; max SINR 0.09 / 0.05; fix 1 0.00 / 0.00; band null 2.1 / 4.3.
+- Worst pair: max SINR 0.73 dB, fix 1 0.93 dB.
+- Fix 1 is never worse than max SINR except in 1 pair (patchs +40).
+- 54 Mb/s success at +40 dB: d&n 3 % on irr4 and 0 % on patchs. The oracle allows it in 96 % / 68 %.
+- The seed spread is ≈ 0 for everything except max SINR (≤ 0.23 dB). The detector was exact in
+  100 % of cases.
+- D&n is worst at wide separation (> 60°, near endfire): 30.4 / 25.8 dB at +40 dB.
+- Model-built weights (mm − lm), median at +20 / +40 dB:
+  - fix 1: irr4 0.7 / **12.9**, patchs 4.1 / 22.1;
+  - band null: irr4 2.4 / 11.6, patchs 3.0 / 17.6.
+  The model predicts MER fairly on irr4 (d&n +1.2 / +2.4 dB optimistic), but it is too coarse to
+  build a 50 dB null. This corrects the 11-01 report's "irr4 barely affected", which held for the
+  prediction only.
+
+**New failure: band null rank 0.** 45 cases, all at +40 dB, in 10 pairs (irr4 at signal 52–60°,
+jammer 68–85°; patchs 0→90 and 6→69), on some seeds only. At a JNR of 70–80 dB the rank rule asks
+for n_el − 2 columns. That span contains more than 99 % of the signal vector, so
+`null_constraint_weights` refuses the solve, and `band_null` falls back to quiescent (MER ≈ −38 dB)
+instead of stepping the rank down. Not fixed, to keep the results matching the published code;
+proposed as a follow-up.
+
+**Report**: `docs/anti-jammer-OFDM/measured_band_statistics.html`. Sections: the design scatter,
+gap boxes plus CI table, rate bars, head-to-head vs max SINR, grid heatmaps plus gap vs separation,
+model error, and diagnostics. Checked in the browser pane: no console errors, no overflow at 375 px.
+
 ### 2026-11-01 — [OFDM] Both swept arrays: Oracle, approaches 1/2 and fixes 1/2 on the measured band
 
 The user added `data/patchs_with_monopoles_sweep` (6 el, CST `.txt`, 2390–2410 MHz in 5 MHz steps)

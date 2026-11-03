@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weak Signal, Weak Jammer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab;
+  /* methods, fixed order as the earlier OFDM reports: 1 max SINR, 2 no nulling, 3 detect & null, 4 fix 1 */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#7c5cd6; --ref:#4a5466;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --ref:#c3cad6;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --ref:#c3cad6;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:640px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+.pill.yes{border-color:var(--s3);color:var(--s3);} .pill.no{border-color:var(--s2);color:var(--s2);} .pill.part{border-color:var(--ink3);color:var(--ink3);}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps &middot; client point 1</p>
+  <h1>A weak signal against a weak jammer: 5&nbsp;dB SNR, 5&nbsp;dB JNR</h1>
+  <p class="lede col">The client asked how the leading methods perform when both the wanted signal and the jammer are weak, around 5&nbsp;dB above the noise. We ran that cell, and a grid around it, on both arrays with a CST frequency sweep: <span data-n="cases"></span> cases in all, with bootstrap 95&nbsp;% confidence intervals.</p>
+  <div class="answer col">
+    <p><b>At 5/5, all three nulling methods recover most of what the jammer costs, but they are no longer ranked as they were against a strong jammer.</b> With no nulling, the jammer costs 6.6&nbsp;dB on irregular_array_4 and 8.0&nbsp;dB on patchs_with_monopoles. Detect &amp; null and fix&nbsp;1 both get within 0.0&ndash;0.1&nbsp;dB of the oracle. Max SINR is <b>3.3&nbsp;dB and 5.5&nbsp;dB</b> short.</p>
+    <p><b>Max SINR's loss comes from its diagonal loading, not from the weak signal.</b> Its loading is set at 30&times; the noise floor. A 5&nbsp;dB jammer's covariance eigenvalue is about that size, so the loading hides most of it. The loss does not change with SNR. It peaks at JNR 5&ndash;10&nbsp;dB and shrinks again at 20&nbsp;dB. Lowering the loading to 1&times; closes it to 0.04 / 0.17&nbsp;dB (section&nbsp;4). Lower loading has its own cost, though: less robustness to steering error. That trade-off belongs to point&nbsp;2.</p>
+    <p><b>This study found and fixed a defect in fix&nbsp;1 that the earlier studies, all at JNR&nbsp;&#8811;&nbsp;SNR, could not see.</b> When the signal was nearly as strong as the jammer, fix&nbsp;1's angle refinement pulled the null toward the signal. At 20&nbsp;dB SNR and 20&nbsp;dB JNR this cost 4.4&nbsp;dB in the median and up to 14.7&nbsp;dB. The refinement now projects the look direction out first. Fix&nbsp;1 now matches detect &amp; null in every cell, and the strong-jammer results are unchanged (section&nbsp;5). Every number in this report is with the fix.</p>
+    <p><b>Detection is not the problem.</b> The detector found the jammer in every scored packet of every case, down to &minus;5&nbsp;dB JNR, within 1&deg;.</p>
+  </div>
+</header>
+
+<section>
+  <h2>1. The experiment</h2>
+  <div class="col">
+    <p>A 64-QAM Wi-Fi packet arrives from the signal direction. A CW tone at +3.28&nbsp;MHz arrives from the jammer direction. All directions lie in the &phi;&nbsp;=&nbsp;0 cut. Everything runs on the <b>measured band</b> (the CST sweep at five frequencies), with the same tuning as every published OFDM study (&lambda;&nbsp;=&nbsp;0.90, loading&nbsp;30).</p>
+    <ul class="tight">
+      <li><b>Powers at the element port.</b> SNR and JNR are what each element's receiver sees, averaged over the elements and quoted over the whole 20&nbsp;MHz. This matters: the elements see a jammer at 75&ndash;90&deg; at &minus;10 to &minus;18&nbsp;dBi, so an isotropic 5&nbsp;dB jammer would be below the noise at every port.</li>
+      <li><b>Grid:</b> port SNR {0, 5, 10, 20}&nbsp;dB &times; port JNR {&minus;5, 0, 5, 10, 20}&nbsp;dB.</li>
+      <li><b>Geometry:</b> the two published pairs (signal 30&deg;, jammer 75&deg; and 90&deg;) and the first 20 random in-scope pairs of the statistics study. That is 22 pairs per array, 3 noise seeds each.</li>
+      <li><b>Statistics:</b> the unit is the angle pair, reduced to its seed median. The intervals are 95&nbsp;% cluster bootstraps over pairs (<span data-n="boot"></span> resamples).</li>
+      <li><b>Score:</b> closed-form MER and its gap to the oracle (the best single weight set). Wi-Fi rates read off MER: 5 / 16 / 25&nbsp;dB for 6 / 24 / 54&nbsp;Mb/s.</li>
+    </ul>
+    <h3>Two things to keep in mind about 5/5</h3>
+    <ul class="tight">
+      <li><b>A 5&nbsp;dB signal cannot carry 64-QAM, jammer or not.</b> The oracle's MER at 5&nbsp;dB port SNR is 14.4&nbsp;dB on irregular_array_4 and 12.0&nbsp;dB on patchs_with_monopoles. That is below the 16&nbsp;dB for 24&nbsp;Mb/s, so the question at 5/5 is whether the 6&nbsp;Mb/s rate survives and how close each method gets to the oracle.</li>
+      <li><b>A 5&nbsp;dB CW jammer is weak in total but strong where it sits.</b> All of its power lands in one subcarrier, about 23&nbsp;dB above that bin's noise. Without nulling, it costs 6.6&ndash;8.0&nbsp;dB of MER.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>2. The answer at 5&nbsp;dB SNR, 5&nbsp;dB JNR</h2>
+  <div class="tablewrap"><table id="tableHead"></table></div>
+  <p class="note">Median over 22 angle pairs, with the 95&nbsp;% CI of the median gap. The rate columns give the share of cases at or above 5&nbsp;dB MER (6&nbsp;Mb/s). The last two columns are the two published geometries.</p>
+</section>
+
+<section>
+  <h2>3. Over the whole grid</h2>
+  <div class="col"><p>The median gap to the oracle for each SNR &times; JNR cell. Darker means further from the oracle. Hover a cell for its numbers.</p></div>
+  <div class="ctlrow">
+    <div class="ctl" id="selHeatArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selHeatMethod"><span class="lab">Method</span></div>
+  </div>
+  <div class="card"><h3 id="heatTitle" style="margin-top:0"></h3><div id="chartHeat"></div></div>
+  <p class="note">No nulling's gap is how much the jammer costs. It ranges from about 1&nbsp;dB at &minus;5&nbsp;dB JNR to over 20&nbsp;dB at +20&nbsp;dB.</p>
+</section>
+
+<section>
+  <h2>4. Max SINR and the loading</h2>
+  <div class="col">
+    <p>Max SINR adds a fixed diagonal loading, 30&times; the estimated noise floor, before it inverts the covariance. That keeps it robust to steering error (antijam_clear README; rewrite brief &sect;5.1), but anything whose eigenvalue is no larger than the loading is mostly ignored. A jammer at JNR&nbsp;<i>J</i> per port has an eigenvalue of about <i>N</i>&middot;<i>J</i>: 8&nbsp;&times;&nbsp;3.2&nbsp;&asymp;&nbsp;25 on irregular_array_4 and 19 on patchs_with_monopoles at 5&nbsp;dB. That is right at the loading.</p>
+    <p>Three things in the data point to the loading. The gap is <b>identical at every SNR</b>, so the weak signal plays no part. It <b>peaks at 5&ndash;10&nbsp;dB JNR</b> and falls again at 20&nbsp;dB, once the jammer's eigenvalue clears the loading. And it <b>closes when the loading is lowered</b>:</p>
+  </div>
+  <div class="multiples" id="chartMax"></div>
+  <div class="legend" id="legendSnr"></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">30&deg; / 75&deg;, SNR 5, JNR 5 (one seed)</th><th>loading 30 (delivered)</th><th>10</th><th>3</th><th>1</th><th>oracle</th></tr></thead>
+    <tbody>
+      <tr><td>irregular_array_4: max SINR MER</td><td>11.69</td><td>13.47</td><td>14.30</td><td>14.45</td><td>14.49</td></tr>
+      <tr><td>patchs_with_monopoles: max SINR MER</td><td>6.67</td><td>9.14</td><td>11.29</td><td>11.91</td><td>12.08</td></tr>
+    </tbody></table></div>
+  <div class="col">
+    <p><b>This is a tuning question, not a flaw in the method, and the answer is not &ldquo;use less loading&rdquo;.</b> Loading is mandatory: without it, a steering error makes max SINR null the wanted signal, and the loss grows with signal strength. So the loading trades two risks, a hidden weak jammer against self-cancellation under mismatch. Point&nbsp;2 (pattern noise) measures the second risk directly, so the loading should be set there with both risks on the table. A loading that adapts to the data was measured worthless in the earlier work (+0.00&nbsp;pp) and is closed. Any change should be a fixed value per deployment.</p>
+  </div>
+</section>
+
+<section>
+  <h2>5. Fix&nbsp;1: the angle refinement followed the strongest source (fixed)</h2>
+  <div class="col">
+    <p>Fix&nbsp;1 takes the detector's angle, estimates the tone frequency, then <b>refines</b> the angle within &plusmn;2&deg; by matching steering vectors at the tone frequency against the jammer's spatial signature (<code>refine_jammer_direction</code>). That signature was the covariance's <b>largest</b> eigenvector. Against a strong jammer, that eigenvector is the jammer. When the signal is nearly as strong, the two eigenvectors of a correlated pair are both mixtures of signal and jammer, and the null was pulled toward the signal.</p>
+    <p>On the worst pair (irregular_array_4, signal 26&deg;, jammer 13&deg;, SNR 20) MUSIC reports 13&deg; every time, but fix&nbsp;1 built its null at <b>15&deg;</b> for JNR 10 and 20, and at 14&deg; even at JNR 30. All the published studies ran at JNR&nbsp;&#8811;&nbsp;SNR (port JSR +20 and +40&nbsp;dB), so this never showed.</p>
+    <p><b>The fix.</b> Project the look direction out of both sides before matching: <i>P</i>&nbsp;=&nbsp;<i>I</i>&nbsp;&minus;&nbsp;<i>e<sub>s</sub>e<sub>s</sub></i><sup>H</sup>/&Vert;<i>e<sub>s</sub></i>&Vert;<sup>2</sup>. The signature is then the largest eigenvector of <i>PRP</i>, which holds the jammer alone, and the candidates are compared as <i>Pe</i>(&theta;). The signal direction is the receiver's own look direction, so no truth leaks. Picking the eigenvector closest to the detector's steering was tried and does not help: at similar powers, both eigenvectors are mixtures.</p>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">Fix&nbsp;1 gap to the oracle, SNR 20, JNR 20 (dB)</th><th>median before</th><th>median after</th><th>worst before</th><th>worst after</th></tr></thead>
+    <tbody>
+      <tr><td>irregular_array_4</td><td>4.37</td><td>0.00</td><td>14.65</td><td>0.01</td></tr>
+      <tr><td>patchs_with_monopoles</td><td>3.85</td><td>0.00</td><td>8.25</td><td>1.70</td></tr>
+      <tr><td>Worst pair, irregular_array_4 26&deg;&rarr;13&deg;, JNR 10 / 20 / 30 (MER, oracle 28.1)</td><td colspan="2">22.0 / 13.5 / 10.2</td><td colspan="2">28.1 / 28.1 / 28.1</td></tr>
+    </tbody></table></div>
+  <p class="note">Before: the same grid run with the old refinement (kept in <code>results/weak_signal_largest_eigenvector</code>). The 1.70&nbsp;dB worst case on patchs_with_monopoles was there before the fix too, and is not a refinement error.</p>
+  <div class="col"><p>Fix&nbsp;1 after the fix, over the whole grid (one line per SNR). What is left at &minus;5&nbsp;dB JNR is the band-edge tone estimate described below, not the angle.</p></div>
+  <div class="multiples" id="chartFix"></div>
+  <div class="col">
+    <p><b>Nothing published moves.</b> Only fix&nbsp;1 and fix&nbsp;2 (band null, which shares the refinement) use this code. 236 strong-jammer cases from the statistics study (both arrays, port JSR +20 and +40, every grid pair plus the closest and most-endfire random pairs) gave the same refined angle and the same MER, to 0.000&nbsp;dB, for both fixes. The published 30&deg;/75&deg; case reproduces at 36.396&nbsp;dB. In this grid, no other method's numbers changed.</p>
+    <p>A second, harmless effect shows in the diagnostics. At JNR &le;&nbsp;0&nbsp;dB with SNR &ge;&nbsp;10&nbsp;dB, fix&nbsp;1's FFT peak sometimes lands on a signal subcarrier at the band edge, 9.8&nbsp;MHz off. The jammer is so weak there that the misplaced null costs at most 2.8&nbsp;dB (the &minus;5&nbsp;dB row of the heatmap).</p>
+  </div>
+</section>
+
+<section>
+  <h2>6. The hypotheses, checked</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">Hypothesis (written before the run)</th><th class="l">Verdict</th><th class="l">Evidence</th></tr></thead>
+    <tbody>
+      <tr><td class="l">H1.1: the loading hides a weak jammer from max SINR</td><td class="l"><span class="pill yes">confirmed</span></td><td class="l">Gap 3.3 / 5.5&nbsp;dB at 5/5, SNR-independent; 0.04 / 0.17&nbsp;dB at loading 1</td></tr>
+      <tr><td class="l">H1.2: detection holds at JNR 5&nbsp;dB, risk at &le;&nbsp;0</td><td class="l"><span class="pill yes">confirmed, stronger</span></td><td class="l" id="h12"></td></tr>
+      <tr><td class="l">H1.3: a weak signal is max SINR's best regime</td><td class="l"><span class="pill part">moot</span></td><td class="l">No self-cancellation here (measured band, exact signal steering): max SINR's gap is the same at every SNR</td></tr>
+      <tr><td class="l">H1.4: nulling can cost more than it buys against a weak jammer</td><td class="l"><span class="pill part">rarely</span></td><td class="l" id="h14"></td></tr>
+    </tbody></table></div>
+</section>
+
+<section>
+  <h2>7. What follows</h2>
+  <ul class="tight col">
+    <li><b>Set the loading inside point&nbsp;2</b>, where the pattern noise measures what lower loading costs. One fixed value per array, read off both curves.</li>
+    <li><b>Tell the client the 5/5 answer depends on the method:</b> detect &amp; null and fix&nbsp;1 hold the oracle there. Max SINR, as tuned for strong jammers, gives up 3&ndash;5&nbsp;dB. Detect &amp; null and fix&nbsp;1 keep 6&nbsp;Mb/s in every case, as the oracle does. Max SINR keeps it in 91&nbsp;% / 94&nbsp;%, and no nulling in 77&nbsp;% / 32&nbsp;% (section&nbsp;2).</li>
+  </ul>
+</section>
+
+<footer>
+  Generated by <code>analyze_weak_signal.m</code> &rarr; <code>build_cw_report</code> from <code>results/weak_signal.json</code>. Shards: <code>weak_signal_shard</code>; design: <code>weak_signal_design</code>. Plan: <code>docs/anti-jammer-OFDM/client_meeting_2026-11-02_plan.md</code>, point&nbsp;1.
+</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+const METHODS = [
+  {key:'no_nulling',           label:'No nulling',                  short:'No nulling',    color:'--s2'},
+  {key:'detect_and_null',      label:'Approach 1: detect & null',   short:'Detect & null', color:'--s3'},
+  {key:'max_sinr',             label:'Approach 2: max SINR',        short:'Max SINR',      color:'--s1'},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null', short:'Fix 1',         color:'--s4'}
+];
+const CELLS = [].concat(STUDY.cells);
+const ARRAYS = [].concat(STUDY.meta.arrays);
+const SNRS = [].concat(STUDY.meta.snr_port_db), JNRS = [].concat(STUDY.meta.jnr_port_db);
+const cellOf = (a, s, j) => CELLS.find(c => c.array === a && c.snr_port_db === s && c.jnr_port_db === j);
+const arr = v => (v === null || v === undefined) ? [] : [].concat(v);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const pct = x => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (100 * x).toFixed(0) + '%';
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+function selector(id, options, onChange, initial=0){
+  const box = document.getElementById(id);
+  options.forEach((o, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = o.label;
+    b.setAttribute('aria-pressed', i === initial ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(o.value); });
+    box.appendChild(b); });
+}
+function mix(c0, c1, t){
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = p(c0), b = p(c1); t = Math.max(0, Math.min(1, t));
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const isDark = () => css('--ground').toLowerCase() !== '#f7f8fa';
+const seqLo = () => isDark() ? '#1c2633' : '#edf3fb';
+const seqHi = () => isDark() ? '#9cc8ff' : '#12407c';
+const nEl = a => a.startsWith('patchs') ? 6 : 8;
+
+document.querySelectorAll('[data-n]').forEach(n => {
+  if (n.dataset.n === 'cases') n.textContent = STUDY.meta.n_cases.toLocaleString('en-US');
+  if (n.dataset.n === 'boot') n.textContent = STUDY.meta.n_bootstrap.toLocaleString('en-US');
+});
+
+/* ── 2. headline table ── */
+function drawHeadTable(){
+  let h = '<thead><tr><th class="l">Array, method</th><th>MER</th><th>gap to oracle</th><th>95% CI</th><th>&ge; 6 Mb/s</th><th>30&deg;/75&deg;</th><th>30&deg;/90&deg;</th></tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    const c = cellOf(a, 5, 5), P = arr(c.published);
+    h += `<tr><td class="l"><b>${a}</b> (${nEl(a)} el): oracle</td><td>${fmt(c.stats.oracle.p50)}</td><td>0.0</td><td></td><td>${pct(c.stats.oracle.rate_5.value)}</td>` +
+         P.map(p => `<td>${fmt(p.oracle)}</td>`).join('') + '</tr>';
+    METHODS.forEach((m, k) => {
+      const s = c.stats[m.key], ci = arr(s.gap.median_ci);
+      const cls = s.gap.p50 > 2 ? 'bad' : (s.gap.p50 < 0.5 ? 'good' : '');
+      h += `<tr><td class="l">&nbsp;&nbsp;<span class="sw" style="background:var(${m.color})"></span> ${m.label}</td><td>${fmt(s.mer.p50)}</td>` +
+           `<td><span class="${cls}">${fmt(s.gap.p50)}</span></td><td>${fmt(ci[0])}&ndash;${fmt(ci[1])}</td><td>${pct(s.rate_5.value)}</td>` +
+           P.map(p => `<td>${fmt(arr(p.mer)[k])}</td>`).join('') + '</tr>';
+    });
+  });
+  document.getElementById('tableHead').innerHTML = h + '</tbody>';
+}
+
+/* ── 3. heatmap ── */
+let heatArray = ARRAYS[0], heatMethod = 'max_sinr';
+function drawHeat(){
+  const mm = METHODS.find(m => m.key === heatMethod);
+  document.getElementById('heatTitle').textContent = `${mm.label}: ${heatArray}, median gap to the oracle (dB)`;
+  const box = document.getElementById('chartHeat'); box.innerHTML = '';
+  const W = 560, H = 300, m = {l:62, r:10, t:8, b:46};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Gap heatmap, ${mm.label}, ${heatArray}`}, box);
+  const cw = (W - m.l - m.r) / JNRS.length, ch = (H - m.t - m.b) / SNRS.length;
+  const top = heatMethod === 'no_nulling' ? 25 : 8;
+  SNRS.slice().reverse().forEach((s, r) => {
+    txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end'});
+    JNRS.forEach((j, c) => {
+      const cell = cellOf(heatArray, s, j), st = cell.stats[heatMethod], v = st.gap.p50, t = v / top;
+      const rect = el('rect', {x:m.l + c * cw + 1.5, y:m.t + r * ch + 1.5, width:cw - 3, height:ch - 3, rx:3, fill:mix(seqLo(), seqHi(), t)}, svg);
+      txt(svg, m.l + (c + 0.5) * cw, m.t + (r + 0.5) * ch + 5, v.toFixed(1),
+        {'text-anchor':'middle', 'font-size':'13', 'font-weight':'600', style:'fill:' + (t > 0.5 ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink2'))});
+      const ci = arr(st.gap.median_ci);
+      hover(rect, `<b>SNR ${s} dB, JNR ${j} dB</b><br>gap median ${fmt(v)} dB [${fmt(ci[0])}, ${fmt(ci[1])}]<br>p95 ${fmt(st.gap.p95)}, max ${fmt(st.gap.max)} dB<br>MER ${fmt(st.mer.p50)} dB, oracle ${fmt(cell.stats.oracle.p50)} dB<br>&ge; 6 Mb/s: ${pct(st.rate_5.value)}`);
+    });
+  });
+  JNRS.forEach((j, c) => txt(svg, m.l + (c + 0.5) * cw, H - m.b + 16, `${j}`, {'text-anchor':'middle'}));
+  txt(svg, (W + m.l) / 2, H - 8, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'11.5'});
+}
+selector('selHeatArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { heatArray = v; drawHeat(); });
+selector('selHeatMethod', METHODS.map(m => ({label:m.short, value:m.key})), v => { heatMethod = v; drawHeat(); }, 2);
+
+/* ── 4/5. gap vs JNR, one line per SNR ── */
+const SNR_SHADES = s => mix(isDark() ? '#3a4556' : '#c9d0da', isDark() ? '#eef2f7' : '#10151c', SNRS.indexOf(s) / (SNRS.length - 1));
+function lines(containerId, method, yMax){
+  const box = document.getElementById(containerId); box.innerHTML = '';
+  const mcol = css(METHODS.find(m => m.key === method).color);
+  ARRAYS.forEach(a => {
+    const d = document.createElement('div');
+    d.innerHTML = `<h4>${a} (${nEl(a)} el)</h4><p class="sub">median gap to oracle (line) and worst pair (dots), dB</p>`;
+    box.appendChild(d);
+    const W = 420, H = 230, m = {l:34, r:10, t:8, b:34};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`${method} gap vs JNR, ${a}`}, d);
+    const xs = j => m.l + (JNRS.indexOf(j)) / (JNRS.length - 1) * (W - m.l - m.r);
+    const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+    for (let v = 0; v <= yMax; v += yMax / 4){ el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, m.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+    JNRS.forEach(j => txt(svg, xs(j), H - m.b + 15, String(j), {'text-anchor':'middle'}));
+    txt(svg, (W + m.l) / 2, H - 4, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'10.5'});
+    SNRS.forEach(s => {
+      const pts = JNRS.map(j => [xs(j), ys(cellOf(a, s, j).stats[method].gap.p50)]);
+      el('polyline', {points:pts.map(p => p.join(',')).join(' '), fill:'none', stroke:SNR_SHADES(s), 'stroke-width':2}, svg);
+      JNRS.forEach((j, i) => {
+        const st = cellOf(a, s, j).stats[method];
+        const c = el('circle', {cx:pts[i][0], cy:pts[i][1], r:3.4, fill:SNR_SHADES(s)}, svg);
+        const w = el('circle', {cx:pts[i][0], cy:ys(st.gap.max), r:2.6, fill:'none', stroke:mcol, 'stroke-width':1.2, opacity:.75}, svg);
+        const html = `<b>SNR ${s}, JNR ${j} dB</b><br>median gap ${fmt(st.gap.p50)} dB<br>worst pair ${fmt(st.gap.max)} dB`;
+        hover(c, html); hover(w, html);
+      });
+    });
+  });
+}
+document.getElementById('legendSnr').innerHTML = SNRS.map(s =>
+  `<span><span class="sw" style="background:${SNR_SHADES(s)}"></span>SNR ${s} dB</span>`).join('') +
+  '<span><span class="sw" style="border:1.5px solid var(--ink3);background:transparent"></span>worst pair</span>';
+
+/* ── 6. hypothesis evidence ── */
+function drawEvidence(){
+  const dmin = Math.min(...CELLS.map(c => c.diagnostics.detect_fraction_min));
+  const emax = Math.max(...CELLS.map(c => isFinite(c.diagnostics.detector_error_max) ? c.diagnostics.detector_error_max : 0));
+  document.getElementById('h12').innerHTML = `Detected in ${pct(dmin)} of scored packets in every case, down to &minus;5 dB JNR; worst angle error ${emax}&deg;`;
+  const worst = k => Math.max(...CELLS.map(c => c.stats[k].worse_than_none));
+  const wneg = k => Math.max(...CELLS.filter(c => c.jnr_port_db > -5).map(c => c.stats[k].worse_than_none));
+  document.getElementById('h14').innerHTML = `Only at &minus;5 dB JNR: detect &amp; null and fix 1 lose to no nulling on at most ${Math.round(22 * worst('detect_and_null'))} / ${Math.round(22 * worst('frequency_aware_null'))} of 22 pairs; from 0 dB JNR up, ${pct(Math.max(wneg('detect_and_null'), wneg('frequency_aware_null')))}. Max SINR never does.`;
+}
+
+function drawAll(){ drawHeadTable(); drawHeat(); lines('chartMax', 'max_sinr', 10); lines('chartFix', 'frequency_aware_null', 4); drawEvidence(); }
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  document.getElementById('legendSnr').innerHTML = SNRS.map(s =>
+    `<span><span class="sw" style="background:${SNR_SHADES(s)}"></span>SNR ${s} dB</span>`).join('');
+  drawAll(); });
+</script>
+</body>
+</html>
