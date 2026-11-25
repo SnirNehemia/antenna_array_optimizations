@@ -254,6 +254,69 @@ full vector (above).
 **Not done.** E2 (OFDM packets, estimated covariance), which must measure the selective
 null's toggling and the low-biased noise floor; E3 (rule choice and onset cost); the report.
 
+### 2026-11-24 — [C3] Reaction time: samples vs packets vs memory, onset/switch-off, duty cycles
+
+Point 3 of the client plan. Decisions confirmed with the user on 2026-11-23 (plan, point 3):
+- 20 MHz Wi-Fi with one update per 88 µs packet, plus 40/80 MHz scaling columns. Both latencies are
+  scored: "same" (buffered, weights from packet t applied to t) and "next" (causal, from t−1).
+- Pulses: d ∈ {1, 0.5, 0.1, 0.01}. Long pulses are 4 packets on, period 4/d. Short pulses are
+  100 samples (5 µs), period 100/d.
+- The delivered algorithms run unmodified. E3.1 adds a known-noise max-SINR what-if.
+- 8 pairs (2 published + 6 random), 3 seeds (E3.1/E3.2), 2 pulse seeds (E3.3), loadings 30 and 300.
+
+**Built** (OFDM folder; `antijam_clear` untouched).
+- `simulate_ofdm_packet` takes an optional `scenario.jammer_gate`, a sample-clock gate for CW only,
+  via `jammer_gate_mask`. With no gate, packets are bit-identical to HEAD.
+- `predict_gated_cw_mer_db`: the MER of a gated tone, from its leakage in each FFT window. It agrees
+  with demodulated packets to 0.02 dB.
+- `make_pulsed_scenario` (onset / packet_pulse / sample_pulse; run lengths derived),
+  `reaction_time_design`, `load_measured_band_array`, `known_noise_max_sinr`.
+- `block_settling_shard` (E3.1), `reaction_shard` (E3.2+E3.3, resumable),
+  `analyze_reaction_time`, the report template, and `docs/anti-jammer-OFDM/reaction_time.html`.
+- `test_reaction_time`: 7/7 PASS.
+- Scale: 100,800 single blocks and 1,088 closed-loop runs. 4 parallel batch MATLABs is the memory
+  limit on this machine.
+
+**Findings.**
+- **Samples are not the bottleneck.**
+  - D&n and fix 1 are within 3 dB of the oracle from K = 2–6 samples.
+  - Max SINR (L30) needs 384–768 samples at SNR 20. The cause is signal self-cancellation (MPDR),
+    not the jammer. Known-noise loading does not change this beyond K ≈ 16–64.
+  - The delivered stack is undefined below K ≈ N (rank-deficient noise floor).
+- **The detector is conservative only because of its memory.** With a single block and no jammer
+  it false-alarms 100 % up to K ≈ 16, and 65 % (irr4) / 35 % (patchs) at K = 1760. The MP edge sits
+  on a noise floor that is biased low. This matters for point 4's "flush".
+- **Onset.**
+  - D&n and fix 1 recover in 0 packets (same) or 1 packet (next). The classifier does not delay
+    the first null.
+  - Max SINR (L30): 0/1 packets at J40, 5.5/6.5 (irr4) and 44 (patchs) at J20, never at J5.
+  - Causal hardware loses the whole first packet.
+- **Switch-off.**
+  - The d&n null is held 73–155 packets (6–14 ms). That is about 17 packets beyond the
+    decay-plus-window prediction (the same low-biased floor).
+  - Censored in 4–21 % of runs, so the p90 is a lower bound.
+  - Holding costs 0.3–0.6 dB (irr4) and 1.7 dB (patchs).
+  - Cold-start phantom: 83 % (irr4) / 29–33 % (patchs), held 30 packets.
+- **Duty cycle.**
+  - The null is held across gaps shorter than the hold. Long pulses at d ≥ 0.1 and all 5 µs
+    pulses are protected from the first sample.
+  - At d = 0.01 (35 ms period) causal weights lose each pulse's first packet: 2.7/14.6/34.5 dB
+    averaged over the pulse (irr4).
+  - Fix 1 with causal weights at J40 loses 3–7 dB at d = 0.5. It re-tunes the frequency on silent
+    packets.
+  - Max SINR is diluted by duty: at J20 d = 0.1 it is 7–12 dB short (same), 14–17 dB (next).
+  - 5 µs pulses at d = 0.01 / J40: L30 3–9 dB short, L300 16–23 dB.
+
+**Traps hit.**
+- Packet 1's cold-start phantom is held 30 packets, exactly the old 30-packet pre-segment. Onset
+  pre-steps were set to 60, and the false-rate window starts at step 31.
+- For short pulses jammer_on is true on every packet, so the silent-packet reference is taken from
+  the quiescent column in the analysis. The shards were not edited while running (trap 3).
+- The E3.1 oracle MER display was a median over all cells; it is now per cell (display only).
+
+**Next.** Point 4 should report both latencies. It should pair any memory flush with a stricter
+threshold, and test a jammer that returns at a new angle while the old null is held.
+
 ### 2026-11-03 — [C2] Hardware pattern noise: 4,032 cases, clean calibration vs perturbed hardware
 
 Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):

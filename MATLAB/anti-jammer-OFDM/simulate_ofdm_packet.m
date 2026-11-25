@@ -29,6 +29,10 @@ function packet = simulate_ofdm_packet(scenario, step_index, array, ofdm)
 %   A CW jammer is a single frequency, so it is multiplied by e_j(f_tone)
 %   directly -- exact, no FFT.
 %
+%   PULSED CW [C3]. If the scenario carries a jammer_gate (make_pulsed_scenario),
+%   the tone transmits only on the samples jammer_gate_mask marks: pulses
+%   shorter than a packet, on a sample clock continuous across packets.
+%
 %   Inputs:
 %       scenario   : struct from make_ofdm_scenario. TRUTH.
 %       step_index : 1-based step (one packet per step).
@@ -95,10 +99,21 @@ if scenario.jammer_on(step_index)
             start    = 2 * pi * rand(stream);
             waveform = sqrt(scenario.jammer_power) ...
                        * exp(1i * (2 * pi * tone_hz * (0:n_samples - 1) / ofdm.sample_rate_hz + start));
+            % [C3] A pulsed jammer (scenario.jammer_gate) transmits only on
+            % the gated samples. No random draw is added, so a scenario
+            % without a gate gives bit-identical packets to before.
+            if isfield(scenario, 'jammer_gate') && ~isempty(scenario.jammer_gate)
+                waveform = waveform .* jammer_gate_mask(scenario, step_index, ofdm);
+            end
             response = wideband_steering(array, jammer_theta, jammer_phi, tone_hz);
             samples  = samples + response * waveform;
 
         case {'barrage', 'partial'}
+            if isfield(scenario, 'jammer_gate') && ~isempty(scenario.jammer_gate)
+                error('simulate_ofdm_packet:GateNotCW', ...
+                    'jammer_gate is implemented for a CW jammer only; scenario has ''%s''.', ...
+                    scenario.jammer_type);
+            end
             white = circular_gaussian(stream, 1, n_long, 1);
             spectrum = fft(white);
             if strcmp(scenario.jammer_type, 'partial')

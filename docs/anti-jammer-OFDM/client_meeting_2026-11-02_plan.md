@@ -327,6 +327,37 @@ expect the update cadence and the classifier window, not the sample count.
 one update per packet, or a hardware update rate the client has in mind); the duty
 cycles and pulse lengths the client cares about (ask if they gave any).
 
+**Status: done 2026-11-24.** Report: `docs/anti-jammer-OFDM/reaction_time.html`. Log: `notes.md` `[C3]`.
+- **Samples are not the bottleneck.**
+  - D&n and fix 1 form a good null from 2–6 samples (0.1–0.3 µs).
+  - Max SINR needs 384–768 at SNR 20, because of signal self-cancellation. That is under half a
+    packet.
+  - Known-noise loading changes nothing beyond K ≈ 16–64.
+- **Onset.**
+  - D&n and fix 1 are protected on the first jammed packet if the receiver buffers one packet. On
+    causal hardware that packet is lost in full.
+  - The classifier does not delay the first null.
+  - Max SINR waits for its memory to lift the jammer above the loading: 0–1 packets at JNR 40,
+    6–44 at JNR 20, never within 3 dB at JNR 5.
+- **Switch-off.** The null is held 73–155 packets (6–14 ms). Holding costs 0.3–1.7 dB.
+- **Duty cycle.**
+  - A jammer that returns within the hold is nulled at once: 352 µs pulses at d ≥ 0.1 and all
+    5 µs pulses.
+  - At d = 0.01 causal hardware loses each pulse's first packet.
+  - Max SINR is diluted by duty, and short pulses at d = 0.01 leave it 3–23 dB short.
+- **Bottleneck:** the update cadence/latency and the memory (λ, the 30-packet classifier), not the
+  sample count.
+- **Side finding for point 4:** the detector is conservative only because of its memory. A single
+  packet false-alarms 35–95 % of the time, so any flush needs a stricter threshold.
+
+**Decisions (confirmed 2026-11-23):**
+
+- 20 MHz Wi-Fi, one update per 88 µs packet, with 40/80 MHz scaling columns. Both latencies are
+  scored (same packet / next packet).
+- Duty {1, 0.5, 0.1, 0.01}. Long pulses are 4 packets, short pulses 100 samples (5 µs).
+- Delivered algorithms unmodified, plus a known-noise max-SINR what-if in E3.1.
+- 8 pairs, 3 seeds (2 for E3.3), loadings 30 and 300.
+
 ---
 
 ## Point 4 — a scheduler that re-tests the jammer angle
