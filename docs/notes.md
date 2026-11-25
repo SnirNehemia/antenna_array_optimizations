@@ -205,6 +205,55 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-25 — [C5] Loading window E1: analytic map on 7 arrays, plus a selective full-depth null
+
+Plan: `docs/anti-jammer-OFDM/loading_study_plan.md` (drafted this session). The user asked
+whether loading is a threshold that also gives "deeper nulls for larger jammers". The answer:
+- it is a threshold;
+- but depth ≈ −20·log10(1 + N·JNR/(1+L)), so more loading gives a shallower null on every
+  jammer;
+- the benefit of heavy loading is protection from the signal leak N·SNR·ε².
+
+D1–D4 were confirmed as recommended:
+- mismatch 0 / ½ / 1 / 2 × the C2 combined point;
+- all 7 multi-element arrays;
+- L on decades of 1–3000;
+- the user's "weighted/selective null" idea in E1 first.
+
+**Built**, in a self-contained subfolder `MATLAB/anti-jammer-OFDM/loading_window/` (own README
+and results; parent folder and antijam_clear untouched):
+- `loading_window_design`, `loading_window_shard` (exact narrowband covariance, truth array
+  from `perturb_array_patterns`, oracle-bounded loss asserted), `analyze_loading_window`;
+- `selective_null_weights`: pick directions from P R P above τ·σ², rebuild the full jammer
+  vectors in span{e_s, picked} with the signal removed by its Capon power, then null them
+  exactly;
+- `test_loading_window`: 5/5 PASS.
+- Arrays: irr4, patchs, irr3, spacing0.6, spacing0.6_disturbed3, Monopoles (Theta),
+  ManyDipoles (Theta). Pairs: the 100 random pairs of `sweep_statistics_design` per array.
+- About 1.1 M cases; 4–7 min per array, 4 batch MATLABs.
+
+**Trap hit.** The first selective null nulled the *projected* jammer P·a_j. That leaves the
+jammer's on-look part at the quiescent sidelobe: 32 dB lost in test 3. Fixed by rebuilding the
+full vector (above).
+
+**Findings** (median over pairs × builds per cell; full text in the plan, E1 status):
+- Clean: L = 1 is best everywhere.
+- With mismatch:
+  - The best L rises with SNR and with JNR.
+  - A band at SNR ≥ 15, JNR 0–20 is closed for every L.
+  - The rule L = c·N·SNR_port fits all 7 arrays: c ≈ −10 to −14 dB at 1× (C2's −11 dB
+    confirmed), worst regret 1.5–3.6 dB, against 9–29 dB for any fixed L. c shifts with
+    calibration quality (−12 to −17 at ½×, −7 to −12 at 2×).
+- Selective null:
+  - Near the oracle inside its window (0.01–0.09 dB against 0.12–0.65 for the best L).
+  - Its 1 dB window is about 3 decades wide; loading's is 1.
+  - With one value per nominal SNR it keeps more cells within 3 dB at SNR ≥ 15.
+  - It has cliffs on both sides: τ too low cancels the signal (49 dB), τ too high is the
+    quiescent beam.
+
+**Not done.** E2 (OFDM packets, estimated covariance), which must measure the selective
+null's toggling and the low-biased noise floor; E3 (rule choice and onset cost); the report.
+
 ### 2026-11-03 — [C2] Hardware pattern noise: 4,032 cases, clean calibration vs perturbed hardware
 
 Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):

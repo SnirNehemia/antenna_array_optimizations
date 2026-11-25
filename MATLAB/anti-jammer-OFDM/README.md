@@ -60,6 +60,7 @@ called **unmodified** from `../antijam_clear`. This folder adds only:
 | `band_null.m` | Fix 2: detect & null over the whole 20 MHz (SVD of the jammer's response across the band; rank from the measured JNR) |
 | `refine_jammer_direction.m` | Re-aims the detector's angle with the steering at the jammer's frequency, or over the band (both fixes) |
 | `null_constraint_weights.m` | detect_and_null's minimum-norm solve for any number of null columns |
+| `loading_window/` | **Self-contained ablation:** max SINR's diagonal loading window and a selective full-depth null (plan `docs/anti-jammer-OFDM/loading_study_plan.md`). Has its own README and results folder; reads this folder and changes nothing in it |
 
 ## The CW / EVM study (customer request, 2026-10-08)
 
