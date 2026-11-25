@@ -209,6 +209,9 @@ depend on SNR, which links this point to point 1.
   on patchs. Lighter loading costs 4–18 dB at SNR 20 with errors.
 - **At 5/5, hardware error barely matters.**
 - The combined point was run as proposed (1°, 0.5 dB, −30 dB).
+- **2026-11-26, the five arrays without a sweep** (reduced run, report section 6): the same
+  picture, and the loading rule holds. ManyDipoles' detector nulls the signal's mirror image
+  (mirror-symmetric array), independent of hardware error.
 
 **Decisions (confirmed 2026-11-03):**
 

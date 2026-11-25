@@ -1,3 +1,4 @@
+function analyze_pattern_noise(variant)
 % ══════════════════════════════════════════════════════════════════
 % ANALYZE_PATTERN_NOISE
 % Statistics of the hardware pattern-noise study [C2].
@@ -28,14 +29,27 @@
 % max-SINR columns join the main shard's rows as further methods. The two runs
 % share seeds, so their common columns must agree exactly; that is checked.
 %
-% OUTPUT: results/pattern_noise.json (+ .mat).
+% OTHER ARRAYS (follow-up, 2026-11-25). analyze_pattern_noise('other_arrays')
+% reduces the reduced run on the five arrays without a CST sweep (pattern_noise_design's
+% 'other_arrays' variant, max SINR at 30 / 100 / 300) into
+% results/pattern_noise_other.{mat,json}. The default run then carries that
+% result as .other, so the one report shows both. Run 'other_arrays' first.
+%
+%   analyze_pattern_noise()                 % the swept arrays (default)
+%   analyze_pattern_noise('other_arrays')
+%
+% OUTPUT: results/pattern_noise.json (+ .mat), or pattern_noise_other.*.
 
-clear; clc;
+if nargin < 1
+    variant = 'swept';
+end
 
 this_folder = fileparts(mfilename('fullpath'));
 addpath(this_folder);
 results_dir = fullfile(this_folder, 'results');
 shard_dir   = fullfile(results_dir, 'pattern_noise');
+out_name    = 'pattern_noise';
+shard_suffix = '';
 
 N_BOOTSTRAP    = 2000;
 BOOTSTRAP_SEED = 20261103;
@@ -47,8 +61,18 @@ FAMILY_COLUMN  = [0, 2, 3, 4, 0];         % knob_points column that is the famil
 HEAVY_LOADINGS = [100, 300, 1000];
 HEAVY_METHODS  = arrayfun(@(l) sprintf('max_sinr_l%d', l), HEAVY_LOADINGS, 'UniformOutput', false);
 HEAVY_SUFFIX   = ['_l' strjoin(arrayfun(@num2str, HEAVY_LOADINGS, 'UniformOutput', false), '-')];
+if strcmp(variant, 'other_arrays')
+    METHODS        = {'no_nulling', 'detect_and_null', 'max_sinr', 'max_sinr_l100', 'max_sinr_l300', ...
+                      'frequency_aware_null'};
+    HEAVY_METHODS  = {};
+    HEAVY_LOADINGS = [];
+    HEAVY_SUFFIX   = '_none';
+    shard_dir      = fullfile(results_dir, 'pattern_noise_other');
+    out_name       = 'pattern_noise_other';
+    shard_suffix   = '_l100-300';
+end
 
-[~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design();
+[~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design([], variant);
 n_runs = 1 + (size(knob_points, 1) - 1) * numel(hardware_seeds);
 
 %% ────────────────────── LOAD AND CHECK ───────────────────────────
@@ -56,7 +80,7 @@ n_runs = 1 + (size(knob_points, 1) - 1) * numel(hardware_seeds);
 shards = cell(size(arrays, 1), numel(cells));
 for i = 1:size(arrays, 1)
     for c = 1:numel(cells)
-        file = fullfile(shard_dir, sprintf('%s_%s.mat', arrays{i, 1}, cells(c).name));
+        file = fullfile(shard_dir, sprintf('%s_%s%s.mat', arrays{i, 1}, cells(c).name, shard_suffix));
         if ~exist(file, 'file')
             error('analyze_pattern_noise:MissingShard', 'Missing shard %s', file);
         end
@@ -157,6 +181,9 @@ for i = 1:size(arrays, 1)
             tolerance = struct();
             for f = 2:4
                 in_family = find(knob_points(:, 1) == f - 1);
+                if isempty(in_family)
+                    continue                % a family the variant does not run
+                end
                 axis_values = knob_points(in_family, FAMILY_COLUMN(f)).';
                 median_loss = arrayfun(@(k) points(k).loss.p50, in_family).';
                 p90_loss    = arrayfun(@(k) points(k).loss.p90, in_family).';
@@ -175,9 +202,10 @@ for i = 1:size(arrays, 1)
             entries{end + 1} = struct('array', arrays{i, 1}, 'cell', cells(c).name, 'method', name, ...
                 'baseline_mer_p50', percentile(base_mer, 50), 'points', points, ...
                 'tolerance', tolerance); %#ok<SAGROW>
-            fprintf('%-22s %-12s %-21s clean %5.1f  loss p50 at 1 deg %5.2f, 0.5 dB %5.2f, -30 dB %5.2f, combo %5.2f\n', ...
-                arrays{i, 1}, cells(c).name, name, percentile(base_mer, 50), points(3).loss.p50, ...
-                points(7).loss.p50, points(10).loss.p50, points(12).loss.p50);
+            fprintf('%-22s %-12s %-21s clean %5.1f  loss p50 at 1 deg %5.2f, combo %5.2f\n', ...
+                arrays{i, 1}, cells(c).name, name, percentile(base_mer, 50), ...
+                points(knob_points(:, 1) == 1 & knob_points(:, 2) == 1).loss.p50, ...
+                points(knob_points(:, 1) == 4).loss.p50);
         end
         entries{end + 1} = struct('array', arrays{i, 1}, 'cell', cells(c).name, 'method', '_diagnostics', ...
             'baseline_mer_p50', NaN, 'points', diagnostics, 'tolerance', struct()); %#ok<SAGROW>
@@ -194,12 +222,35 @@ meta = struct('knob_points', knob_points, 'family_names', {FAMILY_NAMES}, ...
               'n_cases', n_main, 'n_heavy_cases', n_heavy);
 % jsonencode writes -Inf/Inf as null; carry the sigma axis as text-safe numbers.
 meta.knob_points(isinf(meta.knob_points)) = -999;
+% Each array's size and how well its phase centres fit (the linear-phase band
+% rests on them for the arrays without a sweep).
+meta.n_elements = zeros(1, size(arrays, 1));
+meta.aperture_wavelengths = zeros(1, size(arrays, 1));
+meta.coherence_min = nan(1, size(arrays, 1));
+for i = 1:size(arrays, 1)
+    fit = load(fullfile(results_dir, sprintf('phase_centres_%s.mat', arrays{i, 1})));
+    meta.n_elements(i) = size(fit.offsets_wavelengths, 1);
+    meta.aperture_wavelengths(i) = max(max(fit.offsets_wavelengths) - min(fit.offsets_wavelengths));
+    if isfield(fit, 'coherence')
+        meta.coherence_min(i) = min(fit.coherence);
+    end
+end
+meta.band_model = 'measured';
+if strcmp(variant, 'other_arrays')
+    meta.band_model = 'linear';
+end
 pattern_noise = struct('meta', meta, 'entries', {entries});
-save(fullfile(results_dir, 'pattern_noise.mat'), 'pattern_noise');
-handle = fopen(fullfile(results_dir, 'pattern_noise.json'), 'w');
+other_file = fullfile(results_dir, 'pattern_noise_other.mat');
+if strcmp(variant, 'swept') && exist(other_file, 'file')
+    other = load(other_file);
+    pattern_noise.other = other.pattern_noise;
+end
+save(fullfile(results_dir, [out_name '.mat']), 'pattern_noise');
+handle = fopen(fullfile(results_dir, [out_name '.json']), 'w');
 fwrite(handle, jsonencode(pattern_noise));
 fclose(handle);
-fprintf('wrote results/pattern_noise.json\n');
+fprintf('wrote results/%s.json\n', out_name);
+end
 
 
 % ────────────────────────── HELPERS ───────────────────────────────

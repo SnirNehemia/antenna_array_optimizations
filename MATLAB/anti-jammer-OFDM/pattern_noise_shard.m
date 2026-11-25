@@ -1,4 +1,4 @@
-function out_path = pattern_noise_shard(array_index, cell_index, pair_limit, extra_loadings)
+function out_path = pattern_noise_shard(array_index, cell_index, pair_limit, extra_loadings, variant)
 % ══════════════════════════════════════════════════════════════════
 % PATTERN_NOISE_SHARD
 % One slice of the hardware pattern-noise study [C2], for headless runs.
@@ -9,6 +9,7 @@ function out_path = pattern_noise_shard(array_index, cell_index, pair_limit, ext
 %   out_path = PATTERN_NOISE_SHARD(array_index, cell_index)
 %   out_path = PATTERN_NOISE_SHARD(array_index, cell_index, pair_limit)
 %   out_path = PATTERN_NOISE_SHARD(array_index, cell_index, pair_limit, extra_loadings)
+%   out_path = PATTERN_NOISE_SHARD(..., extra_loadings, variant)
 %
 %   One array, one power cell of pattern_noise_design: every knob point x
 %   every hardware build x every pair. A CW tone at +3.28 MHz on the MEASURED
@@ -46,7 +47,12 @@ function out_path = pattern_noise_shard(array_index, cell_index, pair_limit, ext
 %       array_index : row of the design's arrays.
 %       cell_index  : entry of the design's cells.
 %       pair_limit     : OPTIONAL, positive integer or [].
-%       extra_loadings : OPTIONAL, (1 x n) loading factors for extra max-SINR runs.
+%       extra_loadings : OPTIONAL, (1 x n) loading factors for extra max-SINR runs;
+%                        [] keeps 10 and 3.
+%       variant        : OPTIONAL, pattern_noise_design's variant. 'other_arrays'
+%                        runs the arrays without a CST sweep on the linear-phase
+%                        band (both sides), fits and caches phase centres where
+%                        none are cached, and writes to results/pattern_noise_other/.
 %
 %   Outputs:
 %       out_path : results/pattern_noise/<array>_<cell>.mat, holding rows
@@ -59,7 +65,13 @@ addpath(fullfile(this_folder, '..', 'antijam_clear'));
 addpath(fullfile(this_folder, '..', 'matlab_utils'));
 warning('off', 'load_array:AssumedInputPower');   % stated in the report
 data_dir = fullfile(this_folder, '..', '..', 'data');
+if nargin < 5
+    variant = 'swept';
+end
 out_dir  = fullfile(this_folder, 'results', 'pattern_noise');
+if strcmp(variant, 'other_arrays')
+    out_dir = fullfile(this_folder, 'results', 'pattern_noise_other');
+end
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 
 % ────────────────── SETTINGS (as weak_signal_shard) ───────────────
@@ -67,7 +79,7 @@ if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 FORGETTING_LAMBDA        = 0.90;
 LOADING_FACTOR           = 30;
 EXTRA_LOADINGS           = [10, 3];
-if nargin >= 4
+if nargin >= 4 && ~isempty(extra_loadings)
     EXTRA_LOADINGS = extra_loadings;
 end
 smoke = nargin >= 3 && ~isempty(pair_limit);
@@ -79,7 +91,7 @@ N_DATA_SYMBOLS     = 20;
 PHI_DEG            = 0;
 TONE_SUBCARRIERS   = 10.5;
 
-[~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design();
+[~, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design([], variant);
 power_cell = cells(cell_index);
 ofdm    = wifi_numerology(MODULATION_ORDER, N_DATA_SYMBOLS);
 tone_hz = TONE_SUBCARRIERS * ofdm.subcarrier_spacing_hz;
@@ -109,17 +121,29 @@ for signal_deg = 0:60
         guard_deg(signal_deg + 1) = Inf;
     end
 end
-pairs = pattern_noise_design(guard_deg);
+pairs = pattern_noise_design(guard_deg, variant);
 if smoke
     pairs = pairs(1:pair_limit, :);
 end
-cache = load(fullfile(this_folder, 'results', sprintf('phase_centres_%s.mat', base.name)), ...
-             'offsets_wavelengths');
+cache_file = fullfile(this_folder, 'results', sprintf('phase_centres_%s.mat', base.name));
+if ~exist(cache_file, 'file')
+    % Arrays not used in an OFDM study before: fit once, as run_ofdm_demo does.
+    fprintf('fitting phase centres for %s (once)...\n', base.name);
+    [offsets_wavelengths, coherence] = estimate_phase_centres( ...
+        base.element_patterns, base.theta_deg, base.phi_deg);
+    save(cache_file, 'offsets_wavelengths', 'coherence');
+end
+cache = load(cache_file, 'offsets_wavelengths');
 linear = add_wideband_geometry(base, cache.offsets_wavelengths, CARRIER_HZ, ofdm);
-[cube, frequencies_hz, theta_deg, phi_deg] = ...
-    load_ffs_sweep(fullfile(data_dir, arrays{array_index, 2}), arrays{array_index, 3});
-measured = add_sweep_patterns(linear, cube, frequencies_hz, theta_deg, phi_deg);
-clear cube linear
+if isempty(arrays{array_index, 2})
+    measured = linear;              % no CST sweep: the linear-phase band, on both sides
+else
+    [cube, frequencies_hz, theta_deg, phi_deg] = ...
+        load_ffs_sweep(fullfile(data_dir, arrays{array_index, 2}), arrays{array_index, 3});
+    measured = add_sweep_patterns(linear, cube, frequencies_hz, theta_deg, phi_deg);
+    clear cube
+end
+clear linear
 
 % The scenarios depend only on the pair: build them once.
 scenarios = cell(size(pairs, 1), 1);
@@ -155,7 +179,7 @@ end
 n_cases = size(runs, 1) * size(pairs, 1);
 rows = zeros(n_cases, numel(columns));
 out_path = fullfile(out_dir, sprintf('%s_%s.mat', base.name, power_cell.name));
-if nargin >= 4
+if nargin >= 4 && ~isempty(extra_loadings)
     out_path = strrep(out_path, '.mat', ['_l' strjoin(arrayfun(@num2str, EXTRA_LOADINGS, 'UniformOutput', false), '-') '.mat']);
 end
 if smoke

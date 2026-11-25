@@ -205,6 +205,51 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C2] Pattern noise on the five arrays without a CST sweep
+
+The user asked whether to run point 2 on the other arrays. I proposed a reduced run; the user approved
+it ("Yes, reduced run"). The loading rule across arrays is mapped by E1/E2 ([C5]), so this run checks
+the robustness findings and gives a tolerance per array.
+
+**Built.**
+- `pattern_noise_design(guard_deg, 'other_arrays')`:
+  - arrays: irregular_array_3, spacing0.6, spacing0.6_disturbed3, Monopoles, ManyDipoles;
+  - SNR 20 / JSR +20, the phase family and the combined point;
+  - pairs: the published pairs where in scope, then 10 statistics random pairs.
+- `pattern_noise_shard(..., [100 300], 'other_arrays')`: linear-phase band on both sides. It fits and
+  caches phase centres where none were cached (spacing0.6_disturbed3, Monopoles, ManyDipoles).
+- `analyze_pattern_noise` is now a function. `('other_arrays')` writes `pattern_noise_other.*`, and
+  the default run attaches it as `.other`. The swept entries are re-checked `isequaln` to before.
+- New report section 6.
+- 1,560 cases; three chains after the fork's E2 finished.
+
+**Findings.**
+- **Strong signal at the ports** (irr3, spacing0.6, spacing0.6_disturbed3; oracle 34–39 dB): the same
+  picture as irr4.
+  - Fix 1 loses 3 dB at 0.2–1.2° phase RMS; max SINR at loading 30 at 0.3–0.9°.
+  - At the combined point, max SINR at loading 300 keeps 33–34 dB MER (gap 1.8–4.1 dB); the other
+    methods are at 14–21 dB.
+- **Weak signal** (Monopoles, ManyDipoles; oracle 11–16 dB): hardware error costs every method under
+  1.5 dB. Heavier loading only hurts (Monopoles: gap 6.5 dB at 100, 11 dB at 300).
+- **The loading rule holds.** "≈ 11 dB below N·SNR_port" predicts about 500 / 500 / 220 / 1–3 / 1–3.
+  The best of 30 / 100 / 300 is 300 / 300 / 300 / 30 / 30. Element count and aperture (1.8–10.8 λ)
+  do not set the tolerance; port SNR does.
+- **ManyDipoles detector failure, independent of hardware error.**
+  - Clean d&n −2.9 and fix 1 1.9 dB MER, against an oracle of 16.0.
+  - The array is exactly θ-mirror degenerate (e(θ) = e(180−θ), 2026-09 note). `detect_jammer` reports
+    150° (the signal's mirror) on every packet for 30→75, so the null sits on the signal; fix 1's
+    refinement follows it to 30°.
+  - Max SINR is unaffected (gap 0.3 dB).
+  - Not fixed: it is in antijam_clear's detector, which this folder calls unmodified.
+
+**Caveats.**
+- Linear-phase band on both sides.
+- spacing0.6_disturbed3's phase-centre fit coherence is 0.38.
+- One cell, 12 pairs per array.
+
+**Run note.** My first wait-for-E2 loop counted its own PowerShell query (its command line contains the
+search string), so it would never have seen zero. Fixed by matching MATLAB processes only.
+
 ### 2026-11-25 — [C5] Loading window E2: Wi-Fi packets on both swept arrays confirm E1
 
 **Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:

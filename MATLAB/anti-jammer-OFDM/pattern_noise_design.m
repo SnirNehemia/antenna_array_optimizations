@@ -1,4 +1,4 @@
-function [pairs, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design(guard_deg)
+function [pairs, knob_points, hardware_seeds, noise_seed, arrays, cells, correlation_deg] = pattern_noise_design(guard_deg, variant)
 % ══════════════════════════════════════════════════════════════════
 % PATTERN_NOISE_DESIGN
 % The fixed experimental design of the hardware pattern-noise study [C2].
@@ -34,17 +34,27 @@ function [pairs, knob_points, hardware_seeds, noise_seed, arrays, cells, correla
 %   ANGLE PAIRS: the published 30/75 and 30/90 and the first N_RANDOM_PAIRS
 %   random pairs of weak_signal_design (a subset of the statistics pairs).
 %
-%   Called with no argument, pairs is empty (for callers without an array).
+%   Called with no argument (or guard_deg = []), pairs is empty (for callers
+%   without an array).
+%
+%   VARIANT 'other_arrays' (follow-up, 2026-11-25): a reduced run on the five
+%   arrays WITHOUT a CST sweep, which therefore use the linear-phase band
+%   model for algorithms and truth alike. Only cell 1 (SNR 20 / JSR +20), only
+%   the phase family and the combined point (with the zero baseline). Pairs:
+%   the published pairs where this array's guard allows them, then the first
+%   N_RANDOM_PAIRS random pairs of sweep_statistics_design. Default 'swept'.
 %
 %   Input:
-%       guard_deg : (1 x 61) as weak_signal_design. Units: degrees.
+%       guard_deg : (1 x 61) as weak_signal_design, or []. Units: degrees.
+%       variant   : OPTIONAL, 'swept' (default) or 'other_arrays'.
 %
 %   Outputs:
 %       pairs           : (n_pairs x 3) [set, signal_deg, jammer_deg].
 %       knob_points     : (n_knobs x 4) [family, phase_rms_deg, gain_rms_db, sigma_db].
 %       hardware_seeds  : (1 x n_builds) perturb_array_patterns seeds.
 %       noise_seed      : RandStream seed of the packets.
-%       arrays          : (n_arrays x 3) cell {array folder, sweep folder, component}.
+%       arrays          : (n_arrays x 3) cell {array folder, sweep folder, component};
+%                         sweep folder '' = no sweep (linear-phase band).
 %       cells           : struct array {name, snr_db, snr_at, jammer_db, jammer_quantity},
 %                         snr_at 'iso' | 'port', jammer_quantity 'jsr_port' | 'jnr_port'.
 %       correlation_deg : l of the sigma error. Units: degrees.
@@ -75,10 +85,36 @@ cells = struct('name',            {'snr20_jsr20', 'snr20_jsr40', 'snr5_jnr5'}, .
 [~, statistics_seeds, arrays] = sweep_statistics_design();
 noise_seed = statistics_seeds(1);
 
+if nargin < 2
+    variant = 'swept';
+end
+switch variant
+    case 'swept'
+    case 'other_arrays'
+        knob_points = knob_points(ismember(knob_points(:, 1), [0, 1, 4]), :);
+        cells = cells(1);
+        arrays = {'irregular_array_3',     '', 'Copol';
+                  'spacing0.6',            '', 'Cross';
+                  'spacing0.6_disturbed3', '', 'Cross';
+                  'Monopoles',             '', 'Theta';
+                  'ManyDipoles',           '', 'Theta'};
+    otherwise
+        error('pattern_noise_design:Variant', 'Unknown variant ''%s''.', variant);
+end
+
 pairs = [];
-if nargin < 1
+if nargin < 1 || isempty(guard_deg)
     return
 end
-pairs = weak_signal_design(guard_deg);
-pairs = pairs(1:find(pairs(:, 1) == 1, 1, 'last') + N_RANDOM_PAIRS, :);
+if strcmp(variant, 'swept')
+    pairs = weak_signal_design(guard_deg);
+    pairs = pairs(1:find(pairs(:, 1) == 1, 1, 'last') + N_RANDOM_PAIRS, :);
+else
+    published = [30, 75; 30, 90];
+    published = published(abs(diff(published, 1, 2)) > guard_deg(published(:, 1) + 1).', :);
+    statistics_design = sweep_statistics_design(guard_deg);
+    random_pairs = statistics_design(statistics_design(:, 1) == 2, 2:3);
+    pairs = [ones(size(published, 1), 1), published;
+             2 * ones(N_RANDOM_PAIRS, 1), random_pairs(1:N_RANDOM_PAIRS, :)];
+end
 end

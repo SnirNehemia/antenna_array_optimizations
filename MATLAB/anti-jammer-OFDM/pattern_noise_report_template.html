@@ -173,8 +173,24 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
   <p class="note">Median gap to the oracle on the true patterns (dB), over the angle pairs; the best loading in each column is bold. This gap is the clean gap and the hardware loss together, which is what decides the loading.</p>
 </section>
 
+<section id="secOther">
+  <h2>6. The other five arrays</h2>
+  <div class="col">
+    <p>A reduced check on the five arrays without a CST sweep: irregular_array_3, spacing0.6, spacing0.6_disturbed3, Monopoles and ManyDipoles (11&ndash;20 elements, 1.8&ndash;10.8&nbsp;&lambda; across). It covers SNR&nbsp;20 / JSR&nbsp;+20, the phase family and the combined point, with max SINR at loading 30, 100 and 300 (<span data-n="other"></span> cases). <b>It confirms both findings of the swept arrays.</b></p>
+    <ul class="tight">
+      <li><b>Where the signal is strong at the ports</b> (irregular_array_3, spacing0.6, spacing0.6_disturbed3; oracle 34&ndash;39&nbsp;dB), everything behaves as on irregular_array_4. Fix&nbsp;1 loses 3&nbsp;dB at 0.2&ndash;1.2&deg;, and max SINR at loading 30 at 0.3&ndash;0.9&deg;. At loading 300, max SINR keeps 33&ndash;34&nbsp;dB MER at the combined point, within 1.8&ndash;4.1&nbsp;dB of the oracle, where every other method is at 14&ndash;21&nbsp;dB.</li>
+      <li><b>Where it is weak</b> (Monopoles, ManyDipoles; oracle 11&ndash;16&nbsp;dB), hardware error costs every method under 1.5&nbsp;dB, and loading above 30 only hurts: on Monopoles max SINR is 6.5&nbsp;dB short of the oracle at 100 and 11&nbsp;dB at 300.</li>
+      <li><b>The loading rule holds on all five.</b> Read off the clean oracle, &ldquo;about 11&nbsp;dB below N&middot;SNR<sub>port</sub>&rdquo; asks for about 500 on irregular_array_3 and spacing0.6, 220 on spacing0.6_disturbed3, and 1&ndash;3 on Monopoles and ManyDipoles. Of 30 / 100 / 300, the best is 300, 300, 300, 30 and 30. Element count and aperture do not set the tolerance; the signal's power at the ports does.</li>
+    </ul>
+    <p><b>A separate problem on ManyDipoles:</b> detect &amp; null and fix&nbsp;1 fail there with <i>no</i> hardware error (&minus;3 and 2&nbsp;dB MER, against an oracle of 16). ManyDipoles is exactly up/down mirror-symmetric (e(&theta;)&nbsp;=&nbsp;e(180&deg;&minus;&theta;), notes 2026-09). The detector reports the jammer at the signal's mirror image, 150&deg; for a signal at 30&deg;, on every packet. A null there is a null on the signal itself. This is a detector issue on mirror-symmetric arrays, not a hardware-error effect. Max SINR does not use the detector and stays within 0.3&nbsp;dB of the oracle.</p>
+    <p><b>Caveats.</b> These arrays use the linear-phase band model on both sides, which the swept arrays showed can miss real band variation. spacing0.6_disturbed3's phase centres fit poorly (coherence 0.38), so its band model is the roughest. The tolerances are per-array medians over 12 angle pairs, from one cell.</p>
+  </div>
+  <div class="tablewrap"><table id="tableOther"></table></div>
+  <p class="note">SNR 20, port JSR +20 only; phase bias 0.5&ndash;5&deg; and the combined point; 5 builds, 10 random pairs plus the published ones. These arrays have no CST sweep, so algorithms and truth both use the linear-phase band model. Fit = the lowest phase-centre coherence of the array's elements (1 = a pure delay explains the phase).</p>
+</section>
+
 <section>
-  <h2>6. The hypothesis, checked</h2>
+  <h2>7. The hypothesis, checked</h2>
   <div class="tablewrap"><table>
     <thead><tr><th class="l">Hypothesis (written before the run)</th><th class="l">Verdict</th><th class="l">Evidence</th></tr></thead>
     <tbody>
@@ -186,11 +202,12 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
 </section>
 
 <section>
-  <h2>7. What follows</h2>
+  <h2>8. What follows</h2>
   <ul class="tight col">
     <li><b>Tell the client:</b> with a clean model and imperfect hardware, max SINR is the method to deploy. Fix&nbsp;1 is the best method <i>on paper</i>, but against a jammer 40&nbsp;dB above the signal it needs phase calibration to 0.06&ndash;0.16&deg; and gain to 0.02&ndash;0.03&nbsp;dB RMS, which is not realistic.</li>
     <li><b>Set max SINR's loading per array from the nominal port SNR</b> (section&nbsp;5): about 300 on irregular_array_4, and 30 kept on patchs_with_monopoles. That costs 2&ndash;3&nbsp;dB at 5/5 on irregular_array_4 and removes most of its self-cancellation on imperfect hardware.</li>
-    <li><b>Check the loading rule on the other arrays</b> before adopting it: it is fitted to two arrays and two signal levels here.</li>
+    <li><b>The loading rule held on the five other arrays</b> (section&nbsp;6), but only on the linear-phase band and one cell; the loading-window study (E1/E2) maps it in full.</li>
+    <li><b>Fix the detector on mirror-symmetric arrays</b> (ManyDipoles, section&nbsp;6): it reports the jammer at the signal's mirror image, so detect &amp; null and fix&nbsp;1 null the signal.</li>
     <li>The model-based nulls could be made robust by widening the null (constraints on derivatives, or several directions around the jammer) at the cost of degrees of freedom. That is new algorithm work, not a tuning change.</li>
   </ul>
 </section>
@@ -269,6 +286,7 @@ const tolText = (v, F) => {
 document.querySelectorAll('[data-n]').forEach(n => {
   if (n.dataset.n === 'cases') n.textContent = META.n_cases.toLocaleString('en-US');
   if (n.dataset.n === 'ell') n.textContent = META.correlation_deg;
+  if (n.dataset.n === 'other' && STUDY.other) n.textContent = STUDY.other.meta.n_cases.toLocaleString('en-US');
   if (n.dataset.n === 'heavy') n.textContent = (META.n_heavy_cases || 0).toLocaleString('en-US');
 });
 
@@ -372,7 +390,33 @@ function drawLoading(){
   document.getElementById('tableLoading').innerHTML = h + '</tbody>';
 }
 
-function drawAll(){ drawTol(); drawCurves(); drawLegend(); drawCombo(); drawLoading(); }
+/* ── 6. the other arrays ── */
+const OTHER = STUDY.other;
+const OTHER_METHODS = [
+  {key:'no_nulling', short:'No nulling', color:'--s2'}, {key:'detect_and_null', short:'Detect & null', color:'--s3'},
+  {key:'frequency_aware_null', short:'Fix 1', color:'--s4'}, {key:'max_sinr', short:'Max SINR 30', color:'--s1'},
+  {key:'max_sinr_l100', short:'Max SINR 100', color:'--s1'}, {key:'max_sinr_l300', short:'Max SINR 300', color:'--s1'}];
+function drawOther(){
+  if (!OTHER){ document.getElementById('secOther').style.display = 'none'; return; }
+  const E = [].concat(OTHER.entries), M = OTHER.meta, K = M.knob_points;
+  const combo = K.findIndex(r => r[0] === 4), phase = FAMILIES[0];
+  const ofO = (a, m) => E.find(e => e.array === a && e.method === m);
+  let h = '<thead><tr><th class="l">Array, method</th><th>clean MER</th><th>phase for &minus;3 dB<span class="d">median / p90 pair</span></th><th>MER at combined</th><th>loss (p90)</th><th>gap to oracle</th></tr></thead><tbody>';
+  [].concat(M.arrays).forEach((a, i) => {
+    h += `<tr><td class="l" colspan="6"><b>${a}</b> (${M.n_elements[i]} el, aperture ${fmt(M.aperture_wavelengths[i])}&nbsp;&lambda;, fit ${fmt(M.coherence_min[i], 2)})</td></tr>`;
+    OTHER_METHODS.forEach(m => {
+      const e = ofO(a, m.key); if (!e) return;
+      const pt = arr(e.points)[combo], t = e.tolerance.phase;
+      const cls = pt.loss.p50 >= 3 ? 'bad' : (pt.loss.p50 < 0.5 ? 'good' : '');
+      h += `<tr><td class="l">&nbsp;&nbsp;<span class="sw" style="background:var(${m.color})"></span> ${m.short}</td><td>${fmt(e.baseline_mer_p50)}</td>` +
+           `<td>${tolText(t.median, phase)} / ${tolText(t.p90, phase)}</td><td>${fmt(pt.mer_p50)}</td>` +
+           `<td><span class="${cls}">${fmt(pt.loss.p50)}</span> (${fmt(pt.loss.p90)})</td><td>${fmt(pt.gap.p50)}</td></tr>`;
+    });
+  });
+  document.getElementById('tableOther').innerHTML = h + '</tbody>';
+}
+
+function drawAll(){ drawTol(); drawCurves(); drawLegend(); drawCombo(); drawLoading(); drawOther(); }
 drawAll();
 if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
 </script>
