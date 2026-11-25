@@ -187,6 +187,35 @@ E1 findings:
 - Readout: the same as E1, plus Wi-Fi rate success. It also gives the E1-vs-E2 agreement per cell,
   which shows where the analytic map can be trusted.
 
+**E2 status: done 2026-11-25.**
+- Code: `loading_window/loading_ofdm_{design,shard}.m`, `analyze_loading_ofdm.m`. Results are in
+  `loading_window/results/ofdm/` and `results/loading_ofdm.{mat,json}`. Log: `notes.md` `[C5]`.
+- Scale: 3,456 cases (with the selective null at 7 τ, per D4), about 4 s each, 1 h on 4 workers.
+- Each case also stores E1's analytic loss for the same case, so the agreement is paired.
+
+E2 findings (median over the 36 cases of a cell):
+- **E1's map holds on packets.**
+  - The best L agrees within one grid step in 93 of 96 cells.
+  - Paired |packet − analytic| loss: median 0.2–0.5 dB, p90 about 1 dB.
+  - Clean hardware: L = 1 stays best within 0.1 dB.
+- **The rule transfers, with c a few dB higher.**
+  - E1's c (−11 / −14 dB) scored on E2: worst regret 2.6 / 1.8 dB (irr4 / patchs).
+  - Refitted on E2: −8 / −13 dB, worst regret 1.0 / 0.8 dB.
+  - The best fixed L: 5.4–5.5 dB; the delivered L = 30: 5.4 / 6.4 dB.
+- **The closed band is real.** At SNR 20 / JNR 5–10, every L loses 5–7 dB. The selective null
+  does not open it.
+- **Selective null on packets** (combined hardware):
+  - It wins by more than 1 dB in 4 cells per array and loses in 1 (patchs, 20/5).
+  - Closed cells: 2 against 3 (irr4) and 3 against 4 (patchs).
+  - Best fixed τ = 10: worst regret 3.0 / 3.7 dB, against 5.4 / 5.5 dB for the best fixed L.
+  - Rate ≥ 16 dB, patchs: 0.40, against 0.34 for the best L (the oracle is 0.45).
+  - **Toggling is negligible:** at most 6 % of a cell's cases change their direction count
+    between packets, and none at τ ≥ 100.
+  - **The low cliff remains:** τ = 1 has a 39 dB worst regret on irr4, so τ must stay at or
+    above about 10.
+- Not covered: on/off jammers, where the onset and the C3 noise-floor bias matter for the
+  selective null. This is the onset part of E3.
+
 **E3. Choosing the rule (analysis only, from E1 and E2).**
 - Candidate rules:
   - (a) L = 30 fixed (delivered);

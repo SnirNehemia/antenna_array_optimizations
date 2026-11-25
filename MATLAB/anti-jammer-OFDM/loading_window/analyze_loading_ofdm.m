@@ -35,6 +35,7 @@ function summary = analyze_loading_ofdm()
 %       summary : struct, also saved to results/loading_ofdm.{mat,json}.
 
 this_folder = fileparts(mfilename('fullpath'));
+addpath(fileparts(this_folder));                  % sweep_statistics_design
 results_dir = fullfile(this_folder, 'results');
 shard_dir   = fullfile(results_dir, 'ofdm');
 design = loading_ofdm_design();

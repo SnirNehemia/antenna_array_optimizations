@@ -205,6 +205,54 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-25 — [C5] Loading window E2: Wi-Fi packets on both swept arrays confirm E1
+
+**Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:
+- `loading_ofdm_design`: plan D1–D4. The 2 swept arrays; port SNR {0, 5, 10, 20} × JNR
+  {−5, 0, 5, 10, 20, 40}; L and τ on 1…1000; clean hardware (3 noise seeds) and the C2
+  combined point (3 builds, E1's seeds); `pattern_noise_design`'s 12 pairs.
+- `loading_ofdm_shard`: C2's loop (`run_ofdm_closed_loop`, clean array for the algorithms,
+  truth array for the packets), CW tone at +3.28 MHz, forgetting 0.9. One packet set serves
+  all 16 approaches (quiescent, d&n, 7 L, 7 τ). Each case also stores E1's analytic loss for
+  the *same* case, so E1-vs-E2 is paired. It also stores the selective null's direction count
+  and toggle rate per packet.
+- `analyze_loading_ofdm`, `run_ofdm_chain.sh`.
+- Scale: 3,456 cases at about 4 s, 8 shards on 4 batch MATLABs, about 1 h.
+
+**Findings** (median over 36 cases per cell):
+- **E1's map holds on packets.** The packet best L is within one grid step of the analytic
+  best in 93 of 96 cells. The paired |packet − analytic| loss has a median of 0.2–0.5 dB and
+  a p90 of about 1 dB. On clean hardware the packets prefer L = 3–10 at JNR 40, against 1
+  analytically (estimation noise), but the regret of L = 1 there is ≤ 0.1 dB.
+- **The rule transfers, with c shifted up.**
+  - E1's c scored on E2 has a worst regret of 2.6 dB (irr4, −11 dB) and 1.8 dB
+    (patchs, −14 dB).
+  - Refitted on E2, c is −8 / −13 dB with a worst regret of 1.0 / 0.8 dB.
+  - The best single fixed L has a worst regret of 5.4–5.5 dB; the delivered L = 30 has
+    5.4 / 6.4 dB.
+- **The closed band is real on packets.** At SNR 20, JNR 5–10, the best loss is 5–7 dB for
+  every L, and the selective null does not fix it (4.2–7.9 dB).
+- **Selective null on packets** (combined hardware):
+  - It beats the best L by more than 1 dB in 4 cells per array and loses 1 (patchs, SNR 20 /
+    JNR 5: 7.9 against 5.6 dB).
+  - Closed cells: 2 against 3 (irr4), 3 against 4 (patchs).
+  - Best single fixed τ (10): worst regret 3.0 / 3.7 dB, against 5.4 / 5.5 dB for the best
+    fixed L.
+  - Rate ≥ 16 dB (24 Mb/s), mean over cells, patchs: 0.40 for the best τ, against 0.34 for
+    the best L and 0.45 for the oracle.
+- **The toggling fear did not materialise.** The direction count changed between scored
+  packets in at most 6 % of a cell's cases, and in none at τ ≥ 100. With forgetting 0.9 and
+  about 19 k effective samples, the eigenvalues barely move.
+- **The cliff is still there.** A fixed τ = 1 has a worst regret of 39 dB (irr4) because it
+  picks the signal leak, so τ must not be set below about 10 on calibrated-but-imperfect
+  hardware.
+
+**Not done.**
+- E3: rule choice, ±10 dB SNR misconfiguration, onset cost.
+- The report.
+- The steady scenario does not test the selective null's onset or the C3 noise-floor bias
+  under on/off jammers.
+
 ### 2026-11-25 — [C5] Loading window E1: analytic map on 7 arrays, plus a selective full-depth null
 
 Plan: `docs/anti-jammer-OFDM/loading_study_plan.md` (drafted this session). The user asked

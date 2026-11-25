@@ -23,7 +23,11 @@ jammer.
 | `loading_window_shard.m` | E1 on one array: the exact covariance at the carrier. Scores the SINR loss against the true-channel oracle for every L and every τ |
 | `analyze_loading_window.m` | Pools the shards per cell (array, mismatch, SNR, JNR):<br>• best L, the 1 / 3 dB windows, closed cells<br>• fixed-L regret, and the fitted rule `L = c·N·SNR_port`<br>• selective null vs best L<br>Writes `results/loading_window.{mat,json}` |
 | `test_loading_window.m` | Synthetic 8-element ULA checks:<br>• the depth rule<br>• the selective null's limits (quiescent, exact null, never the look direction, no-signal path) |
-| `run_chain.sh` | Runs shards one after another in a batch MATLAB (start four chains at most) |
+| `run_chain.sh` | Runs E1 shards one after another in a batch MATLAB (start four chains at most) |
+| `loading_ofdm_design.m` | The E2 design:<br>• the 2 swept arrays<br>• port SNR {0, 5, 10, 20} × JNR {−5, 0, 5, 10, 20, 40} dB<br>• L and τ on {1 … 1000}<br>• clean (3 noise seeds) and the C2 combined point (3 builds, E1's seeds)<br>• `pattern_noise_design`'s 12 pairs |
+| `loading_ofdm_shard.m` | E2 on one (array, SNR): Wi-Fi packets with a CW tone on the measured band, through `run_ofdm_closed_loop` with the clean array for the algorithms and the truth array for the packets. One packet set serves every L and τ. Stores, per case:<br>• the closed-form and LTF MER of every approach<br>• E1's analytic loss for the same case (paired E1-vs-E2)<br>• the selective null's direction count and how often it toggles. Resumable. |
+| `analyze_loading_ofdm.m` | Pools E2 per cell (array, hardware, SNR, JNR): best L / τ, windows, closed cells, paired E1-vs-E2 agreement, fixed-value and rule regret (incl. E1's fitted c scored on E2), toggling, rate ≥ 16 dB. Writes `results/loading_ofdm.{mat,json}` |
+| `run_ofdm_chain.sh` | Runs E2 shards (`array:snr` jobs) one after another in a batch MATLAB |
 
 ## To regenerate
 
@@ -31,11 +35,15 @@ jammer.
 run('test_loading_window.m')
 for a = 1:7, loading_window_shard(a); end     % or 4 parallel chains of run_chain.sh
 analyze_loading_window();
+% E2 (about 1 h on 4 parallel chains of run_ofdm_chain.sh)
+for a = 1:2, for s = 1:4, loading_ofdm_shard(a, s); end, end
+analyze_loading_ofdm();
 ```
 
 ## Scope
 
 - E1 is narrowband, with an exact covariance: no snapshots, no OFDM, no band squint. It maps
-  where the window is. E2 (OFDM packets on the swept arrays) confirms it.
+  where the window is. E2 (OFDM packets on the swept arrays) confirms it with an estimated
+  covariance (forgetting 0.9) and the measured band, CW tone at +3.28 MHz as C1/C2.
 - **Not adaptive loading.** L and τ are fixed per deployment. Data-driven adaptive loading is
   closed (brief §3.1).
