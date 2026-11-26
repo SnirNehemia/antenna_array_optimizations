@@ -28,6 +28,10 @@ jammer.
 | `loading_ofdm_shard.m` | E2 on one (array, SNR): Wi-Fi packets with a CW tone on the measured band, through `run_ofdm_closed_loop` with the clean array for the algorithms and the truth array for the packets. One packet set serves every L and τ. Stores, per case:<br>• the closed-form and LTF MER of every approach<br>• E1's analytic loss for the same case (paired E1-vs-E2)<br>• the selective null's direction count and how often it toggles. Resumable. |
 | `analyze_loading_ofdm.m` | Pools E2 per cell (array, hardware, SNR, JNR): best L / τ, windows, closed cells, paired E1-vs-E2 agreement, fixed-value and rule regret (incl. E1's fitted c scored on E2), toggling, rate ≥ 16 dB. Writes `results/loading_ofdm.{mat,json}` |
 | `run_ofdm_chain.sh` | Runs E2 shards (`array:snr` jobs) one after another in a batch MATLAB |
+| `analyze_loading_rules.m` | E3, analysis only. Fits the deployment rules on E1 at 1×:<br>• L = 30, the best constant L<br>• `L = c·N·SNR` with one c, robust c, per-array c, c for the top of a 10 dB SNR range<br>• the selective null at constant τ and with a τ rule<br>Scores them on E1 at every calibration class and on E2, with the SNR off by −10 / 0 / +10 dB. Writes `results/loading_rules.{mat,json}` |
+| `loading_onset_shard.m` | E3 onset: C3's switch-on / switch-off run (`make_pulsed_scenario` 'onset', SNR 20, J20 / J40, its 8 pairs). Runs on clean (3 seeds) and combined hardware (3 builds), with the settings read from `loading_rules.mat`. Records both latencies and the selective null's direction count |
+| `analyze_loading_onset.m` | Onset cost:<br>• first-10-packet cost, recover / settle / relax (C3's definitions), final gap<br>• the selective null's pre-onset false nulls and its hold after switch-off<br>Writes `results/loading_onset.{mat,json}` |
+| `run_onset_chain.sh` | Runs onset shards (`array:cell` jobs) in a batch MATLAB |
 
 ## To regenerate
 
@@ -38,6 +42,10 @@ analyze_loading_window();
 % E2 (about 1 h on 4 parallel chains of run_ofdm_chain.sh)
 for a = 1:2, for s = 1:4, loading_ofdm_shard(a, s); end, end
 analyze_loading_ofdm();
+% E3
+analyze_loading_rules();
+for a = 1:2, for c = 2:3, loading_onset_shard(a, c); end, end   % about 10 min on 4 chains
+analyze_loading_onset();
 ```
 
 ## Scope

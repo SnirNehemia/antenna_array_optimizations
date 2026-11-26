@@ -286,6 +286,68 @@ the robustness findings and gives a tolerance per array.
 **Run note.** My first wait-for-E2 loop counted its own PowerShell query (its command line contains the
 search string), so it would never have seen zero. Fixed by matching MATLAB processes only.
 
+### 2026-11-26 — [C5] Loading window E3: the deployment rule, SNR misconfiguration, onset cost
+
+**Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:
+- `analyze_loading_rules`, analysis only. It fits the candidate rules on E1 at 1× over all 7
+  arrays (least worst regret):
+  - L = 30;
+  - the best constant L;
+  - `L = c·N·SNR` with one c, a ±10 dB-robust c, a per-array c, and a c for "SNR = top of a
+    10 dB range";
+  - the selective null at a constant τ and with a τ rule.
+
+  It scores them on E1 at every calibration class and on E2, with the SNR off by −10 / 0 /
+  +10 dB.
+- L between grid points is interpolated in log L. τ is snapped to the grid, because the
+  selective null is a switch, and interpolating across its cliff would invent a loss.
+- `loading_onset_shard` + `analyze_loading_onset`: C3's onset run unchanged (SNR 20, J20 / J40,
+  8 pairs, both latencies), on clean (3 seeds) and combined hardware (3 builds).
+  - The settings are read from `loading_rules.mat`: L_rule 45 / 34, L_top 14 / 11,
+    τ = 300, τ_rule 40 / 30 (irr4 / patchs).
+  - 192 runs at about 12 s each, 4 batch MATLABs, about 10 min. `run_onset_chain.sh`.
+
+**Findings** (tables in the plan, E3 status).
+- **Fitted values:**
+  - one c, SNR known: −12.5 dB, worst regret 4.2 dB at 1× over 7 arrays;
+  - per-array c: −9.5 to −14.5 dB, worst 3.5 dB;
+  - best constant L: 237, worst 13 dB;
+  - L = 30: worst 29 dB, at SNR 25–30.
+- **No loading rule survives a 10 dB SNR error.** The worst regret is 15–20 dB, and the cost is
+  asymmetric:
+  - SNR configured too low: median 8–15 dB (signal cancellation);
+  - too high: median 0.1–1.1 dB.
+  - So configure the top of the range: c = −17.5 dB for a 10 dB range.
+- **The calibration class matters as much.** A rule tuned at 1× loses up to 17.5 dB on perfect
+  hardware and has a median of 4 dB at 2×.
+- **The selective null at a constant τ = 300 is the robust steady-state choice.** Its median
+  regret is ≈ 0 for every SNR error and calibration class. Its worst cells (12–17 dB) are weak
+  jammers it leaves un-nulled.
+- **Onset favours a moderate τ.** τ_rule nulls on the first jammed packet:
+  - first-10-packet cost 0.2–0.4 dB on clean hardware (L30: 4.9–9.6), 5.6–5.8 dB on the
+    combined point (L30: 7.6–8.3);
+  - steady state 0.6 dB, against 2.8–6.1 dB for L30.
+- **τ = 300 is slow at J20**, at 17–22 dB for the first 10 packets, because the jammer sits under
+  the threshold until the memory fills. At J40 everything is instant.
+- **The rule's L (34–45 at SNR 20) leaves C3's onset delays as they were.** A lighter L is
+  faster but cancels the signal on the combined point.
+- **No false nulls before onset** for either threshold. C3's low-biased noise floor does not
+  reach τ ≥ 30.
+- **Release after switch-off:** τ_rule 24–27 packets (J20) and 68–71 (J40), against d&n's
+  104–108 and 75–148.
+- **Causal weights lose the first jammed packet for every method alike.**
+
+**Recommendation (D5, not yet confirmed by the user).**
+- Max SINR: `L = −12.5 dB · N · SNR_top,port`, or −17.5 dB when the SNR is uncertain by 10 dB.
+- Selective null: τ ≈ 300 constant for robustness, or the τ rule for onset speed when the SNR
+  is known.
+
+**Note.** `estimate_jammer_angle` (antijam_clear, another session, commit 76ecac0) was edited at
+10:20, before the onset shards started at about 10:48. All runs used the same detector. Only
+the d&n column depends on it, and the mirror mask is inactive on irr4 and patchs.
+
+**Not done.** The `loading_window.html` report (plan §5); D5 with the user.
+
 ### 2026-11-25 — [C5] Loading window E2: Wi-Fi packets on both swept arrays confirm E1
 
 **Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:

@@ -227,6 +227,87 @@ E2 findings (median over the 36 cases of a cell):
 - Report the onset cost of the recommended L by re-running C3's E3.2 at J20 / J40 for the chosen
   values only (about 100 runs).
 
+**E3 status: done 2026-11-26.**
+- Code: `loading_window/analyze_loading_rules.m` (rules; analysis only),
+  `loading_onset_shard.m` + `analyze_loading_onset.m` (onset). Results are in
+  `loading_window/results/loading_rules.*`, `onset/` and `loading_onset.*`. Log: `notes.md` `[C5]`.
+- Rules are fitted on E1 at 1× over all 7 arrays (worst regret). They are scored on E1 at every
+  calibration class and on E2, with the SNR off by −10 / 0 / +10 dB, and with the configured SNR
+  at the top of a 10 dB range.
+- Onset: C3's onset run (SNR 20, J20 / J40, 8 pairs) on clean hardware (3 seeds) and the
+  combined point (3 builds). That is 192 runs, about 12 s each.
+
+E3 findings, rules (worst / median regret against the per-cell best L):
+
+| Rule (fitted) | SNR known, 1× | SNR −10 dB, 1× | SNR +10 dB, 1× | SNR known, clean |
+|---|---|---|---|---|
+| L = 30 (delivered) | 29.3 / 1.6 | 29.3 / 1.6 | 29.3 / 1.6 | 5.3 / 0.9 |
+| best constant, L = 237 | 13.0 / 2.7 | same | same | 12.9 / 5.4 |
+| **L = −12.5 dB · N · SNR** (one c) | **4.2 / 1.6** | 20.1 / 12.4 | 17.5 / 0.5 | 17.5 / 0.1 |
+| c per array (−9.5 … −14.5 dB) | 3.5 / 1.3 | 18.9 / 10.0 | 15.4 / 0.4 | 16.3 / 0.1 |
+| selective, τ = −13 dB · N · SNR | 6.2 / −0.0 | 39.8 / −0.0 | 17.7 / −0.0 | 21.5 / 0.0 |
+| **selective, τ = 300 constant** | 16.0 / −0.0 | 16.0 / −0.0 | 16.0 / −0.0 | 16.3 / 0.0 |
+
+(Medians are the worst per-array median of the class. Negative means the selective null beats
+the best L in the median cell.)
+
+- **With the SNR known, the one-c rule is enough:** −12.5 dB, worst 4.2 dB over 7 arrays. A
+  per-array c buys only 0.7 dB.
+- **No loading rule survives a 10 dB SNR error.**
+  - Configured too low: the median loss is 8–15 dB, because the signal is cancelled.
+  - Configured too high: the median is 0.1–1.1 dB.
+  - So the configured SNR should be the top of the expected range. Fitted that way, c is
+    −17.5 dB, with a median ≤ 1.2 dB but a worst of 11 dB.
+- **The calibration class matters as much as the SNR.** A rule tuned at 1× over-loads perfect
+  hardware (worst 17.5 dB, median 0.1 dB) and under-loads at 2× (worst 7.8 dB, median 4.1 dB).
+- **The constant τ = 300 is the set-and-forget option.** Its median regret is ≈ 0 for every SNR
+  error and every calibration class. Its worst cells (12–17 dB) are weak jammers it leaves
+  un-nulled.
+- E2's packets agree:
+  - L = 30's worst regret is only 5–6 dB there, because E2 stops at SNR 20.
+  - The −12.5 dB rule is within 3.9 dB at 1×.
+
+E3 findings, onset (same latency; median / p90 over 24 cases):
+
+| | irr4 J20 clean | irr4 J20 1× | patchs J20 clean | patchs J20 1× |
+|---|---|---|---|---|
+| L30: first-10-packet cost, dB | 4.9 / 9.2 | 8.3 / 12.4 | 9.6 / 10.9 | 7.6 / 13.2 |
+| L_rule (45 / 34) | 6.9 / 11.4 | 8.9 / 12.6 | 10.2 / 11.5 | 8.4 / 13.5 |
+| L_top (14 / 11) | 2.6 / 5.2 | 11.3 / 13.9 | 4.4 / 5.7 | 6.7 / 11.9 |
+| selective τ_rule (40 / 30) | **0.4 / 0.5** | 5.6 / 12.7 | **0.2 / 0.3** | 5.8 / 13.3 |
+| selective τ = 300 | 17.6 / 22.8 | 17.5 / 22.4 | 22.4 / 23.0 | 22.2 / 22.8 |
+| d&n (delivered) | 0.1 / 0.1 | 1.4 / 5.8 | 0.1 / 0.1 | 1.8 / 4.5 |
+
+- **Onset is the selective null's strongest point, at a moderate τ.** τ_rule nulls on the first
+  jammed packet:
+  - 0 packets to within 3 dB on clean hardware (L30 needs 6–44);
+  - 4–6 packets on the combined point.
+  - Steady state at 1×, J20: 0.6 dB, against 2.8–6.1 dB for L30 and 3.0–4.5 dB for L_rule.
+- **τ = 300 pays at onset for its robustness.** A J20 jammer is held below the threshold while
+  the memory fills, so its first 10 packets cost 17–22 dB. It recovers in 5–14 packets. At J40
+  every setting is instant (≤ 1 packet).
+- **The rule's L does not shorten the onset.** At SNR 20 it gives L = 34–45, close to 30, so
+  C3's onset delays stand. A lighter L_top is faster on clean hardware but cancels the signal
+  on the combined point (final gap 5–11 dB).
+- **No false nulls.** The selective null nulled nothing on any silent pre-onset packet (0 % at
+  τ ≥ 30). C3's low-biased noise floor does not reach these thresholds.
+- **It releases sooner than d&n.**
+  - After switch-off, τ_rule clears in 24–27 packets (J20) and 68–71 (J40); τ = 300 in 2–8 and
+    46–51.
+  - d&n holds 104–108 and 75–148 packets.
+  - The max SINR variants on the combined point never come within 0.5 dB of the jammer-free
+    oracle: that is their steady mismatch loss, not a hold.
+- **Causal (next-packet) weights lose the first packet for every method alike** (the 10-packet
+  cost is 10–30 dB, set by that one packet). This is not a loading effect.
+
+**Recommendation for D5 (to confirm with the user).**
+- If the client keeps max SINR: `L = −12.5 dB · N · SNR_top,port` for an SNR known to a few dB.
+  When it is less certain, quote the top of its range, and use −17.5 dB for a 10 dB range.
+- If a new beamformer is acceptable: the selective null at a constant τ ≈ 300 is the most robust
+  steady-state choice. A rule τ ≈ −13 dB · N · SNR is the fastest at onset, but needs the SNR,
+  and is catastrophic if the SNR is under-stated.
+- Both choices are per deployment and calibration class, never adaptive.
+
 **E4 (optional, needs approval). A selective full-depth null.**
 - Steps:
   1. `P = I − e_s e_s'/‖e_s‖²`.
