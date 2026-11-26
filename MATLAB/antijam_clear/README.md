@@ -189,6 +189,20 @@ exact wherever the jammer reaches the elements above ~5 dB over noise):
 **If drift is ever unshelved, revisit this** — the condition is written into
 `estimate_jammer_angle`'s header, and switching back is one line.
 
+**The signal's mirror is masked too, on mirror-ambiguous arrays** (fix of 2026-11-26, found by the
+OFDM pattern-noise study [C2]). On `ManyDipoles`, e(θ) = e(180°−θ), so the signal is also a MUSIC
+peak at its mirror, outside the guard and exactly as tall. With OFDM packets and an off-centre CW
+jammer the mirror out-peaked the jammer (49.4 vs 45.0 dB), and `classify_jammer_motion`'s fold
+mapped it back onto the signal: the null sat on the target. The mask removes the directions whose
+unit steering vector matches the signal's above 0.99 — the mirror point, not a sector. A guard-wide
+mirror sector was tried first and measured harmful: MUSIC resolves jammers 5–10° from the mirror,
+and hiding them cost up to 26 dB. Narrowband regression on `ManyDipoles` (112 steady cases, old vs
+new): 103 bit-identical, max-SINR identical everywhere. Of the 9 that change, four have the jammer
+exactly on the mirror, where the oracle is also at −20 dB. The other five have the jammer near the
+pole (θ 170–180°), in the Theta pattern's null, where it is barely detectable. There the detector
+now aims next to the signal instead of on it: −1.0 to −2.9 dB in four cases, +2.3 dB in one. The
+mean change is −0.05 dB. Arrays that are not mirror-ambiguous are untouched.
+
 **Process note.** This defect was invisible for a long time because every earlier check compared
 only the *elevation* estimate against truth; the azimuth was never validated, and at weak signal it
 happened to be right. A confident, sharply-peaked spectrum pointing 302° away from the jammer

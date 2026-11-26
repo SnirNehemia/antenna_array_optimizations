@@ -205,6 +205,42 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C2] Mirror-detection fix in antijam_clear's detector
+
+The user said "Yes, investigate" to the ManyDipoles failure, then chose to fix it in antijam_clear
+itself (AskUserQuestion: "antijam_clear", recommended) rather than in the OFDM layer.
+
+**Root cause.**
+- `estimate_jammer_angle` masks a guard sector around the signal, but not around its mirror.
+- On ManyDipoles, e(θ) = e(180−θ), so the signal is also a MUSIC peak at its mirror, as tall as the
+  signal's own peak. Real OFDM packets, 30→75: MUSIC 49.4 dB at 30 and 150, 45.0 at the jammer.
+- The CW tone sits 10.5 subcarriers off f0, slightly off the f0 manifold MUSIC scans, so its peak
+  loses even though it is 20 dB stronger at the ports. A narrowband covariance from the true
+  patterns finds the jammer, which is why antijam_clear never showed this.
+- `classify_jammer_motion`'s mirror fold then mapped 150 to 30: the null sat on the signal.
+
+**Fix.** On mirror-ambiguous arrays, also mask the directions whose unit steering vector matches the
+signal's above 0.99 (the same threshold as `array_profile`). In practice that is the mirror point.
+- **A guard-wide mirror sector was tried first and rejected.** On antijam_clear's narrowband loop it
+  hid jammers 5–10° from the mirror that MUSIC resolves (signal 40, jammer 130: 13.5 → −11.1 dB;
+  mean −1.21 dB over 112 cases). The shard launched with it was stopped before it finished.
+- **Narrowband regression on ManyDipoles** (112 steady cases, old vs new):
+  - 103 cases are bit-identical, and max SINR is identical everywhere.
+  - 4 changed cases have the jammer on the mirror, where the oracle is −20 dB.
+  - 5 have pole jammers (θ 170–180°, in the Theta null): −1.0 to −2.9 dB in four, +2.3 in one.
+  - The mean change is −0.05 dB.
+- Arrays that are not mirror-ambiguous are untouched. Among the studied arrays only ManyDipoles is
+  ambiguous; Monopoles is ambiguous at target 0 only, which is not studied.
+- The rewrite brief's ManyDipoles numbers come from antijam_utils, so they are unaffected.
+
+**Rerun** (ManyDipoles, other_arrays, 312 cases):
+- Clean: detect & null −2.9 → 15.7 and fix 1 1.9 → 16.0 dB MER (oracle 16.0). Detector error
+  66° → 1°.
+- Combined point: losses of 2.0 / 2.8 dB; 3 dB at 4.3 / 4.6° phase RMS.
+- Max SINR is bit-identical.
+- Report section 6, `antijam_clear/README.md` and the estimator's header (note 3) record this.
+  No other published OFDM study runs the detector on ManyDipoles.
+
 ### 2026-11-26 — [C2] Pattern noise on the five arrays without a CST sweep
 
 The user asked whether to run point 2 on the other arrays. I proposed a reduced run; the user approved

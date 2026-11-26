@@ -210,8 +210,9 @@ depend on SNR, which links this point to point 1.
 - **At 5/5, hardware error barely matters.**
 - The combined point was run as proposed (1°, 0.5 dB, −30 dB).
 - **2026-11-26, the five arrays without a sweep** (reduced run, report section 6): the same
-  picture, and the loading rule holds. ManyDipoles' detector nulls the signal's mirror image
-  (mirror-symmetric array), independent of hardware error.
+  picture, and the loading rule holds. ManyDipoles' detector nulled the signal's mirror image
+  (mirror-symmetric array), independent of hardware error; fixed in antijam_clear's
+  `estimate_jammer_angle` on 2026-11-26 and rerun (detect & null 15.7, fix 1 16.0 dB clean, oracle 16.0).
 
 **Decisions (confirmed 2026-11-03):**
 

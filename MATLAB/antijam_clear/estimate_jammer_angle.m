@@ -66,7 +66,7 @@ function jammer_estimate = estimate_jammer_angle(covariance, array)
 %   power scan's only advantage. IF DRIFT COMES BACK, REVISIT THIS. Both spectra
 %   are computed either way, so switching back is one line.
 %
-%   TWO THINGS BOTH SPECTRA MUST GET RIGHT.
+%   THREE THINGS BOTH SPECTRA MUST GET RIGHT.
 %
 %   1. UNIT-NORM STEERING VECTORS. Both spectra are only source estimates when
 %      e has unit norm. With raw CST vectors the scan multiplies in the array's
@@ -87,6 +87,26 @@ function jammer_estimate = estimate_jammer_angle(covariance, array)
 %      exactly what makes "the largest remaining peak" mean "the jammer".
 %      Without the mask, Approach 1 confidently and precisely nulls your own
 %      signal.
+%
+%   3. MASK THE SIGNAL'S MIRROR TOO, on a mirror-ambiguous array
+%      (profile.is_mirror_ambiguous: e(theta) = e(180 - theta), e.g.
+%      ManyDipoles). There the signal is ALSO a peak at its mirror, outside the
+%      guard sector, exactly as tall as at the signal itself. Measured on
+%      ManyDipoles with OFDM packets (signal 30 deg, CW jammer 75 deg, 20 dB
+%      stronger at the ports): MUSIC 49.4 dB at 30 and 150, 45.0 at the jammer,
+%      so the peak was 150 -- and classify_jammer_motion's fold mapped it to 30,
+%      onto the signal: detect & null at -3 dB MER against an oracle of 16. The
+%      jammer's peak loses there because a tone off the centre frequency sits
+%      slightly off the f0 manifold MUSIC scans, while the band-centred signal
+%      does not.
+%
+%      The mask is the set of directions whose unit steering vector matches the
+%      signal's above 0.99 -- in practice the mirror point alone -- NOT a guard
+%      sector around the mirror. A guard-wide mirror mask was tried first and
+%      measured harmful: MUSIC resolves a jammer 5-10 deg from the mirror (signal
+%      40, jammer 130 or 145: detect & null at the oracle), and hiding those cost
+%      up to 26 dB in antijam_clear's own narrowband loop. Fix of 2026-11-26
+%      [C2]; arrays that are not mirror-ambiguous are untouched.
 %
 %   WHERE THE EIGENVALUE THRESHOLD COMES FROM. With finitely many snapshots the
 %   noise eigenvalues do not all sit at the noise power; they spread. For an
@@ -143,6 +163,11 @@ EIGENVALUE_MARGIN = 1.0;
 
 % Signal plus jammer. Fewer than this means the jammer is not transmitting.
 SOURCES_WHEN_JAMMED = 2;
+
+% A direction whose unit steering vector matches the signal's above this is the
+% signal to the array (note 3). The same value array_profile uses to call an
+% array mirror-ambiguous.
+MIRROR_COHERENCE_THRESHOLD = 0.99;
 
 element_patterns = array.element_patterns;
 theta_deg        = array.theta_deg(:);
@@ -220,6 +245,17 @@ manifold_unit = manifold ./ max(vecnorm(manifold, 2, 1), TINY);
 separation_deg = angular_separation_grid(theta_deg, phi_deg, ...
                                          profile.signal_theta_deg, profile.signal_phi_deg);
 is_searchable  = separation_deg > profile.guard_deg;
+
+% On a mirror-ambiguous array the signal's mirror (180 - theta, phi) IS the
+% signal -- same steering vector -- so it must be masked too: by steering-vector
+% coherence, not by the guard angle. See note 3.
+if profile.is_mirror_ambiguous
+    signal_unit = steering_vector(element_patterns, theta_deg, phi_deg, ...
+                                  profile.signal_theta_deg, profile.signal_phi_deg);
+    signal_unit = signal_unit / max(norm(signal_unit), TINY);
+    coherence   = reshape(abs(signal_unit' * manifold_unit), n_theta, n_phi);
+    is_searchable = is_searchable & coherence <= MIRROR_COHERENCE_THRESHOLD;
+end
 
 if ~any(is_searchable(:))
     jammer_estimate.is_present = false;
