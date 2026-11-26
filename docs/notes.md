@@ -205,6 +205,30 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C5] Loading study written up as section 8 of the point-1 report
+
+The user asked for the pros and cons of each D5 option again, and for a new section in
+`weak_signal_weak_jammer.html` with visual aids, the bottom line and how to treat the findings.
+- **Section 8** ("Follow-up: how to set max SINR's loading") is added to
+  `weak_signal_report_template.html` and rebuilt with `build_cw_report`. Sections 1–7 are unchanged,
+  apart from a pointer in the header box and in section 7.
+- **Figures:**
+  - 8.1: an interactive threshold picture (SNR / JNR / L / hardware) and the toy-ULA loss-vs-L panels;
+  - 8.2: E2's best-L map with closed cells hatched, plus a per-cell loss vs L / τ chart;
+  - 8.3: rule regret (median → worst) under SNR error and calibration class;
+  - 8.4: per-packet onset traces with a summary table;
+  - 8.5: the options table; 8.6: what is solid and what is bounded.
+- **Data:** bundled once into the template as `const LOAD` (about 54 kB) from `loading_ofdm.mat`,
+  `loading_rules.mat`, `loading_onset.mat` and the onset shards. The per-packet traces are the
+  median over 24 runs, same latency. Re-bundle by hand if E2/E3 are re-run.
+- **New colours:** `--sel1` / `--sel2` for the two selective-null settings, validated light and dark.
+- **Checked** in the browser: no console errors, no label collisions in any selector state, no page
+  overflow at phone width, dark theme.
+- **Observation:** with calibration error, detect & null is 15–17 dB short against a 40 dB jammer
+  (E2 and onset runs). It complements max SINR, which fails against weak jammers instead. That is now
+  in the report's bottom line.
+- D5 is still open.
+
 ### 2026-11-26 — [C2] "At a glance" section in the point-2 report
 
 The user asked for a new report section with visual aids for the findings, the bottom line, and how to
