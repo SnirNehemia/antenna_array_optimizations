@@ -297,11 +297,39 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <ul class="tight">
       <li><b>On clean hardware, the lightest loading is always best.</b> With no leak, loading only costs null depth.</li>
       <li><b>With calibration error, the best L climbs with SNR</b>, from 1&ndash;30 at 0&ndash;5&nbsp;dB to 10&ndash;1000 at 20&nbsp;dB, and a band of cells closes.</li>
-      <li><b>E1, the analytic map, agrees with the packets:</b> the best L is within one grid step in 93 of 96 cells, and the paired error has a median of 0.2&ndash;0.5&nbsp;dB. So E1's denser grid over all 7 arrays can be trusted for the rule fit in 8.3.</li>
+      <li><b>E1, the analytic map, agrees with the packets:</b> the best L is within one grid step in 93 of 96 cells, and the paired error has a median of 0.2&ndash;0.5&nbsp;dB. So E1's denser grid over all 7 arrays can be trusted for the rule fit in 8.4.</li>
     </ul>
   </div>
 
-  <h3>8.3 Choosing a rule, and what a wrong SNR costs</h3>
+  <h3>8.3 What one loading gives in every cell</h3>
+  <div class="col">
+    <p>8.2 shows the best loading per cell, but a deployed receiver runs one setting everywhere. Pick a loading, or the rule, to see what it costs in every SNR &times; JNR cell. The data is the same as 8.2 (E2, OFDM packets, median over 36 cases per cell). Show the loss against the oracle, or the <b>regret</b>: how much more the setting loses than the best loading for that cell.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selPickArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selPickHw"><span class="lab">Hardware</span></div>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selPickL"><span class="lab">Loading L</span></div>
+    <div class="ctl" id="selPickShow"><span class="lab">Show</span></div>
+  </div>
+  <div class="card">
+    <h4 style="font-family:var(--sans);margin:0 0 4px;font-size:.95rem" id="pickTitle"></h4>
+    <div id="chartPick"></div>
+    <p class="note" id="pickRead" style="font-size:.9rem;color:var(--ink2)"></p>
+    <p class="note">Cell colour: darker means a larger loss (scale capped at 15&nbsp;dB). &#9733; marks the cells where this setting is the best loading on the grid. With the rule, each cell's small label gives its L (&uarr; means the best loading in that cell is heavier, &darr; lighter). The rule's L falls between grid values, so its loss is interpolated in log&nbsp;L between the two nearest loadings. Below L&nbsp;=&nbsp;1, at 0&ndash;5&nbsp;dB SNR, the L&nbsp;=&nbsp;1 value is used.</p>
+  </div>
+  <div class="col">
+    <p><b>Why the rule sits below the best loading, and why we keep it.</b></p>
+    <ul class="tight">
+      <li><b>Where the rule comes from.</b> It is the lower edge of the window in 8.1: 1&nbsp;+&nbsp;<i>L</i>&nbsp;=&nbsp;<i>N</i>&middot;SNR&middot;&epsilon;. That is the lightest loading at which the solver cancels no more than about 3&nbsp;dB of the signal. The constant is &epsilon; itself, and the calibration model gives &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB. That is within 0.5&nbsp;dB of the fitted &minus;12.5&nbsp;dB. So the rule is explained by the physics, not just fitted to examples.</li>
+      <li><b>It is the lower edge on purpose.</b> The best loading sits <i>inside</i> the window, between the edge and the jammer. How far up depends on the JNR, which the rule cannot know in advance. Against a strong jammer, extra loading costs nothing useful, so the best L is higher. When the jammer is below the edge (the closed cells), the best L is &ldquo;do not adapt&rdquo; (L&nbsp;=&nbsp;1000). Staying at the edge keeps the deepest null for the weakest jammer worth nulling, which is point&nbsp;1's case. The price is a regret that is small but one-sided.</li>
+      <li><b>How far below depends on the array.</b> With calibration error, on patchs_with_monopoles the rule is centred: it is more than one grid step below the best loading in 13 of 24 cells and above it in 1, with a regret of 0.1&nbsp;dB median and 0.7&nbsp;dB worst. On irregular_array_4 it is below in 23 of 24 cells, with a regret of 1.3&nbsp;dB median and 3.9&nbsp;dB worst. A constant of &minus;7.5 to &minus;10&nbsp;dB would suit irregular_array_4 better (worst 1.5&ndash;1.8&nbsp;dB). Over all 7 arrays, E1's per-array constants run from &minus;10 to &minus;14&nbsp;dB. irregular_array_4 leaks more signal than the per-element error predicts; we have not pinned down why.</li>
+      <li><b>Recommendation: keep the rule as it is.</b> Raising the constant to fit irregular_array_4 would be tuning on one array. If a sharper rule is wanted, the explainable refinement keeps the same form and <b>measures &epsilon;</b> on the client's unit and array: a calibration measurement gives it directly. Making the loading follow the jammer would mean measuring the JNR live, and the selective null (8.4 and 8.5) already does that.</li>
+    </ul>
+  </div>
+
+  <h3>8.4 Choosing a rule, and what a wrong SNR costs</h3>
   <div class="col">
     <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold.</p>
   </div>
@@ -331,7 +359,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     </ul>
   </div>
 
-  <h3>8.4 When the jammer switches on</h3>
+  <h3>8.5 When the jammer switches on</h3>
   <div class="col">
     <p>The settings above are steady-state numbers. Point&nbsp;3 showed that max SINR's covariance memory delays the null when a jammer appears. So E3 re-ran point&nbsp;3's switch-on/switch-off scenario at 20&nbsp;dB SNR with the candidate settings: 60 silent packets, 60 jammed, then silence again; 8 angle pairs &times; 3 seeds or hardware builds. The curves are the median gap to the oracle per packet, with weights applied to the packet they were computed from.</p>
   </div>
@@ -353,7 +381,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     </ul>
   </div>
 
-  <h3>8.5 The options for the client</h3>
+  <h3>8.6 The options for the client</h3>
   <div class="tablewrap"><table class="opts">
     <thead><tr><th class="l">Option</th><th class="l">Configured from</th><th class="l">For it</th><th class="l">Against it</th></tr></thead>
     <tbody>
@@ -377,7 +405,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
         <td class="l">With calibration error, 15&ndash;17&nbsp;dB short against a 40&nbsp;dB jammer. Holds its null 75&ndash;148 packets after switch-off.</td></tr>
     </tbody></table></div>
 
-  <h3>8.6 How to treat these findings</h3>
+  <h3>8.7 How to treat these findings</h3>
   <div class="multiples">
     <div class="card" style="margin:0">
       <h4 style="font-family:var(--sans);margin:0 0 6px"><span class="pill yes">solid</span>Take these as established</h4>
@@ -823,7 +851,64 @@ function drawCell(){
 selector('selMapArray', MAP_ARRAYS.map(a => ({label:a, value:a})), v => { MS.array = v; drawMap(); drawCell(); });
 selector('selMapHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { MS.hw = v; drawMap(); drawCell(); });
 
-/* ── 8.3 rule regret ── */
+/* ── 8.3 one loading in every cell ── */
+// Element counts of the two swept arrays (the rule's N).
+const N_ARRAY = {irregular_array_4:8, patchs_with_monopoles:6};
+const PS = {array:MAP_ARRAYS[0], hw:1, L:'rule', show:'loss'};
+const pickL = (array, snr) => PS.L === 'rule' ? llin(C_RULE_DB + ldb(N_ARRAY[array]) + snr) : PS.L;
+function lossAt(curve, L){
+  // Linear in log10 L between grid loadings; clamped to the grid [1, 1000].
+  const lf = FACTORS.map(Math.log10), x = Math.log10(Math.max(1, Math.min(1000, L)));
+  let i = 0; while (i < lf.length - 2 && lf[i + 1] < x) i++;
+  const t = (x - lf[i]) / (lf[i + 1] - lf[i]);
+  return curve[i] * (1 - t) + curve[i + 1] * t;
+}
+function drawPick(){
+  const g = LOAD.map.find(x => x.array === PS.array && x.hw === PS.hw);
+  const box = document.getElementById('chartPick'); box.innerHTML = '';
+  const W = 780, H = 300, m = {l:64, r:8, t:8, b:42}, cap = 15;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Loss per SNR and JNR cell for the chosen loading'}, box);
+  const cw = (W - m.l - m.r) / LJNR.length, ch = (H - m.t - m.b) / LSNR.length;
+  const vals = [], regs = [];
+  let nBest = 0, nWithin1 = 0, nOver3 = 0;
+  LSNR.slice().reverse().forEach((s, r) => {
+    const si = LSNR.length - 1 - r, L = pickL(PS.array, s);
+    txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end', 'font-size':'12.5'});
+    LJNR.forEach((j, ji) => {
+      const loss = lossAt(g.loading[si][ji], L), best = g.best_loss[si][ji], reg = Math.max(0, loss - best);
+      const isBest = PS.L !== 'rule' && g.best_l[si][ji] === PS.L;
+      vals.push(loss); regs.push(reg); nBest += isBest; nWithin1 += reg <= 1; nOver3 += loss > 3;
+      const v = PS.show === 'loss' ? loss : reg, t = Math.min(1, Math.max(0, v) / cap);
+      const x = m.l + ji * cw + 1.5, y = m.t + r * ch + 1.5;
+      const rect = el('rect', {x, y, width:cw - 3, height:ch - 3, rx:3, fill:mix(css('--surface'), css('--s2'), 0.08 + 0.85 * t)}, svg);
+      const ink = t > 0.5 ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink');
+      const ink2 = t > 0.5 ? ink : css('--ink2');
+      txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 2, `${v.toFixed(1)} dB${isBest ? ' ★' : ''}`, {'text-anchor':'middle', 'font-size':'15', 'font-weight':'600', 'pointer-events':'none', style:'fill:' + ink});
+      const bl = g.best_l[si][ji];
+      const sub = PS.L === 'rule' ? `L = ${fmtL(L)}${bl > L * 1.8 ? ' ↑' : bl < L / 1.8 ? ' ↓' : ''} · best ${bl}` : `best L ${bl}`;
+      txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 19, sub, {'text-anchor':'middle', 'font-size':'11', 'pointer-events':'none', style:'fill:' + ink2});
+      if (g.closed[si][ji]) txt(svg, x + 6, y + 13, 'closed', {'font-size':'10', 'pointer-events':'none', style:'fill:' + ink2});
+      hover(rect, `<b>SNR ${s}, JNR ${j} dB</b><br>L = ${fmtL(L)}: loss ${fmt(loss, 2)} dB<br>best L = ${bl}: ${fmt(best, 2)} dB (regret ${fmt(reg, 2)} dB)` +
+        `<br>L = 30: ${fmt(g.loading[si][ji][3], 2)} dB<br>detect &amp; null ${fmt(g.dn[si][ji], 2)} dB, no nulling ${fmt(g.none[si][ji], 2)} dB${g.closed[si][ji] ? '<br>closed: no loading within 3 dB' : ''}`);
+    });
+  });
+  LJNR.forEach((j, ji) => txt(svg, m.l + (ji + 0.5) * cw, H - m.b + 16, String(j), {'text-anchor':'middle', 'font-size':'12.5'}));
+  txt(svg, (W + m.l) / 2, H - 6, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'12'});
+  const sorted = a => a.slice().sort((p, q) => p - q), med = a => { const b = sorted(a), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+  const name = PS.L === 'rule' ? 'the rule L = −12.5 dB · N · SNR' : `L = ${PS.L}`;
+  document.getElementById('pickTitle').textContent =
+    `${PS.show === 'loss' ? 'Loss against the oracle' : 'Regret against the best loading'}, ${name}: ${PS.array}, ${PS.hw ? 'calibration error' : 'clean hardware'}`;
+  document.getElementById('pickRead').innerHTML =
+    `<b>Over the 24 cells:</b> loss median ${med(vals).toFixed(1)} dB, worst ${Math.max(...vals).toFixed(1)} dB; ` +
+    `regret median ${med(regs).toFixed(1)} dB, worst ${Math.max(...regs).toFixed(1)} dB. ` +
+    `Within 1 dB of the best loading in <b>${nWithin1} of 24</b> cells${PS.L !== 'rule' ? `, the best in ${nBest}` : ''}; more than 3 dB lost in ${nOver3}.`;
+}
+selector('selPickArray', MAP_ARRAYS.map(a => ({label:a, value:a})), v => { PS.array = v; drawPick(); });
+selector('selPickHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { PS.hw = v; drawPick(); });
+selector('selPickL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule', value:'rule'}]), v => { PS.L = v; drawPick(); }, 7);
+selector('selPickShow', [{label:'loss against the oracle', value:'loss'}, {label:'regret against the best L', value:'regret'}], v => { PS.show = v; drawPick(); });
+
+/* ── 8.4 rule regret ── */
 const RULE_LABEL = {
   L30:'L = 30 (delivered)', L_const:'L = 237 (best single constant)', L_rule:'L = −12.5 dB · N · SNR',
   L_rule_rob:'L = −11 dB · N · SNR (fitted for ±10 dB)', L_rule_arr:'L = c · N · SNR, c per array',
@@ -860,7 +945,7 @@ selector('selRuleDelta', [{label:'10 dB too low', value:0}, {label:'known', valu
 selector('selRuleHw', [{label:'clean', value:'E1-0'}, {label:'½× error', value:'E1-0.5'}, {label:'point 2 error (fitted)', value:'E1-1'},
   {label:'2× error', value:'E1-2'}, {label:'packets, point 2 error', value:'E2-1'}], v => { RS.hw = v; drawRules(); }, 2);
 
-/* ── 8.4 onset ── */
+/* ── 8.5 onset ── */
 const ON_ARRAYS = [...new Set(LOAD.onset.map(x => x.array))];
 const OS = {array:ON_ARRAYS[0], cell:'s20_j20', hw:0, view:'onset'};
 const ON_SERIES = [
@@ -922,7 +1007,7 @@ selector('selOnCell', [{label:'20 dB JNR', value:'s20_j20'}, {label:'40 dB JNR',
 selector('selOnHw', [{label:'clean', value:0}, {label:'calibration error', value:1}], v => { OS.hw = v; drawOnset(); });
 selector('selOnView', [{label:'first 40 packets', value:'onset'}, {label:'whole run', value:'all'}], v => { OS.view = v; drawOnset(); });
 
-function drawLoading(){ drawLadder(); drawToy(); drawMap(); drawCell(); drawRules(); drawOnset(); }
+function drawLoading(){ drawLadder(); drawToy(); drawMap(); drawCell(); drawPick(); drawRules(); drawOnset(); }
 drawLoading();
 if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawLoading);
 </script>

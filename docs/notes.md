@@ -205,6 +205,20 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C5] Section 8.3 "What one loading gives in every cell"; why the rule sits low
+
+- New §8.3 in the point-1 report (old 8.3–8.6 renumbered to 8.4–8.7): pick a loading (grid or
+  the rule), array and hardware; an SNR × JNR heatmap of E2 loss or regret against the best L,
+  with the rule's L per cell and ↑/↓ against the best. Rule losses are interpolated in log L.
+- The rule sitting below the best L (user's observation) is checked on E2: with calibration
+  error it is below in 23/24 cells on irregular_array_4 (regret median 1.3, worst 3.9 dB;
+  c = −7.5 to −10 dB would fit better) but centred on patchs_with_monopoles (13 below, 1 above;
+  0.1 / 0.7 dB). Reason: the rule is the window's lower edge, 1 + L = N·SNR·ε, c = ε = −12 dB
+  from the calibration model; the best L sits inside the window and moves up with JNR, which
+  the rule cannot see. Kept as is (user prefers an explainable rule); the explainable refinement
+  is to measure ε per unit and array, not to refit c on one array. Open: why irr4 leaks more
+  than the per-element ε predicts.
+
 ### 2026-11-26 — [C5] Section 8.1: calibration-error knob, ΔMER estimate, edge corrected to N·SNR·ε
 
 - Point-1 report §8.1: the hardware selector is now a calibration-error knob (clean / ½× / 1× /
