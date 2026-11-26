@@ -205,6 +205,19 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C5] Section 8.1: calibration-error knob, ΔMER estimate, edge corrected to N·SNR·ε
+
+- Point-1 report §8.1: the hardware selector is now a calibration-error knob (clean / ½× / 1× /
+  2× of the combined point 1° / 0.5 dB / −30 dB, l = 20°), with the model spelled out under the
+  picture. The picture shows the signal N·SNR, its leak N·SNR·ε², and the window's lower edge.
+- New chart under it: estimated ΔMER against L, split into self-cancellation and residual
+  jammer: 10 log10[(1 + ε²(2y + y²) + JNR((1+L)/(1+L+N·JNR))²)/(1 − ε²)], y = N·SNR/(1+L),
+  with the jammer in an average sidelobe (1/N). It is a schematic, not a per-array prediction.
+- Correction: the lower edge is N·SNR·ε, not N·SNR·ε². The old picture put the leak at ε² =
+  −12.5 dB, the rule's constant, so at the rule's L it claimed the signal was being cancelled.
+  With ε² = −24 dB from the error model, c = ε = −12 dB matches the fit (−12.5) and the E1 shift
+  of 3 dB per doubling. Plan §1 now carries the correction.
+
 ### 2026-11-26 — [C5] Loading study written up as section 8 of the point-1 report
 
 The user asked for the pros and cons of each D5 option again, and for a new section in

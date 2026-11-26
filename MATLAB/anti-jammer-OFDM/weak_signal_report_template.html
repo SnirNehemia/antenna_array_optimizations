@@ -231,7 +231,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
   <div class="answer col">
     <p><b>The bottom line.</b></p>
     <ul class="tight">
-      <li><b>No single loading value is right.</b> The loading is a threshold, and the right value lies in a window. Its lower edge is the part of the signal that a calibration error leaks out of the look direction. That edge rises with SNR. Its upper edge is the jammer, so it falls with JNR. L&nbsp;=&nbsp;30 is a good value for strong jammers only.</li>
+      <li><b>No single loading value is right.</b> The loading is a threshold, and the right value lies in a window. Its lower edge is set by the part of the signal that a calibration error leaks out of the look direction. That edge rises with SNR and with the calibration error. Its upper edge is the jammer, so it falls with JNR. L&nbsp;=&nbsp;30 is a good value for strong jammers only.</li>
       <li><b>If the client keeps max SINR, set the loading from the deployment's SNR:</b> <i>L</i>&nbsp;=&nbsp;&minus;12.5&nbsp;dB&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR<sub>port</sub>. With the SNR known, this stays within 4.2&nbsp;dB of the best loading in every cell on all 7 arrays (1.6&nbsp;dB in the median cell).
         <ul class="tight">
           <li>An SNR set too low cancels the signal. One set too high costs little.</li>
@@ -251,9 +251,9 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <p>Max SINR suppresses each direction in the covariance by a factor set by how far that direction's power sits above the threshold (1&nbsp;+&nbsp;<i>L</i>)&nbsp;&sigma;&sup2;. A direction well above the threshold is nulled. One well below it is left alone. Two directions matter:</p>
     <ul class="tight">
       <li><b>The jammer</b>, at about <i>N</i>&middot;JNR. It should be <b>above</b> the threshold. The null depth is &minus;20&nbsp;log<sub>10</sub>(1&nbsp;+&nbsp;<i>N</i>&middot;JNR&nbsp;/&nbsp;(1&nbsp;+&nbsp;<i>L</i>)), so every 10&nbsp;dB of extra loading costs about 20&nbsp;dB of depth.</li>
-      <li><b>The signal leak.</b> A calibration error &epsilon; leaves a part of the signal, about <i>N</i>&middot;SNR&middot;&epsilon;&sup2;, outside the look direction. The solver treats it as interference. It should be <b>below</b> the threshold, or the solver cancels part of the signal.</li>
+      <li><b>The signal leak.</b> A calibration error of relative size &epsilon; per element leaves about <i>N</i>&middot;SNR&middot;&epsilon;&sup2; of the signal outside the look direction. The solver treats it as interference and gives up signal to cancel it. The loss is about 10&nbsp;log<sub>10</sub>(1&nbsp;+&nbsp;&epsilon;&sup2;<i>y</i>&sup2;), with <i>y</i>&nbsp;=&nbsp;<i>N</i>&middot;SNR&nbsp;/&nbsp;(1&nbsp;+&nbsp;<i>L</i>). It reaches 3&nbsp;dB when the threshold falls to <b><i>N</i>&middot;SNR&middot;&epsilon;</b>, halfway in dB between the signal and its leak. That is the lower edge of the window: the threshold should sit <b>above</b> it.</li>
     </ul>
-    <p>Pick an SNR, a JNR and a loading to see where the three sit, on an 8-element array.</p>
+    <p>Pick an SNR, a JNR, a loading and a calibration error to see where they sit, on an 8-element array. The chart under the picture estimates the MER that max SINR loses against the oracle at every loading.</p>
   </div>
   <div class="card">
     <div class="ctlrow">
@@ -262,11 +262,16 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     </div>
     <div class="ctlrow">
       <div class="ctl" id="selLadL"><span class="lab">Loading L</span></div>
-      <div class="ctl" id="selLadHw"><span class="lab">Hardware</span></div>
+      <div class="ctl" id="selLadHw"><span class="lab">Calibration error</span></div>
     </div>
     <div id="chartLadder"></div>
     <p class="note" id="ladderRead" style="font-size:.9rem;color:var(--ink2)"></p>
-    <p class="note">Schematic, from the rule in plan &sect;1. With calibration error, &epsilon;&sup2; is set to &minus;12.5&nbsp;dB, the effective mismatch that the fitted rule implies at point&nbsp;2's calibration error. The real leak varies by array and angle pair.</p>
+    <h4 style="font-family:var(--sans);margin:14px 0 2px;font-size:.95rem" id="dmerTitle"></h4>
+    <div id="chartDmer"></div>
+    <div class="legend" id="legendDmer"></div>
+    <p class="note"><b>The calibration error</b> is point&nbsp;2's &ldquo;combined point&rdquo; (<code>perturb_array_patterns</code>), the model behind every &ldquo;calibration error&rdquo; result in this section. Each element gets a frozen gain bias (0.5&nbsp;dB rms) and phase bias (1&deg; rms), and its pattern is multiplied by (1&nbsp;+&nbsp;&sigma;<i>z</i>), a smooth random ripple with &sigma;&nbsp;=&nbsp;&minus;30&nbsp;dB and a 20&deg; correlation length. <i>k</i>&times; scales all three by <i>k</i>. The part of this error that falls outside the look direction is &epsilon;&sup2;&nbsp;&asymp;&nbsp;(1&nbsp;&minus;&nbsp;1/<i>N</i>)&middot;(phase&sup2;&nbsp;+&nbsp;gain&sup2;&nbsp;+&nbsp;&sigma;&sup2;)&nbsp;=&nbsp;&minus;24&nbsp;dB at 1&times;, so &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB.</p>
+    <p class="note"><b>A check against the measurements:</b> the lower edge <i>N</i>&middot;SNR&middot;&epsilon; predicts the rule's constant c&nbsp;=&nbsp;&epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB at 1&times;. The fit found &minus;12.5&nbsp;dB (&minus;10 to &minus;14 per array). It also predicts a 3&nbsp;dB shift per doubling of the error. E1 found &minus;12 to &minus;17&nbsp;dB at &frac12;&times; and &minus;7 to &minus;12&nbsp;dB at 2&times;. The rule in the picture stays at c&nbsp;=&nbsp;&minus;12.5&nbsp;dB, as delivered, so at &frac12;&times; and 2&times; it shows what a wrong calibration class costs.</p>
+    <p class="note"><b>The estimated &Delta;MER</b> is the SINR loss against the oracle: 10&nbsp;log<sub>10</sub>[(1&nbsp;+&nbsp;&epsilon;&sup2;(2<i>y</i>&nbsp;+&nbsp;<i>y</i>&sup2;)&nbsp;+&nbsp;JNR&middot;((1+<i>L</i>)/(1+<i>L</i>+<i>N</i>&middot;JNR))&sup2;)&nbsp;/&nbsp;(1&nbsp;&minus;&nbsp;&epsilon;&sup2;)]. The first term is the loaded form of Cox's mismatch formula. It reproduces the toy table below to within 0.1&nbsp;dB at <i>L</i>&nbsp;&le;&nbsp;30. The second term assumes the jammer sits in an average sidelobe (power gain 1/<i>N</i>) and is orthogonal to the signal. Treat it as a schematic, not a per-array prediction: on the real arrays the leak and the sidelobe change with the angle pair, and there is no receiver EVM floor here. In E2 the packet MER loss was within 0.2&ndash;0.5&nbsp;dB (median) of the exact analytic SINR loss.</p>
   </div>
   <div class="col">
     <p>The same picture, measured. On an 8-element &lambda;/2 line array with the signal 1&deg; off its assumed direction (exact covariance), the loss against the oracle is U-shaped in <i>L</i>. The bottom moves with SNR and JNR, and at 20/20 no loading gets within 3&nbsp;dB:</p>
@@ -575,7 +580,7 @@ const LOAD = {"design":{"snr":[0,5,10,20],"jnr":[-5,0,5,10,20,40],"factors":[1,3
       (loading_ofdm.mat, loading_rules.mat, loading_onset.mat and the onset shards). ══ */
 const ldb = x => 10 * Math.log10(x), llin = d => Math.pow(10, d / 10);
 const FACTORS = [1, 3, 10, 30, 100, 300, 1000];
-const N_LAD = 8, EPS2_DB = -12.5, C_RULE_DB = -12.5;
+const N_LAD = 8, C_RULE_DB = -12.5;
 function logAxis(svg, xs, H, m, label){
   FACTORS.forEach(f => { el('line', {x1:xs(f), x2:xs(f), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
     txt(svg, xs(f), H - m.b + 14, String(f), {'text-anchor':'middle'}); });
@@ -583,16 +588,29 @@ function logAxis(svg, xs, H, m, label){
 }
 
 /* ── 8.1 the threshold picture ── */
-const LAD = {snr:20, jnr:10, L:30, hw:1};
+// eps^2 at 1x: the part of point 2's combined error outside the look direction,
+// (1 - 1/N) (phase^2 + gain^2 + sigma^2), 1 deg / 0.5 dB / -30 dB.
+const EPS2_1X = (1 - 1 / N_LAD) * (Math.pow(Math.PI / 180, 2) + Math.pow(0.5 * Math.LN10 / 20, 2) + 1e-3);
+const LAD = {snr:20, jnr:10, L:30, k:1};
+const ladRule = snr => llin(C_RULE_DB + ldb(N_LAD) + snr);
+const ladL = () => LAD.L === 'rule' ? ladRule(LAD.snr) : LAD.L;
+const fmtL = L => L < 10 ? L.toFixed(1) : String(Math.round(L));
+// Estimated MER loss against the oracle (dB), split into its two causes.
+function dmer(L){
+  const s = LAD.k * LAD.k * EPS2_1X, y = N_LAD * llin(LAD.snr) / (1 + L), J = llin(LAD.jnr);
+  const self = s * (2 * y + y * y);
+  const jres = J * Math.pow((1 + L) / (1 + L + N_LAD * J), 2);
+  return {total:ldb((1 + self + jres) / (1 - s)), self:ldb(1 + self), jam:ldb(1 + jres)};
+}
 function drawLadder(){
   const box = document.getElementById('chartLadder'); box.innerHTML = '';
-  const W = 780, H = 210, m = {l:16, r:16, t:42, b:42}, x0 = -5, x1 = 55;
-  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Threshold, jammer and signal leak on a power axis'}, box);
+  const W = 780, H = 252, m = {l:16, r:16, t:42, b:42}, x0 = -5, x1 = 55;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Threshold, jammer, signal and signal leak on a power axis'}, box);
   const clampX = v => Math.max(x0, Math.min(x1, v));
   const xs = v => m.l + (clampX(v) - x0) / (x1 - x0) * (W - m.l - m.r);
-  const L = LAD.L === 'rule' ? llin(C_RULE_DB + ldb(N_LAD) + LAD.snr) : LAD.L;
-  const thr = ldb(1 + L), jam = ldb(N_LAD * llin(LAD.jnr));
-  const leak = LAD.hw ? ldb(N_LAD * llin(LAD.snr) * llin(EPS2_DB)) : null;
+  const L = ladL(), s = LAD.k * LAD.k * EPS2_1X;
+  const thr = ldb(1 + L), jam = ldb(N_LAD * llin(LAD.jnr)), sig = ldb(N_LAD * llin(LAD.snr));
+  const leak = s > 0 ? sig + ldb(s) : null, edge = s > 0 ? sig + ldb(s) / 2 : null;
   const yb = H - m.b;
   el('rect', {x:xs(x0), y:m.t, width:xs(thr) - xs(x0), height:yb - m.t, fill:css('--sunken')}, svg);
   el('rect', {x:xs(thr), y:m.t, width:xs(x1) - xs(thr), height:yb - m.t, fill:mix(css('--surface'), css('--accent'), .13)}, svg);
@@ -601,47 +619,108 @@ function drawLadder(){
   for (let v = 0; v <= 50; v += 10){ el('line', {x1:xs(v), x2:xs(v), y1:yb, y2:yb + 4, class:'axis'}, svg);
     txt(svg, xs(v), yb + 16, String(v), {'text-anchor':'middle'}); }
   el('line', {x1:xs(x0), x2:xs(x1), y1:yb, y2:yb, class:'axis'}, svg);
-  txt(svg, (W) / 2, H - 4, 'power relative to the noise floor σ² (dB)', {'text-anchor':'middle', 'font-size':'12.5'});
+  txt(svg, W / 2, H - 4, 'power relative to the noise floor σ² (dB)', {'text-anchor':'middle', 'font-size':'12.5'});
   el('line', {x1:xs(0), x2:xs(0), y1:m.t, y2:yb, stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
   txt(svg, xs(0) + 4, yb - 6, 'noise floor', {'font-size':'12'});
-  // window bracket
-  const lo = leak === null ? 0 : Math.max(0, leak), open = jam > lo;
+  // window bracket: from the lower edge N·SNR·ε (or the noise floor) to the jammer
+  const lo = edge === null ? 0 : Math.max(0, edge), open = jam > lo;
   const yw = m.t - 16;
   if (open){
     el('line', {x1:xs(lo), x2:xs(jam), y1:yw, y2:yw, stroke:css('--s3'), 'stroke-width':3, 'stroke-linecap':'round'}, svg);
     txt(svg, (xs(lo) + xs(jam)) / 2, yw - 7, 'window for the threshold', {'text-anchor':'middle', 'font-size':'12.5', style:'fill:' + css('--ink2')});
   } else {
-    txt(svg, (xs(jam) + xs(lo)) / 2, yw - 7, 'window closed: the leak is as strong as the jammer', {'text-anchor':'middle', 'font-size':'12.5', style:'fill:' + css('--s2')});
+    txt(svg, (xs(jam) + xs(lo)) / 2, yw - 7, 'window closed: the lower edge is above the jammer', {'text-anchor':'middle', 'font-size':'12.5', style:'fill:' + css('--s2')});
   }
   // threshold
   el('line', {x1:xs(thr), x2:xs(thr), y1:m.t, y2:yb, stroke:css('--ink'), 'stroke-width':2.5}, svg);
-  txt(svg, xs(thr) + 5, m.t + 32, `threshold (1+L)σ², L = ${L < 10 ? L.toFixed(1) : Math.round(L)}`, {'font-size':'12.5', 'font-weight':'600', style:'fill:' + css('--ink')});
+  txt(svg, xs(thr) + 5, m.t + 32, `threshold (1+L)σ², L = ${fmtL(L)}`, {'font-size':'12.5', 'font-weight':'600', style:'fill:' + css('--ink')});
+  const yj = m.t + 60, ys = m.t + 92, yl = m.t + 124;
+  const label = (v, y, s0) => txt(svg, xs(v) + (v > 35 ? -10 : 10), y + 4, s0, {'font-size':'12.5', 'text-anchor':v > 35 ? 'end' : 'start', style:'fill:' + css('--ink2')});
   // jammer
-  const yj = m.t + 62, yl = m.t + 96;
   el('path', {d:`M${xs(jam)},${yj - 8} l7,12 l-14,0 z`, fill:css('--s2'), stroke:css('--surface'), 'stroke-width':2}, svg);
-  txt(svg, xs(jam) + (jam > 40 ? -10 : 10), yj + 4, `jammer N·JNR ${jam.toFixed(0)} dB${jam > x1 ? ' →' : ''}`, {'font-size':'12.5', 'text-anchor':jam > 40 ? 'end' : 'start', style:'fill:' + css('--ink2')});
+  label(jam, yj, `jammer N·JNR ${jam.toFixed(0)} dB${jam > x1 ? ' →' : ''}`);
+  // signal, its leak, and the lower edge between them
+  el('circle', {cx:xs(sig), cy:ys, r:6, fill:css('--s1'), stroke:css('--surface'), 'stroke-width':2}, svg);
+  label(sig, ys, `signal N·SNR ${sig.toFixed(0)} dB`);
   if (leak !== null){
     el('path', {d:`M${xs(leak)},${yl - 8} l7,8 l-7,8 l-7,-8 z`, fill:css('--sel1'), stroke:css('--surface'), 'stroke-width':2}, svg);
-    txt(svg, xs(leak) + (leak > 40 ? -10 : 10), yl + 4, `signal leak N·SNR·ε² ${leak.toFixed(0)} dB${leak < x0 ? ' ←' : ''}`, {'font-size':'12.5', 'text-anchor':leak > 40 ? 'end' : 'start', style:'fill:' + css('--ink2')});
+    label(leak, yl, `signal leak N·SNR·ε² ${leak.toFixed(0)} dB${leak < x0 ? ' ←' : ''}`);
+    el('line', {x1:xs(edge), x2:xs(edge), y1:m.t + 40, y2:yb, stroke:css('--s3'), 'stroke-width':2, 'stroke-dasharray':'5 3'}, svg);
+    txt(svg, xs(edge) + (edge > 35 ? -5 : 5), yb - 22, `lower edge N·SNR·ε ${edge.toFixed(0)} dB`, {'font-size':'12', 'text-anchor':edge > 35 ? 'end' : 'start', style:'fill:' + css('--ink2')});
   } else {
     txt(svg, xs(x0) + 6, yl + 4, 'clean hardware: no signal leak', {'font-size':'12.5'});
   }
   // readout
+  const d = dmer(L);
   const depth = 20 * Math.log10(1 + N_LAD * llin(LAD.jnr) / (1 + L));
-  let s = `<b>Jammer:</b> ${(jam - thr).toFixed(0)} dB ${jam >= thr ? 'above' : 'below'} the threshold, so its null is <b>${depth.toFixed(0)} dB</b> deep. `;
-  if (leak !== null){
-    const cut = 20 * Math.log10(1 + llin(leak) / (1 + L));
-    s += leak < thr - 3 ? `<b>Signal leak:</b> ${(thr - leak).toFixed(0)} dB below the threshold, so it is safe (suppressed by ${cut.toFixed(1)} dB). `
-                        : `<b>Signal leak:</b> ${leak >= thr ? (leak - thr).toFixed(0) + ' dB above' : 'just under'} the threshold, so the solver cancels it by ${cut.toFixed(0)} dB: <b>part of the wanted signal is lost</b>. `;
-    const rule = llin(C_RULE_DB + ldb(N_LAD) + LAD.snr);
-    s += `The rule gives L = ${rule < 10 ? rule.toFixed(1) : Math.round(rule)} at this SNR.`;
-  } else s += 'With no leak, the lightest loading is best.';
-  document.getElementById('ladderRead').innerHTML = s;
+  let r = `<b>Jammer:</b> ${Math.abs(jam - thr).toFixed(0)} dB ${jam >= thr ? 'above' : 'below'} the threshold, so its null is <b>${depth.toFixed(0)} dB</b> deep. `;
+  if (edge !== null){
+    r += thr >= edge ? `<b>Signal:</b> the threshold is ${(thr - edge).toFixed(0)} dB above the lower edge, ` : `<b>Signal:</b> the threshold is ${(edge - thr).toFixed(0)} dB below the lower edge, `;
+    r += `so the solver cancels ${d.self.toFixed(1)} dB of the signal${d.self > 3 ? ': <b>part of the wanted signal is lost</b>' : ''}. `;
+    r += `The rule gives L = ${fmtL(ladRule(LAD.snr))} at this SNR${LAD.k !== 1 ? ' (it is tuned for the 1× error)' : ''}. `;
+  } else r += 'With no leak, the lightest loading is best. ';
+  r += `<b>Estimated ΔMER: ${d.total.toFixed(1)} dB</b> (${d.self.toFixed(1)} dB from cancelling the signal, ${d.jam.toFixed(1)} dB from the jammer left over).`;
+  document.getElementById('ladderRead').innerHTML = r;
+  drawDmer();
+}
+
+/* ── 8.1 estimated ΔMER against the loading ── */
+const DMER_SERIES = [
+  {key:'total', name:'Estimated ΔMER',              color:'--s1',   dash:null,  w:2.5},
+  {key:'self',  name:'from cancelling the signal',  color:'--sel1', dash:'7 4', w:2},
+  {key:'jam',   name:'from the jammer left over',   color:'--s2',   dash:'2 3', w:2}];
+function drawDmer(){
+  const box = document.getElementById('chartDmer'); box.innerHTML = '';
+  const W = 780, H = 262, m = {l:40, r:16, t:28, b:40}, lx0 = 0, lx1 = Math.log10(3000);
+  const Ls = []; for (let i = 0; i <= 120; i++) Ls.push(Math.pow(10, lx0 + (lx1 - lx0) * i / 120));
+  const D = Ls.map(dmer), best = D.reduce((b, v, i) => v.total < D[b].total ? i : b, 0);
+  const yMax = Math.min(40, Math.max(10, Math.ceil(Math.max(...D.map(v => v.total)) / 5) * 5));
+  const xs = L => m.l + (Math.log10(L) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
+  const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Estimated MER loss against the loading'}, box);
+  const L = ladL(), rule = ladRule(LAD.snr), cur = dmer(L);
+  document.getElementById('dmerTitle').textContent =
+    `Estimated ΔMER against the loading: SNR ${LAD.snr} dB, JNR ${LAD.jnr} dB, ${LAD.k ? LAD.k + '× calibration error' : 'clean hardware'}. Best L ≈ ${fmtL(Ls[best])} (open dot): ${D[best].total.toFixed(1)} dB`;
+  const step = yMax > 20 ? 10 : 5;
+  for (let v = 0; v <= yMax; v += step){ el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  [1, 3, 10, 30, 100, 300, 1000, 3000].forEach(f => { el('line', {x1:xs(f), x2:xs(f), y1:H - m.b, y2:H - m.b + 4, class:'axis'}, svg);
+    txt(svg, xs(f), H - m.b + 16, String(f), {'text-anchor':'middle'}); });
+  el('line', {x1:m.l, x2:W - m.r, y1:H - m.b, y2:H - m.b, class:'axis'}, svg);
+  txt(svg, (W + m.l) / 2, H - 4, 'loading L (× noise floor)', {'text-anchor':'middle', 'font-size':'12'});
+  txt(svg, m.l - 34, m.t - 14, `ΔMER against the oracle (dB)${yMax === 40 ? ', clipped at 40' : ''}`, {'font-size':'11'});
+  DMER_SERIES.slice().reverse().forEach(sr => {
+    const a = {points:D.map((v, i) => `${xs(Ls[i])},${ys(v[sr.key])}`).join(' '), fill:'none', stroke:css(sr.color), 'stroke-width':sr.w, 'stroke-linejoin':'round'};
+    if (sr.dash) a['stroke-dasharray'] = sr.dash;
+    el('polyline', a, svg);
+  });
+  // the rule, the best loading and the chosen loading
+  if (LAD.k > 0){
+    el('line', {x1:xs(rule), x2:xs(rule), y1:m.t + 18, y2:H - m.b, stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+    txt(svg, xs(rule) + 4, m.t + 30, `rule, L = ${fmtL(rule)}`, {'font-size':'11', style:'fill:' + css('--ink2')});
+  }
+  const bL = Ls[best], bv = D[best].total;
+  el('circle', {cx:xs(bL), cy:ys(bv), r:4, fill:css('--surface'), stroke:css('--s1'), 'stroke-width':2}, svg);
+  el('circle', {cx:xs(L), cy:ys(cur.total), r:6, fill:css('--s1'), stroke:css('--surface'), 'stroke-width':2}, svg);
+  txt(svg, xs(L) + (xs(L) > W - 140 ? -10 : 10), Math.max(m.t + 10, ys(cur.total) - 8), `L = ${fmtL(L)}: ${cur.total.toFixed(1)} dB`, {'font-size':'12', 'font-weight':'600', 'text-anchor':xs(L) > W - 140 ? 'end' : 'start', style:'fill:' + css('--ink')});
+  // crosshair
+  const cross = el('line', {x1:0, x2:0, y1:m.t, y2:H - m.b, stroke:css('--ink3'), 'stroke-width':1, visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W;
+    const i = Math.max(0, Math.min(Ls.length - 1, Math.round((x - m.l) / (W - m.l - m.r) * (Ls.length - 1))));
+    cross.setAttribute('x1', xs(Ls[i])); cross.setAttribute('x2', xs(Ls[i])); cross.setAttribute('visibility', 'visible');
+    showTip(ev, `<b>L = ${fmtL(Ls[i])}</b><br>` + DMER_SERIES.map(sr =>
+      `<span class="sw" style="background:var(${sr.color});width:8px;height:8px"></span> ${sr.name}: ${D[i][sr.key].toFixed(1)} dB`).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  document.getElementById('legendDmer').innerHTML = DMER_SERIES.map(sr =>
+    `<span><svg width="26" height="10" style="display:inline;width:26px"><line x1="1" x2="25" y1="5" y2="5" stroke="var(${sr.color})" stroke-width="2.5" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ''}/></svg>${sr.name}</span>`).join('');
 }
 selector('selLadSnr', [0, 5, 10, 20, 30].map(v => ({label:`${v} dB`, value:v})), v => { LAD.snr = v; drawLadder(); }, 3);
 selector('selLadJnr', [-5, 0, 5, 10, 20, 40].map(v => ({label:`${v} dB`, value:v})), v => { LAD.jnr = v; drawLadder(); }, 3);
 selector('selLadL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule', value:'rule'}]), v => { LAD.L = v; drawLadder(); }, 3);
-selector('selLadHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { LAD.hw = v; drawLadder(); });
+selector('selLadHw', [{label:'clean', value:0}, {label:'½×', value:0.5}, {label:'1× (point 2)', value:1}, {label:'2×', value:2}], v => { LAD.k = v; drawLadder(); }, 2);
 
 /* ── 8.1 toy line array, loss vs L ── */
 const TOY = [

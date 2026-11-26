@@ -73,6 +73,14 @@ This explains the measured rule of thumb from C2, "best L ≈ N · SNR_port − 
 −11 dB is effectively the mismatch term ε², and the rule fails once the jammer drops into the
 window.
 
+**Correction (2026-11-26).** The edge is not `N · SNR · ε²` but `N · SNR · ε`. Cox's mismatch
+formula with loading gives a self-cancellation loss of 10 log10(1 + ε²(2y + y²)),
+y = N · SNR / (1 + L); it reproduces the toy table above to 0.1 dB at L ≤ 30 (1° off an 8-element
+ULA, ε² = −18 dB). The loss reaches 3 dB when 1 + L = N · SNR · ε, halfway in dB between the
+signal and its leak. So the rule's constant c is ε itself. At the combined point,
+ε² ≈ (1 − 1/N)(phase² + gain² + σ²) = −24 dB, ε = −12 dB, against the fitted −12.5 dB; and
+c moves 3 dB per doubling of the error, as E1 found (½×: −12 to −17, 2×: −7 to −12).
+
 **Your intuition, in these terms.**
 
 - **The threshold reading is right.** The loading sets how far above the noise an interference
