@@ -96,6 +96,28 @@ tbody tr:hover{background:var(--sunken);}
 ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
 footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
 @media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+/* ── at a glance ── */
+.steps{list-style:none;counter-reset:st;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+@media (max-width:820px){.steps{grid-template-columns:1fr;}}
+.steps li{counter-increment:st;background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 14px 52px;position:relative;font-family:var(--sans);font-size:.9rem;line-height:1.5;color:var(--ink2);}
+.steps li::before{content:counter(st);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);font-weight:600;font-size:.85rem;display:flex;align-items:center;justify-content:center;}
+.steps li b{color:var(--ink);display:block;font-size:.98rem;margin-bottom:3px;}
+.fig{margin:30px 0 0;}
+.fig h3{margin:0 0 .2em;}
+.fig .cap{font-family:var(--sans);font-size:.88rem;color:var(--ink2);margin:0 0 10px;max-width:760px;}
+.toy-ctl input[type=range]{width:150px;accent-color:var(--ink);}
+.toy-ctl output{font-family:var(--mono);font-size:.82rem;color:var(--ink);min-width:3.2em;}
+.readout{font-family:var(--sans);font-size:.8rem;color:var(--ink2);margin:4px 0 0;line-height:1.45;}
+.readout b{color:var(--ink);font-family:var(--mono);font-weight:600;}
+.trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px;}
+@media (max-width:820px){.trust{grid-template-columns:1fr;}}
+.trust .card{margin:0;font-family:var(--sans);font-size:.88rem;line-height:1.5;color:var(--ink2);}
+.trust .card h4{font-family:var(--sans);font-size:.95rem;margin:0 0 8px;color:var(--ink);display:flex;align-items:center;gap:8px;}
+.trust .card ul{margin:0;padding-left:1.1em;} .trust .card li{margin-bottom:.45em;}
+.trust .tag{font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink3);}
+.heat td.v{font-family:var(--mono);font-size:.82rem;text-align:center;border:2px solid var(--surface);}
+.heat th{text-align:center;}
+.wide{overflow-x:auto;} .wide svg{min-width:620px;}
 </style>
 </head>
 <body>
@@ -112,6 +134,79 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <p><b>At 5/5 hardware error hardly matters.</b> At the combined point every method loses &le;&nbsp;0.2&nbsp;dB at loading 30 and &le;&nbsp;0.9&nbsp;dB at loading 3; even the largest knobs cost at most 1.7&nbsp;dB. The jammer is too weak for a shallow null to show, and the signal too weak to cancel itself. Fix&nbsp;1's and detect &amp; null's clean-hardware advantage there survives.</p>
   </div>
 </header>
+
+<section id="secGlance">
+  <h2>At a glance: the findings, the bottom line, and how to use them</h2>
+  <div class="col"><p>This section explains the study with pictures. The mechanism comes first, on a toy array where you can turn the knobs yourself. Then come the measured numbers on the study arrays, the recommendation, and how much weight each part can carry. Sections 1&ndash;8 hold the detail.</p></div>
+
+  <ol class="steps">
+    <li><b>Deploy max SINR.</b>With any realistic calibration error, it is the only method that still nulls a strong jammer. It learns the jammer from the received data, so its null follows the real hardware.</li>
+    <li><b>Set its loading once per product, from the nominal port SNR.</b>The loading should sit about 11&nbsp;dB below the signal's array power N&middot;SNR<sub>port</sub>: about 300 on irregular_array_4 and about 30 on patchs_with_monopoles. On irregular_array_4 that turns an 18&nbsp;dB shortfall into 3&nbsp;dB.</li>
+    <li><b>Treat detect &amp; null and fix&nbsp;1 as clean-hardware methods.</b>Their null is only as deep as the calibration. They stay ahead only when signal and jammer are both weak (5/5), or on hardware calibrated far below 1&deg;: down to 0.06&deg; against a jammer 40&nbsp;dB above the signal.</li>
+  </ol>
+
+  <div class="fig">
+    <h3>A. Why: two ways a model error costs MER</h3>
+    <p class="cap">An idealised 8-element line array, computed live in this page with the study's formulas. Signal at 0&deg; and jammer at 40&deg;; the hardware has the phase error set by the slider, and the receiver doesn't know it. This is an illustration of the mechanism, not a study array. The measured numbers are in figures B&ndash;D.</p>
+    <div class="ctlrow toy-ctl">
+      <div class="ctl"><span class="lab">Phase error RMS</span><input type="range" id="toyPhase" min="0" max="5" step="0.1" value="1" aria-label="Phase error RMS in degrees"><output id="toyPhaseOut">1.0&deg;</output></div>
+      <div class="ctl" id="toySignal"><span class="lab">Signal at the ports</span></div>
+      <div class="ctl" id="toyJsr"><span class="lab">Jammer above signal</span></div>
+    </div>
+    <div class="multiples three">
+      <div><h4>1. A null built from the model leaks</h4><p class="sub">detect &amp; null / fix&nbsp;1 style, array response (dB)</p><div id="toyNull"></div><p class="readout" id="toyNullRead"></p></div>
+      <div><h4>2. Max SINR cancels part of the signal</h4><p class="sub">max SINR on the real hardware, array response (dB)</p><div id="toyMpdr"></div><p class="readout" id="toyMpdrRead"></p></div>
+      <div><h4>3. What it costs</h4><p class="sub">shortfall from the oracle (dB) vs phase error</p><div id="toyCost"></div><p class="readout">Lower is better. The vertical line is the slider's value.</p></div>
+    </div>
+    <div class="legend" id="toyLegend"></div>
+    <div class="col"><p><b>Read it like this.</b> Panel&nbsp;1: the planned null (dotted) is very deep, but on the real hardware (solid) it fills in to about &minus;30&nbsp;dB at 2&deg;. What leaks through scales with the jammer's power. Switch the jammer from +20 to +40&nbsp;dB, and the model null's shortfall in panel&nbsp;3 grows by the same 20&nbsp;dB, while max SINR's doesn't move. With a weak signal at 1&deg;, for example, the model null is 1.3&nbsp;dB short at +20 and 15.7&nbsp;dB short at +40. Panel&nbsp;2: max SINR nulls the jammer from data, so its null stays deep. It still takes the <i>signal's</i> direction from the model, though, and the part of the real signal that doesn't match the model looks like interference. With a strong signal and light loading (30) it carves a notch near the signal itself. Heavier loading (300) stops that, and on a weak signal the heavy loading only costs a little. Switch between weak and strong signal to see the two regimes.</p></div>
+  </div>
+
+  <div class="fig">
+    <h3>B. Measured: how much phase error each method tolerates</h3>
+    <p class="cap">The RMS phase error at which the median angle pair has lost 3&nbsp;dB of MER, on the two swept arrays at SNR&nbsp;20. Further right is more robust. Points at &ldquo;&gt;&nbsp;5&deg;&rdquo; never lost 3&nbsp;dB in the range tested. At 5/5 no method reaches 3&nbsp;dB anywhere, so that cell isn't drawn.</p>
+    <div id="glTol" class="wide"></div>
+    <div class="legend" id="glTolLegend"></div>
+  </div>
+
+  <div class="fig">
+    <h3>C. Measured: the loading knob, and the rule that sets it</h3>
+    <p class="cap">Max SINR's shortfall from the oracle on the true hardware, against its loading, at the combined error point (1&deg;, 0.5&nbsp;dB, &minus;30&nbsp;dB). The two arrays want different loadings, and the rule, about 11&nbsp;dB below N&middot;SNR<sub>port</sub>, marks each one's sweet spot. The dashed curve is the price at 5/5, where lighter loading is better.</p>
+    <div class="multiples" id="glLoad"></div>
+    <div class="legend" id="glLoadLegend"></div>
+    <h4 style="font-family:var(--sans);font-size:.9rem;margin:18px 0 2px">The rule against the best tested loading, all seven arrays</h4>
+    <p class="cap" style="margin-bottom:4px">Open ring: the rule's loading. Filled dot: the best loading tested (worst case of SNR&nbsp;20 at the combined error and 5/5 on the swept arrays; SNR&nbsp;20 only on the other five). The bar is the range of loadings tested.</p>
+    <div id="glRule" class="wide"></div>
+  </div>
+
+  <div class="fig">
+    <h3>D. Where each method stands on a plausible calibrated array</h3>
+    <p class="cap">Median MER (dB) at the combined error point, the realistic case: 1&deg; phase, 0.5&nbsp;dB gain and &minus;30&nbsp;dB pattern error, all at once. Darker means more MER. Below 0&nbsp;dB the link is lost. &ldquo;Max SINR, rule&rdquo; is max SINR at the loading the rule picks: 300 on irregular_array_4, 30 on patchs_with_monopoles.</p>
+    <div class="tablewrap heat"><table id="glHeat"></table></div>
+  </div>
+
+  <div class="fig">
+    <h3>E. How to treat these findings</h3>
+    <div class="trust">
+      <div class="card"><h4><span class="tag">solid</span> Act on it</h4><ul>
+        <li><b>The ranking under hardware error</b>: max SINR with the right loading beats the model-based nulls at SNR&nbsp;20 wherever the signal is strong at the ports, and ties them where it is weak. This holds on all seven arrays.</li>
+        <li><b>The two mechanisms.</b> The null methods' loss grows with JSR and max SINR's doesn't, exactly as figure A predicts. The builds are paired, so the curves are not noise.</li>
+        <li><b>The loading rule.</b> It picks the best tested loading on all seven arrays, and it needs only the nominal port SNR.</li>
+      </ul></div>
+      <div class="card"><h4><span class="tag">indicative</span> Use as a guide</h4><ul>
+        <li><b>The exact tolerance numbers</b> (0.06&deg;, 0.67&deg;, &hellip;). They come from one error model: frozen, flat across the band, smooth over the sphere. They use 5 builds and 12 angle pairs per array.</li>
+        <li><b>The five arrays without a CST sweep</b> use a linear-phase band model on both sides, which the swept arrays showed can miss real band variation.</li>
+        <li><b>One CW tone</b> at +3.28&nbsp;MHz. A wider or moving jammer was not tested here.</li>
+      </ul></div>
+      <div class="card"><h4><span class="tag">open</span> Ask or do next</h4><ul>
+        <li><b>Ask the client</b> for their hardware's real phase and gain calibration error (RMS over elements). That places them on figure&nbsp;B.</li>
+        <li><b>Ask</b> for the nominal port SNR per product. That sets the loading (figure&nbsp;C).</li>
+        <li><b>Validate on one real unit</b> before quoting tolerances as specifications.</li>
+        <li>If model-based nulls are wanted on real hardware, <b>widened nulls</b> (derivative constraints) are new algorithm work.</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
 
 <section>
   <h2>1. The experiment</h2>
@@ -415,7 +510,271 @@ function drawOther(){
   document.getElementById('tableOther').innerHTML = h + '</tbody>';
 }
 
-function drawAll(){ drawTol(); drawCurves(); drawLegend(); drawCombo(); drawLoading(); drawOther(); }
+/* ── at a glance ── */
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const logs = (d0, d1, r0, r1) => v => r0 + (Math.log10(v) - Math.log10(d0)) / (Math.log10(d1) - Math.log10(d0)) * (r1 - r0);
+const swLine = (color, dash, w=2.4) => `<svg width="22" height="10" style="display:inline;width:22px"><line x1="0" x2="22" y1="5" y2="5" stroke="${css(color)}" stroke-width="${w}" stroke-dasharray="${dash}"/></svg>`;
+
+/* A. the toy array: complex arithmetic, small and explicit */
+const C = {
+  add:(a, b) => [a[0] + b[0], a[1] + b[1]], sub:(a, b) => [a[0] - b[0], a[1] - b[1]],
+  mul:(a, b) => [a[0]*b[0] - a[1]*b[1], a[0]*b[1] + a[1]*b[0]], conj:a => [a[0], -a[1]],
+  div:(a, b) => { const d = b[0]*b[0] + b[1]*b[1]; return [(a[0]*b[0] + a[1]*b[1]) / d, (a[1]*b[0] - a[0]*b[1]) / d]; },
+  abs2:a => a[0]*a[0] + a[1]*a[1], exp:p => [Math.cos(p), Math.sin(p)]
+};
+const dotH = (u, v) => u.reduce((s, ui, i) => C.add(s, C.mul(C.conj(ui), v[i])), [0, 0]);   // u^H v
+function solveC(A, b){   // Gaussian elimination with partial pivoting
+  const n = b.length, M = A.map((r, i) => r.map(x => x.slice()).concat([b[i].slice()]));
+  for (let c = 0; c < n; c++){
+    let p = c; for (let r = c + 1; r < n; r++) if (C.abs2(M[r][c]) > C.abs2(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++){ const f = C.div(M[r][c], M[c][c]);
+      for (let k = c; k <= n; k++) M[r][k] = C.sub(M[r][k], C.mul(f, M[c][k])); }
+  }
+  const x = new Array(n);
+  for (let r = n - 1; r >= 0; r--){ let s = M[r][n];
+    for (let k = r + 1; k < n; k++) s = C.sub(s, C.mul(M[r][k], x[k]));
+    x[r] = C.div(s, M[r][r]); }
+  return x;
+}
+const TOY = {N:8, sig:0, jam:40, z:(() => { const z = [0.9, -1.3, 0.4, 1.6, -0.7, -0.2, 1.1, -1.8];
+  const m = z.reduce((s, v) => s + v, 0) / z.length, c = z.map(v => v - m);
+  const r = Math.sqrt(c.reduce((s, v) => s + v*v, 0) / c.length); return c.map(v => v / r); })()};
+const steer = (deg, phaseRms=0) => Array.from({length:TOY.N}, (_, n) =>
+  C.exp(Math.PI * n * Math.sin(deg * Math.PI / 180) + phaseRms * Math.PI / 180 * TOY.z[n]));
+function toyModel(phaseRms, nsnrDb, jsrDb){
+  const N = TOY.N, Ps = Math.pow(10, nsnrDb / 10) / N, Pj = Ps * Math.pow(10, jsrDb / 10);
+  const as = steer(TOY.sig), aj = steer(TOY.jam), bs = steer(TOY.sig, phaseRms), bj = steer(TOY.jam, phaseRms);
+  const Rof = (L, withSignal) => Array.from({length:N}, (_, i) => Array.from({length:N}, (_, k) => {
+    let v = C.mul(C.mul([Pj, 0], bj[i]), C.conj(bj[k]));
+    if (withSignal) v = C.add(v, C.mul(C.mul([Ps, 0], bs[i]), C.conj(bs[k])));
+    return i === k ? C.add(v, [1 + L, 0]) : v; }));
+  const sinr = w => { const Rin = Rof(0, false);
+    const Rw = Rin.map(r => r.reduce((s, x, k) => C.add(s, C.mul(x, w[k])), [0, 0]));
+    return 10 * Math.log10(Ps * C.abs2(dotH(w, bs)) / dotH(w, Rw)[0]); };
+  const oracle = 10 * Math.log10(Ps * dotH(bs, solveC(Rof(0, false), bs))[0]);
+  // the model null: distortionless to the signal, zero at the jammer, both from the model
+  const g11 = dotH(as, as), g12 = dotH(as, aj), g21 = dotH(aj, as), g22 = dotH(aj, aj);
+  const det = C.sub(C.mul(g11, g22), C.mul(g12, g21));
+  const c1 = C.div(g22, det), c2 = C.div(C.mul([-1, 0], g21), det);
+  const wNull = as.map((x, i) => C.add(C.mul(x, c1), C.mul(aj[i], c2)));
+  const wMs = L => solveC(Rof(L, true), as);
+  return {wNull, w30:wMs(30), w300:wMs(300), sinr, oracle};
+}
+const response = (w, deg, phaseRms) => { const b = steer(deg, phaseRms);
+  return 10 * Math.log10(Math.max(1e-7, C.abs2(dotH(w, b)) / (dotH(w, w)[0] * TOY.N))); };
+const TOY_SIGNAL = [{label:'strong (N&middot;SNR 36&nbsp;dB)', value:36}, {label:'weak (N&middot;SNR 14&nbsp;dB)', value:14}];
+const TOY_JSR = [{label:'+20&nbsp;dB', value:20}, {label:'+40&nbsp;dB', value:40}];
+let toyNsnr = 36, toyJsr = 20;
+const TOY_LINES = {null:{color:'--s3', label:'Model null (detect & null style)'}, m30:{color:'--s1', label:'Max SINR, loading 30'}, m300:{color:'--s5', label:'Max SINR, loading 300', dash:'6 3'}};
+function patternChart(boxId, curves, marks){
+  const box = document.getElementById(boxId); box.innerHTML = '';
+  const W = 300, H = 210, mg = {l:32, r:8, t:10, b:30};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Array response against angle'}, box);
+  const xs = lin(-90, 90, mg.l, W - mg.r), ys = lin(0, -60, mg.t, H - mg.b);
+  for (let v = 0; v >= -60; v -= 20){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  [-90, -45, 0, 45, 90].forEach(v => txt(svg, xs(v), H - mg.b + 14, v + '°', {'text-anchor':'middle'}));
+  txt(svg, (W + mg.l) / 2, H - 2, 'angle (deg)', {'text-anchor':'middle', 'font-size':'10.5'});
+  marks.forEach(m => { el('line', {x1:xs(m.x), x2:xs(m.x), y1:mg.t, y2:H - mg.b, stroke:css('--ink3'), 'stroke-dasharray':'2 3'}, svg);
+    txt(svg, xs(m.x) + 3, mg.t + 10, m.label, {'font-size':'10'}); });
+  curves.forEach(c => {
+    const pts = []; for (let a = -90; a <= 90; a += 0.5) pts.push([xs(a), ys(Math.max(-60, c.f(a)))]);
+    el('polyline', {points:pts.map(p => p.join(',')).join(' '), fill:'none', stroke:css(c.color), 'stroke-width':c.width || 2, 'stroke-dasharray':c.dash || '', opacity:c.opacity || 1}, svg);
+  });
+  const hit = el('rect', {x:mg.l, y:mg.t, width:W - mg.l - mg.r, height:H - mg.t - mg.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => { const r = svg.getBoundingClientRect();
+    const a = Math.round(((ev.clientX - r.left) / r.width * W - mg.l) / (W - mg.l - mg.r) * 180 - 90);
+    showTip(ev, `<b>${a}&deg;</b><br>` + curves.map(c => `${c.name}: ${fmt(Math.max(-60, c.f(a)))} dB`).join('<br>')); });
+  hit.addEventListener('mouseleave', hideTip);
+}
+function drawToy(){
+  const ph = parseFloat(document.getElementById('toyPhase').value);
+  document.getElementById('toyPhaseOut').innerHTML = ph.toFixed(1) + '&deg;';
+  const t = toyModel(ph, toyNsnr, toyJsr);
+  const marks = [{x:TOY.sig, label:'signal'}, {x:TOY.jam, label:'jammer'}];
+  patternChart('toyNull', [
+    {name:'planned (model)', f:a => response(t.wNull, a, 0), color:'--ink3', dash:'2 3', width:1.5},
+    {name:'real hardware', f:a => response(t.wNull, a, ph), color:'--s3'}], marks);
+  const leak = response(t.wNull, TOY.jam, ph), gs = response(t.wNull, TOY.sig, ph);
+  document.getElementById('toyNullRead').innerHTML =
+    `Null depth on the real hardware <b>${fmt(leak)} dB</b> (planned: below &minus;60 dB). ` +
+    `The jammer comes out <b>${fmt(gs - leak - toyJsr)} dB</b> below the signal. Shortfall from the oracle: <b>${fmt(t.oracle - t.sinr(t.wNull))} dB</b>.`;
+  patternChart('toyMpdr', [
+    {name:'loading 30', f:a => response(t.w30, a, ph), color:TOY_LINES.m30.color},
+    {name:'loading 300', f:a => response(t.w300, a, ph), color:TOY_LINES.m300.color, dash:TOY_LINES.m300.dash}], marks);
+  document.getElementById('toyMpdrRead').innerHTML =
+    `Gain toward the real signal: <b>${fmt(response(t.w30, TOY.sig, ph))} dB</b> at loading 30, <b>${fmt(response(t.w300, TOY.sig, ph))} dB</b> at 300. ` +
+    `Shortfall from the oracle: <b>${fmt(t.oracle - t.sinr(t.w30))}</b> / <b>${fmt(t.oracle - t.sinr(t.w300))} dB</b>.`;
+  // 3. cost against phase error
+  const box = document.getElementById('toyCost'); box.innerHTML = '';
+  const W = 300, H = 210, mg = {l:32, r:8, t:10, b:30};
+  const phs = []; for (let p = 0; p <= 5.0001; p += 0.25) phs.push(p);
+  const rows = phs.map(p => { const m = toyModel(p, toyNsnr, toyJsr);
+    return {p, null:m.oracle - m.sinr(m.wNull), m30:m.oracle - m.sinr(m.w30), m300:m.oracle - m.sinr(m.w300)}; });
+  const top = Math.max(10, Math.ceil(Math.max(...rows.map(r => Math.max(r.null, r.m30, r.m300))) / 10) * 10);
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Shortfall from the oracle against phase error, toy array'}, box);
+  const xs = lin(0, 5, mg.l, W - mg.r), ys = lin(0, top, H - mg.b, mg.t);
+  const step = top <= 20 ? 5 : 10;
+  for (let v = 0; v <= top; v += step){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  [0, 1, 2, 3, 4, 5].forEach(v => txt(svg, xs(v), H - mg.b + 14, v + '°', {'text-anchor':'middle'}));
+  txt(svg, (W + mg.l) / 2, H - 2, 'phase error RMS (deg)', {'text-anchor':'middle', 'font-size':'10.5'});
+  el('line', {x1:mg.l, x2:W - mg.r, y1:ys(3), y2:ys(3), stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+  el('line', {x1:xs(ph), x2:xs(ph), y1:mg.t, y2:H - mg.b, stroke:css('--ink'), 'stroke-width':1, opacity:.5}, svg);
+  ['null', 'm30', 'm300'].forEach(k => {
+    const L = TOY_LINES[k];
+    el('polyline', {points:rows.map(r => [xs(r.p), ys(Math.min(top, r[k]))].join(',')).join(' '), fill:'none', stroke:css(L.color), 'stroke-width':2, 'stroke-dasharray':L.dash || ''}, svg);
+  });
+  const hit = el('rect', {x:mg.l, y:mg.t, width:W - mg.l - mg.r, height:H - mg.t - mg.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => { const r = svg.getBoundingClientRect();
+    const p = Math.min(5, Math.max(0, ((ev.clientX - r.left) / r.width * W - mg.l) / (W - mg.l - mg.r) * 5));
+    const row = rows[Math.round(p / 0.25)];
+    showTip(ev, `<b>${row.p.toFixed(2)}&deg;</b><br>model null ${fmt(row.null)} dB<br>max SINR 30 ${fmt(row.m30)} dB<br>max SINR 300 ${fmt(row.m300)} dB`); });
+  hit.addEventListener('mouseleave', hideTip);
+  document.getElementById('toyLegend').innerHTML =
+    `<span>${swLine('--ink3', '2 3', 1.5)}planned null (model)</span>` +
+    Object.values(TOY_LINES).map(L => `<span>${swLine(L.color, L.dash || '')}${L.label}</span>`).join('') +
+    `<span>${swLine('--ink3', '3 3', 1)}3 dB</span>`;
+}
+document.getElementById('toyPhase').addEventListener('input', drawToy);
+selector('toySignal', TOY_SIGNAL, v => { toyNsnr = v; drawToy(); });
+selector('toyJsr', TOY_JSR, v => { toyJsr = v; drawToy(); });
+
+/* B. phase tolerance dot plot */
+const GL_METHODS = [
+  {key:'detect_and_null', short:'Detect & null', color:'--s3'}, {key:'frequency_aware_null', short:'Fix 1', color:'--s4'},
+  {key:'max_sinr', short:'Max SINR, loading 30', color:'--s1'}, {key:'max_sinr_l300', short:'Max SINR, loading 300', color:'--s5'}];
+const GL_CELLS = [{name:'snr20_jsr20', label:'JSR +20', filled:true}, {name:'snr20_jsr40', label:'JSR +40', filled:false}];
+const SHAPE = {irregular_array_4:'circle', patchs_with_monopoles:'square'};
+function marker(svg, shape, x, y, color, filled){
+  const a = {fill:filled ? color : css('--surface'), stroke:color, 'stroke-width':1.8};
+  return shape === 'square' ? el('rect', Object.assign({x:x - 4.5, y:y - 4.5, width:9, height:9, rx:1.5}, a), svg)
+                            : el('circle', Object.assign({cx:x, cy:y, r:5}, a), svg);
+}
+function drawGlTol(){
+  const box = document.getElementById('glTol'); box.innerHTML = '';
+  const W = 760, rowH = 46, mg = {l:150, r:40, t:22, b:34}, H = mg.t + rowH * GL_METHODS.length + mg.b;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Phase error for a 3 dB loss, per method, array and JSR'}, box);
+  const LO = 0.03, HI = 5, OVER = W - mg.r + 6;
+  const xs = logs(LO, HI, mg.l, W - mg.r - 30);
+  [0.03, 0.1, 0.3, 1, 3].forEach(v => { el('line', {x1:xs(v), x2:xs(v), y1:mg.t - 8, y2:H - mg.b, class:'gridl'}, svg);
+    txt(svg, xs(v), H - mg.b + 16, v + '°', {'text-anchor':'middle'}); });
+  txt(svg, OVER - 10, H - mg.b + 16, '> 5°', {'text-anchor':'middle'});
+  el('line', {x1:xs(HI) + 8, x2:xs(HI) + 8, y1:mg.t - 8, y2:H - mg.b, stroke:css('--rule2'), 'stroke-dasharray':'2 3'}, svg);
+  txt(svg, (mg.l + W - mg.r) / 2, H - 4, 'RMS phase error at which the median pair loses 3 dB (log scale)', {'text-anchor':'middle', 'font-size':'10.5'});
+  el('line', {x1:xs(1), x2:xs(1), y1:mg.t - 14, y2:H - mg.b, stroke:css('--ink'), 'stroke-width':1.2, opacity:.55}, svg);
+  txt(svg, xs(1) + 4, mg.t - 8, '1° = the combined point', {'font-size':'10', fill:css('--ink2')});
+  GL_METHODS.forEach((m, i) => {
+    const y = mg.t + rowH * i + rowH / 2;
+    if (i) el('line', {x1:12, x2:W - mg.r, y1:y - rowH / 2, y2:y - rowH / 2, stroke:css('--rule'), 'stroke-width':1}, svg);
+    el('circle', {cx:16, cy:y, r:5, fill:css(m.color)}, svg);
+    txt(svg, 27, y + 4, m.short, {'font-size':'12', fill:css('--ink')});
+    ARRAYS.forEach((a, ai) => GL_CELLS.forEach((c, ci) => {
+      const e = entryOf(a, c.name, m.key); if (!e) return;
+      const v = e.tolerance.phase.median, over = v >= 1e8;
+      const x = over ? OVER - 10 + (ai * 2 + ci - 1.5) * 9 : xs(Math.max(LO, v));
+      const yy = y + (ai ? 7 : -7);
+      const node = marker(svg, SHAPE[a], x, yy, css(m.color), c.filled);
+      hover(node, `<b>${m.short}</b><br>${a}, ${c.label}<br>3 dB lost at ${over ? '&gt; 5' : fmt(v, 2)}&deg; (median pair)<br>p90 pair: ${e.tolerance.phase.p90 >= 1e8 ? '&gt; 5' : fmt(e.tolerance.phase.p90, 2)}&deg;`);
+    }));
+  });
+  document.getElementById('glTolLegend').innerHTML =
+    `<span><svg width="12" height="12" style="display:inline;width:12px"><circle cx="6" cy="6" r="4.5" fill="${css('--ink3')}"/></svg>irregular_array_4</span>` +
+    `<span><svg width="12" height="12" style="display:inline;width:12px"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" fill="${css('--ink3')}"/></svg>patchs_with_monopoles</span>` +
+    `<span><span class="sw" style="background:var(--ink3)"></span>filled: JSR +20</span><span><span class="sw" style="border:1.8px solid var(--ink3);background:transparent"></span>open: JSR +40 (max SINR at 300 not run there)</span>`;
+}
+
+/* C. the loading knob */
+const LOAD_KEYS = [3, 10, 30, 100, 300, 1000].map(l => ({l, key:l === 30 ? 'max_sinr' : `max_sinr_l${l}`}));
+// N·SNR_port read off the clean oracle (section 5); the rule puts the loading 11 dB below it
+const NSNR_PORT = {irregular_array_4:36, patchs_with_monopoles:26};
+const ruleLoading = nsnr => Math.pow(10, (nsnr - 11) / 10);
+const LOAD_LINES = [
+  {cell:'snr20_jsr20', k:() => COMBO, color:'--s1', dash:'', label:'SNR 20, combined error'},
+  {cell:'snr20_jsr20', k:() => 0, color:'--s1', dash:'2 3', label:'SNR 20, clean hardware'},
+  {cell:'snr5_jnr5', k:() => COMBO, color:'--ref', dash:'6 3', label:'5/5, combined error'}];
+function drawGlLoad(){
+  const box = document.getElementById('glLoad'); box.innerHTML = '';
+  const all = [];
+  ARRAYS.forEach(a => LOAD_LINES.forEach(L => LOAD_KEYS.forEach(K => { const e = entryOf(a, L.cell, K.key);
+    if (e) all.push(arr(e.points)[L.k()].gap.p50); })));
+  const top = Math.ceil(Math.max(...all.filter(isFinite)) / 5) * 5;
+  ARRAYS.forEach(a => {
+    const d = document.createElement('div');
+    d.innerHTML = `<h4>${a}</h4><p class="sub">max SINR's shortfall from the oracle (dB), lower is better</p>`; box.appendChild(d);
+    const W = 360, H = 230, mg = {l:30, r:12, t:12, b:34};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Shortfall against loading, ${a}`}, d);
+    const xs = logs(3, 1000, mg.l, W - mg.r), ys = lin(0, top, H - mg.b, mg.t);
+    for (let v = 0; v <= top; v += 5){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+    LOAD_KEYS.forEach(K => txt(svg, xs(K.l), H - mg.b + 14, String(K.l), {'text-anchor':'middle'}));
+    txt(svg, (W + mg.l) / 2, H - 2, 'loading (× noise floor, log scale)', {'text-anchor':'middle', 'font-size':'10.5'});
+    const rl = ruleLoading(NSNR_PORT[a]);
+    el('rect', {x:xs(rl / 1.6), y:mg.t, width:xs(rl * 1.6) - xs(rl / 1.6), height:H - mg.t - mg.b, fill:css('--sunken')}, svg);
+    el('line', {x1:xs(rl), x2:xs(rl), y1:mg.t, y2:H - mg.b, stroke:css('--ink'), 'stroke-width':1.2, opacity:.6}, svg);
+    txt(svg, xs(rl) + (rl > 200 ? -4 : 4), mg.t + 10, `rule ≈ ${Math.round(rl)}`, {'font-size':'10', fill:css('--ink2'), 'text-anchor':rl > 200 ? 'end' : 'start'});
+    LOAD_LINES.forEach(L => {
+      const pts = LOAD_KEYS.map(K => { const e = entryOf(a, L.cell, K.key); return e ? {l:K.l, g:arr(e.points)[L.k()].gap.p50} : null; }).filter(Boolean);
+      el('polyline', {points:pts.map(p => [xs(p.l), ys(p.g)].join(',')).join(' '), fill:'none', stroke:css(L.color), 'stroke-width':2, 'stroke-dasharray':L.dash}, svg);
+      pts.forEach(p => hover(el('circle', {cx:xs(p.l), cy:ys(p.g), r:3.5, fill:css(L.color), stroke:css('--surface'), 'stroke-width':1.5}, svg),
+        `<b>${a}</b>, loading ${p.l}<br>${L.label}<br>shortfall from the oracle ${fmt(p.g)} dB`));
+    });
+  });
+  document.getElementById('glLoadLegend').innerHTML = LOAD_LINES.map(L => `<span>${swLine(L.color, L.dash)}${L.label}</span>`).join('') +
+    `<span><span class="sw" style="background:var(--sunken);border-radius:2px;border:1px solid var(--rule2)"></span>the rule's loading</span>`;
+}
+// the rule check on all seven arrays (sections 5 and 6): [array, rule low, rule high, best tested, tested range]
+const RULE_CHECK = [
+  ['irregular_array_4', 300, 300, [300], [3, 1000]], ['patchs_with_monopoles', 30, 30, [10, 30], [3, 1000]],
+  ['irregular_array_3', 500, 500, [300], [30, 300]], ['spacing0.6', 500, 500, [300], [30, 300]],
+  ['spacing0.6_disturbed3', 220, 220, [300], [30, 300]], ['Monopoles', 1, 3, [30], [30, 300]], ['ManyDipoles', 1, 3, [30], [30, 300]]];
+function drawGlRule(){
+  const box = document.getElementById('glRule'); box.innerHTML = '';
+  const W = 760, rowH = 26, mg = {l:170, r:20, t:8, b:30}, H = mg.t + rowH * RULE_CHECK.length + mg.b;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Rule loading against best tested loading, seven arrays'}, box);
+  const xs = logs(1, 1000, mg.l, W - mg.r);
+  [1, 3, 10, 30, 100, 300, 1000].forEach(v => { el('line', {x1:xs(v), x2:xs(v), y1:mg.t, y2:H - mg.b, class:'gridl'}, svg);
+    txt(svg, xs(v), H - mg.b + 14, String(v), {'text-anchor':'middle'}); });
+  txt(svg, (W + mg.l) / 2, H - 2, 'loading (× noise floor, log scale)', {'text-anchor':'middle', 'font-size':'10.5'});
+  RULE_CHECK.forEach((r, i) => {
+    const y = mg.t + rowH * i + rowH / 2, col = css('--s1');
+    txt(svg, 8, y + 4, r[0], {'font-size':'11.5', fill:css('--ink')});
+    el('line', {x1:xs(r[4][0]), x2:xs(r[4][1]), y1:y, y2:y, stroke:css('--rule2'), 'stroke-width':6, 'stroke-linecap':'round'}, svg);
+    const ruleX = r[1] === r[2] ? xs(r[1]) : (xs(r[1]) + xs(r[2])) / 2;
+    if (r[1] !== r[2]) el('line', {x1:xs(r[1]), x2:xs(r[2]), y1:y, y2:y, stroke:col, 'stroke-width':1.5}, svg);
+    hover(el('circle', {cx:ruleX, cy:y, r:6, fill:'none', stroke:col, 'stroke-width':2}, svg),
+      `<b>${r[0]}</b><br>rule: ${r[1] === r[2] ? '≈ ' + r[1] : r[1] + '–' + r[2]}<br>best tested: ${r[3].join('–')}<br>tested ${r[4][0]}–${r[4][1]}`);
+    if (r[3].length > 1) el('line', {x1:xs(r[3][0]), x2:xs(r[3][1]), y1:y, y2:y, stroke:col, 'stroke-width':3}, svg);
+    r[3].forEach(b => el('circle', {cx:xs(b), cy:y, r:4, fill:col}, svg));
+  });
+}
+
+/* D. where each method stands, at the combined point */
+const HEAT_ROWS = [
+  {label:'No nulling', key:() => 'no_nulling', color:'--s2'}, {label:'Detect &amp; null', key:() => 'detect_and_null', color:'--s3'},
+  {label:'Fix&nbsp;1', key:() => 'frequency_aware_null', color:'--s4'}, {label:'Max SINR, loading 30', key:() => 'max_sinr', color:'--s1'},
+  {label:'Max SINR, rule', key:a => a === 'irregular_array_4' ? 'max_sinr_l300' : 'max_sinr', color:'--s1'}];
+const HEAT_CELLS = ['snr5_jnr5', 'snr20_jsr20', 'snr20_jsr40'];
+function drawGlHeat(){
+  const lo = -10, hi = 40;
+  let h = '<thead><tr><th class="l" rowspan="2">Method</th>' + ARRAYS.map(a => `<th colspan="3">${a}</th>`).join('') + '</tr><tr>' +
+    ARRAYS.map(() => HEAT_CELLS.map(c => `<th>${CELL_LABEL[c]}</th>`).join('')).join('') + '</tr></thead><tbody>';
+  HEAT_ROWS.forEach(r => {
+    h += `<tr><td class="l"><span class="sw" style="background:var(${r.color})"></span> ${r.label}</td>`;
+    ARRAYS.forEach(a => HEAT_CELLS.forEach(c => {
+      const e = entryOf(a, c, r.key(a));
+      if (!e){ h += '<td class="v" title="not run: max SINR&#39;s loss does not depend on JSR">n/r</td>'; return; }
+      const v = arr(e.points)[COMBO].mer_p50, t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+      const alpha = 0.06 + 0.84 * t;
+      const ink = alpha > 0.62 ? 'var(--surface)' : 'var(--ink)';   // the ramp darkens in light mode and lightens in dark mode
+      h += `<td class="v" style="background:color-mix(in srgb, var(--accent) ${Math.round(alpha * 100)}%, var(--surface));color:${ink}" title="${a}, ${CELL_LABEL[c]}: ${v.toFixed(1)} dB">${v < 0 ? '<b>' + fmt(v) + '</b>' : fmt(v)}</td>`;
+    }));
+    h += '</tr>';
+  });
+  document.getElementById('glHeat').innerHTML = h + '</tbody>';
+}
+
+function drawGlance(){ drawToy(); drawGlTol(); drawGlLoad(); drawGlRule(); drawGlHeat(); }
+
+function drawAll(){ drawGlance(); drawTol(); drawCurves(); drawLegend(); drawCombo(); drawLoading(); drawOther(); }
 drawAll();
 if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
 </script>

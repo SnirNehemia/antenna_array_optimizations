@@ -205,7 +205,25 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
-### 2026-11-26 — [C2] Mirror-detection fix in antijam_clear's detector
+### 2026-11-26 — [C2] "At a glance" section in the point-2 report
+
+The user asked for a new report section with visual aids for the findings, the bottom line, and how to
+treat them. It is added after the header of `pattern_noise.html`, unnumbered, so sections 1–8 keep
+their numbers.
+- **Three-step bottom line:** deploy max SINR; set its loading once from the nominal port SNR; treat
+  detect & null and fix 1 as clean-hardware methods.
+- **A. Interactive toy:**
+  - 8-element line array, computed live in the page: the model null (LCMV) and max SINR at loading 30
+    and 300, with sliders for phase error, signal strength and JSR.
+  - It reproduces the study's mechanisms without tuning. At strong signal and 1°, max SINR at 30 is
+    5.6 dB short, at 300 0.2 dB; the model null's shortfall grows exactly 20 dB from JSR +20 to +40;
+    max SINR's doesn't move.
+  - Cross-checked against numpy.
+- **B.** Phase tolerance dot plot from the JSON.
+- **C.** Loading curves with the rule's band, plus the rule-against-best check on all seven arrays.
+- **D.** MER grid at the combined point.
+- **E.** Solid / indicative / open cards.
+- Checked in the browser: dark, light and phone widths, no console errors.
 
 The user said "Yes, investigate" to the ManyDipoles failure, then chose to fix it in antijam_clear
 itself (AskUserQuestion: "antijam_clear", recommended) rather than in the OFDM layer.
