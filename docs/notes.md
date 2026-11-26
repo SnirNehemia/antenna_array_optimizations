@@ -205,6 +205,21 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-26 — [C5] Why the rule sits low on irregular_array_4: c = ε per array
+
+- Correction of the previous entry: irregular_array_4 does NOT leak more than predicted.
+  Measured ε² at 1× over E1's pairs and builds (`loading_window/probes/leak_probe.m`):
+  irr4 −23.5 dB (model −23.9), patchs −29.6, the other 5 arrays −24.6 to −25.1.
+  patchs leaks less because its elements are very unequal toward the signal
+  (s = N·Σ|e|⁴/(Σ|e|²)² = 4.9 of 6): ε² = (1 − s/N)(phase² + gain² + σ²).
+- The per-array c fitted on E1 tracks ε (irr4 −11.0 vs −11.8; patchs −14.5 vs −14.8; others
+  −9.5 to −13.5 vs −12.3 to −12.6). The delivered −12.5 dB is irr4's own ε, so on irr4 the rule
+  sits on the 3 dB edge; patchs gets 2.3 dB of margin for free. E2 prefers ≈ +3 dB above the edge.
+- `probes/rule_probe.m`: c = ε (per array and calibration class, no fit) vs −12.5 dB, median /
+  worst regret on the worst array: E1 ½× 1.4/3.5 vs 0.5/6.7; 1× 1.6/4.2 both; 2× 1.7/3.9 vs
+  4.1/7.8; E2 1.0/3.2 vs 1.3/3.9. ε + 3 dB: E2 0.2/1.3 but E1 worst 7.2–7.7 (open: why E1 and E2
+  disagree on the margin). Report §8.3 corrected; D5 recommendation updated in the plan.
+
 ### 2026-11-26 — [C5] Section 8.3 "What one loading gives in every cell"; why the rule sits low
 
 - New §8.3 in the point-1 report (old 8.3–8.6 renumbered to 8.4–8.7): pick a loading (grid or

@@ -315,6 +315,10 @@ E3 findings, onset (same latency; median / p90 over 24 cases):
   steady-state choice. A rule τ ≈ −13 dB · N · SNR is the fastest at onset, but needs the SNR,
   and is catastrophic if the SNR is under-stated.
 - Both choices are per deployment and calibration class, never adaptive.
+- **Update 2026-11-26.** c can be derived instead of fitted: c = ε = ½ · 10 log10 ε², with
+  ε² = (1 − s/N)(phase² + gain² + σ²) from the array geometry and the calibration spec
+  (s = N·Σ|e|⁴/(Σ|e|²)², 1 for equal elements). Per array it scores as well as −12.5 dB at 1× and
+  much better at ½× / 2× (worst 3.5 / 3.9 vs 6.7 / 7.8 dB). Recommended form for D5.
 
 **E4 (optional, needs approval). A selective full-depth null.**
 - Steps:
