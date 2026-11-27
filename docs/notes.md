@@ -205,6 +205,23 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-27 — [C5] D5 top-of-range offset checked for c = ε: −5 dB is not supported
+
+- Setting: the client quotes the TOP of a 10 dB SNR range; actual = top − 0/5/10 dB. Rule
+  L = (ε + m)·N·SNR_top, m scanned (`loading_window/probes/range_probe.m`, `range_where.m`,
+  `range_bound.m`). Median / worst regret, max over arrays, 1×.
+- Complete ranges only (all three actual SNRs on the grid):
+  E1 m = −5: 1.3 / 11.3, m = −3: 1.0 / 8.0, m = 0: 0.4 / 12.3; E2 m = −5: 0.6 / 9.3, m = −3:
+  0.4 / 6.1, m = 0: 0.3 / 3.8. Floor (best single L per quoted SNR, oracle): E1 5.3–6.6, E2 3.0–3.3.
+- m = 0 wins on both studies up to a quoted 20 dB (E1 ≤ 5.8, E2 ≤ 3.8). E1's m = 0 worst comes
+  from quoted 25–30 dB (actual 15–20 dB loaded for 30 dB: depth lost against weak jammers);
+  E2's grid stops at 20 dB. That also explains part of the E1/E2 margin disagreement.
+- The old −5 dB (c_top = −17.5 vs c_nom = −12.5 in analyze_loading_rules) was pulled down by
+  grid-edge cells: quoted 35/40 dB where only actual 30 dB exists, so only over-loading is seen.
+- Explainable reading of m = 0: the rule sits on the window's lower edge for the top SNR, which
+  is inside the window (never self-cancelling) for every lower SNR in the range; the cost is
+  depth, growing with SNR. Decision pending (user): m = 0 vs m = −3 vs keep −5.
+
 ### 2026-11-27 — [C5] D5 decided: L = ε · N · SNR, ε per array
 
 - User chose c = ε per array (over the fitted −12.5 dB). Plan §6 D5 marked confirmed.
