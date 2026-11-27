@@ -235,7 +235,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
       <li><b>If the client keeps max SINR, set the loading from the deployment's SNR and calibration</b> (decision D5): <i>L</i>&nbsp;=&nbsp;&epsilon;&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR<sub>port</sub>. &epsilon; follows from the array and the calibration spec (8.1, 8.3), with no fitted constant. With the SNR known, the rule stays within 4.2&nbsp;dB of the best loading in every cell on all 7 arrays (1.6&nbsp;dB in the median cell). At half or twice the calibration error it stays within 3.5&ndash;3.9&nbsp;dB, where a single fixed constant loses up to 7.8&nbsp;dB.
         <ul class="tight">
           <li>An SNR set too low cancels the signal. One set too high costs little.</li>
-          <li>So configure the <b>top</b> of the expected SNR range, with the constant lowered by 5&nbsp;dB (&epsilon;&nbsp;&minus;&nbsp;5&nbsp;dB) for a range 10&nbsp;dB wide.</li>
+          <li>So configure the <b>top</b> of the expected SNR range, with the same &epsilon; and no extra offset. That puts the loading on the window's lower edge for the top SNR, and inside the window for every lower SNR in the range: it never cancels the signal, it only gives up some null depth. Over a 10&nbsp;dB range the median cell loses 0.3&ndash;0.4&nbsp;dB against the best loading; the worst cell loses up to 3.8&ndash;5.8&nbsp;dB for a top of 20&nbsp;dB, and 12&nbsp;dB for a top of 30&nbsp;dB.</li>
         </ul></li>
       <li><b>The selective null at a constant &tau;&nbsp;=&nbsp;300 is the set-and-forget alternative.</b> It needs no SNR. Under every SNR error and every calibration class, its median cell matches the best loading. It has two costs.
         <ul class="tight">
@@ -343,7 +343,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
 
   <h3>8.4 Choosing a rule, and what a wrong SNR costs</h3>
   <div class="col">
-    <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold. The rules here are the original fits, with one constant for all 7 arrays. The chosen rule, c&nbsp;=&nbsp;&epsilon; per array, is compared with them in 8.3.</p>
+    <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold. The rules here are the original fits, with one constant for all 7 arrays. The chosen rule, c&nbsp;=&nbsp;&epsilon; per array, is compared with them in 8.3. For an SNR known only as a range, the chosen rule takes the top of the range with the same &epsilon;. The &minus;17.5&nbsp;dB fit shown here was pulled down by cells at the grid's upper edge (a quoted 35&ndash;40&nbsp;dB, where only the 30&nbsp;dB row exists), and does worse than no offset on complete ranges.</p>
   </div>
   <div class="ctlrow">
     <div class="ctl" id="selRuleDelta"><span class="lab">Configured SNR</span></div>
@@ -403,9 +403,9 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
       <tr><td class="l"><b>B.</b> Max SINR, <i>L</i>&nbsp;=&nbsp;&epsilon;&middot;<i>N</i>&middot;SNR<br><span class="pill yes">chosen (D5)</span></td><td class="l">port SNR, <i>N</i>, the units' calibration spec (&epsilon;)</td>
         <td class="l">Same algorithm; one line of configuration. Its constant is derived, not fitted. Within 4.2&nbsp;dB of the best loading in every cell on 7 arrays (1.6&nbsp;dB median), and within 3.5&ndash;3.9&nbsp;dB at &frac12;&times; and 2&times; the calibration error. Confirmed on packets (worst 3.2&nbsp;dB).</td>
         <td class="l">An SNR set 10&nbsp;dB too low cancels the signal (median 8&ndash;15&nbsp;dB). Needs a rough calibration spec (without one, &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB). Does not speed up the onset, and cannot open the closed band.</td></tr>
-      <tr><td class="l"><b>B&prime;.</b> The same, from the top of the SNR range (&epsilon;&nbsp;&minus;&nbsp;5&nbsp;dB for a 10&nbsp;dB range)</td><td class="l">upper end of the expected port SNR, <i>N</i></td>
-        <td class="l">Safe against SNR uncertainty: median &le;&nbsp;1.2&nbsp;dB anywhere in the range.</td>
-        <td class="l">The worst cell grows to 11&nbsp;dB (weak jammers on low-SNR links get a loading that is too heavy).</td></tr>
+      <tr><td class="l"><b>B&prime;.</b> The same, from the top of the SNR range (same &epsilon;, no offset)</td><td class="l">upper end of the expected port SNR, <i>N</i></td>
+        <td class="l">Safe against SNR uncertainty: never cancels the signal, median 0.3&ndash;0.4&nbsp;dB over a 10&nbsp;dB range. Still explained, not fitted: the loading sits on the window's edge for the top SNR.</td>
+        <td class="l">Weak jammers at the bottom of the range get a loading that is too heavy: worst cell 3.8&ndash;5.8&nbsp;dB for a top of 20&nbsp;dB, 12&nbsp;dB for a top of 30&nbsp;dB (the best any single loading can do there is 5.5&ndash;6.6&nbsp;dB).</td></tr>
       <tr><td class="l"><b>C.</b> Selective null, &tau;&nbsp;=&nbsp;300<br><span class="pill yes">set and forget</span></td><td class="l">nothing</td>
         <td class="l">Median cell matches the best loading under every SNR error and calibration class. No toggling at &tau;&nbsp;&ge;&nbsp;100, no false nulls, releases in 2&ndash;51 packets.</td>
         <td class="l">A new beamformer (not in the delivered code). Leaves jammers below 300&sigma;&sup2; un-nulled (worst 16&nbsp;dB). 17&ndash;22&nbsp;dB lost over the first 10 packets of a 20&nbsp;dB jammer.</td></tr>
@@ -928,7 +928,7 @@ selector('selPickShow', [{label:'loss against the oracle', value:'loss'}, {label
 const RULE_LABEL = {
   L30:'L = 30 (delivered)', L_const:'L = 237 (best single constant)', L_rule:'L = −12.5 dB · N · SNR (7-array fit ≈ ε at 1×)',
   L_rule_rob:'L = −11 dB · N · SNR (fitted for ±10 dB)', L_rule_arr:'L = c · N · SNR, c per array',
-  L_rule_top:'L = −17.5 dB · N · SNR (top of range)', tau_const:'selective, τ = 300',
+  L_rule_top:'L = −17.5 dB · N · SNR (top of range, original fit)', tau_const:'selective, τ = 300',
   tau_rule:'selective, τ = −13 dB · N · SNR', tau_rule_top:'selective, τ = −18 dB · N · SNR (top)'};
 const RULE_KEY = new Set(['L_rule', 'L_rule_top', 'tau_const']);
 const RS = {delta:1, hw:'E1-1'};

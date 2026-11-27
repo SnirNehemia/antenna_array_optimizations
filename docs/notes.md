@@ -220,7 +220,10 @@ or `ValueError` — never silently fall back to a hardcoded default.
   grid-edge cells: quoted 35/40 dB where only actual 30 dB exists, so only over-loading is seen.
 - Explainable reading of m = 0: the rule sits on the window's lower edge for the top SNR, which
   is inside the window (never self-cancelling) for every lower SNR in the range; the cost is
-  depth, growing with SNR. Decision pending (user): m = 0 vs m = −3 vs keep −5.
+  depth, growing with SNR.
+- **User chose m = 0** (plain ε at the top of the range). Report updated: §8 bottom line, options
+  table B′, 8.4 note (the −17.5 dB fit is labelled as the original); plan D5 row and the old
+  recommendation marked superseded. 8.5's onset run still uses the old top-of-range L.
 
 ### 2026-11-27 — [C5] D5 decided: L = ε · N · SNR, ε per array
 

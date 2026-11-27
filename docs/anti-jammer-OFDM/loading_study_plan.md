@@ -311,6 +311,7 @@ E3 findings, onset (same latency; median / p90 over 24 cases):
 **Recommendation for D5 (to confirm with the user).**
 - If the client keeps max SINR: `L = −12.5 dB · N · SNR_top,port` for an SNR known to a few dB.
   When it is less certain, quote the top of its range, and use −17.5 dB for a 10 dB range.
+  *(Superseded 2026-11-27: with c = ε, quote the top with no offset; see D5.)*
 - If a new beamformer is acceptable: the selective null at a constant τ ≈ 300 is the most robust
   steady-state choice. A rule τ ≈ −13 dB · N · SNR is the fastest at onset, but needs the SNR,
   and is catastrophic if the SNR is under-stated.
@@ -358,4 +359,4 @@ D1–D4 were confirmed with the user on 2026-11-25, all as recommended. D5 was c
 | D3 | Loading grid | 1, 3, 10, 30, 100, 300, 1000 (plus 3000 in E1); half-decade only if the window turns out narrow |
 | D4 | E4 (selective full-depth null) | E1 only, promoted to E2 if it wins |
 | D5 | The client-facing rule form | `L = c · N · SNR_nom,port`, one c for all arrays if the regret allows it |
-| D5 ✔ | **Confirmed 2026-11-27** | `L = ε · N · SNR_port`, c = ε = ½·10 log10[(1 − s/N)(phase² + gain² + σ²)], s = N·Σ\|e\|⁴/(Σ\|e\|²)²; ε = −12 dB when no spec is given; top of an SNR range: ε − 5 dB per 10 dB of range. The selective null (τ ≈ 300) stays an optional second beamformer. |
+| D5 ✔ | **Confirmed 2026-11-27** | `L = ε · N · SNR_port`, c = ε = ½·10 log10[(1 − s/N)(phase² + gain² + σ²)], s = N·Σ\|e\|⁴/(Σ\|e\|²)²; ε = −12 dB when no spec is given; top of an SNR range: quote the top, same ε, no offset (confirmed 2026-11-27; the earlier ε − 5 dB came from grid-edge cells, see notes.md). The selective null (τ ≈ 300) stays an optional second beamformer. |
