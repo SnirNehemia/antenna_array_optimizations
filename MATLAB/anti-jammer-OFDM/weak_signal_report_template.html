@@ -114,7 +114,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <p><b>At 5/5, all three nulling methods recover most of what the jammer costs, but they are no longer ranked as they were against a strong jammer.</b> With no nulling, the jammer costs 6.6&nbsp;dB on irregular_array_4 and 8.0&nbsp;dB on patchs_with_monopoles. Detect &amp; null and fix&nbsp;1 both get within 0.0&ndash;0.1&nbsp;dB of the oracle. Max SINR is <b>3.3&nbsp;dB and 5.5&nbsp;dB</b> short.</p>
     <p><b>Max SINR's loss comes from its diagonal loading, not from the weak signal.</b> Its loading is set at 30&times; the noise floor. A 5&nbsp;dB jammer's covariance eigenvalue is about that size, so the loading hides most of it. The loss does not change with SNR. It peaks at JNR 5&ndash;10&nbsp;dB and shrinks again at 20&nbsp;dB. Lowering the loading to 1&times; closes it to 0.04 / 0.17&nbsp;dB (section&nbsp;4). Lower loading has its own cost, though: less robustness to steering error. That trade-off belongs to point&nbsp;2.</p>
     <p><b>This study found and fixed a defect in fix&nbsp;1 that the earlier studies, all at JNR&nbsp;&#8811;&nbsp;SNR, could not see.</b> When the signal was nearly as strong as the jammer, fix&nbsp;1's angle refinement pulled the null toward the signal. At 20&nbsp;dB SNR and 20&nbsp;dB JNR this cost 4.4&nbsp;dB in the median and up to 14.7&nbsp;dB. The refinement now projects the look direction out first. Fix&nbsp;1 now matches detect &amp; null in every cell, and the strong-jammer results are unchanged (section&nbsp;5). Every number in this report is with the fix.</p>
-    <p><b>Follow-up (section&nbsp;8):</b> the loading should be set per deployment from the port SNR, <i>L</i>&nbsp;=&nbsp;&minus;12.5&nbsp;dB&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR, quoted at the top of the expected range. A selective full-depth null at a constant threshold is a set-and-forget alternative.</p>
+    <p><b>Follow-up (section&nbsp;8):</b> the loading should be set per deployment from the port SNR and the units' calibration, <i>L</i>&nbsp;=&nbsp;&epsilon;&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR. Here &epsilon; is the part of the signal that the calibration error leaks out of the look direction, computed per array (&minus;12&nbsp;dB for 8 equal elements at point&nbsp;2's error). The SNR is quoted at the top of its expected range. A selective full-depth null at a constant threshold is a set-and-forget alternative.</p>
     <p><b>Detection is not the problem.</b> The detector found the jammer in every scored packet of every case, down to &minus;5&nbsp;dB JNR, within 1&deg;.</p>
   </div>
 </header>
@@ -232,10 +232,10 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <p><b>The bottom line.</b></p>
     <ul class="tight">
       <li><b>No single loading value is right.</b> The loading is a threshold, and the right value lies in a window. Its lower edge is set by the part of the signal that a calibration error leaks out of the look direction. That edge rises with SNR and with the calibration error. Its upper edge is the jammer, so it falls with JNR. L&nbsp;=&nbsp;30 is a good value for strong jammers only.</li>
-      <li><b>If the client keeps max SINR, set the loading from the deployment's SNR:</b> <i>L</i>&nbsp;=&nbsp;&minus;12.5&nbsp;dB&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR<sub>port</sub>. With the SNR known, this stays within 4.2&nbsp;dB of the best loading in every cell on all 7 arrays (1.6&nbsp;dB in the median cell).
+      <li><b>If the client keeps max SINR, set the loading from the deployment's SNR and calibration</b> (decision D5): <i>L</i>&nbsp;=&nbsp;&epsilon;&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR<sub>port</sub>. &epsilon; follows from the array and the calibration spec (8.1, 8.3), with no fitted constant. With the SNR known, the rule stays within 4.2&nbsp;dB of the best loading in every cell on all 7 arrays (1.6&nbsp;dB in the median cell). At half or twice the calibration error it stays within 3.5&ndash;3.9&nbsp;dB, where a single fixed constant loses up to 7.8&nbsp;dB.
         <ul class="tight">
           <li>An SNR set too low cancels the signal. One set too high costs little.</li>
-          <li>So configure the <b>top</b> of the expected SNR range. For a range 10&nbsp;dB wide that means &minus;17.5&nbsp;dB.</li>
+          <li>So configure the <b>top</b> of the expected SNR range, with the constant lowered by 5&nbsp;dB (&epsilon;&nbsp;&minus;&nbsp;5&nbsp;dB) for a range 10&nbsp;dB wide.</li>
         </ul></li>
       <li><b>The selective null at a constant &tau;&nbsp;=&nbsp;300 is the set-and-forget alternative.</b> It needs no SNR. Under every SNR error and every calibration class, its median cell matches the best loading. It has two costs.
         <ul class="tight">
@@ -270,7 +270,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <div id="chartDmer"></div>
     <div class="legend" id="legendDmer"></div>
     <p class="note"><b>The calibration error</b> is point&nbsp;2's &ldquo;combined point&rdquo; (<code>perturb_array_patterns</code>), the model behind every &ldquo;calibration error&rdquo; result in this section. Each element gets a frozen gain bias (0.5&nbsp;dB rms) and phase bias (1&deg; rms), and its pattern is multiplied by (1&nbsp;+&nbsp;&sigma;<i>z</i>), a smooth random ripple with &sigma;&nbsp;=&nbsp;&minus;30&nbsp;dB and a 20&deg; correlation length. <i>k</i>&times; scales all three by <i>k</i>. The part of this error that falls outside the look direction is &epsilon;&sup2;&nbsp;&asymp;&nbsp;(1&nbsp;&minus;&nbsp;1/<i>N</i>)&middot;(phase&sup2;&nbsp;+&nbsp;gain&sup2;&nbsp;+&nbsp;&sigma;&sup2;)&nbsp;=&nbsp;&minus;24&nbsp;dB at 1&times;, so &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB.</p>
-    <p class="note"><b>A check against the measurements:</b> the lower edge <i>N</i>&middot;SNR&middot;&epsilon; predicts the rule's constant c&nbsp;=&nbsp;&epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB at 1&times;. The fit found &minus;12.5&nbsp;dB (&minus;10 to &minus;14 per array). It also predicts a 3&nbsp;dB shift per doubling of the error. E1 found &minus;12 to &minus;17&nbsp;dB at &frac12;&times; and &minus;7 to &minus;12&nbsp;dB at 2&times;. The rule in the picture stays at c&nbsp;=&nbsp;&minus;12.5&nbsp;dB, as delivered, so at &frac12;&times; and 2&times; it shows what a wrong calibration class costs.</p>
+    <p class="note"><b>A check against the measurements:</b> the lower edge <i>N</i>&middot;SNR&middot;&epsilon; predicts the rule's constant c&nbsp;=&nbsp;&epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB at 1&times;. The fit found &minus;12.5&nbsp;dB (&minus;10 to &minus;14 per array). It also predicts a 3&nbsp;dB shift per doubling of the error. E1 found &minus;12 to &minus;17&nbsp;dB at &frac12;&times; and &minus;7 to &minus;12&nbsp;dB at 2&times;. The rule in the picture uses c&nbsp;=&nbsp;&epsilon; of the chosen calibration error, so it follows the knob (decision D5).</p>
     <p class="note"><b>The estimated &Delta;MER</b> is the SINR loss against the oracle: 10&nbsp;log<sub>10</sub>[(1&nbsp;+&nbsp;&epsilon;&sup2;(2<i>y</i>&nbsp;+&nbsp;<i>y</i>&sup2;)&nbsp;+&nbsp;JNR&middot;((1+<i>L</i>)/(1+<i>L</i>+<i>N</i>&middot;JNR))&sup2;)&nbsp;/&nbsp;(1&nbsp;&minus;&nbsp;&epsilon;&sup2;)]. The first term is the loaded form of Cox's mismatch formula. It reproduces the toy table below to within 0.1&nbsp;dB at <i>L</i>&nbsp;&le;&nbsp;30. The second term assumes the jammer sits in an average sidelobe (power gain 1/<i>N</i>) and is orthogonal to the signal. Treat it as a schematic, not a per-array prediction: on the real arrays the leak and the sidelobe change with the angle pair, and there is no receiver EVM floor here. In E2 the packet MER loss was within 0.2&ndash;0.5&nbsp;dB (median) of the exact analytic SINR loss.</p>
   </div>
   <div class="col">
@@ -317,10 +317,10 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <h4 style="font-family:var(--sans);margin:0 0 4px;font-size:.95rem" id="pickTitle"></h4>
     <div id="chartPick"></div>
     <p class="note" id="pickRead" style="font-size:.9rem;color:var(--ink2)"></p>
-    <p class="note">Cell colour: darker means a larger loss (scale capped at 15&nbsp;dB). &#9733; marks the cells where this setting is the best loading on the grid. With the rule, each cell's small label gives its L (&uarr; means the best loading in that cell is heavier, &darr; lighter). The rule's L falls between grid values, so its loss is interpolated in log&nbsp;L between the two nearest loadings. Below L&nbsp;=&nbsp;1, at 0&ndash;5&nbsp;dB SNR, the L&nbsp;=&nbsp;1 value is used.</p>
+    <p class="note">Cell colour: darker means a larger loss (scale capped at 15&nbsp;dB). &#9733; marks the cells where this setting is the best loading on the grid. With a rule, each cell's small label gives its L. The rule (c&nbsp;=&nbsp;&epsilon;) uses each array's &epsilon; at point&nbsp;2's error, which is 0 on clean hardware. The fit is the original constant, &minus;12.5&nbsp;dB, for comparison (&uarr; means the best loading in that cell is heavier, &darr; lighter). A rule's L falls between grid values, so its loss is interpolated in log&nbsp;L between the two nearest loadings. Below L&nbsp;=&nbsp;1, at 0&ndash;5&nbsp;dB SNR, the L&nbsp;=&nbsp;1 value is used.</p>
   </div>
   <div class="col">
-    <p><b>Why the rule sits below the best loading, and what to do about it.</b></p>
+    <p><b>Why the fitted &minus;12.5&nbsp;dB rule sat below the best loading, and what replaced it.</b></p>
     <ul class="tight">
       <li><b>Where the rule comes from.</b> It is the lower edge of the window in 8.1: 1&nbsp;+&nbsp;<i>L</i>&nbsp;=&nbsp;<i>N</i>&middot;SNR&middot;&epsilon;. That is the lightest loading at which the solver cancels no more than about 3&nbsp;dB of the signal. The constant is &epsilon; itself, and the calibration model gives &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB. That is within 0.5&nbsp;dB of the fitted &minus;12.5&nbsp;dB. So the rule is explained by the physics, not just fitted to examples.</li>
       <li><b>It is the lower edge on purpose.</b> The best loading sits <i>inside</i> the window, between the edge and the jammer. How far up depends on the JNR, which the rule cannot know in advance. Against a strong jammer, extra loading costs nothing useful, so the best L is higher. When the jammer is below the edge (the closed cells), the best L is &ldquo;do not adapt&rdquo; (L&nbsp;=&nbsp;1000). Staying at the edge keeps the deepest null for the weakest jammer worth nulling, which is point&nbsp;1's case. The price is a regret that is small but one-sided.</li>
@@ -331,7 +331,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
         <tr><td class="l">the other 5 arrays</td><td>11&ndash;20</td><td>1.0&ndash;1.9</td><td>&minus;24.6 to &minus;25.1&nbsp;dB</td><td>&minus;12.3 to &minus;12.6&nbsp;dB</td><td>&minus;9.5 to &minus;13.5&nbsp;dB</td></tr>
         </tbody></table></div>
         irregular_array_4 leaks exactly as the model predicts. It is patchs_with_monopoles that leaks less: one or two of its elements dominate toward the signal, so most of their error lies along the look direction, where it only rescales the signal. The delivered c&nbsp;=&nbsp;&minus;12.5&nbsp;dB, fitted over all 7 arrays, is irregular_array_4's own &epsilon;. So on irregular_array_4 the rule sits right on the lower edge, where by construction it cancels about 3&nbsp;dB of signal. On patchs_with_monopoles it sits 2.3&nbsp;dB above the edge. With packets (E2), both arrays do best about 3&nbsp;dB above their own edge. That is why the rule looks low on one array and centred on the other.</li>
-      <li><b>Recommendation: keep the form of the rule; take c from the calibration model.</b> Raising the constant to fit irregular_array_4 would be tuning on one array. Setting c&nbsp;=&nbsp;&epsilon; for each array has no fitted parameter, and it scores as well as or better than &minus;12.5&nbsp;dB everywhere. The figures are the median / worst regret on the worst array:
+      <li><b>Decision (D5, 2026-11-27): keep the form of the rule, and take c&nbsp;=&nbsp;&epsilon; from the calibration model.</b> Raising the constant to fit irregular_array_4 would be tuning on one array. Setting c&nbsp;=&nbsp;&epsilon; for each array has no fitted parameter, and it scores as well as or better than &minus;12.5&nbsp;dB everywhere. The figures are the median / worst regret on the worst array:
         <div style="overflow-x:auto;max-width:100%"><table class="opts" style="margin:6px 0"><thead><tr><th class="l">Rule</th><th>E1 &frac12;&times;</th><th>E1 1&times;</th><th>E1 2&times;</th><th>E2 1&times; (packets)</th></tr></thead><tbody>
         <tr><td class="l">c = &minus;12.5&nbsp;dB (delivered)</td><td>0.5 / 6.7</td><td>1.6 / 4.2</td><td>4.1 / 7.8</td><td>1.3 / 3.9</td></tr>
         <tr><td class="l"><b>c = &epsilon; of the array and calibration class</b></td><td>1.4 / 3.5</td><td>1.6 / 4.2</td><td>1.7 / 3.9</td><td>1.0 / 3.2</td></tr>
@@ -343,7 +343,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
 
   <h3>8.4 Choosing a rule, and what a wrong SNR costs</h3>
   <div class="col">
-    <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold.</p>
+    <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold. The rules here are the original fits, with one constant for all 7 arrays. The chosen rule, c&nbsp;=&nbsp;&epsilon; per array, is compared with them in 8.3.</p>
   </div>
   <div class="ctlrow">
     <div class="ctl" id="selRuleDelta"><span class="lab">Configured SNR</span></div>
@@ -400,10 +400,10 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
       <tr><td class="l"><b>A.</b> Keep L&nbsp;=&nbsp;30<br><span class="pill part">delivered</span></td><td class="l">nothing</td>
         <td class="l">No change. Right for strong jammers (port JSR&nbsp;&ge;&nbsp;+20&nbsp;dB), the regime of every earlier study.</td>
         <td class="l">Hides jammers near its threshold: 3&ndash;5&nbsp;dB lost at 5/5, up to 29&nbsp;dB in the worst cell of the grid. Slow to null a 20&nbsp;dB jammer (6&ndash;44 packets).</td></tr>
-      <tr><td class="l"><b>B.</b> Max SINR, <i>L</i>&nbsp;=&nbsp;&minus;12.5&nbsp;dB&middot;<i>N</i>&middot;SNR<br><span class="pill yes">recommended if SNR is known</span></td><td class="l">port SNR, <i>N</i></td>
-        <td class="l">Same algorithm; one line of configuration. Within 4.2&nbsp;dB of the best loading in every cell on 7 arrays (1.6&nbsp;dB median). Confirmed on packets (worst 3.9&nbsp;dB).</td>
-        <td class="l">An SNR set 10&nbsp;dB too low cancels the signal (median 8&ndash;15&nbsp;dB). Tuned to one calibration class. Does not speed up the onset, and cannot open the closed band.</td></tr>
-      <tr><td class="l"><b>B&prime;.</b> The same, from the top of the SNR range (&minus;17.5&nbsp;dB for a 10&nbsp;dB range)</td><td class="l">upper end of the expected port SNR, <i>N</i></td>
+      <tr><td class="l"><b>B.</b> Max SINR, <i>L</i>&nbsp;=&nbsp;&epsilon;&middot;<i>N</i>&middot;SNR<br><span class="pill yes">chosen (D5)</span></td><td class="l">port SNR, <i>N</i>, the units' calibration spec (&epsilon;)</td>
+        <td class="l">Same algorithm; one line of configuration. Its constant is derived, not fitted. Within 4.2&nbsp;dB of the best loading in every cell on 7 arrays (1.6&nbsp;dB median), and within 3.5&ndash;3.9&nbsp;dB at &frac12;&times; and 2&times; the calibration error. Confirmed on packets (worst 3.2&nbsp;dB).</td>
+        <td class="l">An SNR set 10&nbsp;dB too low cancels the signal (median 8&ndash;15&nbsp;dB). Needs a rough calibration spec (without one, &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB). Does not speed up the onset, and cannot open the closed band.</td></tr>
+      <tr><td class="l"><b>B&prime;.</b> The same, from the top of the SNR range (&epsilon;&nbsp;&minus;&nbsp;5&nbsp;dB for a 10&nbsp;dB range)</td><td class="l">upper end of the expected port SNR, <i>N</i></td>
         <td class="l">Safe against SNR uncertainty: median &le;&nbsp;1.2&nbsp;dB anywhere in the range.</td>
         <td class="l">The worst cell grows to 11&nbsp;dB (weak jammers on low-SNR links get a loading that is too heavy).</td></tr>
       <tr><td class="l"><b>C.</b> Selective null, &tau;&nbsp;=&nbsp;300<br><span class="pill yes">set and forget</span></td><td class="l">nothing</td>
@@ -424,7 +424,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
       <ul class="tight note" style="font-size:.88rem;color:var(--ink2);margin:0">
         <li>The mechanism. The depth formula matches to 0.2&nbsp;dB, and the window shows on every array.</li>
         <li>The analytic map matches the packets (93 of 96 cells, median 0.2&ndash;0.5&nbsp;dB).</li>
-        <li>The rule's form, L&nbsp;&prop;&nbsp;N&middot;SNR. It holds on 7 arrays with one c.</li>
+        <li>The rule, L&nbsp;=&nbsp;&epsilon;&middot;N&middot;SNR. Its constant is the leak &epsilon;, derived from the calibration model, and each array's own fit confirms it (8.3).</li>
         <li>The SNR asymmetry: setting it too low is the costly mistake.</li>
         <li>No single fixed L works for both weak and strong jammers on miscalibrated hardware.</li>
       </ul>
@@ -433,7 +433,7 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
       <h4 style="font-family:var(--sans);margin:0 0 6px"><span class="pill part">bounded</span>Read these within their scope</h4>
       <ul class="tight note" style="font-size:.88rem;color:var(--ink2);margin:0">
         <li>One CW jammer, the &phi;&nbsp;=&nbsp;0 cut, pattern-level simulation.</li>
-        <li>One calibration-error model (1&deg; / 0.5&nbsp;dB / &minus;30&nbsp;dB, scaled). The value of c depends on it.</li>
+        <li>One calibration-error model (1&deg; / 0.5&nbsp;dB / &minus;30&nbsp;dB, scaled). &epsilon; follows from it; another error model needs its own &epsilon;.</li>
         <li>Packets and onset on 2 arrays only, and onset at 20&nbsp;dB SNR only.</li>
         <li>The selective null is a simulation contestant. It is not delivered code and has not been tested on hardware.</li>
         <li>The numbers are medians over angle pairs. The worst cells are real geometries, not outliers.</li>
@@ -444,13 +444,13 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
     <p><b>What to tell the client.</b></p>
     <ul class="tight">
       <li>The loading is a <b>per-deployment setting</b>, not a constant. It follows the expected port SNR and the units' calibration class.</li>
-      <li>Give them the rule. Tell them to quote the top of their SNR range.</li>
+      <li>Give them the rule L&nbsp;=&nbsp;&epsilon;&middot;N&middot;SNR and the formula for &epsilon;. Ask for their units' calibration spec: phase and gain spread, and pattern error. Tell them to quote the top of their SNR range.</li>
       <li>Loading that adapts to live data stays closed: it was measured worthless.</li>
     </ul>
     <p><b>Where max SINR loses most.</b> Weak jammers on strong links are where no loading helps. There the client should prefer detect &amp; null or fix&nbsp;1. Against strong jammers on miscalibrated hardware, max SINR (or the selective null) is the better tool.</p>
     <p><b>What would change the advice:</b></p>
     <ul class="tight">
-      <li>a measured calibration class for the client's units, which moves c;</li>
+      <li>a measured calibration spec for the client's units, which sets &epsilon;;</li>
       <li>a decision to ship a second beamformer (options C/D);</li>
       <li>onset at SNRs other than 20&nbsp;dB.</li>
     </ul>
@@ -632,7 +632,8 @@ function logAxis(svg, xs, H, m, label){
 // (1 - 1/N) (phase^2 + gain^2 + sigma^2), 1 deg / 0.5 dB / -30 dB.
 const EPS2_1X = (1 - 1 / N_LAD) * (Math.pow(Math.PI / 180, 2) + Math.pow(0.5 * Math.LN10 / 20, 2) + 1e-3);
 const LAD = {snr:20, jnr:10, L:30, k:1};
-const ladRule = snr => llin(C_RULE_DB + ldb(N_LAD) + snr);
+// The chosen rule (D5): c = eps of the calibration class shown, L = eps * N * SNR.
+const ladRule = snr => LAD.k * Math.sqrt(EPS2_1X) * N_LAD * llin(snr);
 const ladL = () => LAD.L === 'rule' ? ladRule(LAD.snr) : LAD.L;
 const fmtL = L => L < 10 ? L.toFixed(1) : String(Math.round(L));
 // Estimated MER loss against the oracle (dB), split into its two causes.
@@ -697,7 +698,7 @@ function drawLadder(){
   if (edge !== null){
     r += thr >= edge ? `<b>Signal:</b> the threshold is ${(thr - edge).toFixed(0)} dB above the lower edge, ` : `<b>Signal:</b> the threshold is ${(edge - thr).toFixed(0)} dB below the lower edge, `;
     r += `so the solver cancels ${d.self.toFixed(1)} dB of the signal${d.self > 3 ? ': <b>part of the wanted signal is lost</b>' : ''}. `;
-    r += `The rule gives L = ${fmtL(ladRule(LAD.snr))} at this SNR${LAD.k !== 1 ? ' (it is tuned for the 1× error)' : ''}. `;
+    r += `The rule L = ε·N·SNR gives L = ${fmtL(ladRule(LAD.snr))} here (ε = ${(5 * Math.log10(LAD.k * LAD.k * EPS2_1X)).toFixed(1)} dB). `;
   } else r += 'With no leak, the lightest loading is best. ';
   r += `<b>Estimated ΔMER: ${d.total.toFixed(1)} dB</b> (${d.self.toFixed(1)} dB from cancelling the signal, ${d.jam.toFixed(1)} dB from the jammer left over).`;
   document.getElementById('ladderRead').innerHTML = r;
@@ -715,7 +716,7 @@ function drawDmer(){
   const Ls = []; for (let i = 0; i <= 120; i++) Ls.push(Math.pow(10, lx0 + (lx1 - lx0) * i / 120));
   const D = Ls.map(dmer), best = D.reduce((b, v, i) => v.total < D[b].total ? i : b, 0);
   const yMax = Math.min(40, Math.max(10, Math.ceil(Math.max(...D.map(v => v.total)) / 5) * 5));
-  const xs = L => m.l + (Math.log10(L) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
+  const xs = L => m.l + (Math.log10(Math.max(1, L)) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
   const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
   const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Estimated MER loss against the loading'}, box);
   const L = ladL(), rule = ladRule(LAD.snr), cur = dmer(L);
@@ -735,7 +736,7 @@ function drawDmer(){
     el('polyline', a, svg);
   });
   // the rule, the best loading and the chosen loading
-  if (LAD.k > 0){
+  if (LAD.k > 0 && rule >= 1){
     el('line', {x1:xs(rule), x2:xs(rule), y1:m.t + 18, y2:H - m.b, stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
     txt(svg, xs(rule) + 4, m.t + 30, `rule, L = ${fmtL(rule)}`, {'font-size':'11', style:'fill:' + css('--ink2')});
   }
@@ -866,8 +867,11 @@ selector('selMapHw', [{label:'calibration error', value:1}, {label:'clean', valu
 /* ── 8.3 one loading in every cell ── */
 // Element counts of the two swept arrays (the rule's N).
 const N_ARRAY = {irregular_array_4:8, patchs_with_monopoles:6};
+// eps^2 at point 2's error (1x), median over E1's pairs and builds (loading_window/probes/leak_probe.m). Units: dB.
+const EPS2_ARRAY_DB = {irregular_array_4:-23.5, patchs_with_monopoles:-29.6};
 const PS = {array:MAP_ARRAYS[0], hw:1, L:'rule', show:'loss'};
-const pickL = (array, snr) => PS.L === 'rule' ? llin(C_RULE_DB + ldb(N_ARRAY[array]) + snr) : PS.L;
+const pickC = array => PS.L === 'rule' ? (PS.hw ? EPS2_ARRAY_DB[array] / 2 : -Infinity) : C_RULE_DB;
+const pickL = (array, snr) => (PS.L === 'rule' || PS.L === 'fit') ? llin(pickC(array) + ldb(N_ARRAY[array]) + snr) : PS.L;
 function lossAt(curve, L){
   // Linear in log10 L between grid loadings; clamped to the grid [1, 1000].
   const lf = FACTORS.map(Math.log10), x = Math.log10(Math.max(1, Math.min(1000, L)));
@@ -888,7 +892,7 @@ function drawPick(){
     txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end', 'font-size':'12.5'});
     LJNR.forEach((j, ji) => {
       const loss = lossAt(g.loading[si][ji], L), best = g.best_loss[si][ji], reg = Math.max(0, loss - best);
-      const isBest = PS.L !== 'rule' && g.best_l[si][ji] === PS.L;
+      const isRule = PS.L === 'rule' || PS.L === 'fit', isBest = !isRule && g.best_l[si][ji] === PS.L;
       vals.push(loss); regs.push(reg); nBest += isBest; nWithin1 += reg <= 1; nOver3 += loss > 3;
       const v = PS.show === 'loss' ? loss : reg, t = Math.min(1, Math.max(0, v) / cap);
       const x = m.l + ji * cw + 1.5, y = m.t + r * ch + 1.5;
@@ -897,7 +901,7 @@ function drawPick(){
       const ink2 = t > 0.5 ? ink : css('--ink2');
       txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 2, `${v.toFixed(1)} dB${isBest ? ' ★' : ''}`, {'text-anchor':'middle', 'font-size':'15', 'font-weight':'600', 'pointer-events':'none', style:'fill:' + ink});
       const bl = g.best_l[si][ji];
-      const sub = PS.L === 'rule' ? `L = ${fmtL(L)}${bl > L * 1.8 ? ' ↑' : bl < L / 1.8 ? ' ↓' : ''} · best ${bl}` : `best L ${bl}`;
+      const sub = isRule ? `L = ${fmtL(L)}${bl > L * 1.8 ? ' ↑' : bl < L / 1.8 ? ' ↓' : ''} · best ${bl}` : `best L ${bl}`;
       txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 19, sub, {'text-anchor':'middle', 'font-size':'11', 'pointer-events':'none', style:'fill:' + ink2});
       if (g.closed[si][ji]) txt(svg, x + 6, y + 13, 'closed', {'font-size':'10', 'pointer-events':'none', style:'fill:' + ink2});
       hover(rect, `<b>SNR ${s}, JNR ${j} dB</b><br>L = ${fmtL(L)}: loss ${fmt(loss, 2)} dB<br>best L = ${bl}: ${fmt(best, 2)} dB (regret ${fmt(reg, 2)} dB)` +
@@ -907,22 +911,22 @@ function drawPick(){
   LJNR.forEach((j, ji) => txt(svg, m.l + (ji + 0.5) * cw, H - m.b + 16, String(j), {'text-anchor':'middle', 'font-size':'12.5'}));
   txt(svg, (W + m.l) / 2, H - 6, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'12'});
   const sorted = a => a.slice().sort((p, q) => p - q), med = a => { const b = sorted(a), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
-  const name = PS.L === 'rule' ? 'the rule L = −12.5 dB · N · SNR' : `L = ${PS.L}`;
+  const name = PS.L === 'rule' ? (PS.hw ? `the rule L = ε · N · SNR, ε = ${(EPS2_ARRAY_DB[PS.array] / 2).toFixed(1)} dB` : 'the rule L = ε · N · SNR, ε = 0 (clean)') : PS.L === 'fit' ? 'the fitted L = −12.5 dB · N · SNR' : `L = ${PS.L}`;
   document.getElementById('pickTitle').textContent =
     `${PS.show === 'loss' ? 'Loss against the oracle' : 'Regret against the best loading'}, ${name}: ${PS.array}, ${PS.hw ? 'calibration error' : 'clean hardware'}`;
   document.getElementById('pickRead').innerHTML =
     `<b>Over the 24 cells:</b> loss median ${med(vals).toFixed(1)} dB, worst ${Math.max(...vals).toFixed(1)} dB; ` +
     `regret median ${med(regs).toFixed(1)} dB, worst ${Math.max(...regs).toFixed(1)} dB. ` +
-    `Within 1 dB of the best loading in <b>${nWithin1} of 24</b> cells${PS.L !== 'rule' ? `, the best in ${nBest}` : ''}; more than 3 dB lost in ${nOver3}.`;
+    `Within 1 dB of the best loading in <b>${nWithin1} of 24</b> cells${PS.L !== 'rule' && PS.L !== 'fit' ? `, the best in ${nBest}` : ''}; more than 3 dB lost in ${nOver3}.`;
 }
 selector('selPickArray', MAP_ARRAYS.map(a => ({label:a, value:a})), v => { PS.array = v; drawPick(); });
 selector('selPickHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { PS.hw = v; drawPick(); });
-selector('selPickL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule', value:'rule'}]), v => { PS.L = v; drawPick(); }, 7);
+selector('selPickL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule (c = ε)', value:'rule'}, {label:'fit (c = −12.5 dB)', value:'fit'}]), v => { PS.L = v; drawPick(); }, 7);
 selector('selPickShow', [{label:'loss against the oracle', value:'loss'}, {label:'regret against the best L', value:'regret'}], v => { PS.show = v; drawPick(); });
 
 /* ── 8.4 rule regret ── */
 const RULE_LABEL = {
-  L30:'L = 30 (delivered)', L_const:'L = 237 (best single constant)', L_rule:'L = −12.5 dB · N · SNR',
+  L30:'L = 30 (delivered)', L_const:'L = 237 (best single constant)', L_rule:'L = −12.5 dB · N · SNR (7-array fit ≈ ε at 1×)',
   L_rule_rob:'L = −11 dB · N · SNR (fitted for ±10 dB)', L_rule_arr:'L = c · N · SNR, c per array',
   L_rule_top:'L = −17.5 dB · N · SNR (top of range)', tau_const:'selective, τ = 300',
   tau_rule:'selective, τ = −13 dB · N · SNR', tau_rule_top:'selective, τ = −18 dB · N · SNR (top)'};

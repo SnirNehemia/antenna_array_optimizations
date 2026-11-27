@@ -205,6 +205,16 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-11-27 — [C5] D5 decided: L = ε · N · SNR, ε per array
+
+- User chose c = ε per array (over the fitted −12.5 dB). Plan §6 D5 marked confirmed.
+- Point-1 report updated to the chosen rule: header, §8 bottom line, 8.1 picture (the rule now
+  follows the calibration knob), 8.3 table (options "rule (c = ε)" and "fit (c = −12.5 dB)";
+  ε² = −23.5 / −29.6 dB for irr4 / patchs), options table B, 8.7 client advice. 8.4's regret
+  chart still shows the original one-constant fits, labelled as such.
+- Untested assumption: the top-of-range offset (ε − 5 dB per 10 dB of range) was fitted with
+  c = −12.5 dB and is carried over to c = ε unchanged.
+
 ### 2026-11-26 — [C5] Why the rule sits low on irregular_array_4: c = ε per array
 
 - Correction of the previous entry: irregular_array_4 does NOT leak more than predicted.
