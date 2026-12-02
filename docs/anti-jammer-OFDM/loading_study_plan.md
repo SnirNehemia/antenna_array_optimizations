@@ -308,6 +308,21 @@ E3 findings, onset (same latency; median / p90 over 24 cases):
 - **Causal (next-packet) weights lose the first packet for every method alike** (the 10-packet
   cost is 10–30 dB, set by that one packet). This is not a loading effect.
 
+**Onset re-run 2026-12-02 with the chosen rule** (c = ε per array; results in
+`loading_window/results/onset/`, the −12.5 / −17.5 dB run kept in `onset_c_fit/`). L_rule is now
+54 (irr4) / 20 (patchs). L_top now means the link 10 dB below a quoted top: L = 535 / 199.
+
+| first-10-packet cost / final gap, dB | irr4 J20 clean | irr4 J20 1× | patchs J20 clean | patchs J20 1× |
+|---|---|---|---|---|
+| L_rule, c = ε | 7.8 / 1.8 | 9.7 / 4.2 | 7.4 / 1.6 | 6.0 / 3.0 |
+| L_top, link 10 dB below the quoted top | 17.1 / 13.3 | 17.3 / 13.6 | 17.8 / 13.1 | 17.6 / 13.1 |
+
+- The rule's onset stays within about 2 dB of L30's. At 1× it settles closer to the oracle on
+  irr4 (2.8–4.2 vs 5.6–6.1 dB), about the same on patchs (2.2–3.0 vs 1.3–2.8 dB).
+- Bottom of a quoted range: a J20 jammer sits just above the threshold and is nulled only
+  shallowly, 13 dB short for the whole jammed segment. J40 is nulled but settles in 12–21
+  packets, 1.6–2.1 dB short. This is option B′'s worst cell (30 dB top, 20 dB link) in time.
+
 **Recommendation for D5 (to confirm with the user).**
 - If the client keeps max SINR: `L = −12.5 dB · N · SNR_top,port` for an SNR known to a few dB.
   When it is less certain, quote the top of its range, and use −17.5 dB for a 10 dB range.

@@ -205,6 +205,18 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-02 — [C5] Onset re-run with the chosen rule (c = ε per array)
+
+- `loading_onset_shard.m`: L_rule = ε·N·SNR with ε² at 1× per array (irr4 −23.5, patchs −29.6 dB;
+  error for an unknown array); L_top = ε·N·(SNR + 10 dB), i.e. the cell at the bottom of a 10 dB
+  range quoted at its top (with no offset, "top" at the cell's own SNR would equal L_rule).
+  Old results (−12.5 / −17.5 dB) kept in `results/onset_c_fit/`. 4 shards ≈ 25 min in parallel.
+- L_rule 54 / 20: onset within ~2 dB of L30; at 1× settles 2.8–4.2 dB short on irr4 (L30 5.6–6.1),
+  2.2–3.0 on patchs (L30 1.3–2.8).
+- L_top 535 / 199: against J20 the null stays shallow, 13 dB short for the whole segment, both
+  arrays and hardware; J40 settles in 12–21 packets, 1.6–2.1 dB short. Option B′'s worst cell.
+- Report §8.5 (data, legend, bullets) and options table B′ updated; plan E3 gets an update block.
+
 ### 2026-11-27 — [C5] D5 top-of-range offset checked for c = ε: −5 dB is not supported
 
 - Setting: the client quotes the TOP of a 10 dB SNR range; actual = top − 0/5/10 dB. Rule
