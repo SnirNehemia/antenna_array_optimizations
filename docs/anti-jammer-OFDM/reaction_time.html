@@ -120,6 +120,162 @@ footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30p
   </div>
 </header>
 
+<style>
+.glance-fig{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 10px;margin:14px 0 6px;}
+.glance-fig svg text{font-size:11.5px;}
+.glance-fig svg text.lbl{fill:var(--ink2);font-weight:600;}
+.glance-fig svg text.sm{font-size:10.5px;}
+.figcap{font-family:var(--sans);font-size:.8rem;color:var(--ink3);margin:4px 0 18px;line-height:1.45;}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0;}
+@media (max-width:760px){.verdict{grid-template-columns:1fr;}}
+.verdict .card{margin:0;font-family:var(--sans);font-size:.86rem;line-height:1.5;border-top:3px solid var(--rule2);}
+.verdict .card.g{border-top-color:var(--s3);} .verdict .card.w{border-top-color:var(--s4);} .verdict .card.b{border-top-color:var(--s2);}
+.verdict .card h4{margin:0 0 6px;font-size:.95rem;color:var(--ink);}
+.verdict .card ul{margin:0;padding-left:1.1em;} .verdict .card li{margin-bottom:.3em;}
+table.matrix td.c{text-align:center;font-weight:600;}
+table.matrix td.ok{background:color-mix(in srgb,var(--s3) 18%,transparent);}
+table.matrix td.mid{background:color-mix(in srgb,var(--s4) 16%,transparent);}
+table.matrix td.bad{background:color-mix(in srgb,var(--s2) 20%,transparent);}
+</style>
+<section id="glance">
+  <h2>At a glance: the findings in pictures, and what to do with them</h2>
+  <div class="col">
+    <p>The next sections give the measurements. This one shows what they add up to: what limits the reaction (a), what happens packet by packet when a jammer comes and goes (b), when a pulsed jammer gets through (c), how each method fares (d), and how the findings should be treated (e). The numbers are medians from both arrays; sections 2&ndash;5 give each one with its spread.</p>
+  </div>
+
+  <h3>a. Where the time goes: samples are cheap, the loop's memory is not</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 300" role="img" aria-label="Log time axis comparing estimation time, one packet, max SINR onset, null hold and pulse periods">
+      <rect x="240" y="18" width="245" height="236" style="fill:var(--s3);opacity:.07"/>
+      <text x="246" y="32" class="sm" style="fill:var(--s3)">inside one weight update (88 &micro;s)</text>
+      <g class="ticks">
+        <line class="gridl" x1="240" y1="40" x2="240" y2="254"/><line class="gridl" x1="323" y1="40" x2="323" y2="254"/>
+        <line class="gridl" x1="407" y1="40" x2="407" y2="254"/><line class="gridl" x1="490" y1="40" x2="490" y2="254"/>
+        <line class="gridl" x1="573" y1="40" x2="573" y2="254"/><line class="gridl" x1="657" y1="40" x2="657" y2="254"/>
+        <line class="gridl" x1="740" y1="40" x2="740" y2="254"/>
+        <text x="240" y="272" text-anchor="middle">0.1 &micro;s</text><text x="323" y="272" text-anchor="middle">1 &micro;s</text>
+        <text x="407" y="272" text-anchor="middle">10 &micro;s</text><text x="490" y="272" text-anchor="middle">100 &micro;s</text>
+        <text x="573" y="272" text-anchor="middle">1 ms</text><text x="657" y="272" text-anchor="middle">10 ms</text>
+        <text x="740" y="272" text-anchor="middle">100 ms</text>
+        <text x="490" y="292" text-anchor="middle" class="sm">time at 20 MHz Wi-Fi (log scale). Sample-limited bars move 2&times;/4&times; left at 40/80 MHz; packet-limited ones do not move.</text>
+      </g>
+      <text x="230" y="62" text-anchor="end" class="lbl">D&amp;n, fix 1: samples to null</text>
+      <rect x="240" y="51" width="40" height="14" rx="3" style="fill:var(--s3)"/><text x="288" y="62">2&ndash;6 samples, 0.1&ndash;0.3 &micro;s</text>
+      <text x="230" y="96" text-anchor="end" class="lbl">Max SINR: samples to settle</text>
+      <rect x="430" y="85" width="26" height="14" rx="3" style="fill:var(--s3)"/><text x="335" y="96">384&ndash;768 samples</text>
+      <text x="230" y="130" text-anchor="end" class="lbl">One weight update = one packet</text>
+      <line x1="485" y1="116" x2="485" y2="136" style="stroke:var(--ink);stroke-width:3"/><text x="493" y="130">88 &micro;s: the causal first-packet loss</text>
+      <text x="230" y="164" text-anchor="end" class="lbl">Max SINR onset at JNR 20</text>
+      <rect x="550" y="153" width="73" height="14" rx="3" style="fill:var(--s1)"/><text x="630" y="164">6&ndash;44 packets</text>
+      <text x="230" y="198" text-anchor="end" class="lbl">Null held after the jammer goes</text>
+      <rect x="640" y="187" width="27" height="14" rx="3" style="fill:var(--s4)"/><text x="674" y="198">73&ndash;155 pkts</text>
+      <text x="230" y="232" text-anchor="end" class="lbl">Pulse period, 352 &micro;s pulses</text>
+      <circle cx="619" cy="228" r="5" style="fill:var(--s3)"/><text x="619" y="248" text-anchor="middle" class="sm">d = 0.1 (3.5 ms)</text>
+      <circle cx="702" cy="228" r="5" style="fill:var(--s2)"/><text x="702" y="248" text-anchor="middle" class="sm">d = 0.01 (35 ms)</text>
+    </svg>
+  </div>
+  <p class="figcap col">Green: limits set by physics (samples), all far inside one packet. Blue and purple: limits set by our choices (memory &lambda; = 0.9 and the 30-packet classifier). Those are 10&ndash;1000&times; longer, and they decide what the client sees. A pulsed jammer whose period falls left of the purple bar meets a null that is still up; one to its right meets a released null.</p>
+
+  <h3>b. A jammer switches on, then off: packet by packet</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 214" role="img" aria-label="Packet timeline for buffered and causal receivers and max SINR">
+      <defs>
+        <g id="gPk"><rect width="20" height="20" rx="3"/></g>
+      </defs>
+      <text x="150" y="30" text-anchor="end" class="lbl">Jammer</text>
+      <text x="150" y="70" text-anchor="end" class="lbl">D&amp;n / fix 1, buffered</text>
+      <text x="150" y="110" text-anchor="end" class="lbl">D&amp;n / fix 1, causal</text>
+      <text x="150" y="150" text-anchor="end" class="lbl">Max SINR 30, JNR 20</text>
+      <g id="timeline"></g>
+      <text x="241" y="190" class="sm">t&#8320;: jammer on</text>
+      <text x="491" y="190" class="sm">jammer off (hold shortened: really 73&ndash;155 pkts)</text>
+      <g transform="translate(166,198)" class="sm">
+        <rect x="0" y="0" width="10" height="10" rx="2" style="fill:var(--s3)"/><text x="14" y="9" class="sm">protected (&le; 3 dB from oracle)</text>
+        <rect x="200" y="0" width="10" height="10" rx="2" style="fill:var(--s4)"/><text x="214" y="9" class="sm">partly protected / null held on an empty sky</text>
+        <rect x="470" y="0" width="10" height="10" rx="2" style="fill:var(--s2)"/><text x="484" y="9" class="sm">lost (full jammer)</text>
+      </g>
+    </svg>
+  </div>
+  <p class="figcap col">One square is one packet (88 &micro;s). Buffered weights are formed from the packet they are applied to, so the null is there on t&#8320;. Causal weights come from the previous packet, so t&#8320; is lost in full; this is the only reaction loss detect &amp; null and fix 1 have. Max SINR's memory needs several packets before a 20 dB jammer stands above its loading. Every method keeps a cost after the jammer leaves: the held null (0.3&ndash;1.7 dB), or for max SINR the jammer still fading from its memory.</p>
+
+  <h3>c. A pulsed jammer: the one comparison that decides it</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 190" role="img" aria-label="Two pulse trains: short gap keeps the null, long gap releases it">
+      <text x="10" y="24" class="lbl">Gap between pulses &lt; null hold (352 &micro;s pulses at d &ge; 0.1, all 5 &micro;s pulses)</text>
+      <rect x="20" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="250" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="480" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="20" y="66" width="700" height="8" rx="3" style="fill:var(--s3)"/>
+      <text x="720" y="56" text-anchor="end" class="sm">null up the whole time</text>
+      <text x="20" y="90" class="sm">Every pulse is nulled from its first sample, at either latency. Silent packets pay the 0.3&ndash;1.8 dB holding cost.</text>
+      <text x="10" y="122" class="lbl">Gap between pulses &gt; null hold (352 &micro;s pulses at d = 0.01, period 35 ms)</text>
+      <rect x="20" y="136" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="560" y="136" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="20" y="162" width="170" height="8" rx="3" style="fill:var(--s4)"/>
+      <rect x="560" y="162" width="18" height="8" rx="2" style="fill:var(--s2)"/>
+      <rect x="578" y="162" width="142" height="8" rx="3" style="fill:var(--s4)"/>
+      <text x="200" y="170" class="sm">null released</text>
+      <text x="580" y="184" class="sm">causal: first packet lost (1 in 4)</text>
+    </svg>
+  </div>
+  <p class="figcap col">Orange blocks are jammer pulses; the bar below each train is the null. Short 5 &micro;s pulses at any duty reach the covariance every few packets, so the null never drops. Detect &amp; null and fix 1 lose nothing to them, but max SINR does: a pulse at duty d puts only d of its energy into the covariance, yet still spoils the whole OFDM symbol it hits.</p>
+
+  <h3>d. Each method, each kind of jammer (irregular_array_4, SNR 20, JNR 20)</h3>
+  <div class="tablewrap col">
+    <table class="matrix">
+      <thead><tr><th class="l">Method</th><th>steady<span class="d">gap, dB</span></th><th>switch-on<span class="d">packets to 3 dB, buffered &middot; causal</span></th><th>352 &micro;s, d = 0.1<span class="d">gap, causal</span></th><th>352 &micro;s, d = 0.01<span class="d">gap, causal</span></th><th>5 &micro;s, d = 0.01<span class="d">gap, causal</span></th></tr></thead>
+      <tbody>
+        <tr><td class="l">Fix 1</td><td class="c ok">0.0</td><td class="c ok">0 &middot; 1</td><td class="c ok">0.0</td><td class="c bad">14.6</td><td class="c ok">0.0</td></tr>
+        <tr><td class="l">Detect &amp; null</td><td class="c ok">0.1</td><td class="c ok">0 &middot; 1</td><td class="c ok">0.1</td><td class="c bad">14.6</td><td class="c ok">0.0</td></tr>
+        <tr><td class="l">Max SINR, loading 30</td><td class="c ok">1.0</td><td class="c mid">5.5 &middot; 6.5</td><td class="c bad">14.0</td><td class="c bad">15.2</td><td class="c bad">7.0</td></tr>
+        <tr><td class="l">Max SINR, loading 300</td><td class="c bad">10.4</td><td class="c bad">never</td><td class="c bad">18.4</td><td class="c bad">18.5</td><td class="c bad">7.9</td></tr>
+        <tr><td class="l">No nulling</td><td class="c bad">20.5</td><td class="c bad">&ndash;</td><td class="c bad">20.5</td><td class="c bad">20.5</td><td class="c bad">8.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="figcap col">Green: under 3 dB (or protected within one packet). Purple: recovers after a few packets. Orange: 3 dB or more. Gaps are against the oracle, power-averaged over jammed packets. patchs_with_monopoles reads the same way, with max SINR worse (44 packets at switch-on). With buffered weights the d = 0.01 column turns green for detect &amp; null and fix 1, not for max SINR.</p>
+
+  <h3>e. Bottom line, and how to treat it</h3>
+  <div class="verdict">
+    <div class="card g"><h4>Settled: tell the client</h4><ul>
+      <li>The covariance does not need to &ldquo;settle&rdquo;: detect &amp; null and fix 1 null from a few samples, and are right on the jammer's first packet.</li>
+      <li>A low duty cycle does not hide the jammer from them. Pulses that come back within 6&ndash;14 ms meet a null that is still up, and 5 &micro;s pulses are nulled at any duty.</li>
+      <li>Sample counts are the same story at 40/80 MHz, only shorter in time.</li>
+    </ul></div>
+    <div class="card w"><h4>Depends on hardware: ask the client</h4><ul>
+      <li><b>Can the receiver buffer one packet</b> and apply the weights formed from it? If yes, the first-packet loss disappears. If not, each jammer appearance after a release costs one packet (88 &micro;s).</li>
+      <li>How often can it update? Per OFDM symbol (4 &micro;s) would shrink that loss, since the estimate needs only a few samples.</li>
+      <li>Which duty cycles and pulse lengths are realistic? The answer flips at a gap of about 6&ndash;14 ms.</li>
+    </ul></div>
+    <div class="card b"><h4>Caveats and next steps</h4><ul>
+      <li>Max SINR is slow and duty-sensitive here; prefer fix 1 against pulsed CW jammers.</li>
+      <li>The detector is conservative only because of its memory. Any shorter memory or &ldquo;flush&rdquo; in point 4 must come with a stricter threshold, or it will null phantoms 35&ndash;95 % of the time.</li>
+      <li>Warm up for 30 packets at start-up, or a phantom null is held then.</li>
+      <li>Simulated at 20 MHz; 40/80 MHz figures are scaled, and the larger beam squint there is not modelled.</li>
+    </ul></div>
+  </div>
+</section>
+<script>
+(function(){
+  const g = document.getElementById('timeline'); if (!g) return;
+  const NS = 'http://www.w3.org/2000/svg', n = 24, on0 = 3, on1 = 12, x0 = 166, step = 25;
+  // row states: G good, P partial/held, B bad, O off (blank), J jammer
+  const rows = [
+    i => (i >= on0 && i <= on1) ? 'J' : 'O',
+    i => (i >= on0 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 9 ? 'P' : 'O'),
+    i => i === on0 ? 'B' : ((i > on0 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 10 ? 'P' : 'O')),
+    i => i === on0 ? 'B' : ((i > on0 && i < on0 + 3) ? 'B' : ((i >= on0 + 3 && i < on0 + 6) ? 'P' : ((i >= on0 + 6 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 4 ? 'P' : 'O'))))];
+  const fill = {J:'var(--s2)', G:'var(--s3)', P:'var(--s4)', B:'var(--s2)', O:'var(--sunken)'};
+  rows.forEach((f, r) => { for (let i = 0; i < n; i++){
+    const s = f(i), e = document.createElementNS(NS, 'rect');
+    e.setAttribute('x', x0 + i * step); e.setAttribute('y', 16 + r * 40); e.setAttribute('width', 20); e.setAttribute('height', 20); e.setAttribute('rx', 3);
+    e.setAttribute('style', `fill:${fill[s]};${s === 'J' ? 'opacity:.85' : ''}`); g.appendChild(e); } });
+  const mk = document.createElementNS(NS, 'line');
+  Object.entries({x1: x0 + on0 * step - 2.5, x2: x0 + on0 * step - 2.5, y1: 8, y2: 176}).forEach(([k, v]) => mk.setAttribute(k, v));
+  mk.setAttribute('style', 'stroke:var(--ink3);stroke-dasharray:3 3'); g.appendChild(mk);
+})();
+</script>
+
 <section>
   <h2>1. The setting, and three separate limits</h2>
   <div class="col">

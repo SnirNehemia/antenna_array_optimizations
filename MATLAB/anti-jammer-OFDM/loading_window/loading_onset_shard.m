@@ -24,12 +24,15 @@ function out_path = loading_onset_shard(array_index, cell_index, pair_limit)
 %
 %   METHODS, all on one packet set:
 %     quiescent, detect & null, max SINR L30   (the delivered loop),
-%     L_rule  = 10^(c_nominal/10) N SNR,        (results/loading_rules.mat)
-%     L_top   = 10^(c_top/10) N SNR,            SNR = the cell's port SNR
-%     tau_const, tau_rule = 10^(c_tau/10) N SNR (selective null),
+%     L_rule  = eps N SNR,                      D5: eps per array, SNR = the cell's port SNR
+%     L_top   = eps N (SNR + 10 dB),            the cell at the bottom of a 10 dB range
+%                                               quoted at its top (D5, no offset)
+%     tau_const, tau_rule = 10^(c_tau/10) N SNR (selective null, results/loading_rules.mat),
 %     and the oracle of each packet.
-%   The settings are read from analyze_loading_rules' output, so the runs
-%   test exactly what was chosen; a missing file is an error.
+%   The selective settings are read from analyze_loading_rules' output; a
+%   missing file is an error. (Before 2026-12-02, L_rule / L_top used that
+%   file's fitted c_nominal = -12.5 dB / c_top = -17.5 dB with the cell's SNR;
+%   those results are kept in results/onset_c_fit/.)
 %
 %   SAVES per run (single precision series):
 %     mer_same, mer_next : (n_steps x 8) the 7 methods, then the oracle.
@@ -84,7 +87,16 @@ tone_hz = TONE_SUBCARRIERS * ofdm.subcarrier_spacing_hz;
                                                        CARRIER_HZ, PHI_DEG);
 n_el = measured.n_elements;
 rule = @(c_db) 10 ^ ((c_db + 10 * log10(n_el) + cell_spec.snr_port_db) / 10);
-settings = struct('L_rule', rule(rules.c_nominal_db), 'L_top', rule(rules.c_top_db), ...
+% D5 (2026-11-27): c = eps per array, eps from the C2 calibration spec at 1x
+% (measured eps^2: probes/leak_probe.m); the deployment does not know whether
+% its units are clean, so both hardware classes use the 1x eps.
+EPS2_1X_DB = struct('irregular_array_4', -23.5, 'patchs_with_monopoles', -29.6);
+if ~isfield(EPS2_1X_DB, base.name)
+    error('loading_onset_shard:NoEps', 'No eps^2 for array %s; measure it with probes/leak_probe.m.', base.name);
+end
+c_eps_db = EPS2_1X_DB.(base.name) / 2;
+RANGE_DB = 10;                       % L_top: the cell is the BOTTOM of a 10 dB range quoted at its top
+settings = struct('L_rule', rule(c_eps_db), 'L_top', rule(c_eps_db + RANGE_DB), ...
                   'tau_const', rules.const_tau, 'tau_rule', rule(rules.c_tau_db));
 EXTRAS = struct('name', {'L_rule', 'L_top', 'tau_const', 'tau_rule'}, 'weights_fn', ...
     {@(arr, js, cov, smp) loaded_max_sinr(arr, cov, settings.L_rule), ...
