@@ -212,3 +212,49 @@ S/pattern inconsistency is 0.025–0.05 dB. The effective-gain shift itself is o
 on this array, as the plan predicted (≤ 0.16 dB from mismatch, plus ≈ 0.03 dB ohmic). This is
 the first end-to-end confirmation that the S-matrix and the `.ffs` patterns describe the
 same physics.
+
+## Stage 5 — WP6 S-Parameters tab
+
+**What changed**
+- New `MATLAB/matlab_utils/plot_sparams_element.m` draws the plots for one element (row n of S).
+  - Top: |Sₙₘ| (dB) vs frequency for every m. Sₙₙ is thick, the couplings thin; the legend wraps
+    into columns past 8 entries, and a dashed line marks f₀.
+  - Bottom, either the phase of the same traces, or the N×N |S(f₀)| matrix as a dB image with
+    row n outlined.
+  - It returns an f₀ readout: |Sₙₙ|, the passive VSWR (element alone), the strongest coupling
+    and to which port, and the `.ffs`-vs-S consistency value.
+- `ManualWeightsTuner.m` has a new **S-Parameters** tab (4th tab).
+  - Controls: element dropdown (labelled `index [CST port]`, as in the weights panel), span
+    (f₀ ± 10 % by default, or the full band), lower plot (phase or matrix), and *Pop out*,
+    which opens the same plots in a large resizable window.
+  - Without S-parameters, the tab explains why in words: either no file, or the loader's error
+    text, e.g. the frequency-unit hint.
+- Fix in passing: the pattern-plot title used the TeX interpreter, so
+  `irregular_4_on_beast` rendered with subscripts ("irregular₄ₒₙ_beast"). Set to
+  `Interpreter none`.
+
+**Deviations from the plan**
+- Added the span control, which the plan did not have. On the customer file the band is
+  300–3000 MHz with a narrow dip at 2.4 GHz, so the full-band view squeezes everything of
+  interest into a few pixels. f₀ ± 10 % is the default; the y-limits follow the visible span.
+
+**Tests** — `test_manual_tuner.m` gained 2 tests; 18/18 in total on R2026a.
+- `test_sparams_tab` checks:
+  - 11 traces, one of them thick;
+  - the readout for element 4 [24] is |S24,24| = −21.57 dB;
+  - the thick trace interpolated at 2400 MHz equals the readout;
+  - the span limits: [2160 2640] by default, [300 3000] for the full band;
+  - the matrix mode produces an image, and phase mode removes it;
+  - Pop out opens one window with 22 lines.
+- `test_sparams_tab_explains_when_disabled` checks that the tab text names
+  `freq_unit_override` when the file's unit is wrong.
+- Visual check via `exportapp` screenshots of the S-Parameters tab (phase and matrix views)
+  and of the weights panel in dB mode. The layout fits at the default window size.
+
+**Bugs found while testing**
+- My first test expected −21.57 dB at the *nearest sample* and got −21.77. |S24,24| moves
+  about 0.33 dB/MHz near the resonance and the file's step is 2.7 MHz, so the nearest sample
+  is off by 0.6 MHz. The loader interpolates to f₀, and the test now does too. **Insight for
+  the user:** the CST export's frequency step is coarse relative to the resonance. f₀ values
+  are linearly interpolated between the bracketing samples (the plan's Finding 4), and that is
+  accurate here only to about ±0.05 dB. A finer CST sweep around 2.4 GHz would remove this.

@@ -1,0 +1,127 @@
+function readout = plot_sparams_element(ax_mag, ax_lower, sparams, element_idx, element_ports, lower_mode, span_mode)
+% PLOT_SPARAMS_ELEMENT  S-parameters seen from one element: |S_nm| and phase vs
+% frequency, or the whole |S(f0)| coupling matrix.
+%
+%   readout = PLOT_SPARAMS_ELEMENT(ax_mag, ax_lower, sparams, element_idx, ...
+%                                  element_ports, lower_mode, span_mode)
+%
+%   Top axes: |S_n m| in dB versus frequency for every m (row n of S); S_nn is
+%   drawn thick, the couplings thin; a vertical line marks the pattern
+%   frequency f0. Lower axes, by lower_mode:
+%       'phase'  : phase of the same traces (deg)
+%       'matrix' : |S(f0)| for the whole array as a dB image, row n outlined
+%
+%   Inputs:
+%       ax_mag, ax_lower : axes (uiaxes or axes) to draw into; cleared first.
+%       sparams          : struct from load_array_sparams (S in element order).
+%       element_idx      : 1-based element number n.
+%       element_ports    : (N x 1) CST port numbers, for labels.
+%       lower_mode       : 'phase' | 'matrix'.
+%       span_mode        : 'full' (whole file band) | 'near' (f0 +/- NEAR_SPAN_FRAC).
+%
+%   Outputs:
+%       readout : one-line text with the f0 values for element n.
+%
+%   Part of: Antenna Array Pattern Optimization Tool (tuner S-parameter work, WP6).
+
+LOG_FLOOR = 1e-12;
+NEAR_SPAN_FRAC = 0.10;    % 'near' span: f0 +/- 10 %
+LEGEND_ROWS_MAX = 8;      % legend wraps into columns beyond this many entries
+n_ports = size(sparams.S_band, 1);
+f_mhz = sparams.f_hz / 1e6;
+f0_mhz = sparams.f0_hz / 1e6;
+port_n = element_ports(element_idx);
+row = reshape(sparams.S_band(element_idx, :, :), n_ports, []).';   % (F x N)
+colors = lines(n_ports);
+switch span_mode
+    case 'full'
+        x_limits = f_mhz([1 end]).';
+    case 'near'
+        x_limits = [max(f_mhz(1), f0_mhz * (1 - NEAR_SPAN_FRAC)), min(f_mhz(end), f0_mhz * (1 + NEAR_SPAN_FRAC))];
+    otherwise
+        error('plot_sparams_element:Span', 'Unknown span_mode ''%s''.', span_mode);
+end
+in_span = f_mhz >= x_limits(1) & f_mhz <= x_limits(2);
+
+% ── |S_nm| vs frequency ──
+cla(ax_mag);
+hold(ax_mag, 'on');
+handles = gobjects(n_ports, 1);
+names = cell(n_ports, 1);
+for m = 1:n_ports
+    width = 0.75;
+    if m == element_idx, width = 2.2; end
+    handles(m) = plot(ax_mag, f_mhz, 20 * log10(max(abs(row(:, m)), LOG_FLOOR)), ...
+        'Color', colors(m, :), 'LineWidth', width);
+    names{m} = sprintf('S%d,%d', port_n, element_ports(m));
+end
+xline(ax_mag, f0_mhz, '--', 'Color', [0.3 0.3 0.3]);
+hold(ax_mag, 'off');
+ax_mag.XLim = x_limits;
+visible_db = 20 * log10(max(abs(row(in_span, :)), LOG_FLOOR));
+ax_mag.YLim = [floor(min(visible_db(:)) / 10) * 10, max(ceil(max(visible_db(:)) / 10) * 10, 0)];
+ax_mag.XLabel.String = 'Frequency (MHz)';
+grid(ax_mag, 'on');
+ax_mag.YLabel.String = '|S| (dB)';
+ax_mag.Title.String = sprintf('Port %d: reflection (thick) and coupling', port_n);
+legend(ax_mag, handles, names, 'Location', 'eastoutside', 'FontSize', 7, 'Box', 'off', ...
+    'NumColumns', ceil(n_ports / LEGEND_ROWS_MAX));
+
+% ── lower axes ──
+cla(ax_lower);
+legend(ax_lower, 'off');
+colorbar(ax_lower, 'off');
+switch lower_mode
+    case 'phase'
+        hold(ax_lower, 'on');
+        for m = 1:n_ports
+            width = 0.75;
+            if m == element_idx, width = 2.2; end
+            plot(ax_lower, f_mhz, rad2deg(angle(row(:, m))), '.', ...
+                'Color', colors(m, :), 'MarkerSize', 2 + 2 * width);
+        end
+        xline(ax_lower, f0_mhz, '--', 'Color', [0.3 0.3 0.3]);
+        hold(ax_lower, 'off');
+        ax_lower.XLim = x_limits;
+        ax_lower.YLim = [-180 180];
+        ax_lower.YTick = -180:90:180;
+        ax_lower.XLabel.String = 'Frequency (MHz)';
+        ax_lower.YLabel.String = 'Phase (deg)';
+        ax_lower.Title.String = '';
+        ax_lower.YDir = 'normal';
+        grid(ax_lower, 'on');
+    case 'matrix'
+        magnitude_db = 20 * log10(max(abs(sparams.S0), LOG_FLOOR));
+        imagesc(ax_lower, magnitude_db);
+        ax_lower.YDir = 'reverse';
+        axis(ax_lower, 'tight');
+        labels = arrayfun(@num2str, element_ports(:).', 'UniformOutput', false);
+        ax_lower.XTick = 1:n_ports;  ax_lower.XTickLabel = labels;
+        ax_lower.YTick = 1:n_ports;  ax_lower.YTickLabel = labels;
+        ax_lower.XLabel.String = 'port m';
+        ax_lower.YLabel.String = 'port n';
+        ax_lower.Title.String = sprintf('|S_{nm}| at %.6g MHz (dB)', f0_mhz);
+        cb = colorbar(ax_lower);
+        cb.Label.String = 'dB';
+        hold(ax_lower, 'on');
+        rectangle(ax_lower, 'Position', [0.5, element_idx - 0.5, n_ports, 1], ...
+            'EdgeColor', [1 1 1], 'LineWidth', 1.5);
+        hold(ax_lower, 'off');
+        grid(ax_lower, 'off');
+    otherwise
+        error('plot_sparams_element:Mode', 'Unknown lower_mode ''%s''.', lower_mode);
+end
+
+% ── readout at f0 ──
+s_nn = sparams.S0(element_idx, element_idx);
+coupling = abs(sparams.S0(element_idx, :));
+coupling(element_idx) = -Inf;
+[strongest, strongest_idx] = max(coupling);
+passive_vswr = (1 + abs(s_nn)) / (1 - abs(s_nn));
+readout = sprintf('Port %d at %.6g MHz: |S%d,%d| = %.2f dB (VSWR %.2f, element alone); strongest coupling %.1f dB to port %d', ...
+    port_n, f0_mhz, port_n, port_n, 20 * log10(max(abs(s_nn), LOG_FLOOR)), passive_vswr, ...
+    20 * log10(max(strongest, LOG_FLOOR)), element_ports(strongest_idx));
+if ~isnan(sparams.consistency_db(element_idx))
+    readout = sprintf('%s; .ffs vs S: %+.3f dB', readout, sparams.consistency_db(element_idx));
+end
+end

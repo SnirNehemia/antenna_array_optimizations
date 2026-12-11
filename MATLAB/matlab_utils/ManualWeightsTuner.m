@@ -103,6 +103,14 @@ classdef ManualWeightsTuner < handle
         label_peak_angle
         label_hpbw
 
+        % S-Parameters tab widgets (empty when no S-parameters are loaded)
+        sp_elem_dropdown
+        sp_lower_dropdown
+        sp_span_dropdown
+        sp_ax_mag
+        sp_ax_lower
+        sp_readout_label
+
         % Optimization tab widgets
         opt_max_iter_field
         opt_cost_tol_field
@@ -233,6 +241,12 @@ classdef ManualWeightsTuner < handle
             s.sparams              = obj.sparams;
             s.sparams_message      = obj.sparams_message;
             s.sparams_error_text   = obj.sparams_error_text;
+            s.sp_elem_dropdown     = obj.sp_elem_dropdown;
+            s.sp_lower_dropdown    = obj.sp_lower_dropdown;
+            s.sp_span_dropdown     = obj.sp_span_dropdown;
+            s.sp_ax_mag            = obj.sp_ax_mag;
+            s.sp_ax_lower          = obj.sp_ax_lower;
+            s.sp_readout_label     = obj.sp_readout_label;
         end
 
     end
@@ -305,6 +319,77 @@ classdef ManualWeightsTuner < handle
 
             tab_metrics = uitab(tabgroup, 'Title', 'Metrics');
             obj.build_metrics_panel(tab_metrics);
+
+            tab_sparams = uitab(tabgroup, 'Title', 'S-Parameters');
+            obj.build_sparams_panel(tab_sparams);
+        end
+
+        % ── BUILD S-PARAMETERS PANEL ──────────────────────────────
+
+        function build_sparams_panel(obj, parent)
+        % Element picker + |S| / phase-or-matrix plots + f0 readout (WP6).
+        % Without valid S-parameters the tab only explains why.
+            if isempty(obj.sparams)
+                if isempty(obj.sparams_error_text)
+                    message = ['No S-parameter file (*.sNp) in the data folder. ' ...
+                        'Put the Touchstone export of the same CST model next to the ' ...
+                        'element patterns to enable the S-parameter and scan-parameter views.'];
+                else
+                    message = ['S-parameter features are disabled: ' obj.sparams_error_text];
+                end
+                g = uigridlayout(parent, [1, 1]);
+                g.Padding = [10 10 10 10];
+                uilabel(g, 'Text', local_word_wrap(message, ManualWeightsTuner.RIGHT_PANEL_WIDTH - 40, 11), ...
+                    'FontSize', 11, 'VerticalAlignment', 'top');
+                return;
+            end
+
+            g = uigridlayout(parent, [4, 1]);
+            g.RowHeight   = {24, '1x', '1x', 34};
+            g.ColumnWidth = {'1x'};
+            g.Padding     = [4 4 4 4];
+            g.RowSpacing  = 2;
+
+            controls = uigridlayout(g, [1, 5]);
+            controls.Layout.Row = 1;
+            controls.ColumnWidth = {50, 74, '1x', 140, 58};
+            controls.Padding = [0 0 0 0];
+            controls.ColumnSpacing = 4;
+            uilabel(controls, 'Text', 'Element:', 'FontSize', 10, 'HorizontalAlignment', 'right');
+            items = cell(1, obj.n_elements);
+            for n = 1:obj.n_elements
+                items{n} = sprintf('%d [%d]', n - 1, obj.element_ports(n));
+            end
+            obj.sp_elem_dropdown = uidropdown(controls, 'Items', items, ...
+                'ItemsData', 1:obj.n_elements, 'Value', 1, 'FontSize', 10, ...
+                'ValueChangedFcn', @(~,~) obj.refresh_sparams_plots());
+            obj.sp_span_dropdown = uidropdown(controls, ...
+                'Items', {sprintf('Span: f0 %s 10%%', char(177)), 'Span: full band'}, ...
+                'ItemsData', {'near', 'full'}, 'Value', 'near', 'FontSize', 10, ...
+                'ValueChangedFcn', @(~,~) obj.refresh_sparams_plots());
+            obj.sp_span_dropdown.Layout.Column = 3;
+            obj.sp_lower_dropdown = uidropdown(controls, ...
+                'Items', {'Lower: phase', 'Lower: |S(f0)| matrix'}, ...
+                'ItemsData', {'phase', 'matrix'}, 'Value', 'phase', 'FontSize', 10, ...
+                'ValueChangedFcn', @(~,~) obj.refresh_sparams_plots());
+            obj.sp_lower_dropdown.Layout.Column = 4;
+            btn_pop = uibutton(controls, 'Text', 'Pop out', 'FontSize', 10, ...
+                'Tooltip', 'Open these plots in a larger window', ...
+                'ButtonPushedFcn', @(~,~) obj.on_sparams_pop_out());
+            btn_pop.Layout.Column = 5;
+
+            obj.sp_ax_mag = uiaxes(g);
+            obj.sp_ax_mag.Layout.Row = 2;
+            obj.sp_ax_mag.FontSize = 9;
+            obj.sp_ax_lower = uiaxes(g);
+            obj.sp_ax_lower.Layout.Row = 3;
+            obj.sp_ax_lower.FontSize = 9;
+
+            obj.sp_readout_label = uilabel(g, 'Text', '', 'FontSize', 9, ...
+                'VerticalAlignment', 'top');
+            obj.sp_readout_label.Layout.Row = 4;
+
+            obj.refresh_sparams_plots();
         end
 
         % ── BUILD TOOLBAR ─────────────────────────────────────────
@@ -454,6 +539,7 @@ classdef ManualWeightsTuner < handle
             obj.ax.XLabel.String = 'Azimuth \phi ({\circ})';
             obj.ax.YLabel.String = 'Elevation \theta ({\circ})';
             obj.ax.Title.String  = sprintf('Array Factor %s %s', char(8212), obj.model_name);
+            obj.ax.Title.Interpreter = 'none';   % folder names contain '_' (not TeX subscripts)
             obj.ax.Title.FontSize = 11;
             obj.ax.XLim = [0 360];
             obj.ax.YLim = [0 180];
@@ -1329,6 +1415,33 @@ classdef ManualWeightsTuner < handle
 
             close(d);
             obj.opt_run_btn.Enable = 'on';
+        end
+
+        function refresh_sparams_plots(obj)
+        % Redraw the S-Parameters tab for the chosen element and lower-plot mode.
+            if isempty(obj.sparams) || isempty(obj.sp_ax_mag), return; end
+            readout = plot_sparams_element(obj.sp_ax_mag, obj.sp_ax_lower, obj.sparams, ...
+                obj.sp_elem_dropdown.Value, obj.element_ports, obj.sp_lower_dropdown.Value, ...
+                obj.sp_span_dropdown.Value);
+            obj.sp_readout_label.Text = local_word_wrap(readout, ...
+                ManualWeightsTuner.RIGHT_PANEL_WIDTH - 30, 9);
+        end
+
+        function on_sparams_pop_out(obj)
+        % Same plots in their own resizable window (element and mode as in the tab).
+            element_idx = obj.sp_elem_dropdown.Value;
+            lower_mode  = obj.sp_lower_dropdown.Value;
+            [~, name, ext] = fileparts(obj.sparams.file);
+            pop = uifigure('Name', sprintf('S-parameters %s %s%s', char(8212), name, ext), ...
+                'Position', [120 120 1000 720]);
+            g = uigridlayout(pop, [3, 1]);
+            g.RowHeight = {'1x', '1x', 30};
+            ax_mag = uiaxes(g);
+            ax_lower = uiaxes(g);
+            readout_label = uilabel(g, 'Text', '', 'FontSize', 11);
+            readout = plot_sparams_element(ax_mag, ax_lower, obj.sparams, element_idx, ...
+                obj.element_ports, lower_mode, obj.sp_span_dropdown.Value);
+            readout_label.Text = readout;
         end
 
         function on_directive_change(obj)

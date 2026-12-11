@@ -359,3 +359,60 @@ verifySubstring(testCase, s.sparams_error_text, 'freq_unit_override');
 verifySubstring(testCase, s.sparams_message, 'disabled');
 verifyTrue(testCase, isfinite(max(s.dbi_grid(:))));
 end
+
+
+% ── WP6: S-Parameters tab ─────────────────────────────────────────
+
+function set_dropdown(dd, value)
+dd.Value = value;
+dd.ValueChangedFcn(dd, []);
+end
+
+
+function test_sparams_tab(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+verifyNumElements(testCase, findall(s.fig, 'Type', 'uitab', 'Title', 'S-Parameters'), 1);
+% Element 0 [1]: one trace per port (11), the reflection thick.
+lines_mag = findobj(s.sp_ax_mag, 'Type', 'line');
+verifyNumElements(testCase, lines_mag, 11);
+verifyEqual(testCase, max([lines_mag.LineWidth]), 2.2);
+verifySubstring(testCase, s.sp_readout_label.Text{1}, 'Port 1 at 2400 MHz');
+% Pick element 4 [24]: readout and title follow.
+set_dropdown(s.sp_elem_dropdown, 5);
+s = tuner.test_access();
+verifySubstring(testCase, strjoin(s.sp_readout_label.Text, ' '), '|S24,24| = -21.57 dB');
+verifySubstring(testCase, s.sp_ax_mag.Title.String, 'Port 24');
+thick = findobj(s.sp_ax_mag, 'Type', 'line', 'LineWidth', 2.2);
+% The thick trace is S24,24: its value at 2.4 GHz matches the readout.
+% |S| moves ~0.33 dB/MHz here, so compare at 2400 MHz itself, not the nearest sample.
+verifyEqual(testCase, interp1(thick.XData, thick.YData, 2400), -21.57, 'AbsTol', 0.05);
+% Span: f0 +/- 10 % by default, full band on request.
+verifyEqual(testCase, s.sp_ax_mag.XLim, [2160 2640], 'AbsTol', 1e-9);
+set_dropdown(s.sp_span_dropdown, 'full');
+verifyEqual(testCase, s.sp_ax_mag.XLim, [300 3000], 'AbsTol', 1e-3);
+verifyEqual(testCase, s.sp_ax_lower.XLim, [300 3000], 'AbsTol', 1e-3);
+% Lower plot: coupling matrix image.
+set_dropdown(s.sp_lower_dropdown, 'matrix');
+verifyNumElements(testCase, findobj(s.sp_ax_lower, 'Type', 'image'), 1);
+set_dropdown(s.sp_lower_dropdown, 'phase');
+verifyEmpty(testCase, findobj(s.sp_ax_lower, 'Type', 'image'));
+% Pop-out window opens with the same plots.
+before = findall(groot, 'Type', 'figure');
+push(s.fig, 'Pop out');
+after = findall(groot, 'Type', 'figure');
+pop = setdiff(after, before);
+verifyNumElements(testCase, pop, 1);
+verifyNumElements(testCase, findobj(pop, 'Type', 'line'), 22);   % 11 |S| + 11 phase traces
+delete(pop);
+end
+
+
+function test_sparams_tab_explains_when_disabled(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('null'));
+s = tuner.test_access();
+labels = findall(s.fig, 'Type', 'uilabel');
+texts = arrayfun(@(h) strjoin(cellstr(h.Text), ' '), labels, 'UniformOutput', false);
+verifyTrue(testCase, any(contains(texts, 'S-parameter features are disabled')));
+verifyTrue(testCase, any(contains(texts, 'freq_unit_override')));
+end
