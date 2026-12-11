@@ -4208,3 +4208,23 @@ restore, and switched its `save_png` from `print` to `exportgraphics` with
 Color property. Gotchas: `defaultFigureColor` is honoured but `print` ignored
 it (theme), and `defaultAxesTitleColor` is NOT a valid property in this MATLAB
 version (crashes) — used `defaultTextColor` for the title instead.
+
+### 2026-12-11 — [Tuner] Customer feedback round 1: plan drafted (no code)
+
+Plan for the customer's ManualWeightsTuner feedback (amplitude normalization buttons,
+dB/linear toggle, `.sNp` S-parameter panel, scan Γ/Z/η/blindness viewer, effective-gain
+toggle) is in `docs/Optimizer/tuner_sparams_plan.md`, with decisions D1–D8 taken with the
+user. Findings: the sample `irregular_array_4/s_paramters.snp` is 2-port (8 elements) and
+labelled GHz while it is really in MHz, so it will be rejected until the customer re-exports.
+The customer guide's §E (Γ_total) needs Wᴴ in the denominator, and its η_scan form drops
+power coupled into unexcited ports. Embedded patterns already carry coupling in the pattern
+shape, so the effective-gain toggle is a scalar level shift. Estimate ≈ 12–15 dev-days.
+Follow-up the same day: `data/irregular_4_on_beast/` (11 `.ffs` + 11-port `.s11p`, same CST
+model) becomes the reference set, and the plan is updated. Its ports are 1–4 and 24–30, so the
+mapping comes from the CST `Ports:` comment. It is again labelled GHz while the values are MHz
+(systematic). Pacc/Pstim matches 1−|Snn|² exactly for ports 24–30, with ports 1–4 0.025–0.05 dB
+off. Worst-case η_scan over any weights is −0.16 dB (σ_max 0.19), so VSWR 3 cannot trip at 2.4 GHz.
+Plan finalized for approval: D3 (keep the frequency override) re-confirmed, D9 (mismatch-flag
+policy) proposed, and Appendix B added: errata E1–E8 to the customer guide with sources and
+beast-data numbers. Headline: the guide's §E denominator is zero for its own worked example,
+and the §D VSWR rule returns a negative VSWR (no flag) when |Γ_active| > 1.

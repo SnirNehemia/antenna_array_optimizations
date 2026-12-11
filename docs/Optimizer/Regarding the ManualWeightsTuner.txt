@@ -1,0 +1,13 @@
+Regarding the ManualWeightsTuner milestone, I get a feedback from the customer:
+1. He want to have a button in the Elements weights panel that enables the user to get the weight amplitudes in several normalizations: 
+	a. power sum normalized to 1 (current option)
+	b. set the maximal weight to 1
+2. He want to have a button in the Elements weights panel that toggles the units of the weights to be dB or linear
+3. He want to add some S-parameter capabilities to the tool. To do so, The tool should detect if there is a .sNp, and if there is one, it should allow the following:
+	a. Add a panel that shows the s-parameters for a chosen element.
+	b. It should add relevant adjustment to show the scan parameters as described in the attached document. The document should include all the necessary equations. Make a viewer for the relevant information and add a toggle button to show the effective radiation pattern and gain (across all panels). The optimization should not take it in consideration when it does the optimization.
+	c. make sure to include the following as he named this list in particular:
+		1. Scan reflection coefficient 
+		2. Scan impedance 
+		3. Scan efficiency 
+		4. Scan blindness assessment
