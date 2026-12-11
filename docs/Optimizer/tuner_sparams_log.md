@@ -16,7 +16,7 @@ reverted on its own (`git revert <hash>`).
 | 6 | WP7 Scan Parameters tab, WP9 effective-gain toggle | `5bbfdb3` | done |
 | 7 | WP8 steering sweep | `096fdf9` | done |
 | 8a | WP10 equations document (md/html/pdf) | `720769f` | done |
-| 8b | WP11 R2020a check, exe rebuild, user docs | the commit after `720769f` (see stage 8b) | done |
+| 8b | WP11 R2020a check, exe rebuild, user docs | `029f3af` | done |
 
 ---
 
