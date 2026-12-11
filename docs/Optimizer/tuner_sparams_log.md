@@ -400,3 +400,32 @@ the flag, and why η_scan, not the worst |Γ|, is the headline figure.
 coupling is −22.5 dB, and σ_max = 0.188 limits every taper to η_scan ≥ 96.45 %. The φ₀ = 135°
 reflection curve of port 1 has a deep null near θ₀ = 10°, where the coupled waves cancel its
 own reflection.
+
+## Stage 8a — WP10 equations document
+
+**What changed**
+- New `docs/Optimizer/scan_parameters_equations.md`, the customer-facing reference, plus
+  `.html` and `.pdf` renderings next to it. Contents:
+  1. inputs and conventions: A0, port mapping, frequency override, the f₀ interpolation
+     formula and its accuracy, degrees → radians;
+  2. per-port quantities: b = Sw, Γₙ, Zₙ, VSWR and reverse power, drive share;
+  3. array quantities: η_scan (with the σ_max bound), η_rad, effective gain, the
+     two-routes check, the `.ffs`/S consistency check;
+  4. the mismatch flag (D9);
+  5. the corporate-feed view with its derivation and power budget;
+  6. the steering sweep;
+  7. a worked example on the customer array, with every number taken from a test;
+  8. the config keys;
+  9. the errata table E1–E8, with sources.
+- Rendering: neither pandoc nor the Python `markdown` package is installed (installing one
+  would be a download), so a ~120-line converter for this document's Markdown subset was
+  written in the session scratchpad (not committed). Headless Edge then prints the HTML to
+  PDF. To regenerate, run `md2html.py` and then `msedge --headless --print-to-pdf`; or, if
+  pandoc becomes available, `pandoc scan_parameters_equations.md -s -o ….html`.
+- Checked visually via a headless screenshot of the HTML: headings, 6 tables, the blockquote,
+  and the `\|` escapes inside table cells all render.
+
+**Insight.** Writing section 3.2 surfaced an approximation worth stating to the customer:
+η_rad is weighted by the power each port accepts. That treats ohmic loss as belonging to each
+port separately, which is not exact with coupling. On this array η_rad is 99.18–99.21 % for
+every weight set tried, so the approximation is worth less than 0.01 dB.
