@@ -249,3 +249,153 @@ copyfile(fullfile(folder, 'a.s3p'), fullfile(folder, 'b.s3p'));
 verifyError(testCase, @() load_array_sparams(folder, (1:3).', 2.4e9, NaN(3, 3), cfg_plain), ...
     'load_array_sparams:SeveralFiles');
 end
+
+
+% ── WP5: scan-parameter math ──────────────────────────────────────
+
+function [S, w] = guide_example()
+% The guide's 4x1 ULA example weights (section 4) with a hand-built
+% reciprocal (symmetric Toeplitz) S-matrix.
+s = [0.10 + 0.05i, 0.05 - 0.02i, 0.01i, 0.005];
+S = toeplitz(s);
+w = exp(1i * deg2rad([0; -45; -90; -135]));
+end
+
+
+function S4 = beast_ports_1_to_4(testCase)
+[ports, f0, power] = beast_meta(testCase);
+s = load_array_sparams(testCase.TestData.beast, ports, f0, power, default_cfg());
+S4 = s.S0(1:4, 1:4);
+end
+
+
+function test_guide_example_expanded_formulas(testCase)
+[S, w] = guide_example();
+m = scan_metrics(S, w, 50, 3, 0.01, NaN(4, 3));
+% Guide section 4, expanded for element 1 (no summation symbols).
+gamma_1 = (S(1, 1) * w(1) + S(1, 2) * w(2) + S(1, 3) * w(3) + S(1, 4) * w(4)) / w(1);
+verifyEqual(testCase, m.gamma(1), gamma_1, 'AbsTol', 1e-15);
+verifyEqual(testCase, m.z_active(1), 50 * (1 + gamma_1) / (1 - gamma_1), 'AbsTol', 1e-12);
+% Guide's eta_scan (section 2.C) equals the robust form when every w_n ~= 0.
+a2 = abs(w) .^ 2;
+eta_guide = sum(a2 .* (1 - abs(m.gamma) .^ 2)) / sum(a2);
+verifyEqual(testCase, m.eta_scan, eta_guide, 'AbsTol', 1e-15);
+% E1: the guide's denominator W.'W is exactly zero for its own example ...
+verifyEqual(testCase, abs(w.' * w), 0, 'AbsTol', 1e-15);
+% ... while the corrected Gamma_total is finite and passive.
+verifyTrue(testCase, isfinite(m.gamma_total) && abs(m.gamma_total) <= 1);
+verifyEqual(testCase, m.gamma_total, (w.' * S * w) / (w' * w), 'AbsTol', 1e-15);
+end
+
+
+function test_identities(testCase)
+m = scan_metrics(zeros(3), [1; 1i; -0.5], 50, 3, 0.01, NaN(3, 3));
+verifyEqual(testCase, m.eta_scan, 1);
+verifyEqual(testCase, abs(m.gamma), zeros(3, 1));
+verifyEqual(testCase, m.vswr, ones(3, 1));
+verifyEqual(testCase, real(m.z_active), 50 * ones(3, 1));
+verifyEqual(testCase, imag(m.z_active), zeros(3, 1));
+verifyEqual(testCase, abs(m.gamma_total), 0);
+verifyEqual(testCase, m.flag_level, 'green');
+verifyEqual(testCase, m.effective_offset_db, 0);
+verifyError(testCase, @() scan_metrics(zeros(2), [0; 0], 50, 3, 0.01, NaN(2, 3)), 'scan_metrics:NoDrive');
+% Overall scale of the weights does not matter.
+[S, w] = guide_example();
+m1 = scan_metrics(S, w, 50, 3, 0.01, NaN(4, 3));
+m2 = scan_metrics(S, 7.5 * w, 50, 3, 0.01, NaN(4, 3));
+verifyEqual(testCase, m2.gamma, m1.gamma, 'AbsTol', 1e-14);
+verifyEqual(testCase, m2.eta_scan, m1.eta_scan, 'AbsTol', 1e-14);
+verifyEqual(testCase, m2.gamma_total, m1.gamma_total, 'AbsTol', 1e-14);
+end
+
+
+function test_errata_numbers_on_customer_data(testCase)
+% Appendix B of tuner_sparams_plan.md, reproduced to 4 digits (ports 1-4).
+S4 = beast_ports_1_to_4(testCase);
+w = exp(1i * deg2rad([0; -45; -90; -135]));
+m = scan_metrics(S4, w, 50, 3, 0.01, NaN(4, 3));
+verifyEqual(testCase, abs(m.gamma_total), 0.0277, 'AbsTol', 5e-5);                  % E1
+verifyEqual(testCase, m.common_port_match, 0.99924, 'AbsTol', 5e-6);                % E2
+verifyEqual(testCase, m.eta_scan, 0.99539, 'AbsTol', 5e-6);                         % E2
+verifyEqual(testCase, m.divider_absorbed, m.common_port_match - m.eta_scan, 'AbsTol', 1e-14);
+% The guide's own Gamma_total with a 44 deg step exceeds 1 (impossible).
+w44 = exp(1i * deg2rad(-44 * (0:3).'));
+verifyEqual(testCase, abs((w44.' * S4 * w44) / (w44.' * w44)), 1.143, 'AbsTol', 5e-4);
+
+w_off = [1; 1; 0; 1];                                                               % E3
+m = scan_metrics(S4, w_off, 50, 3, 0.01, NaN(4, 3));
+verifyEqual(testCase, m.eta_scan, 0.99002, 'AbsTol', 5e-6);
+a2 = abs(w_off) .^ 2; on = ~m.is_off;
+eta_guide = sum(a2(on) .* (1 - m.gamma_mag(on) .^ 2)) / sum(a2);
+verifyEqual(testCase, eta_guide, 0.99698, 'AbsTol', 5e-6);
+verifyTrue(testCase, isnan(m.gamma(3)) && m.is_off(3));
+
+m = scan_metrics(S4, [1; 1; 0.1; 1], 50, 3, 0.01, NaN(4, 3));                     % E4
+verifyEqual(testCase, m.gamma_mag(3), 1.385, 'AbsTol', 5e-4);
+verifyTrue(testCase, m.reverse_power(3));
+verifyTrue(testCase, isnan(m.vswr(3)));                 % never the formula's -6.2
+% Port 3 carries 0.33 % of the drive (< 1 % floor): low drive -> not flagged,
+% but it reaches Gamma_th, so the level is amber (D9).
+verifyEqual(testCase, m.drive_frac(3), 0.01 / 3.01, 'RelTol', 1e-12);
+verifyTrue(testCase, m.low_drive(3) && ~m.flagged(3));
+verifyEqual(testCase, m.flag_level, 'amber');
+verifyEqual(testCase, m.eta_scan, 0.99090, 'AbsTol', 5e-6);
+
+m = scan_metrics(S4, [1; 1; 0.03; 1], 50, 3, 0.01, NaN(4, 3));
+verifyEqual(testCase, m.gamma_mag(3), 4.755, 'AbsTol', 5e-4);
+verifyEqual(testCase, m.eta_scan, 0.99029, 'AbsTol', 5e-6);
+% With the floor lowered below 0.33 %, the same port turns the flag red.
+m = scan_metrics(S4, [1; 1; 0.1; 1], 50, 3, 0.001, NaN(4, 3));
+verifyTrue(testCase, m.flagged(3));
+verifyEqual(testCase, m.flag_level, 'red');
+end
+
+
+function test_cauchy_schwarz_and_flags(testCase)
+% E2: divider-absorbed power is never negative, so 1-|Gamma_total|^2 >= eta_scan.
+S4 = beast_ports_1_to_4(testCase);
+rng(3);
+for trial = 1:200
+    w = randn(4, 1) + 1i * randn(4, 1);
+    m = scan_metrics(S4, w, 50, 3, 0.01, NaN(4, 3));
+    verifyGreaterThanOrEqual(testCase, m.divider_absorbed, -1e-15);
+    verifyGreaterThanOrEqual(testCase, m.common_port_match, m.eta_scan - 1e-15);
+end
+% VSWR is never negative.
+m = scan_metrics(S4, [1; 1; 0.03; 1], 50, 3, 0.01, NaN(4, 3));
+verifyTrue(testCase, all(m.vswr(~isnan(m.vswr)) >= 1));
+end
+
+
+function test_two_routes_to_realized_gain(testCase)
+% Finding 3 / E8. With embedded patterns referenced to stimulated power,
+% the realized gain follows straight from the field superposition:
+%     G_r = 4 pi max|sum w_n E_n|^2 / (2 eta0) / (sum |w_n|^2 P_stim)
+% The tuner's route is directivity x eta_scan x eta_rad. Both must agree to
+% within the quadrature error (~0.25-0.7 %) and the ports 1-4 S/pattern
+% inconsistency (<= 0.05 dB).
+P = load_element_patterns(testCase.TestData.beast);
+[ports, f0, power] = beast_meta(testCase);
+s = load_array_sparams(testCase.TestData.beast, ports, f0, power, default_cfg());
+verifyEqual(testCase, power(:, 3), 0.5 * ones(11, 1));       % equal stimulated power
+eta0 = 376.730313668;
+E_theta = stack_component(P, 'Theta');
+E_phi   = stack_component(P, 'Phi');
+sin_theta = sin(deg2rad(P(1).theta_deg));
+d_angle = deg2rad(1) ^ 2;
+rng(5);
+weight_sets = {ones(11, 1), exp(1i * 2 * pi * rand(11, 1)), rand(11, 1) .* exp(1i * 2 * pi * rand(11, 1))};
+for k = 1:numel(weight_sets)
+    w = weight_sets{k};
+    field_theta = squeeze(sum(w .* E_theta, 1));
+    field_phi   = squeeze(sum(w .* E_phi, 1));
+    intensity = (abs(field_theta) .^ 2 + abs(field_phi) .^ 2) / (2 * eta0);   % W/sr at r = 1 m
+    radiated  = sum(intensity .* sin_theta, 'all') * d_angle;
+    directivity_db = 10 * log10(4 * pi * max(intensity(:)) / radiated);
+    realized_direct_db = 10 * log10(4 * pi * max(intensity(:)) / (sum(abs(w) .^ 2) * 0.5));
+    m = scan_metrics(s.S0, w, s.z0_ohm, 3, 0.01, power);
+    realized_tuner_db = directivity_db + m.effective_offset_db;
+    verifyEqual(testCase, realized_tuner_db, realized_direct_db, 'AbsTol', 0.05, ...
+        sprintf('weight set %d', k));
+end
+end

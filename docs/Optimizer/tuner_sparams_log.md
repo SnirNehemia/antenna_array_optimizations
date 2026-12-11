@@ -163,3 +163,52 @@ parser returns **Theta/Phi only**, not Ludwig-3 Copol/Cross.
 **Insight.** The frequency check is what makes the customer's mislabelled exports safe. With
 the header trusted, 2.4 GHz falls outside "300–3000 GHz", so the tool stops and names the
 override key, rather than silently reading S at the wrong frequency.
+
+## Stage 4 — WP5 scan-parameter math core
+
+**What changed**
+- New `MATLAB/matlab_utils/scan_active_reflection.m`: b = S·w and Γₙ = bₙ/wₙ (NaN where
+  wₙ = 0), plus an `is_off` mask.
+- New `MATLAB/matlab_utils/scan_metrics.m`: everything the viewer needs for one weight set,
+  in the corrected forms.
+  - Γₙ, Zₙ and VSWRₙ. VSWR is NaN plus `reverse_power` for |Γ| > 1, never negative (E4).
+  - η_scan = 1 − ‖Sw‖²/‖w‖² (E3), and the drive-power share per port.
+  - The D9 flag: green, amber (only low-drive ports reach Γ_th) or red.
+  - The corrected corporate-feed view: Γ_total = wᵀSw/wᴴw (E1), common-port match, and the
+    divider-absorbed fraction (E2).
+  - η_rad, weighted by the power each port accepts *now*, and the effective-gain offset
+    10·log10(η_scan·η_rad).
+- Pure functions with no GUI, ready to be reused if the optimizer ever takes scan mismatch
+  into account (plan Appendix A).
+
+**Tests** — `test_sparams.m` gained 5 tests, 12/12 in total.
+- **The guide's 4×1 example**: the code equals the guide's expanded formulas for Γ₁ and Z₁,
+  and the robust η_scan equals the guide's form when every wₙ ≠ 0. WᵀW is exactly 0 for the
+  guide's weights, while the corrected Γ_total is finite and passive.
+- **Identities**: S = 0 gives η = 1, Γ = 0, VSWR = 1, Z = Z₀ and green. All-zero weights
+  error out, and an overall weight scale makes no difference.
+- **Errata numbers (plan Appendix B) reproduced on customer data**, ports 1–4:
+  - |Γ_total| = 0.0277; common-port match 0.99924 vs η_scan 0.99539.
+  - The guide's form with a 44° step gives |Γ_total| = 1.143.
+  - With port 3 off: guide 0.99698 vs correct 0.99002.
+  - |Γ₃| = 1.385: VSWR is NaN, not −6.2. Port 3 then carries 0.33 % of the drive, so it is
+    "low drive" → amber. Lowering the floor to 0.1 % turns the flag red.
+- **E2 on 200 random weight sets**: the divider-absorbed fraction is ≥ 0, and
+  1 − |Γ_total|² ≥ η_scan.
+- **Two independent routes to realized gain agree**:
+
+  | weights | D (dBi) | η_scan | η_rad | tuner route D·η_scan·η_rad | superposition route | diff |
+  |---|---|---|---|---|---|---|
+  | uniform | 19.855 | 0.99406 | 0.99176 | 19.794 dBi | 19.816 dBi | −0.022 dB |
+  | random phases | 16.131 | 0.98670 | 0.99175 | 16.036 | 16.049 | −0.012 |
+  | random amp+phase | 17.952 | 0.99231 | 0.99209 | 17.884 | 17.903 | −0.019 |
+
+  The superposition route is 4π·max|Σ wₙEₙ|²/(2η₀) / (Σ|wₙ|²·P_stim). It uses only the
+  `.ffs` files, while the tuner route uses the S-matrix. The test tolerance is 0.05 dB.
+
+**Insight.** The residual 0.01–0.02 dB matches two known effects. First, the 1° quadrature
+puts the integrated radiated power 0.25–0.7 % above the header value. Second, ports 1–4's
+S/pattern inconsistency is 0.025–0.05 dB. The effective-gain shift itself is only 0.06–0.09 dB
+on this array, as the plan predicted (≤ 0.16 dB from mismatch, plus ≈ 0.03 dB ohmic). This is
+the first end-to-end confirmation that the S-matrix and the `.ffs` patterns describe the
+same physics.
