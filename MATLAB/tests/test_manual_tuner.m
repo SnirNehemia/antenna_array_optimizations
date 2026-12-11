@@ -1,0 +1,247 @@
+function tests = test_manual_tuner
+% TEST_MANUAL_TUNER  Headless tests of ManualWeightsTuner features added for the
+% customer feedback (docs/Optimizer/tuner_sparams_plan.md). Builds the real UI
+% (no run(), so nothing blocks) and drives the real widget callbacks.
+tests = functiontests(localfunctions);
+end
+
+
+function setupOnce(testCase)
+here = fileparts(mfilename('fullpath'));
+addpath(fullfile(fileparts(here), 'matlab_utils'));
+root = fileparts(fileparts(here));
+testCase.TestData.root = root;
+work = fullfile(tempdir, ['matlab_tuner_test_' char(java.util.UUID.randomUUID)]);
+mkdir(work);
+testCase.TestData.work = work;
+end
+
+
+function teardownOnce(testCase)
+if isfolder(testCase.TestData.work)
+    rmdir(testCase.TestData.work, 's');
+end
+end
+
+
+function teardown(testCase)
+% Close the tuner built by the test (if any).
+if isfield(testCase.TestData, 'tuner') && ~isempty(testCase.TestData.tuner)
+    s = testCase.TestData.tuner.test_access();
+    if isvalid(s.fig), delete(s.fig); end
+    testCase.TestData.tuner = [];
+end
+end
+
+
+% ── helpers ───────────────────────────────────────────────────────
+
+function cfg_path = write_config(testCase, data_dir, extra_lines)
+if nargin < 3, extra_lines = {}; end
+cfg_path = fullfile(testCase.TestData.work, ...
+    sprintf('cfg_%s.yaml', char(java.util.UUID.randomUUID)));
+lines = [{ ...
+    ['element_patterns_dir: "' strrep(data_dir, '\', '/') '"'], ...
+    'polarization: "copol"', ...
+    'directives:', ...
+    '  - type: "peak"', ...
+    '    theta: 0.0', ...
+    '    phi: 0.0', ...
+    '    theta_width: 20.0', ...
+    '    phi_width: 20.0', ...
+    '    weight: 1.0'}, extra_lines];
+fid = fopen(cfg_path, 'w');
+fprintf(fid, '%s\n', lines{:});
+fclose(fid);
+end
+
+
+function tuner = make_tuner(testCase, data_folder_name, extra_lines)
+if nargin < 3, extra_lines = {}; end
+data_dir = fullfile(testCase.TestData.root, 'data', data_folder_name);
+tuner = ManualWeightsTuner(write_config(testCase, data_dir, extra_lines));
+testCase.TestData.tuner = tuner;
+end
+
+
+function set_field(field, value)
+field.Value = value;
+field.ValueChangedFcn(field, []);
+end
+
+
+function push(fig, text)
+btn = findall(fig, 'Type', 'uibutton', 'Text', text);
+assert(numel(btn) == 1, 'Expected one button ''%s'', found %d.', text, numel(btn));
+btn.ButtonPushedFcn(btn, []);
+end
+
+
+function toggle_db(s, is_db)
+s.amp_unit_btn.Value = is_db;
+s.amp_unit_btn.ValueChangedFcn(s.amp_unit_btn, []);
+end
+
+
+% ── WP1: normalization buttons ────────────────────────────────────
+
+function test_power_normalization(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+amps   = linspace(0.2, 1.8, numel(s.amp_fields));
+phases = linspace(-150, 150, numel(s.amp_fields));
+for n = 1:numel(s.amp_fields)
+    set_field(s.phase_fields{n}, phases(n));
+    set_field(s.amp_fields{n}, amps(n));
+end
+before = tuner.test_access();
+
+push(before.fig, sprintf('%s|w|%s = 1', char(931), char(178)));
+after = tuner.test_access();
+
+verifyEqual(testCase, sum(abs(after.weights_complex) .^ 2), 1, 'AbsTol', 1e-12);
+verifyEqual(testCase, angle(after.weights_complex), angle(before.weights_complex), 'AbsTol', 1e-12);
+verifyEqual(testCase, abs(after.weights_complex) ./ abs(before.weights_complex), ...
+    ones(numel(amps), 1) / norm(before.weights_complex), 'RelTol', 1e-12);
+% The pattern (directivity) does not depend on the overall scale.
+verifyEqual(testCase, after.dbi_grid, before.dbi_grid, 'AbsTol', 1e-9);
+% Fields show the rescaled values.
+verifyEqual(testCase, after.amp_fields{3}.Value, abs(after.weights_complex(3)), 'AbsTol', 1e-12);
+verifySubstring(testCase, after.status_text, 'rescaled');
+end
+
+
+function test_max_normalization(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+set_field(s.amp_fields{2}, 0.25);
+set_field(s.amp_fields{5}, 0.5);
+before = tuner.test_access();
+
+push(s.fig, 'max|w| = 1');
+after = tuner.test_access();
+
+verifyEqual(testCase, max(abs(after.weights_complex)), 1, 'AbsTol', 1e-12);
+verifyEqual(testCase, abs(after.weights_complex(2)), 0.25, 'AbsTol', 1e-12);
+verifyEqual(testCase, after.dbi_grid, before.dbi_grid, 'AbsTol', 1e-9);
+
+% A second rescale is a no-op.
+push(s.fig, 'max|w| = 1');
+verifyEqual(testCase, tuner.test_access().weights_complex, after.weights_complex, 'AbsTol', 1e-15);
+end
+
+
+function test_normalization_all_zero(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+for n = 1:numel(s.amp_fields)
+    set_field(s.amp_fields{n}, 0);
+end
+push(s.fig, 'max|w| = 1');   % must not error
+push(s.fig, sprintf('%s|w|%s = 1', char(931), char(178)));
+after = tuner.test_access();
+verifyTrue(testCase, all(after.weights_complex == 0));
+verifySubstring(testCase, after.status_text, 'every amplitude is zero');
+end
+
+
+function test_max_normalize_weights_unit(testCase)
+w = [0.5; -2i; 1 + 1i];
+w_norm = max_normalize_weights(w);
+verifyEqual(testCase, max(abs(w_norm)), 1, 'AbsTol', 1e-15);
+verifyEqual(testCase, angle(w_norm), angle(w), 'AbsTol', 1e-15);
+verifyError(testCase, @() max_normalize_weights(zeros(3, 1)), 'max_normalize_weights:AllZero');
+end
+
+
+% ── WP2: dB / linear toggle ───────────────────────────────────────
+
+function test_db_toggle_display(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+set_field(s.amp_fields{1}, 0.5);
+set_field(s.amp_fields{2}, 0);
+before = tuner.test_access();
+
+toggle_db(s, true);
+s = tuner.test_access();
+verifyEqual(testCase, s.amp_unit, 'dB');
+verifyEqual(testCase, s.amp_header.Text, 'Amp (dB)');
+verifyEqual(testCase, s.amp_fields{1}.Value, 20 * log10(0.5), 'AbsTol', 1e-12);
+verifyEqual(testCase, s.amp_fields{2}.Value, -Inf);
+verifyEqual(testCase, s.amp_fields{3}.Value, 0, 'AbsTol', 1e-12);
+% Slider in dB: off element sits on the lower end, others at their dB value.
+verifyEqual(testCase, s.amp_sliders{2}.Value, s.amp_sliders{2}.Limits(1));
+verifyEqual(testCase, s.amp_sliders{1}.Value, 20 * log10(0.5), 'AbsTol', 1e-12);
+% The toggle never changes the weights.
+verifyEqual(testCase, s.weights_complex, before.weights_complex);
+
+toggle_db(s, false);
+s = tuner.test_access();
+verifyEqual(testCase, s.amp_fields{1}.Value, 0.5, 'AbsTol', 1e-12);
+verifyEqual(testCase, s.amp_fields{2}.Value, 0);
+verifyEqual(testCase, s.amp_sliders{1}.Limits, [0 2]);
+end
+
+
+function test_db_entry(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+toggle_db(s, true);
+
+set_field(s.amp_fields{1}, -6);
+verifyEqual(testCase, abs(tuner.test_access().weights_complex(1)), 10 ^ (-6 / 20), 'RelTol', 1e-12);
+
+% At/below the floor -> off, shown as -Inf.
+set_field(s.amp_fields{1}, -60);
+s = tuner.test_access();
+verifyEqual(testCase, abs(s.weights_complex(1)), 0);
+verifyEqual(testCase, s.amp_fields{1}.Value, -Inf);
+
+% Typing -Inf is accepted too.
+set_field(s.amp_fields{4}, -Inf);
+verifyEqual(testCase, abs(tuner.test_access().weights_complex(4)), 0);
+
+% Positive dB above the slider range: weight follows the entry, slider clamps.
+set_field(s.amp_fields{3}, 12);
+s = tuner.test_access();
+verifyEqual(testCase, abs(s.weights_complex(3)), 10 ^ (12 / 20), 'RelTol', 1e-12);
+verifyEqual(testCase, s.amp_sliders{3}.Value, s.amp_sliders{3}.Limits(2));
+end
+
+
+function test_negative_linear_entry_clamps(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+set_field(s.amp_fields{1}, -0.3);
+s = tuner.test_access();
+verifyEqual(testCase, abs(s.weights_complex(1)), 0);
+verifyEqual(testCase, s.amp_fields{1}.Value, 0);
+end
+
+
+function test_phase_survives_off_and_on(testCase)
+% Regression: switching an element off (|w| = 0) used to lose its phase,
+% because the phase was read back from angle(w) = 0.
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+set_field(s.phase_fields{2}, 45);
+set_field(s.amp_fields{2}, 0);
+set_field(s.amp_fields{2}, 1);
+verifyEqual(testCase, rad2deg(angle(tuner.test_access().weights_complex(2))), 45, 'AbsTol', 1e-12);
+end
+
+
+function test_slider_in_db(testCase)
+tuner = make_tuner(testCase, 'spacing0.6');
+s = tuner.test_access();
+toggle_db(s, true);
+s = tuner.test_access();
+slider = s.amp_sliders{1};
+verifyEqual(testCase, slider.Limits, [-40, 20 * log10(2)], 'AbsTol', 1e-12);
+slider.Value = -20;
+slider.ValueChangedFcn(slider, []);
+s = tuner.test_access();
+verifyEqual(testCase, abs(s.weights_complex(1)), 0.1, 'RelTol', 1e-12);
+verifyEqual(testCase, s.amp_fields{1}.Value, -20, 'AbsTol', 1e-12);
+end

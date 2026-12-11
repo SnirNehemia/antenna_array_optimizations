@@ -20,6 +20,10 @@ classdef ManualWeightsTuner < handle
         LOG10_EPSILON        = 1e-30
         AMP_SLIDER_MIN       = 0.0
         AMP_SLIDER_MAX       = 2.0
+        AMP_DB_FLOOR         = -60.0  % dB entries at/below this set the amplitude to 0 (off)
+        AMP_DB_SLIDER_MIN    = -40.0  % dB slider lower end (|w| = 0.01)
+        AMP_UNIT_LINEAR      = 'linear'
+        AMP_UNIT_DB          = 'dB'
         PHASE_SLIDER_MIN_DEG = -180.0
         PHASE_SLIDER_MAX_DEG =  180.0
         INITIAL_AMPLITUDE    = 1.0
@@ -80,6 +84,9 @@ classdef ManualWeightsTuner < handle
         amp_sliders
         phase_fields
         phase_sliders
+        amp_unit            % AMP_UNIT_LINEAR | AMP_UNIT_DB (display/entry only)
+        amp_unit_btn
+        amp_header_label
 
         directives_inner_grid
 
@@ -149,6 +156,7 @@ classdef ManualWeightsTuner < handle
             obj.amp_sliders            = cell(1, obj.n_elements);
             obj.phase_fields           = cell(1, obj.n_elements);
             obj.phase_sliders          = cell(1, obj.n_elements);
+            obj.amp_unit               = ManualWeightsTuner.AMP_UNIT_LINEAR;
             obj.last_display_grid      = [];
             obj.dbi_grid               = [];
 
@@ -175,6 +183,29 @@ classdef ManualWeightsTuner < handle
             if isvalid(obj.fig)
                 uiwait(obj.fig);
             end
+        end
+
+    end
+
+    % ══════════════════════════════════════════════════════════════
+    % HIDDEN: TEST ACCESS (used by MATLAB/tests/test_manual_tuner.m only)
+    % ══════════════════════════════════════════════════════════════
+    methods (Hidden)
+
+        function s = test_access(obj)
+        % Snapshot of internal state + widget handles so headless tests can
+        % drive the real callbacks and check the result. Not part of the UI API.
+            s = struct();
+            s.fig             = obj.fig;
+            s.weights_complex = obj.weights_complex;
+            s.dbi_grid        = obj.dbi_grid;
+            s.amp_unit        = obj.amp_unit;
+            s.amp_fields      = obj.amp_fields;
+            s.amp_sliders     = obj.amp_sliders;
+            s.phase_fields    = obj.phase_fields;
+            s.amp_unit_btn    = obj.amp_unit_btn;
+            s.amp_header      = obj.amp_header_label;
+            s.status_text     = obj.status_label.Text;
         end
 
     end
@@ -227,7 +258,7 @@ classdef ManualWeightsTuner < handle
             right_grid = uigridlayout(content_grid, [2, 1]);
             right_grid.Layout.Row    = 1;
             right_grid.Layout.Column = 2;
-            right_grid.RowHeight     = {ManualWeightsTuner.WEIGHTS_PANEL_HEIGHT + 44, '1x'};
+            right_grid.RowHeight     = {ManualWeightsTuner.WEIGHTS_PANEL_HEIGHT + 74, '1x'};
             right_grid.ColumnWidth   = {'1x'};
             right_grid.Padding       = [0 0 0 0];
             right_grid.RowSpacing    = 4;
@@ -442,9 +473,60 @@ classdef ManualWeightsTuner < handle
         % ── BUILD WEIGHTS PANEL ───────────────────────────────────
 
         function build_weights_panel(obj, parent)
-        % Scrollable panel: one row per element (index | amp field+slider | phase field+slider | Solo).
-            outer = uipanel(parent, 'Title', 'Element Weights', 'Scrollable', 'on');
-            outer.Layout.Row    = 1;
+        % Control bar (rescale buttons | amplitude unit toggle) above a scrollable
+        % area with one row per element (index | amp field+slider | phase field+slider | Solo).
+            frame = uipanel(parent, 'Title', 'Element Weights');
+            frame.Layout.Row    = 1;
+            frame.Layout.Column = 1;
+
+            frame_grid = uigridlayout(frame, [2, 1]);
+            frame_grid.RowHeight   = {26, '1x'};
+            frame_grid.ColumnWidth = {'1x'};
+            frame_grid.Padding     = [2 2 2 2];
+            frame_grid.RowSpacing  = 2;
+
+            % ── Control bar ───────────────────────────────────────
+            bar = uigridlayout(frame_grid, [1, 5]);
+            bar.Layout.Row    = 1;
+            bar.Layout.Column = 1;
+            bar.ColumnWidth   = {'1x', 104, 104, 6, 112};
+            bar.Padding       = [0 0 0 0];
+            bar.ColumnSpacing = 4;
+
+            lbl_rescale = uilabel(bar, 'Text', 'Rescale amplitudes:', 'FontSize', 10, ...
+                'HorizontalAlignment', 'right');
+            lbl_rescale.Layout.Column = 1;
+
+            btn_power = uibutton(bar, ...
+                'Text',            sprintf('%s|w|%s = 1', char(931), char(178)), ...
+                'FontSize',        10, ...
+                'Tooltip',         ['Scale all amplitudes so the total power sum |w|^2 is 1. ' ...
+                                    'Phases and the pattern are unchanged.'], ...
+                'ButtonPushedFcn', @(~,~) obj.on_normalize('power'));
+            btn_power.Layout.Column = 2;
+
+            btn_max = uibutton(bar, ...
+                'Text',            'max|w| = 1', ...
+                'FontSize',        10, ...
+                'Tooltip',         ['Scale all amplitudes so the largest is 1. ' ...
+                                    'Phases and the pattern are unchanged.'], ...
+                'ButtonPushedFcn', @(~,~) obj.on_normalize('max'));
+            btn_max.Layout.Column = 3;
+
+            mk_sep(bar, 4);
+
+            obj.amp_unit_btn = uibutton(bar, 'state', ...
+                'Text',            'Amplitude: linear', ...
+                'Value',           false, ...
+                'FontSize',        10, ...
+                'Tooltip',         sprintf(['Show and enter amplitudes in linear units or in dB ' ...
+                                    '(20 log10 |w|). In dB, entries at or below %g dB switch the element off.'], ...
+                                    ManualWeightsTuner.AMP_DB_FLOOR), ...
+                'ValueChangedFcn', @(src,~) obj.on_amp_unit_toggle(src.Value));
+            obj.amp_unit_btn.Layout.Column = 5;
+
+            outer = uipanel(frame_grid, 'BorderType', 'none', 'Scrollable', 'on');
+            outer.Layout.Row    = 2;
             outer.Layout.Column = 1;
 
             % uigridlayout children are always resized to fill their parent
@@ -480,10 +562,13 @@ classdef ManualWeightsTuner < handle
             ws = [w_idx, w_amp_ef, w_slider, w_phase_ef, w_slider, w_solo];
             y = row_y(1);
             for c = 1:6
-                uilabel(content, 'Text', headers{c}, ...
+                h = uilabel(content, 'Text', headers{c}, ...
                     'FontWeight', 'bold', 'FontSize', 10, ...
                     'HorizontalAlignment', 'center', ...
                     'Position', [xs(c) y ws(c) ROW_H]);
+                if c == 2
+                    obj.amp_header_label = h;
+                end
             end
 
             for n = 1:obj.n_elements
@@ -493,9 +578,11 @@ classdef ManualWeightsTuner < handle
                     'FontSize', 10, 'HorizontalAlignment', 'right', ...
                     'Position', [x_idx y w_idx ROW_H]);
 
+                % No 'Limits': the field holds linear values (>= 0) or dB values
+                % (any sign, -Inf = off) depending on amp_unit; on_amp_entry_changed
+                % validates and re-renders the entry.
                 amp_ef = uieditfield(content, 'numeric', ...
                     'Value',           ManualWeightsTuner.INITIAL_AMPLITUDE, ...
-                    'Limits',          [0 Inf], ...
                     'FontSize',        10, ...
                     'Position',        [x_amp_ef y w_amp_ef ROW_H], ...
                     'ValueChangedFcn', @(src,~) obj.on_amp_entry_changed(n, src.Value));
@@ -938,13 +1025,11 @@ classdef ManualWeightsTuner < handle
     methods (Access = private)
 
         function on_amp_entry_changed(obj, elem_idx, value)
+        % Entry is in the current amplitude unit (linear or dB).
             if obj.syncing_weight_display, return; end
-            amplitude_linear = max(0.0, value);
-            phase_deg = angle(obj.weights_complex(elem_idx)) * 180 / pi;
-            obj.weights_complex(elem_idx) = amplitude_linear * exp(1i * deg2rad(phase_deg));
-            obj.syncing_weight_display = true;
-            obj.amp_sliders{elem_idx}.Value = min(amplitude_linear, ManualWeightsTuner.AMP_SLIDER_MAX);
-            obj.syncing_weight_display = false;
+            amplitude_linear = obj.display_to_amplitude(value);
+            obj.set_element_amplitude(elem_idx, amplitude_linear);
+            obj.sync_amp_row(elem_idx);   % re-render: clamps, -Inf for off, slider
             obj.recompute_and_redraw();
         end
 
@@ -959,13 +1044,57 @@ classdef ManualWeightsTuner < handle
         end
 
         function apply_amp_change(obj, elem_idx, value)
-            amplitude_linear = max(0.0, value);
-            phase_deg = angle(obj.weights_complex(elem_idx)) * 180 / pi;
-            obj.weights_complex(elem_idx) = amplitude_linear * exp(1i * deg2rad(phase_deg));
+        % Slider value is in the current amplitude unit (linear or dB).
+            amplitude_linear = obj.display_to_amplitude(value);
+            obj.set_element_amplitude(elem_idx, amplitude_linear);
             obj.syncing_weight_display = true;
-            obj.amp_fields{elem_idx}.Value = amplitude_linear;
+            obj.amp_fields{elem_idx}.Value = obj.amplitude_to_display(amplitude_linear);
             obj.syncing_weight_display = false;
             obj.recompute_and_redraw();
+        end
+
+        function set_element_amplitude(obj, elem_idx, amplitude_linear)
+        % Set |w_n|, keeping the phase shown in the phase field. The field, not
+        % angle(w_n), is the phase source: angle(0) = 0 would otherwise lose the
+        % phase of an element switched off and back on.
+            phase_rad = deg2rad(obj.phase_fields{elem_idx}.Value);
+            obj.weights_complex(elem_idx) = amplitude_linear * exp(1i * phase_rad);
+        end
+
+        function on_normalize(obj, mode)
+        % One-shot rescale of all amplitudes (phases and pattern unchanged).
+            if ~any(obj.weights_complex ~= 0)
+                obj.set_status('Nothing to rescale: every amplitude is zero.');
+                return;
+            end
+            switch mode
+                case 'power'
+                    obj.weights_complex = power_normalize_weights(obj.weights_complex);
+                    check_text = sprintf('%s|w|%s = %.4f', char(931), char(178), ...
+                        sum(abs(obj.weights_complex) .^ 2));
+                case 'max'
+                    obj.weights_complex = max_normalize_weights(obj.weights_complex);
+                    check_text = sprintf('max|w| = %.4f', max(abs(obj.weights_complex)));
+                otherwise
+                    error('ManualWeightsTuner:BadMode', 'Unknown normalization mode ''%s''.', mode);
+            end
+            obj.sync_entries_to_weights();
+            obj.recompute_and_redraw();
+            obj.set_status(sprintf('Amplitudes rescaled: %s (phases and pattern unchanged)', check_text));
+        end
+
+        function on_amp_unit_toggle(obj, is_db)
+        % Switch amplitude display/entry between linear and dB. Weights unchanged.
+            if is_db
+                obj.amp_unit = ManualWeightsTuner.AMP_UNIT_DB;
+                obj.amp_unit_btn.Text = 'Amplitude: dB';
+                obj.amp_header_label.Text = 'Amp (dB)';
+            else
+                obj.amp_unit = ManualWeightsTuner.AMP_UNIT_LINEAR;
+                obj.amp_unit_btn.Text = 'Amplitude: linear';
+                obj.amp_header_label.Text = 'Amplitude';
+            end
+            obj.sync_entries_to_weights();
         end
 
         function on_phase_entry_changed(obj, elem_idx, value)
@@ -1405,15 +1534,65 @@ classdef ManualWeightsTuner < handle
         % Sync all editfields and sliders to match weights_complex.
             obj.syncing_weight_display = true;
             for n = 1:obj.n_elements
-                amplitude_linear = abs(obj.weights_complex(n));
-                phase_deg        = angle(obj.weights_complex(n)) * 180 / pi;
-                obj.amp_fields{n}.Value    = amplitude_linear;
-                obj.phase_fields{n}.Value  = phase_deg;
-                obj.amp_sliders{n}.Value   = min(amplitude_linear, ManualWeightsTuner.AMP_SLIDER_MAX);
-                obj.phase_sliders{n}.Value = max(ManualWeightsTuner.PHASE_SLIDER_MIN_DEG, ...
-                    min(ManualWeightsTuner.PHASE_SLIDER_MAX_DEG, phase_deg));
+                if obj.weights_complex(n) ~= 0
+                    % A zero weight has no phase: keep the phase field as it is.
+                    phase_deg = angle(obj.weights_complex(n)) * 180 / pi;
+                    obj.phase_fields{n}.Value  = phase_deg;
+                    obj.phase_sliders{n}.Value = max(ManualWeightsTuner.PHASE_SLIDER_MIN_DEG, ...
+                        min(ManualWeightsTuner.PHASE_SLIDER_MAX_DEG, phase_deg));
+                end
             end
             obj.syncing_weight_display = false;
+            for n = 1:obj.n_elements
+                obj.sync_amp_row(n);
+            end
+        end
+
+        function sync_amp_row(obj, elem_idx)
+        % Render element elem_idx's amplitude into its field and slider in the
+        % current unit. Slider limits follow the unit.
+            amplitude_linear = abs(obj.weights_complex(elem_idx));
+            display_value    = obj.amplitude_to_display(amplitude_linear);
+            slider_limits    = obj.amp_slider_limits();
+            obj.syncing_weight_display = true;
+            obj.amp_fields{elem_idx}.Value = display_value;
+            ManualWeightsTuner.set_slider_value(obj.amp_sliders{elem_idx}, slider_limits, display_value);
+            obj.syncing_weight_display = false;
+        end
+
+        function value = amplitude_to_display(obj, amplitude_linear)
+        % Linear |w| -> value shown in the current unit (dB: 20 log10 |w|, -Inf when off).
+            if strcmp(obj.amp_unit, ManualWeightsTuner.AMP_UNIT_DB)
+                if amplitude_linear > 0
+                    value = 20 * log10(amplitude_linear);
+                else
+                    value = -Inf;
+                end
+            else
+                value = amplitude_linear;
+            end
+        end
+
+        function amplitude_linear = display_to_amplitude(obj, value)
+        % Value in the current unit -> linear |w| >= 0. dB at/below AMP_DB_FLOOR -> 0 (off).
+            if strcmp(obj.amp_unit, ManualWeightsTuner.AMP_UNIT_DB)
+                if value <= ManualWeightsTuner.AMP_DB_FLOOR
+                    amplitude_linear = 0.0;
+                else
+                    amplitude_linear = 10 ^ (value / 20);
+                end
+            else
+                amplitude_linear = max(0.0, value);
+            end
+        end
+
+        function limits = amp_slider_limits(obj)
+            if strcmp(obj.amp_unit, ManualWeightsTuner.AMP_UNIT_DB)
+                limits = [ManualWeightsTuner.AMP_DB_SLIDER_MIN, ...
+                          20 * log10(ManualWeightsTuner.AMP_SLIDER_MAX)];
+            else
+                limits = [ManualWeightsTuner.AMP_SLIDER_MIN, ManualWeightsTuner.AMP_SLIDER_MAX];
+            end
         end
 
         function weights = parse_weights_csv(obj, filepath)
@@ -1462,6 +1641,16 @@ classdef ManualWeightsTuner < handle
         function p = sph_power(af, sin_theta, dtheta, dphi)
         % Spherical integral of |AF|^2 sin(θ) for total radiated power.
             p = sum(abs(af) .^ 2 .* sin_theta, 'all') * dtheta * dphi;
+        end
+
+        function set_slider_value(slider, limits, value)
+        % Set a uislider's Limits and Value together without ever leaving Value
+        % outside Limits (which errors). Value is clamped into limits; -Inf
+        % (an off element in dB) lands on the lower end.
+            value = min(max(value, limits(1)), limits(2));
+            slider.Limits = [min(limits(1), slider.Value), max(limits(2), slider.Value)];
+            slider.Value  = value;
+            slider.Limits = limits;
         end
 
         function b = dir_basename(p)
