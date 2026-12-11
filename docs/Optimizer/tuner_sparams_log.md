@@ -258,3 +258,75 @@ same physics.
   the user:** the CST export's frequency step is coarse relative to the resonance. f₀ values
   are linearly interpolated between the bracketing samples (the plan's Finding 4), and that is
   accurate here only to about ±0.05 dB. A finer CST sweep around 2.4 GHz would remove this.
+
+## Stage 6 — WP7 Scan Parameters tab + WP9 effective-gain toggle
+
+**What changed** (`ManualWeightsTuner.m`)
+- **Scan Parameters tab** (5th tab). It is live: `recompute_and_redraw` → `update_scan_results`
+  → `scan_metrics` → `refresh_scan_panel` on every weight change.
+  - **Summary**: η_scan (% and dB), η_rad (% and dB, or "n/a (.txt), taken as 1"), gain offset,
+    mismatch flag (GREEN/AMBER/RED with the ports named), and the worst port above the drive
+    floor.
+  - **Editable** "Flag at VSWR ≥" and "min drive (%)", initialized from config. Edits change
+    only the flag and table styling; the config file is not written.
+  - **Table** per element: Amp, ∠w, drive %, Γ dB, Γ mag, ∠Γ, Z (R ± jX Ω), VSWR.
+    - Flagged rows are red; low-drive rows grey.
+    - VSWR reads "reverse" when |Γ| > 1.
+    - Off ports show "off" plus the power their load receives (dB re total incident).
+  - **Corporate-feed line**: Γ_total, Z_total, common-port match, and the share absorbed in the
+    divider, with a tooltip citing E1/E2.
+  - **Export report (CSV)**: '#' summary header lines, then one raw-value row per element.
+    `export_scan_report(path)` is a hidden public method, so tests (and scripts) skip the dialog.
+- **Toolbar toggle "Show: Directivity ⇄ Show: Effective gain"** (row 2). It is disabled, with a
+  tooltip, when there are no valid S-parameters. In effective mode every *absolute* readout is
+  shifted by 10·log10(η_scan·η_rad):
+  - the heatmap (absolute mode);
+  - the colorbar label: "dBi, effective gain (D·η_scan·η_rad)", or "(scan mismatch only)"
+    for `.txt`;
+  - the hover readout: `G_eff = … dBi`;
+  - the Metrics peak ("dBi eff");
+  - the inline directive labels; null depths (dBr) stay as they are.
+
+  `obj.dbi_grid` itself stays directivity. The relative view does not move.
+- **The optimizer is untouched**: `on_run_optimization` contains no gain/scan reference. After
+  a run, the display simply re-evaluates the new weights.
+- Refactor: `on_mouse_move` → `show_hover(phi, theta)`, so the hover text is testable
+  (UIAxes `CurrentPoint` is read-only).
+
+**Deviations**
+- WP9 said "saved plots/exports" would follow the toggle too. The tuner has no plot-saving
+  feature, and the optimization results folder belongs to the optimizer, which stays
+  directivity by D5/D6. The only export is the scan CSV, which carries raw values plus
+  `effective_offset_db`. Nothing to change.
+- The table shows "Γ dB / Γ mag" rather than "|Γ| dB / |Γ|": uitable treats `|` in a column
+  name as a line break, which gave a 3-line header. This is noted in the code as a `[MATLAB]`
+  remark.
+
+**Tests** — `test_manual_tuner.m` gained 5 tests; 23/23 in total, plus 12/12 in
+`test_sparams` (R2026a).
+- `test_scan_tab_uniform`: η_scan 0.99406 and η_rad 0.99176 (the same numbers as the stage 4
+  two-routes check), green, an 11×9 table, and table cells equal to the `scan_metrics` values.
+- `test_scan_tab_live_flags_and_off_ports`: the E4 case inside the GUI.
+  - |Γ₃| = 1.385 shows "reverse", the flag is AMBER and names "2 [3]", and off ports show
+    "off" / "load:".
+  - With the floor at 0.1 %, the flag is RED and row 3 is styled.
+  - With the VSWR threshold at 50 it is still RED, because |Γ| > 1 ≥ Γ_th.
+  - All weights zero: no crash, and the tab explains it.
+- `test_scan_export_csv`: header values, 11 rows, row values equal `scan_metrics`.
+- `test_effective_gain_toggle` checks:
+  - the grid equals D + offset exactly, and the stored D is unchanged;
+  - the colorbar, peak, directive and hover texts;
+  - the relative view is identical with the toggle on and off.
+- `test_effective_gain_toggle_disabled_without_sparams`: Dipole folder.
+
+**Bugs found while testing** (all caught by the screenshot review, none by the tests)
+- The toggle button was created without `Layout.Row`. uigridlayout auto-placed it in a new
+  second row, which squashed the toolbar's row 2.
+- The 5-row summary plus the 3-line header left room for only 4 table rows. The summary was
+  compacted to 4 rows (η_scan and η_rad on one line) and the table font set to 9 pt. With
+  uniform weights, 8 of 11 rows are now visible at the default window size; the rest scroll.
+
+**Insight.** In the E4 case, the effective-gain offset is only −0.075 dB even though one port
+shows |Γ| = 1.385. The reverse-power port carries 0.33 % of the drive, so its "reflection"
+is a large ratio of two small numbers. This is exactly why D9 puts a drive-power floor on
+the flag, and why η_scan, not the worst |Γ|, is the headline figure.

@@ -416,3 +416,134 @@ texts = arrayfun(@(h) strjoin(cellstr(h.Text), ' '), labels, 'UniformOutput', fa
 verifyTrue(testCase, any(contains(texts, 'S-parameter features are disabled')));
 verifyTrue(testCase, any(contains(texts, 'freq_unit_override')));
 end
+
+
+% ── WP7: Scan Parameters tab ──────────────────────────────────────
+
+function set_amplitudes(s, amplitudes)
+for n = 1:numel(amplitudes)
+    set_field(s.amp_fields{n}, amplitudes(n));
+end
+end
+
+
+function test_scan_tab_uniform(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+verifyNumElements(testCase, findall(s.fig, 'Type', 'uitab', 'Title', 'Scan Parameters'), 1);
+m = s.scan_result;
+verifyEqual(testCase, m.eta_scan, 0.99406, 'AbsTol', 5e-6);       % stage 4 two-routes check
+verifyEqual(testCase, m.eta_rad, 0.99176, 'AbsTol', 5e-6);
+verifyEqual(testCase, m.flag_level, 'green');
+verifySize(testCase, s.sc_table.Data, [11 9]);
+verifyEqual(testCase, s.sc_table.Data{5, 1}, '4 [24]');
+verifySubstring(testCase, s.sc_eta_label.Text, '99.406 %');
+verifySubstring(testCase, s.sc_flag_label.Text, 'GREEN');
+verifySubstring(testCase, strjoin(cellstr(s.sc_corporate_label.Text), ' '), 'common-port match');
+% Table values are the scan_metrics values.
+verifyEqual(testCase, str2double(s.sc_table.Data{3, 6}), m.gamma_mag(3), 'AbsTol', 5e-4);
+verifyEqual(testCase, str2double(s.sc_table.Data{3, 9}), m.vswr(3), 'AbsTol', 5e-3);
+end
+
+
+function test_scan_tab_live_flags_and_off_ports(testCase)
+% Plan Appendix B, E4, inside the GUI: ports 1-4 driven [1 1 0.1 1], the rest off.
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+set_amplitudes(s, [1 1 0.1 1 0 0 0 0 0 0 0]);
+s = tuner.test_access();
+m = s.scan_result;
+verifyEqual(testCase, m.gamma_mag(3), 1.385, 'AbsTol', 5e-4);
+verifyEqual(testCase, s.sc_table.Data{3, 9}, 'reverse');
+verifyEqual(testCase, m.flag_level, 'amber');                          % 0.33 % < 1 % floor
+verifySubstring(testCase, s.sc_flag_label.Text, 'AMBER');
+verifySubstring(testCase, s.sc_flag_label.Text, '2 [3]');
+verifyEqual(testCase, s.sc_table.Data{6, 5}, 'off');
+verifySubstring(testCase, s.sc_table.Data{6, 8}, 'load:');
+% Lower the floor to 0.1 %: the same port turns the flag red, row styled.
+set_field(s.sc_floor_field, 0.1);
+s = tuner.test_access();
+verifyEqual(testCase, s.scan_result.flag_level, 'red');
+verifySubstring(testCase, s.sc_flag_label.Text, 'RED');
+styles = s.sc_table.StyleConfigurations;
+verifyTrue(testCase, any(cellfun(@(x) isequal(x, 3), styles.TargetIndex)));
+% Raise the VSWR threshold beyond reach: |Gamma| > 1 still counts (>= Gamma_th < 1).
+set_field(s.sc_vswr_field, 50);
+s = tuner.test_access();
+verifyEqual(testCase, s.scan_result.flag_level, 'red');
+% All weights zero: no crash, explained.
+set_amplitudes(s, zeros(1, 11));
+s = tuner.test_access();
+verifyEmpty(testCase, s.scan_result);
+verifySubstring(testCase, s.sc_flag_label.Text, 'All weights are zero');
+end
+
+
+function test_scan_export_csv(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+set_amplitudes(s, [1 1 0.1 1 0 0 0 0 0 0 0]);
+s = tuner.test_access();
+out = fullfile(testCase.TestData.work, 'scan_report.csv');
+tuner.export_scan_report(out);
+text = fileread(out);
+verifySubstring(testCase, text, sprintf('# eta_scan,%.10g', s.scan_result.eta_scan));
+verifySubstring(testCase, text, '# flag_level,amber');
+lines = strsplit(strtrim(text), newline);
+data = lines(~startsWith(lines, '#'));
+verifyNumElements(testCase, data, 12);                                 % header + 11 rows
+row3 = str2double(strsplit(data{4}, ','));
+verifyEqual(testCase, row3(1:2), [2 3]);
+verifyEqual(testCase, row3(8), s.scan_result.gamma_mag(3), 'RelTol', 1e-9);
+verifyEqual(testCase, row3(16), 1);                                    % reverse_power
+end
+
+
+% ── WP9: directivity / effective-gain toggle ──────────────────────
+
+function test_effective_gain_toggle(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+verifyEqual(testCase, s.gain_toggle_btn.Enable, matlab.lang.OnOffSwitchState('on'));
+directivity_grid = s.last_display_grid;
+peak_text_d = s.label_peak;
+verifySubstring(testCase, s.cbar_label, 'directivity');
+% On: every absolute readout shifts by 10 log10(eta_scan * eta_rad).
+s.gain_toggle_btn.Value = true;
+s.gain_toggle_btn.ValueChangedFcn(s.gain_toggle_btn, []);
+s = tuner.test_access();
+offset = s.scan_result.effective_offset_db;
+verifyEqual(testCase, offset, 10 * log10(s.scan_result.eta_scan * s.scan_result.eta_rad), 'AbsTol', 1e-12);
+verifyLessThan(testCase, offset, 0);
+verifyEqual(testCase, s.last_display_grid, directivity_grid + offset, 'AbsTol', 1e-12);
+verifyEqual(testCase, s.dbi_grid, directivity_grid, 'AbsTol', 1e-12);  % stored D unchanged
+verifySubstring(testCase, s.cbar_label, 'effective gain');
+verifySubstring(testCase, s.label_peak, 'dBi eff');
+% Both labels are rounded to 0.01 dB.
+verifyEqual(testCase, sscanf(s.label_peak, '%f'), sscanf(peak_text_d, '%f') + offset, 'AbsTol', 0.0101);
+verifySubstring(testCase, s.directive_metric_texts{1}, 'dBi eff');
+tuner.hover_at(10, 30);
+verifySubstring(testCase, tuner.hover_text(), 'G_{eff}');
+% Relative display: unchanged by construction.
+disp_dd = findall(s.fig, 'Type', 'uidropdown', 'Value', 'absolute');
+set_dropdown(disp_dd, 'relative');
+s = tuner.test_access();
+relative_eff = s.last_display_grid;
+verifySubstring(testCase, s.cbar_label, 'normalized');
+s.gain_toggle_btn.Value = false;
+s.gain_toggle_btn.ValueChangedFcn(s.gain_toggle_btn, []);
+s = tuner.test_access();
+verifyEqual(testCase, s.last_display_grid, relative_eff);
+verifyEqual(testCase, s.gain_mode, 'directivity');
+end
+
+
+function test_effective_gain_toggle_disabled_without_sparams(testCase)
+tuner = make_tuner(testCase, 'Dipole');
+s = tuner.test_access();
+verifyEqual(testCase, s.gain_toggle_btn.Enable, matlab.lang.OnOffSwitchState('off'));
+verifyEmpty(testCase, s.scan_result);
+labels = findall(s.fig, 'Type', 'uilabel');
+texts = arrayfun(@(h) strjoin(cellstr(h.Text), ' '), labels, 'UniformOutput', false);
+verifyTrue(testCase, any(contains(texts, 'Scan parameters need the S-parameter file')));
+end

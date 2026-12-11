@@ -24,6 +24,8 @@ classdef ManualWeightsTuner < handle
         AMP_DB_SLIDER_MIN    = -40.0  % dB slider lower end (|w| = 0.01)
         AMP_UNIT_LINEAR      = 'linear'
         AMP_UNIT_DB          = 'dB'
+        GAIN_DIRECTIVITY     = 'directivity'   % absolute readouts show directivity D
+        GAIN_EFFECTIVE       = 'effective'     % ... or D * eta_scan * eta_rad (WP9)
         PHASE_SLIDER_MIN_DEG = -180.0
         PHASE_SLIDER_MAX_DEG =  180.0
         INITIAL_AMPLITUDE    = 1.0
@@ -65,6 +67,11 @@ classdef ManualWeightsTuner < handle
         sparams              % [] or load_array_sparams struct (S in element order, S0 at f0)
         sparams_message      % one-line state of the S-parameter features, for the UI
         sparams_error_text   % full reason when the S-parameter features are disabled ('' otherwise)
+        scan_result          % [] or scan_metrics struct for the current weights
+        scan_vswr_threshold  % mismatch-flag threshold (from config, editable in the tab)
+        scan_min_port_frac   % drive-power floor for the flag, 0..1 (idem)
+        gain_mode            % GAIN_DIRECTIVITY | GAIN_EFFECTIVE (display only; optimizer untouched)
+        gain_toggle_btn
 
         active_polarization
         display_mode
@@ -110,6 +117,17 @@ classdef ManualWeightsTuner < handle
         sp_ax_mag
         sp_ax_lower
         sp_readout_label
+
+        % Scan Parameters tab widgets (empty when no S-parameters are loaded)
+        sc_table
+        sc_eta_label
+        sc_rad_label
+        sc_offset_label
+        sc_flag_label
+        sc_worst_label
+        sc_corporate_label
+        sc_vswr_field
+        sc_floor_field
 
         % Optimization tab widgets
         opt_max_iter_field
@@ -183,6 +201,12 @@ classdef ManualWeightsTuner < handle
             obj.amp_unit               = ManualWeightsTuner.AMP_UNIT_LINEAR;
             obj.last_display_grid      = [];
             obj.dbi_grid               = [];
+            obj.scan_result            = [];
+            obj.gain_mode              = ManualWeightsTuner.GAIN_DIRECTIVITY;
+            if ~isempty(obj.sparams)
+                obj.scan_vswr_threshold = obj.sparams.cfg.vswr_flag_threshold;
+                obj.scan_min_port_frac  = obj.sparams.cfg.flag_min_port_power_frac;
+            end
 
             obj.build_ui();
 
@@ -247,6 +271,69 @@ classdef ManualWeightsTuner < handle
             s.sp_ax_mag            = obj.sp_ax_mag;
             s.sp_ax_lower          = obj.sp_ax_lower;
             s.sp_readout_label     = obj.sp_readout_label;
+            s.scan_result          = obj.scan_result;
+            s.gain_mode            = obj.gain_mode;
+            s.gain_toggle_btn      = obj.gain_toggle_btn;
+            s.last_display_grid    = obj.last_display_grid;
+            s.cbar_label           = obj.cbar.Label.String;
+            s.label_peak           = obj.label_peak.Text;
+            s.directive_metric_texts = cellfun(@(r) r.metric_lbl.Text, obj.directive_widget_rows, 'UniformOutput', false);
+            s.sc_table             = obj.sc_table;
+            s.sc_eta_label         = obj.sc_eta_label;
+            s.sc_rad_label         = obj.sc_rad_label;
+            s.sc_offset_label      = obj.sc_offset_label;
+            s.sc_flag_label        = obj.sc_flag_label;
+            s.sc_worst_label       = obj.sc_worst_label;
+            s.sc_corporate_label   = obj.sc_corporate_label;
+            s.sc_vswr_field        = obj.sc_vswr_field;
+            s.sc_floor_field       = obj.sc_floor_field;
+        end
+
+        function export_scan_report(obj, filepath)
+        % Write the scan report for the current weights at f0 as CSV: '#' header
+        % lines with the summary, then one row per element. Raw values (no
+        % display offsets).
+            m = obj.scan_result;
+            if isempty(m)
+                error('ManualWeightsTuner:NoScan', 'No scan result to export (no S-parameters, or all weights zero).');
+            end
+            fid = fopen(filepath, 'w');
+            if fid < 0
+                error('ManualWeightsTuner:Export', 'Cannot write %s.', filepath);
+            end
+            cleaner = onCleanup(@() fclose(fid));
+            s = obj.sparams;
+            fprintf(fid, '# Scan report - Manual Pattern Tuner\n');
+            fprintf(fid, '# model,%s\n# sparams_file,%s\n', obj.model_name, s.file);
+            fprintf(fid, '# f0_hz,%.10g\n# z0_ohm,%.10g\n', s.f0_hz, s.z0_ohm);
+            fprintf(fid, '# vswr_flag_threshold,%.6g\n# flag_min_port_power_frac,%.6g\n', ...
+                obj.scan_vswr_threshold, obj.scan_min_port_frac);
+            fprintf(fid, '# eta_scan,%.10g\n# eta_rad,%.10g\n# effective_offset_db,%.10g\n', ...
+                m.eta_scan, m.eta_rad, m.effective_offset_db);
+            fprintf(fid, '# flag_level,%s\n', m.flag_level);
+            fprintf(fid, '# gamma_total_re,%.10g\n# gamma_total_im,%.10g\n', real(m.gamma_total), imag(m.gamma_total));
+            fprintf(fid, '# common_port_match,%.10g\n# divider_absorbed_frac,%.10g\n', ...
+                m.common_port_match, m.divider_absorbed);
+            fprintf(fid, ['element_index,cst_port,w_abs,w_phase_deg,drive_frac,gamma_re,gamma_im,' ...
+                'gamma_abs,gamma_db,gamma_phase_deg,z_re_ohm,z_im_ohm,vswr,off,low_drive,reverse_power,flagged\n']);
+            w = obj.weights_complex;
+            for k = 1:numel(w)
+                g = m.gamma(k);
+                fprintf(fid, '%d,%d,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%d,%d,%d,%d\n', ...
+                    k - 1, obj.element_ports(k), abs(w(k)), rad2deg(angle(w(k))), m.drive_frac(k), ...
+                    real(g), imag(g), abs(g), 20 * log10(abs(g)), rad2deg(angle(g)), ...
+                    real(m.z_active(k)), imag(m.z_active(k)), m.vswr(k), ...
+                    m.is_off(k), m.low_drive(k), m.reverse_power(k), m.flagged(k));
+            end
+        end
+
+        function hover_at(obj, theta_deg, phi_deg)
+        % Test hook: hover readout at a given angle (no mouse in headless tests).
+            obj.show_hover(phi_deg, theta_deg);
+        end
+
+        function text = hover_text(obj)
+            text = obj.hover_text_h.String;
         end
 
     end
@@ -322,6 +409,9 @@ classdef ManualWeightsTuner < handle
 
             tab_sparams = uitab(tabgroup, 'Title', 'S-Parameters');
             obj.build_sparams_panel(tab_sparams);
+
+            tab_scan = uitab(tabgroup, 'Title', 'Scan Parameters');
+            obj.build_scan_panel(tab_scan);
         end
 
         % ── BUILD S-PARAMETERS PANEL ──────────────────────────────
@@ -390,6 +480,108 @@ classdef ManualWeightsTuner < handle
             obj.sp_readout_label.Layout.Row = 4;
 
             obj.refresh_sparams_plots();
+        end
+
+        % ── BUILD SCAN PARAMETERS PANEL ───────────────────────────
+
+        function build_scan_panel(obj, parent)
+        % Live scan reflection / impedance / efficiency / mismatch flag for the
+        % current weights at f0 (WP7). Equations and corrections:
+        % docs/Optimizer/scan_parameters_equations.md.
+            if isempty(obj.sparams)
+                g = uigridlayout(parent, [1, 1]);
+                g.Padding = [10 10 10 10];
+                uilabel(g, 'Text', local_word_wrap(['Scan parameters need the S-parameter file ' ...
+                    'of the same model; see the S-Parameters tab.'], ...
+                    ManualWeightsTuner.RIGHT_PANEL_WIDTH - 40, 11), ...
+                    'FontSize', 11, 'VerticalAlignment', 'top');
+                return;
+            end
+            eta = char(951);  gam = char(915);
+
+            g = uigridlayout(parent, [4, 1]);
+            g.RowHeight   = {66, 24, '1x', 30};
+            g.ColumnWidth = {'1x'};
+            g.Padding     = [4 4 4 4];
+            g.RowSpacing  = 3;
+
+            % ── summary ──
+            summary = uigridlayout(g, [4, 4]);
+            summary.Layout.Row  = 1;
+            summary.ColumnWidth = {78, 150, 64, '1x'};
+            summary.RowHeight   = repmat({15}, 1, 4);
+            summary.Padding     = [0 0 0 0];
+            summary.RowSpacing  = 1;
+            summary.ColumnSpacing = 4;
+            % (row, column, title) of each value label; the last three span columns 2-4.
+            layout = {1, 2, [eta '_scan:']; 1, 4, [eta '_rad:']; 2, 2, 'Gain offset:'; ...
+                      3, 2, 'Flag:'; 4, 2, 'Worst port:'};
+            values = cell(1, 5);
+            for r = 1:5
+                tl = uilabel(summary, 'Text', layout{r, 3}, 'FontSize', 10, 'HorizontalAlignment', 'right');
+                tl.Layout.Row = layout{r, 1};  tl.Layout.Column = layout{r, 2} - 1;
+                values{r} = uilabel(summary, 'Text', char(8212), 'FontSize', 10);
+                values{r}.Layout.Row = layout{r, 1};
+                if r <= 2
+                    values{r}.Layout.Column = layout{r, 2};
+                else
+                    values{r}.Layout.Column = [2 4];
+                end
+            end
+            [obj.sc_eta_label, obj.sc_rad_label, obj.sc_offset_label, obj.sc_flag_label, obj.sc_worst_label] = values{:};
+            obj.sc_flag_label.FontWeight = 'bold';
+            obj.sc_eta_label.Tooltip = local_word_wrap([eta '_scan = 1 ' char(8722) ' ||S w||' char(178) ...
+                ' / ||w||' char(178) ': share of the incident power that is not reflected or ' ...
+                'coupled back out of the ports (lost in the source/circulator loads).'], 380, 10);
+            obj.sc_flag_label.Tooltip = local_word_wrap(['A driven port is flagged when |' gam '| reaches ' ...
+                'the VSWR threshold (|' gam '| > 1 = reverse power flow). Ports below the drive-power ' ...
+                'floor are shown but do not raise the flag: amber means only such ports reach it.'], 380, 10);
+
+            % ── thresholds + export ──
+            controls = uigridlayout(g, [1, 6]);
+            controls.Layout.Row = 2;
+            controls.ColumnWidth = {82, 52, 88, 52, '1x', 120};
+            controls.Padding = [0 0 0 0];
+            controls.ColumnSpacing = 4;
+            uilabel(controls, 'Text', ['Flag at VSWR ' char(8805)], 'FontSize', 10, ...
+                'HorizontalAlignment', 'right');
+            obj.sc_vswr_field = uieditfield(controls, 'numeric', 'Value', obj.scan_vswr_threshold, ...
+                'Limits', [1 Inf], 'LowerLimitInclusive', 'off', 'FontSize', 10, ...
+                'ValueDisplayFormat', '%.2f', ...
+                'ValueChangedFcn', @(~,~) obj.on_scan_threshold_change());
+            uilabel(controls, 'Text', 'min drive (%)', 'FontSize', 10, 'HorizontalAlignment', 'right');
+            obj.sc_floor_field = uieditfield(controls, 'numeric', 'Value', 100 * obj.scan_min_port_frac, ...
+                'Limits', [0 100], 'FontSize', 10, 'ValueDisplayFormat', '%.2f', ...
+                'Tooltip', 'Ports carrying less than this share of the drive power do not raise the flag.', ...
+                'ValueChangedFcn', @(~,~) obj.on_scan_threshold_change());
+            btn_export = uibutton(controls, 'Text', 'Export report (CSV)', 'FontSize', 10, ...
+                'ButtonPushedFcn', @(~,~) obj.on_scan_export());
+            btn_export.Layout.Column = 6;
+
+            % ── per-element table ──
+            obj.sc_table = uitable(g, 'FontSize', 9, 'RowName', {});
+            obj.sc_table.Layout.Row = 3;
+            % [MATLAB] '|' in uitable ColumnName is a line break: no |x| in headers.
+            obj.sc_table.ColumnName = {'Elem', 'Amp', [char(8736) 'w' char(176)], 'Drive%', ...
+                [gam ' dB'], [gam ' mag'], [char(8736) gam char(176)], ['Z (' char(937) ')'], 'VSWR'};
+            obj.sc_table.ColumnWidth = {50, 42, 40, 58, 48, 56, 44, 100, 54};
+            table_tip = local_word_wrap([gam ' = (S w)_n / w_n and Z = Z0 (1+' gam ')/(1' char(8722) gam ...
+                ') with every port driven by the current weights at f0. Red: reaches the flag threshold. ' ...
+                'Grey: below the drive floor. "reverse": |' gam '| > 1, the port delivers power back ' ...
+                'to its source (VSWR undefined). Off ports show the power their load receives.'], 420, 10);
+            if isprop(obj.sc_table, 'Tooltip')   % [MATLAB] uitable Tooltip is not in every release
+                obj.sc_table.Tooltip = table_tip;
+            end
+
+            % ── corporate-feed view (guide section E, corrected) ──
+            obj.sc_corporate_label = uilabel(g, 'Text', '', 'FontSize', 9, 'VerticalAlignment', 'top');
+            obj.sc_corporate_label.Layout.Row = 4;
+            obj.sc_corporate_label.Tooltip = local_word_wrap(['Only meaningful if one passive divider feeds ' ...
+                'all ports with these weights. ' gam '_total = w' char(7488) 'S w / w' char(7468) 'w ' ...
+                '(the guide''s denominator w' char(7488) 'w can be zero, erratum E1). 1' char(8722) '|' ...
+                gam '_total|' char(178) ' is only the match at the common port, not an efficiency: ' ...
+                'the divider absorbs the rest of the reflected power (E2). ' eta '_scan above is the ' ...
+                'array figure.'], 420, 10);
         end
 
         % ── BUILD TOOLBAR ─────────────────────────────────────────
@@ -499,22 +691,41 @@ classdef ManualWeightsTuner < handle
             obj.pol_dropdown.Layout.Column = 13;
 
             % ══ Row 2 ═══════════════════════════════════════════════
-            bg = uigridlayout(outer, [1, 3]);
+            bg = uigridlayout(outer, [1, 4]);
             bg.Layout.Row    = 2;
             bg.Layout.Column = 1;
-            bg.ColumnWidth   = {'1x', 140, 140};
+            bg.ColumnWidth   = {'1x', 250, 140, 140};
             bg.Padding       = [0 0 0 0];
             bg.ColumnSpacing = 6;
 
             btn_uni = uibutton(bg, 'Text', 'Uniform Weights', ...
                 'FontSize', 11, ...
                 'ButtonPushedFcn', @(~,~) obj.on_uniform());
-            btn_uni.Layout.Column = 2;
+            btn_uni.Layout.Column = 3;
 
             btn_csv = uibutton(bg, 'Text', 'Load Weights CSV', ...
                 'FontSize', 11, ...
                 'ButtonPushedFcn', @(~,~) obj.on_load_csv());
-            btn_csv.Layout.Column = 3;
+            btn_csv.Layout.Column = 4;
+
+            % ── Directivity / effective gain (WP9) ─────────────────
+            obj.gain_toggle_btn = uibutton(bg, 'state', ...
+                'Text',     'Show: Directivity', ...
+                'Value',    false, ...
+                'FontSize', 11, ...
+                'ValueChangedFcn', @(src, ~) obj.on_gain_toggle(src.Value));
+            obj.gain_toggle_btn.Layout.Row    = 1;   % explicit: auto-placement would add a row
+            obj.gain_toggle_btn.Layout.Column = 2;
+            if isempty(obj.sparams)
+                obj.gain_toggle_btn.Enable  = 'off';
+                obj.gain_toggle_btn.Tooltip = 'Needs a valid S-parameter file (see the S-Parameters tab).';
+            else
+                obj.gain_toggle_btn.Tooltip = local_word_wrap(['Absolute readouts (heatmap in absolute mode, ' ...
+                    'colorbar, hover, metrics, directive labels) switch between directivity D and the ' ...
+                    'effective gain D' char(183) char(951) '_scan' char(183) char(951) '_rad of the current weights. ' ...
+                    'The normalized-to-peak view is unchanged: mismatch is a scalar factor (embedded ' ...
+                    'patterns already contain the coupling). The optimizer always uses directivity.'], 420, 10);
+            end
         end
 
         % ── BUILD PATTERN PANEL ───────────────────────────────────
@@ -1417,6 +1628,35 @@ classdef ManualWeightsTuner < handle
             obj.opt_run_btn.Enable = 'on';
         end
 
+        function on_gain_toggle(obj, is_effective)
+            if is_effective
+                obj.gain_mode = ManualWeightsTuner.GAIN_EFFECTIVE;
+                obj.gain_toggle_btn.Text = 'Show: Effective gain';
+            else
+                obj.gain_mode = ManualWeightsTuner.GAIN_DIRECTIVITY;
+                obj.gain_toggle_btn.Text = 'Show: Directivity';
+            end
+            obj.recompute_and_redraw();
+        end
+
+        function on_scan_threshold_change(obj)
+            obj.scan_vswr_threshold = obj.sc_vswr_field.Value;
+            obj.scan_min_port_frac  = obj.sc_floor_field.Value / 100;
+            obj.update_scan_results();
+        end
+
+        function on_scan_export(obj)
+            [file, folder] = uiputfile('*.csv', 'Save scan report', 'scan_report.csv');
+            figure(obj.fig);
+            if isequal(file, 0), return; end
+            try
+                obj.export_scan_report(fullfile(folder, file));
+                obj.set_status(sprintf('Scan report saved: %s', fullfile(folder, file)));
+            catch err
+                uialert(obj.fig, err.message, 'Export failed');
+            end
+        end
+
         function refresh_sparams_plots(obj)
         % Redraw the S-Parameters tab for the chosen element and lower-plot mode.
             if isempty(obj.sparams) || isempty(obj.sp_ax_mag), return; end
@@ -1455,10 +1695,7 @@ classdef ManualWeightsTuner < handle
 
         function on_display_mode_change(obj)
             obj.display_mode = obj.disp_dropdown.Value;
-            if strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
-                obj.cbar.Label.String = 'dBi (absolute directivity)';
-            else
-                obj.cbar.Label.String = 'dB (normalized to peak)';
+            if ~strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
                 obj.cbar.Ticks = -ManualWeightsTuner.DYNAMIC_RANGE_DB:10:0;
             end
             obj.recompute_and_redraw();
@@ -1476,17 +1713,24 @@ classdef ManualWeightsTuner < handle
                 obj.hover_text_h.Visible = 'off';
                 return;
             end
+            obj.show_hover(phi_cursor, theta_cursor);
+        end
+
+        function show_hover(obj, phi_cursor, theta_cursor)
+        % Hover readout at the grid point nearest to (phi, theta) in degrees.
             [~, phi_idx]   = min(abs(obj.phi_deg   - phi_cursor));
             [~, theta_idx] = min(abs(obj.theta_deg - theta_cursor));
             val = obj.last_display_grid(theta_idx, phi_idx);
+            symbol = 'D';
             if strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
                 unit_str = 'dBi';
+                if obj.is_effective_mode(), symbol = 'G_{eff}'; end
             else
                 unit_str = 'dB';
             end
             obj.hover_text_h.String = sprintf( ...
-                '\\theta = %.1f%s   \\phi = %.1f%s   D = %+.2f %s', ...
-                obj.theta_deg(theta_idx), char(176), obj.phi_deg(phi_idx), char(176), val, unit_str);
+                '\\theta = %.1f%s   \\phi = %.1f%s   %s = %+.2f %s', ...
+                obj.theta_deg(theta_idx), char(176), obj.phi_deg(phi_idx), char(176), symbol, val, unit_str);
             obj.hover_text_h.Visible = 'on';
         end
 
@@ -1546,8 +1790,12 @@ classdef ManualWeightsTuner < handle
             obj.dbi_grid = compute_directivity_dbi_grid( ...
                 metrics_array_factor, obj.theta_deg, obj.phi_deg, p_total);
 
+            obj.update_scan_results();
+            gain_offset_db = obj.gain_offset_db();
+            obj.update_colorbar_label();
+
             if strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
-                grid_display = obj.dbi_grid;
+                grid_display = obj.dbi_grid + gain_offset_db;
                 clim_min = obj.dbi_min_field.Value;
                 clim_max = obj.dbi_max_field.Value;
                 if clim_max <= clim_min
@@ -1572,7 +1820,7 @@ classdef ManualWeightsTuner < handle
             metrics = evaluate_metrics( ...
                 ep_reference, obj.theta_deg, obj.phi_deg, ...
                 obj.weights_complex, directives, [], metrics_array_factor, p_total);
-            obj.update_metrics_labels(metrics);
+            obj.update_metrics_labels(metrics, gain_offset_db);
         end
 
         function update_heatmap(obj, grid, clim_min, clim_max)
@@ -1613,8 +1861,10 @@ classdef ManualWeightsTuner < handle
             hold(obj.ax, 'off');
         end
 
-        function update_metrics_labels(obj, metrics)
+        function update_metrics_labels(obj, metrics, gain_offset_db)
         % Refresh fixed metric labels and inline directive result labels.
+        % gain_offset_db shifts absolute values (0 in directivity mode, WP9);
+        % null depths are relative to the peak and do not move.
         %
         % Uses char() for Greek letters because uilabel renders plain text
         % (not TeX/LaTeX), unlike uiaxes labels.
@@ -1623,7 +1873,9 @@ classdef ManualWeightsTuner < handle
             deg_s = char(176); % °
 
             obj.label_cost.Text = sprintf('%.4e', metrics.total_cost);
-            obj.label_peak.Text = sprintf('%+.2f dBi', metrics.global_peak_dbi);
+            unit = 'dBi';
+            if obj.is_effective_mode(), unit = 'dBi eff'; end
+            obj.label_peak.Text = sprintf('%+.2f %s', metrics.global_peak_dbi + gain_offset_db, unit);
             obj.label_peak_angle.Text = sprintf('%s=%.1f%s  %s=%.1f%s', ...
                 th, metrics.global_peak_theta_deg, deg_s, ...
                 ph, metrics.global_peak_phi_deg,   deg_s);
@@ -1641,14 +1893,149 @@ classdef ManualWeightsTuner < handle
                 end
                 d_met = dm(k);
                 if strcmp(d_met.type, 'peak')
-                    lbl.Text      = sprintf('%+.2f dBi', d_met.gain_dbi);
+                    lbl.Text      = sprintf('%+.2f %s', d_met.gain_dbi + gain_offset_db, unit);
                     lbl.FontColor = [0 0.55 0];
                 else
-                    lbl.Text      = sprintf('%+.2f dBi (%+.1f dBr)', ...
-                        d_met.gain_dbi, d_met.null_depth_db);
+                    lbl.Text      = sprintf('%+.2f %s (%+.1f dBr)', ...
+                        d_met.gain_dbi + gain_offset_db, unit, d_met.null_depth_db);
                     lbl.FontColor = [0.85 0 0];
                 end
             end
+        end
+
+        function tf = is_effective_mode(obj)
+            tf = strcmp(obj.gain_mode, ManualWeightsTuner.GAIN_EFFECTIVE) && ~isempty(obj.scan_result);
+        end
+
+        function offset_db = gain_offset_db(obj)
+        % 10 log10(eta_scan * eta_rad) in effective mode, else 0.
+            offset_db = 0;
+            if obj.is_effective_mode()
+                offset_db = obj.scan_result.effective_offset_db;
+            end
+        end
+
+        function update_colorbar_label(obj)
+            if ~strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
+                obj.cbar.Label.String = 'dB (normalized to peak)';
+            elseif ~obj.is_effective_mode()
+                obj.cbar.Label.String = 'dBi (absolute directivity)';
+            elseif isnan(obj.scan_result.eta_rad)
+                obj.cbar.Label.String = 'dBi, effective gain (scan mismatch only)';
+            else
+                obj.cbar.Label.String = 'dBi, effective gain (D \cdot \eta_{scan} \cdot \eta_{rad})';
+            end
+        end
+
+        function update_scan_results(obj)
+        % Recompute scan_metrics for the current weights and refresh the tab.
+            obj.scan_result = [];
+            if isempty(obj.sparams), return; end
+            if any(obj.weights_complex ~= 0)
+                obj.scan_result = scan_metrics(obj.sparams.S0, obj.weights_complex, ...
+                    obj.sparams.z0_ohm, obj.scan_vswr_threshold, obj.scan_min_port_frac, ...
+                    obj.element_power_w);
+            end
+            obj.refresh_scan_panel();
+        end
+
+        function refresh_scan_panel(obj)
+            if isempty(obj.sc_table) || ~isvalid(obj.sc_table), return; end
+            removeStyle(obj.sc_table);   % [MATLAB] uitable styles: R2019b+
+            m = obj.scan_result;
+            dash = char(8212);
+            if isempty(m)
+                obj.sc_table.Data = {};
+                set([obj.sc_eta_label, obj.sc_rad_label, obj.sc_offset_label, obj.sc_worst_label], 'Text', dash);
+                obj.sc_flag_label.Text = 'All weights are zero: nothing is driven.';
+                obj.sc_flag_label.FontColor = [0.5 0.5 0.5];
+                obj.sc_corporate_label.Text = '';
+                return;
+            end
+            eta = char(951);  gam = char(915);
+            vswr_th = obj.scan_vswr_threshold;
+
+            % ── summary ──
+            obj.sc_eta_label.Text = sprintf('%.3f %%  (%+.3f dB)', 100 * m.eta_scan, 10 * log10(max(m.eta_scan, realmin)));
+            if isnan(m.eta_rad)
+                obj.sc_rad_label.Text = 'n/a (.txt), taken as 1';
+                obj.sc_rad_label.Tooltip = '.txt pattern exports carry no power data; the offset uses scan mismatch only.';
+            else
+                obj.sc_rad_label.Text = sprintf('%.3f %%  (%+.3f dB)', 100 * m.eta_rad, 10 * log10(m.eta_rad));
+                obj.sc_rad_label.Tooltip = 'P_rad / P_acc from the .ffs headers, weighted by the power each port accepts now.';
+            end
+            obj.sc_offset_label.Text = sprintf('%+.3f dB   (effective gain G_eff = D %s %s_scan %s %s_rad)', ...
+                m.effective_offset_db, char(183), eta, char(183), eta);
+            labels = obj.element_labels();
+            switch m.flag_level
+                case 'red'
+                    obj.sc_flag_label.Text = sprintf('RED %s %s reach%s VSWR %s %.2f', char(8212), ...
+                        strjoin(labels(m.flagged), ', '), ManualWeightsTuner.plural_s(sum(m.flagged) == 1), char(8805), vswr_th);
+                    obj.sc_flag_label.FontColor = [0.85 0.1 0.1];
+                case 'amber'
+                    obj.sc_flag_label.Text = sprintf('AMBER %s only low-drive %s reach VSWR %.2f', char(8212), ...
+                        strjoin(labels(~m.is_off & m.gamma_mag >= m.gamma_threshold), ', '), vswr_th);
+                    obj.sc_flag_label.FontColor = [0.9 0.55 0];
+                otherwise
+                    obj.sc_flag_label.Text = sprintf('GREEN %s no driven port reaches VSWR %.2f', char(8212), vswr_th);
+                    obj.sc_flag_label.FontColor = [0.1 0.6 0.1];
+            end
+            if isnan(m.worst_port)
+                obj.sc_worst_label.Text = 'no port above the drive floor';
+            else
+                k = m.worst_port;
+                obj.sc_worst_label.Text = sprintf('%s:  |%s| = %.2f dB,  VSWR %s', labels{k}, gam, ...
+                    20 * log10(m.gamma_mag(k)), ManualWeightsTuner.vswr_text(m.vswr(k), m.reverse_power(k)));
+            end
+
+            % ── table ──
+            n = numel(m.gamma);
+            w = obj.weights_complex;
+            rows = cell(n, 9);
+            for k = 1:n
+                rows{k, 1} = labels{k};
+                rows{k, 2} = sprintf('%.3f', abs(w(k)));
+                rows{k, 3} = sprintf('%.1f', rad2deg(angle(w(k))));
+                rows{k, 4} = sprintf('%.2f', 100 * m.drive_frac(k));
+                if m.is_off(k)
+                    coupled_db = 10 * log10(max(abs(m.reflected(k)) ^ 2 / sum(abs(w) .^ 2), realmin));
+                    rows(k, 5:9) = {'off', dash, dash, sprintf('load: %.1f dB', coupled_db), dash};
+                    continue;
+                end
+                z = m.z_active(k);
+                rows{k, 5} = sprintf('%.2f', 20 * log10(max(m.gamma_mag(k), realmin)));
+                rows{k, 6} = sprintf('%.3f', m.gamma_mag(k));
+                rows{k, 7} = sprintf('%.1f', rad2deg(angle(m.gamma(k))));
+                if isinf(z)
+                    rows{k, 8} = 'open';
+                else
+                    rows{k, 8} = sprintf('%.1f %s j%.1f', real(z), ManualWeightsTuner.sign_char(imag(z)), abs(imag(z)));
+                end
+                rows{k, 9} = ManualWeightsTuner.vswr_text(m.vswr(k), m.reverse_power(k));
+            end
+            obj.sc_table.Data = rows;
+            if any(m.flagged)
+                addStyle(obj.sc_table, uistyle('BackgroundColor', [0.75 0.15 0.15], 'FontColor', [1 1 1]), ...
+                    'row', find(m.flagged).');
+            end
+            dim = (m.low_drive | m.is_off) & ~m.flagged;
+            if any(dim)
+                addStyle(obj.sc_table, uistyle('FontColor', [0.55 0.55 0.55]), 'row', find(dim).');
+            end
+
+            % ── corporate feed ──
+            obj.sc_corporate_label.Text = local_word_wrap(sprintf(['Corporate-feed view (one divider feeding all ports): ' ...
+                '%s_total = %.4f %s %.1f%s, Z_total = %.1f %s j%.1f %s, common-port match %.3f %%, ' ...
+                'absorbed in the divider %.3f %%'], gam, abs(m.gamma_total), char(8736), ...
+                rad2deg(angle(m.gamma_total)), char(176), real(m.z_total), ...
+                ManualWeightsTuner.sign_char(imag(m.z_total)), abs(imag(m.z_total)), char(937), ...
+                100 * m.common_port_match, 100 * m.divider_absorbed), ...
+                ManualWeightsTuner.RIGHT_PANEL_WIDTH - 30, 9);
+        end
+
+        function labels = element_labels(obj)
+            labels = arrayfun(@(k) sprintf('%d [%d]', k - 1, obj.element_ports(k)), ...
+                (1:obj.n_elements).', 'UniformOutput', false);
         end
 
     end % recompute methods
@@ -1810,6 +2197,24 @@ classdef ManualWeightsTuner < handle
     % PRIVATE STATIC HELPERS
     % ══════════════════════════════════════════════════════════════
     methods (Access = private, Static)
+
+        function s = vswr_text(vswr, is_reverse)
+            if is_reverse
+                s = 'reverse';
+            elseif isinf(vswr)
+                s = 'Inf';
+            else
+                s = sprintf('%.2f', vswr);
+            end
+        end
+
+        function c = sign_char(x)
+            if x < 0, c = char(8722); else, c = '+'; end
+        end
+
+        function s = plural_s(is_single)
+            if is_single, s = 'es'; else, s = ''; end
+        end
 
         function p = sph_power(af, sin_theta, dtheta, dphi)
         % Spherical integral of |AF|^2 sin(θ) for total radiated power.
