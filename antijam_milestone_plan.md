@@ -55,7 +55,19 @@ All optimization in linear field magnitude; display in dB. Phase radians interna
 
 ## 3. Module breakdown
 
-New code in **bold**; Milestone-1 `matlab_utils/` functions reused **unmodified** (any needed change to them must be noted here first, per `CLAUDE.md`). Layout follows the repo convention: flat folder, file = function, module boundary expressed by filename prefix (`sim_` / `adapt_` / `agent_` / `kpi_` / `plot_`).
+New code in **bold**; Milestone-1 `matlab_utils/` functions reused **unmodified** (any needed change to them must be noted here first, per `CLAUDE.md`).
+
+> **Noted change to `matlab_utils/` (2026-12-12, tuner S-parameter work,
+> `docs/Optimizer/tuner_sparams_plan.md` WP3):** `load_element_patterns.m` now also reads
+> folders of CST `.ffs` files (new `parse_ffs_file.m`; Theta/Phi components). A folder with
+> both formats is refused, and a `.ffs` folder with a repeated element index (a frequency
+> sweep) is refused. **The `.txt` path is behaviourally unchanged.** Every element gains the
+> additive fields `element_index`, `file_format`, `frequency_hz` and the three `power_*_w`
+> (NaN for `.txt`). Anti-jam code calls it only on `.txt` folders, or uses its own
+> `antijam_clear/load_ffs_array.m`, so nothing in this milestone changes. New tuner-only
+> files are added alongside (`max_normalize_weights`, `read_touchstone`, `scan_*`).
+
+Layout follows the repo convention: flat folder, file = function, module boundary expressed by filename prefix (`sim_` / `adapt_` / `agent_` / `kpi_` / `plot_`).
 
 ```
 MATLAB/

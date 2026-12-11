@@ -245,3 +245,79 @@ s = tuner.test_access();
 verifyEqual(testCase, abs(s.weights_complex(1)), 0.1, 'RelTol', 1e-12);
 verifyEqual(testCase, s.amp_fields{1}.Value, -20, 'AbsTol', 1e-12);
 end
+
+
+% ── WP3: .ffs element patterns ────────────────────────────────────
+
+function test_parse_ffs_file_values(testCase)
+% Raw-file check: first data rows of element [1] of irregular_4_on_beast.
+file = fullfile(testCase.TestData.root, 'data', 'irregular_4_on_beast', ...
+    'farfield_source_(f=2400)_[1].ffs');
+p = parse_ffs_file(file);
+verifySize(testCase, p.E_abs, [181 360]);
+verifyEqual(testCase, p.theta_deg([1 end]).', [0 180]);
+verifyEqual(testCase, p.phi_deg([1 end]).', [0 359]);
+verifyEqual(testCase, sort(fieldnames(p.components)).', {'Phi', 'Theta'});
+% "0.000 0.000 -1.25887623e+01 -1.00215731e+01 -2.40044091e-02 -1.94677889e-01"
+verifyEqual(testCase, p.components.Theta.complex(1, 1), -12.5887623 - 10.0215731i, 'AbsTol', 1e-7);
+verifyEqual(testCase, p.components.Phi.complex(1, 1), -0.0240044091 - 0.194677889i, 'AbsTol', 1e-10);
+% "0.000 8.000 9.33256626e+00 -1.30073547e+01 ..."  (theta is the fast axis)
+verifyEqual(testCase, p.components.Theta.complex(9, 1), 9.33256626 - 13.0073547i, 'AbsTol', 1e-7);
+verifyEqual(testCase, [p.power_radiated_w p.power_accepted_w p.power_stimulated_w], ...
+    [0.4911918 0.4946783 0.5], 'AbsTol', 1e-7);
+verifyEqual(testCase, p.frequency_hz, 2.4e9);
+verifyEqual(testCase, p.E_abs, sqrt(abs(p.components.Theta.complex) .^ 2 + ...
+    abs(p.components.Phi.complex) .^ 2), 'RelTol', 1e-12);
+verifyGreaterThanOrEqual(testCase, min(p.axial_ratio(:)), 1);
+end
+
+
+function test_load_ffs_folder(testCase)
+P = load_element_patterns(fullfile(testCase.TestData.root, 'data', 'irregular_4_on_beast'));
+verifyEqual(testCase, [P.element_index], [1 2 3 4 24 25 26 27 28 29 30]);
+verifyEqual(testCase, unique({P.file_format}), {'ffs'});
+verifyEqual(testCase, [P.frequency_hz], repmat(2.4e9, 1, 11));
+% Same field as the anti-jam loader (bit-for-bit).
+addpath(fullfile(testCase.TestData.root, 'MATLAB', 'antijam_clear'));
+reference = load_ffs_array(fullfile(testCase.TestData.root, 'data', 'irregular_4_on_beast'), 'Theta');
+verifyEqual(testCase, stack_component(P, 'Theta'), reference);
+end
+
+
+function test_load_txt_folder_metadata(testCase)
+P = load_element_patterns(fullfile(testCase.TestData.root, 'data', 'spacing0.6'));
+verifyEqual(testCase, [P.element_index], 1:16);
+verifyEqual(testCase, unique({P.file_format}), {'txt'});
+verifyTrue(testCase, all(isnan([P.frequency_hz])));
+verifyTrue(testCase, all(isnan([P.power_stimulated_w])));
+end
+
+
+function test_load_refuses_sweep_and_mixed(testCase)
+verifyError(testCase, @() load_element_patterns( ...
+    fullfile(testCase.TestData.root, 'data', 'Sparse_sweep')), 'load_element_patterns:DuplicateIndex');
+mixed = fullfile(testCase.TestData.work, 'mixed');
+mkdir(mixed);
+copyfile(fullfile(testCase.TestData.root, 'data', 'Dipole', '*.txt'), mixed);
+copyfile(fullfile(testCase.TestData.root, 'data', 'irregular_4_on_beast', ...
+    'farfield_source_(f=2400)_[1].ffs'), mixed);
+verifyError(testCase, @() load_element_patterns(mixed), 'load_element_patterns:MixedFormats');
+end
+
+
+function test_tuner_on_ffs_folder(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast');
+s = tuner.test_access();
+verifyEqual(testCase, numel(s.amp_fields), 11);
+verifyEqual(testCase, s.element_ports(:).', [1 2 3 4 24 25 26 27 28 29 30]);
+verifyEqual(testCase, s.pattern_format, 'ffs');
+verifyEqual(testCase, s.pattern_frequency_hz, 2.4e9);
+verifyEqual(testCase, s.element_power_w(1, :), [0.4911918 0.4946783 0.5], 'AbsTol', 1e-7);
+verifyEqual(testCase, sort(s.polarization_options(:)).', {'Phi', 'Theta', 'total'});
+% Uniform weights on 11 elements: peak directivity is finite and physical (< 10log10(11)+element gain).
+peak = max(s.dbi_grid(:));
+verifyTrue(testCase, isfinite(peak) && peak > 0 && peak < 25);
+% Port numbers appear in the element labels.
+labels = findall(s.fig, 'Type', 'uilabel', 'Text', '4 [24]');
+verifyNumElements(testCase, labels, 1);
+end

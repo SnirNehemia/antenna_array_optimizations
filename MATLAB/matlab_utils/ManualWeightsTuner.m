@@ -57,6 +57,11 @@ classdef ManualWeightsTuner < handle
         polarization_options
         weights_complex
         model_name
+        patterns_dir         % resolved element-pattern folder
+        element_ports        % (N x 1) [N] index from each file name = CST port number
+        pattern_format       % 'txt' | 'ffs'
+        pattern_frequency_hz % scalar (NaN for .txt: not stated in the export)
+        element_power_w      % (N x 3) [radiated accepted stimulated] W (.ffs only; NaN for .txt)
 
         active_polarization
         display_mode
@@ -138,6 +143,13 @@ classdef ManualWeightsTuner < handle
             obj.phi_deg    = patterns(1).phi_deg(:);
             obj.n_elements = numel(patterns);
             obj.model_name = ManualWeightsTuner.dir_basename(patterns_dir);
+            obj.patterns_dir         = patterns_dir;
+            obj.element_ports        = [patterns.element_index].';
+            obj.pattern_format       = patterns(1).file_format;
+            obj.pattern_frequency_hz = patterns(1).frequency_hz;
+            obj.element_power_w      = [[patterns.power_radiated_w].', ...
+                                        [patterns.power_accepted_w].', ...
+                                        [patterns.power_stimulated_w].'];
 
             component_names = sort(fieldnames(patterns(1).components));
             obj.element_pattern_stacks = struct();
@@ -206,6 +218,11 @@ classdef ManualWeightsTuner < handle
             s.amp_unit_btn    = obj.amp_unit_btn;
             s.amp_header      = obj.amp_header_label;
             s.status_text     = obj.status_label.Text;
+            s.element_ports        = obj.element_ports;
+            s.pattern_format       = obj.pattern_format;
+            s.pattern_frequency_hz = obj.pattern_frequency_hz;
+            s.element_power_w      = obj.element_power_w;
+            s.polarization_options = obj.polarization_options;
         end
 
     end
@@ -545,7 +562,7 @@ classdef ManualWeightsTuner < handle
                 'Position', [1 1 W H], 'AutoResizeChildren', 'off');
 
             % Column layout (fixed pixel widths, 3px spacing).
-            w_idx = 40; w_amp_ef = 62; w_phase_ef = 66; w_solo = 46;
+            w_idx = 52; w_amp_ef = 62; w_phase_ef = 66; w_solo = 46;
             w_slider = (W - 2 * PAD - w_idx - w_amp_ef - w_phase_ef - w_solo - 5 * 3) / 2;
             x_idx      = PAD;
             x_amp_ef   = x_idx + w_idx + 3;
@@ -574,8 +591,12 @@ classdef ManualWeightsTuner < handle
             for n = 1:obj.n_elements
                 y = row_y(n + 1);
 
-                uilabel(content, 'Text', sprintf('%3d', n - 1), ...
+                % UI index (0-based, as in the weights CSV) and, in brackets, the
+                % file's [N] = CST port number (may be non-contiguous).
+                uilabel(content, 'Text', sprintf('%d [%d]', n - 1, obj.element_ports(n)), ...
                     'FontSize', 10, 'HorizontalAlignment', 'right', ...
+                    'Tooltip', sprintf('Element %d (0-based) = file [%d] = CST port %d', ...
+                        n - 1, obj.element_ports(n), obj.element_ports(n)), ...
                     'Position', [x_idx y w_idx ROW_H]);
 
                 % No 'Limits': the field holds linear values (>= 0) or dB values

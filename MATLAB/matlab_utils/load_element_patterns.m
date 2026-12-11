@@ -3,26 +3,51 @@ function element_patterns = load_element_patterns(directory_path)
 %
 %   element_patterns = LOAD_ELEMENT_PATTERNS(directory_path)
 %
-%   Discovers every .txt file in the directory, sorts them by the element index
-%   encoded in the filename (e.g. [1], [2], ...), and parses each with
-%   parse_cst_file. All elements must share the same (N_theta x N_phi) grid.
+%   Discovers the element files in the directory, sorts them by the element
+%   index encoded in the filename (e.g. [1], [2], ...), and parses each one.
+%   Two export formats are accepted, one per folder:
+%       .txt : CST far-field ASCII export  -> parse_cst_file (original path)
+%       .ffs : CST far-field source file   -> parse_ffs_file
+%   A folder holding both is refused (which set is the array is ambiguous).
+%   All elements must share the same (N_theta x N_phi) grid.
+%
+%   Every returned element also carries
+%       element_index : the [N] number from its filename (the CST port number;
+%                       may be non-contiguous, e.g. 1..4, 24..30)
+%       file_format   : 'txt' | 'ffs'
+%   and, for .ffs only, power_radiated_w / power_accepted_w /
+%   power_stimulated_w / frequency_hz (see parse_ffs_file). For .txt these four
+%   are NaN (the export does not state them).
 %
 %   Inputs:
-%       directory_path : path to the folder of CST export .txt files.
+%       directory_path : path to the folder of CST export files.
 %
 %   Outputs:
-%       element_patterns : struct array (1 x N_elements) of parse_cst_file
-%                          results, ascending by element index.
+%       element_patterns : struct array (1 x N_elements), ascending by element index.
 %
-%   Ported from src/io/cst_parser.py:load_element_patterns.
+%   Ported from src/io/cst_parser.py:load_element_patterns (.txt path);
+%   .ffs path added for the tuner S-parameter work (tuner_sparams_plan.md WP3).
 %   Part of: Antenna Array Pattern Optimization Tool.
 
-listing = dir(fullfile(directory_path, '*.txt'));
+txt_listing = dir(fullfile(directory_path, '*.txt'));
+ffs_listing = dir(fullfile(directory_path, '*.ffs'));
 % [PORT] Python sorted(dir.glob('*.txt')) + dir() -> MATLAB dir() listing.
 
-if isempty(listing)
+if ~isempty(txt_listing) && ~isempty(ffs_listing)
+    error('load_element_patterns:MixedFormats', ...
+        ['Directory %s holds both .txt (%d) and .ffs (%d) element files. ' ...
+         'Keep one format per data folder.'], ...
+        directory_path, numel(txt_listing), numel(ffs_listing));
+end
+if ~isempty(ffs_listing)
+    listing     = ffs_listing;
+    file_format = 'ffs';
+elseif ~isempty(txt_listing)
+    listing     = txt_listing;
+    file_format = 'txt';
+else
     error('load_element_patterns:NoFiles', ...
-        'No .txt files found in directory: %s', directory_path);
+        'No .txt or .ffs element files found in directory: %s', directory_path);
 end
 
 % Sort by the element index extracted from each filename.
@@ -31,15 +56,35 @@ elem_idx  = zeros(n_files, 1);
 for i = 1:n_files
     elem_idx(i) = extract_element_index(listing(i).name);
 end
-[~, order] = sort(elem_idx);
+[elem_idx, order] = sort(elem_idx);
 listing    = listing(order);
+
+if strcmp(file_format, 'ffs')
+    duplicated = unique(elem_idx(diff(elem_idx) == 0));
+    if ~isempty(duplicated)
+        error('load_element_patterns:DuplicateIndex', ...
+            ['Directory %s has more than one .ffs file for element index %s ' ...
+             '(e.g. a frequency sweep). Put one frequency per data folder.'], ...
+            directory_path, strjoin(arrayfun(@num2str, duplicated(:).', 'UniformOutput', false), ', '));
+    end
+end
 
 reference_shape = [];
 reference_components = {};
 element_patterns = struct([]);
 for i = 1:n_files
-    txt_file = fullfile(listing(i).folder, listing(i).name);
-    pattern  = parse_cst_file(txt_file);
+    element_file = fullfile(listing(i).folder, listing(i).name);
+    if strcmp(file_format, 'ffs')
+        pattern = parse_ffs_file(element_file);
+    else
+        pattern = parse_cst_file(element_file);
+        pattern.power_radiated_w   = NaN;
+        pattern.power_accepted_w   = NaN;
+        pattern.power_stimulated_w = NaN;
+        pattern.frequency_hz       = NaN;
+    end
+    pattern.element_index = elem_idx(i);
+    pattern.file_format   = file_format;
 
     grid_shape = size(pattern.E_abs);
     component_names = sort(fieldnames(pattern.components));
@@ -63,6 +108,15 @@ for i = 1:n_files
         element_patterns = pattern;
     else
         element_patterns(i) = pattern;
+    end
+end
+
+if strcmp(file_format, 'ffs')
+    frequencies = [element_patterns.frequency_hz];
+    if any(abs(frequencies - frequencies(1)) > 1e-9 * frequencies(1))
+        error('load_element_patterns:FrequencyMismatch', ...
+            'The .ffs files in %s are at different frequencies (%s Hz).', ...
+            directory_path, mat2str(unique(frequencies)));
     end
 end
 end

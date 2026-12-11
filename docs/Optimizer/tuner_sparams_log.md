@@ -67,3 +67,52 @@ values typed above 2 clamp the slider, which was already the case.
 - Testing pitfall: after editing a `.m` file from the shell, MATLAB's MCP session kept running
   the *old* copy. Run `rehash; clear functions` before re-running. The first "failures" were
   this, plus a test-side complex-vs-real comparison.
+
+## Stage 2 — WP3 `.ffs` element patterns
+
+**What changed**
+- New `MATLAB/matlab_utils/parse_ffs_file.m`: the `.ffs` twin of `parse_cst_file`. It returns
+  the same struct (grids, `E_abs`, `axial_ratio`, components), plus the radiated, accepted and
+  stimulated powers and the frequency from the header.
+- `MATLAB/matlab_utils/load_element_patterns.m` now dispatches on folder content: `.txt` →
+  the unchanged original path, `.ffs` → the new parser. Every element gains `element_index`
+  (the `[N]` in the filename, i.e. the CST port number), `file_format`, `frequency_hz` and the
+  three `power_*_w` (NaN for `.txt`).
+  - It refuses a folder holding both formats, a `.ffs` folder with a repeated `[N]`
+    (`data/Sparse_sweep` holds 5 frequencies of the same 8 elements), and `.ffs` files at
+    different frequencies.
+  - The change is noted in `antijam_milestone_plan.md` §3, as `CLAUDE.md` requires for any
+    `matlab_utils` change.
+- `ManualWeightsTuner.m`
+  - It keeps the element port numbers, format, frequency and powers for later stages.
+  - Element labels now read `0 [1]` … `4 [24]` …: the 0-based UI/CSV index, then the CST port
+    number in brackets. The index column widened from 40 to 52 px.
+
+**Decision taken without asking (flag for review).** A `.ffs` file gives E_θ and E_φ. The
+parser returns **Theta/Phi only**, not Ludwig-3 Copol/Cross.
+- The tuner's "total" polarization sums |E|² over *all* components, so returning both pairs
+  would double-count.
+- Copol/Cross needs a reference axis choice: `antijam_clear` uses x. That is an assumption I
+  didn't want to make silently.
+- Consequence: with `.ffs` data, choose Theta, Phi or total. A config `polarization: "copol"`
+  plus `.ffs` data fails with a clear `get_component:NotFound` that lists Theta and Phi.
+
+**Validation (hard rule 3, parser first)**
+- Raw-file check: element [1]'s first rows (θ = 0° and θ = 8° at φ = 0°) match the parsed
+  values to the printed digits. The power block reads 0.4911918 / 0.4946783 / 0.5 W at 2.4 GHz.
+- Bit-for-bit equal to `antijam_clear/load_ffs_array` for Theta and Phi on `irregular_4_on_beast`.
+- The `.txt` path is unchanged: `test_cst_parser` (4/4) and `test_scripts` (3/3, including
+  `run_optimization` and `manual_weights_render`) pass.
+- `run_optimization` runs end-to-end on the `.ffs` folder (polarization Theta). It gives a peak
+  of 19.77 dBi.
+
+**Insight: the `.ffs` fields are peak amplitudes, and the power reference checks out.**
+- ∫|E|²/(2η₀) dΩ over the 1° grid reproduces the header's radiated power to 0.25–0.7 %
+  (elements [1], [24], [30]).
+- Element directivity is ≈ 9.5–9.8 dBi. The 11-element uniform array reaches 19.86 dBi, close
+  to 10·log10 11 + 9.6, so the 19.8 dBi seen in the tuner is physical, not a bug.
+- The 0.25–0.7 % quadrature error sets the tolerance for the Stage 4 "two routes to realized
+  gain" test.
+
+**Tests.** `test_manual_tuner.m` gained 5 tests: raw values, folder load and ports,
+`.txt` metadata, refusing sweep and mixed folders, and the tuner on the `.ffs` folder. All pass on R2026a.
