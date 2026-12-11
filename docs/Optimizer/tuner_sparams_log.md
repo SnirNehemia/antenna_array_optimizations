@@ -7,7 +7,16 @@ reverted on its own (`git revert <hash>`).
 
 | Stage | Plan WP | Commit | Status |
 |---|---|---|---|
-| 0 | Set-up (branch, this log, plan, reference data) | see below | done |
+| 0 | Set-up (branch, this log, plan, reference data) | `04960bf` | done |
+| 1 | WP1 normalization buttons, WP2 dB/linear toggle | `f8f0527` | done |
+| 2 | WP3 `.ffs` loader | `fed2137` | done |
+| 3 | WP4 Touchstone reader, S-parameter detection and checks | `439e123` | done |
+| 4 | WP5 scan-parameter math core | `5dcfc0b` | done |
+| 5 | WP6 S-Parameters tab | `49af954` | done |
+| 6 | WP7 Scan Parameters tab, WP9 effective-gain toggle | `5bbfdb3` | done |
+| 7 | WP8 steering sweep | `096fdf9` | done |
+| 8a | WP10 equations document (md/html/pdf) | `720769f` | done |
+| 8b | WP11 R2020a check, exe rebuild, user docs | the commit after `720769f` (see stage 8b) | done |
 
 ---
 
@@ -429,3 +438,44 @@ own reflection.
 η_rad is weighted by the power each port accepts. That treats ohmic loss as belonging to each
 port separately, which is not exact with coupling. On this array η_rad is 99.18–99.21 % for
 every weight set tried, so the approximation is worth less than 0.01 dB.
+
+## Stage 8b — WP11 integration: R2020a, exe, user docs
+
+**R2020a** (`D:\MATLAB2020a`, headless `-batch`, the whole `MATLAB/tests` folder, including
+every anti-jam test, since `load_element_patterns` changed under them): **129 / 130 pass**.
+- The one failure is `test_metrics/test_evaluate_metrics_matches_python`. It is the known
+  **pre-existing** MATLAB-vs-Python `gain_dbi` discrepancy on φ-wrap null windows (task
+  `task_e45fd04f`).
+- It fails identically on R2026a: gain_dbi −6.7676 vs the Python reference −2.4642, the same
+  digits as before this branch. `evaluate_metrics.m` is untouched here, so the
+  `load_element_patterns` rewrite did not change its inputs.
+- `test_manual_tuner` 24/24 and `test_sparams` 14/14 pass on R2020a. `test_sparams` was re-run
+  separately after the last change below.
+- R2020a-sensitive constructs used and confirmed on R2020a: `uistyle`/`addStyle`/`removeStyle`
+  (R2019b+), `xline`/`yline`, uitable in uifigure, `caxis` (not `clim`), and multi-line
+  cellstr labels instead of `WordWrap`. The uitable `Tooltip` is set only if the property
+  exists.
+
+**Exe.** Rebuilt with `mcc` (R2026a, Compiler licensed) using the command in
+`MATLAB/exe/README.md`: 23 s, no unresolved symbols.
+- All 9 new functions are in the archive (checked by name in `OptimizerApp.exe`).
+- Smoke start: the process stays up, and its `MATLABWindow` child shows
+  "Manual Pattern Tuner — matlab_config.yaml". It was stopped by PID afterwards. The bundled
+  default is still `data/Dipole`, so the S-parameter features in the exe are exercised only
+  after **Load Data Folder** on a folder with an `.sNp`; that is in the manual test list.
+
+**Docs**
+- `docs/HOW_TO_USE.md` new §2a, "MATLAB tuner: extra features": every new control, the
+  `sparams:` keys, and a worked example on the customer array.
+- `MATLAB/README.md`: GUI bullet extended.
+- `MATLAB/exe/README.md`: `.ffs`/`.sNp` input, the config section, and the fact that the
+  customer folder is not bundled.
+- `docs/notes.md`: session-log entry `[Tuner]` (only that hunk is committed).
+
+**Change found while writing the docs**
+- `load_array_sparams` out-of-band hint. The shipped config sets `freq_unit_override: "MHz"`
+  for the customer's mislabelled files. A *correctly* labelled file would then fall out of
+  band, and the hint told the user to "set the override", which was already set. The hint now
+  depends on where the unit came from: header → "set the override"; override → "if this file's
+  header unit is right, set it to null". Both paths are tested in
+  `test_loader_checks_and_errors`.

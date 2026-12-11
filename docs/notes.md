@@ -4228,3 +4228,37 @@ Plan finalized for approval: D3 (keep the frequency override) re-confirmed, D9 (
 policy) proposed, and Appendix B added: errata E1–E8 to the customer guide with sources and
 beast-data numbers. Headline: the guide's §E denominator is zero for its own worked example,
 and the §D VSWR rule returns a negative VSWR (no flag) when |Γ_active| > 1.
+
+### 2026-12-12 — [Tuner] Customer feedback round 1 implemented (WP1–WP11)
+
+The approved plan (`docs/Optimizer/tuner_sparams_plan.md`) is implemented on branch
+`tuner-sparams`, one commit per stage (`f8f0527` … `720769f`, plus WP11). Every change, test
+and finding is recorded in `docs/Optimizer/tuner_sparams_log.md`. Customer-facing
+equations: `docs/Optimizer/scan_parameters_equations.md` (+ `.html`/`.pdf`).
+
+New functions in `matlab_utils`:
+- `max_normalize_weights`, `parse_ffs_file`, `read_touchstone`, `load_array_sparams`;
+- `scan_active_reflection`, `scan_metrics`, `scan_sweep`;
+- `plot_sparams_element`, `plot_scan_sweep`.
+
+`load_element_patterns` now dispatches between `.txt` and `.ffs`; this is noted in
+`antijam_milestone_plan.md` §3. The tuner gained:
+- rescale buttons and a dB/linear amplitude toggle;
+- S-Parameters and Scan Parameters tabs (live Γ/Z/VSWR/η_scan/η_rad, D9 flag, corrected
+  corporate-feed view, CSV report, steering sweep);
+- a "Show: Directivity ⇄ Effective gain" toggle.
+
+The optimizer is untouched.
+
+Key result: on `irregular_4_on_beast`, D·η_scan·η_rad agrees with an independent realized-gain
+route computed only from the `.ffs` fields to within 0.022 dB, which confirms that the
+S-matrix and the patterns describe the same physics. The steering sweep finds no
+scan-blindness risk at 2.4 GHz (worst VSWR 1.585 over the 0–60° cone).
+
+Judgement calls flagged for review in the log:
+- `.ffs` patterns expose Theta/Phi only, not Ludwig-3;
+- the steering phase for "total" polarization comes from the dominant component;
+- the sweep plots open in their own window.
+
+Tests: `test_sparams` (14) and `test_manual_tuner` (24) on R2026a; the R2020a result is in
+log stage 8b. The exe was rebuilt and smoke-started.

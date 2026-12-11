@@ -229,6 +229,22 @@ verifyError(testCase, @() load_array_sparams(testCase.TestData.beast, ports, f0,
 cfg_header = cfg; cfg_header.freq_unit_override = [];
 verifyError(testCase, @() load_array_sparams(testCase.TestData.beast, ports, f0, power, cfg_header), ...
     'load_array_sparams:FrequencyOutOfBand');
+try
+    load_array_sparams(testCase.TestData.beast, ports, f0, power, cfg_header);
+catch err
+    verifySubstring(testCase, err.message, 'from the file header');
+    verifySubstring(testCase, err.message, 'set ''sparams.freq_unit_override'' (Hz');
+end
+% The override itself is wrong -> the hint says to clear it.
+cfg_khz = cfg; cfg_khz.freq_unit_override = 'kHz';
+try
+    load_array_sparams(testCase.TestData.beast, ports, f0, power, cfg_khz);
+    verifyFail(testCase, 'expected FrequencyOutOfBand');
+catch err
+    verifyEqual(testCase, err.identifier, 'load_array_sparams:FrequencyOutOfBand');
+    verifySubstring(testCase, err.message, 'the header says GHZ');
+    verifySubstring(testCase, err.message, 'to null');
+end
 
 % Port numbers that do not match.
 folder = fullfile(work, 'mismatch'); mkdir(folder);

@@ -26,6 +26,13 @@ Once running, use the **Load Config** / **Load Data Folder** buttons in the
 GUI to point at a different `config.yaml` or element-pattern folder — the
 bundled defaults (`data/Dipole/`) are only a starting point.
 
+Element-pattern folders may hold CST `.txt` exports or `.ffs` files. If a folder also
+holds one Touchstone `.sNp` file of the same model, the S-Parameters and Scan Parameters
+tabs and the "Show: Effective gain" toggle become active. The config must then have the
+`sparams:` section; the bundled `matlab_config.yaml` has it. The customer data folder
+(`data/irregular_4_on_beast`, 65 MB) is not bundled; load it with **Load Data Folder**.
+See `docs/HOW_TO_USE.md` §2a and `docs/Optimizer/scan_parameters_equations.md`.
+
 ## Rebuilding after MATLAB source changes
 
 From the repo root, in MATLAB (with MATLAB Compiler licensed):

@@ -163,6 +163,86 @@ python scripts/manual_weights.py --config path/cfg.yaml
 
 ---
 
+## 2a. MATLAB tuner (`manual_weights_app` / `OptimizerApp.exe`): extra features
+
+The MATLAB tuner (`ManualWeightsTuner`) has everything above, plus the features below. Equations
+and conventions for all S-parameter quantities: `docs/Optimizer/scan_parameters_equations.md`
+(also as `.html` / `.pdf`).
+
+### Element weights
+- **Rescale amplitudes**: one-shot buttons. **Σ|w|² = 1** scales the weights to unit total power;
+  **max|w| = 1** scales the largest amplitude to 1. Phases and the pattern shape are unchanged.
+- **Amplitude: linear ⇄ dB**: shows and accepts amplitudes in dB (20·log₁₀|w|). Entries ≤ −60 dB
+  switch the element off; the slider spans −40…+6 dB. The weights themselves don't change.
+- Element labels read `index [CST port]`, e.g. `4 [24]`.
+
+### Element patterns: `.txt` or `.ffs`
+A data folder may hold CST `.txt` far-field exports or CST `.ffs` files (one per element,
+`…[k].ffs` with k the CST port). The two formats can't be mixed. `.ffs` files also carry the
+frequency and the element powers, which the radiation-efficiency figure needs.
+
+### S-parameters (when the folder holds one `.sNp` file)
+Put the Touchstone export of **the same CST model** next to the patterns. Add the `sparams:` section
+to the config; `MATLAB/scripts/matlab_config.yaml` has it with comments. All keys are required.
+- `freq_unit_override`: the customer's exports label MHz data as `# GHZ`, hence `"MHz"`. Use
+  `null` for files whose header is right. If the pattern frequency falls outside the file's band,
+  the S-parameter features are disabled and the message says which setting to change.
+- `pattern_frequency_hz`: needed only for `.txt` patterns (`.ffs` state their frequency).
+
+Anything that doesn't match turns the S-parameter features off: a wrong port count, unknown
+port numbers, or several `.sNp` files. The status bar and the S-Parameters tab say why; the
+pattern tuner still works.
+
+**S-Parameters tab.** Pick an element:
+- top plot: |Sₙₘ| (dB) vs frequency for its whole row (reflection thick, couplings thin, dashed
+  line at the pattern frequency f₀);
+- bottom plot: phase, or the whole |S(f₀)| coupling matrix;
+- span: f₀ ± 10 % or the full band;
+- readout: |Sₙₙ| and passive VSWR at f₀, the strongest coupling, and the `.ffs`-vs-S
+  consistency (dB);
+- **Pop out** opens a large window.
+
+**Scan Parameters tab** (live: updates with every weight change)
+- Summary:
+  - η_scan, the share of the incident power not returned or coupled back;
+  - η_rad, from the `.ffs` powers;
+  - the effective-gain offset;
+  - the **mismatch flag** (GREEN / AMBER / RED, with the ports named);
+  - the worst port.
+- **Flag at VSWR ≥** and **min drive (%)** change the flag rule for this session only.
+- Table per element: amplitude, phase, drive share, scan reflection Γ (dB, magnitude, angle),
+  scan impedance Z = R ± jX, VSWR. Red rows are flagged; grey rows are below the drive floor or
+  off. "reverse" means |Γ| > 1: the port sends power back to its source.
+- Corporate-feed line: Γ_total, Z_total, common-port match and divider-absorbed power. These are
+  meaningful only if a single divider feeds all ports.
+- **Scan sweep…**: steers the beam over the cone set by `sparams.sweep_*`, keeping the current
+  amplitude taper and using phase-only steering. It maps the worst VSWR (scan-blindness
+  assessment) and plots η_scan and one element's |Γ| vs θ₀. The main window's weights are not
+  changed.
+- **Export report (CSV)**: summary plus per-element values at f₀.
+
+**Toolbar "Show: Directivity ⇄ Show: Effective gain".** Effective gain = directivity ·
+η_scan · η_rad. Every absolute readout follows the toggle: the heatmap in *absolute* mode,
+the colorbar, the hover readout, the Metrics peak and the directive labels. The *relative*
+view does not change, because mismatch is a single scalar factor. **The optimizer always
+optimizes directivity**, whatever the toggle shows.
+
+### Worked example: customer array with S-parameters
+1. Set `element_patterns_dir: "data/irregular_4_on_beast"` in the config, with the `sparams:`
+   section as shipped.
+2. Launch `manual_weights_app('MATLAB/scripts/matlab_config.yaml')`. The status bar ends with
+   `S-parameters: wifi_irregular_array_4_spacing_test.s11p at 2400 MHz`.
+3. **Scan Parameters** tab, uniform weights: η_scan 99.406 %, flag GREEN, worst port `2 [3]` at
+   VSWR 1.23.
+4. Set element `2 [3]` to amplitude 0.1 and elements 4–10 to 0. Port 3 now shows |Γ| = 1.385,
+   "reverse", flag AMBER (it carries only 0.33 % of the drive). Set **min drive** to 0.1 to
+   see it turn RED.
+5. Back to uniform weights, then **Scan sweep…**: worst VSWR 1.585 over the 0–60° cone, so no
+   blindness risk at 2.4 GHz.
+6. Toggle **Show: Effective gain**. The absolute heatmap and peak drop by 0.062 dB (19.86 → 19.79 dBi).
+
+---
+
 ## 3. `compare_classical.py` — Optimizer vs. Classical Tapering Benchmark
 
 Runs the L-BFGS-B optimizer alongside eight classical aperture tapering
