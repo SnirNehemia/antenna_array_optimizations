@@ -116,3 +116,50 @@ parser returns **Theta/Phi only**, not Ludwig-3 Copol/Cross.
 
 **Tests.** `test_manual_tuner.m` gained 5 tests: raw values, folder load and ports,
 `.txt` metadata, refusing sweep and mixed folders, and the tuner on the `.ffs` folder. All pass on R2026a.
+
+## Stage 3 — WP4 Touchstone reader, detection and checks
+
+**What changed**
+- New `MATLAB/matlab_utils/read_touchstone.m`: a hand-written Touchstone 1.x reader (no RF
+  Toolbox).
+  - Formats RI/MA/DB, any N, and `!` comments, including after data.
+  - N is inferred from the record length, so a literal `.snp` works. A record starts on a
+    line with an odd number of values (frequency plus pairs).
+  - It refuses an extension/N mismatch, Touchstone 2 keywords, Y/Z/H/G parameters,
+    non-increasing frequencies, and a `Ports:` list of the wrong length.
+  - The optional second argument overrides the header frequency unit.
+- New `MATLAB/matlab_utils/load_array_sparams.m`. It finds the one `.s*p` file next to the
+  patterns, validates the `sparams:` config section, and runs the D2 port-count check. It maps
+  ports to elements (CST `Ports:` comment ↔ `[N]` filenames; S is reordered to element
+  order), runs the D3 band check with the override hint, interpolates S(f₀) linearly in
+  Re/Im, and runs the `.ffs` power-block consistency check (ok / minor / warn).
+- `MATLAB/scripts/matlab_config.yaml`: new documented `sparams:` section, shipped with
+  `freq_unit_override: "MHz"`, which the customer's exports need.
+- `ManualWeightsTuner.m` loads the S-parameters at start. On any failed check, the features
+  are disabled (not a crash): one warning alert, the status bar says "disabled", and the full
+  reason is kept for the S-Parameters tab (stage 5).
+
+**Validation (parser first)**
+- Raw-file positions on the 11-port export: S₁₁ and S₁₂ (first line), S₁,₁₁ (row wrap,
+  third line), S₂₁ and S₄,₄ — all exact.
+- The old 2-port file equals S[1:2, 1:2] of the 11-port file. This proves the S₁₁ S₂₁ S₁₂ S₂₂
+  order for N = 2 on real data.
+- At 2.4 GHz (bracket 2397.9 / 2400.6 MHz) the loader reproduces the independent Python
+  numbers: |S₁₁| = −23.04 dB, |S₃₃| = −21.30 dB, σ_max = 0.1884, and the consistency
+  values. Ports 1–4 come out −0.025/−0.05/−0.05/−0.025 dB and ports 24–30 0.000, so the level
+  is "minor".
+
+**Tests**
+- New `MATLAB/tests/test_sparams.m` (no GUI, ≈ 5 s), 7 tests.
+  - Round-trip of synthetic files for N = 1, 2, 3, 5, 8 × RI/MA/DB, written in true
+    Touchstone layout with wraps and trailing comments.
+  - Literal `.snp` with a `Ports:` comment, plus the unit override.
+  - Six reader error cases.
+  - Customer-file raw values.
+  - The loader on the customer folder, port reordering, and seven loader error cases.
+- `test_manual_tuner.m` gained 2 tests: S-parameters load in the tuner, and a failed
+  frequency check leaves the tuner working with the reason recorded. All pass on R2026a.
+
+**Insight.** The frequency check is what makes the customer's mislabelled exports safe. With
+the header trusted, 2.4 GHz falls outside "300–3000 GHz", so the tool stops and names the
+override key, rather than silently reading S at the wrong frequency.

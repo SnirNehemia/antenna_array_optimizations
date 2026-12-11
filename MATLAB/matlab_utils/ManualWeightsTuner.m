@@ -62,6 +62,9 @@ classdef ManualWeightsTuner < handle
         pattern_format       % 'txt' | 'ffs'
         pattern_frequency_hz % scalar (NaN for .txt: not stated in the export)
         element_power_w      % (N x 3) [radiated accepted stimulated] W (.ffs only; NaN for .txt)
+        sparams              % [] or load_array_sparams struct (S in element order, S0 at f0)
+        sparams_message      % one-line state of the S-parameter features, for the UI
+        sparams_error_text   % full reason when the S-parameter features are disabled ('' otherwise)
 
         active_polarization
         display_mode
@@ -150,6 +153,7 @@ classdef ManualWeightsTuner < handle
             obj.element_power_w      = [[patterns.power_radiated_w].', ...
                                         [patterns.power_accepted_w].', ...
                                         [patterns.power_stimulated_w].'];
+            sparams_error = obj.load_sparams();
 
             component_names = sort(fieldnames(patterns(1).components));
             obj.element_pattern_stacks = struct();
@@ -186,8 +190,11 @@ classdef ManualWeightsTuner < handle
             % colorbar label/ticks are correctly initialized for the default
             % absolute-display mode before the first render.
             obj.on_display_mode_change();
-            obj.set_status(sprintf('%d elements loaded  %s  %d directives active', ...
-                obj.n_elements, char(183), numel(obj.directive_data)));
+            obj.set_status(sprintf('%d elements loaded  %s  %d directives active  %s  %s', ...
+                obj.n_elements, char(183), numel(obj.directive_data), char(183), obj.sparams_message));
+            if ~isempty(sparams_error)
+                uialert(obj.fig, sparams_error, 'S-parameters disabled', 'Icon', 'warning');
+            end
         end
 
         function run(obj)
@@ -223,6 +230,9 @@ classdef ManualWeightsTuner < handle
             s.pattern_frequency_hz = obj.pattern_frequency_hz;
             s.element_power_w      = obj.element_power_w;
             s.polarization_options = obj.polarization_options;
+            s.sparams              = obj.sparams;
+            s.sparams_message      = obj.sparams_message;
+            s.sparams_error_text   = obj.sparams_error_text;
         end
 
     end
@@ -1641,6 +1651,35 @@ classdef ManualWeightsTuner < handle
         function update_status_count(obj)
             obj.set_status(sprintf('%d elements loaded  %s  %d directives active', ...
                 obj.n_elements, char(183), numel(obj.directive_data)));
+        end
+
+        function error_text = load_sparams(obj)
+        % Look for an .sNp next to the patterns and load it (load_array_sparams).
+        % Never throws: a failed check disables the S-parameter features, sets
+        % sparams_message, and returns the reason (for one alert) in error_text.
+            error_text = '';
+            sparams_cfg = [];
+            if isfield(obj.config, 'sparams')
+                sparams_cfg = obj.config.sparams;
+            end
+            try
+                obj.sparams = load_array_sparams(obj.patterns_dir, obj.element_ports, ...
+                    obj.pattern_frequency_hz, obj.element_power_w, sparams_cfg);
+            catch exc
+                obj.sparams = [];
+                error_text = exc.message;
+                obj.sparams_error_text = exc.message;
+                obj.sparams_message = 'S-parameters: disabled (see S-Parameters tab)';
+                return;
+            end
+            obj.sparams_error_text = '';
+            if isempty(obj.sparams)
+                obj.sparams_message = 'no S-parameter file';
+            else
+                [~, name, ext] = fileparts(obj.sparams.file);
+                obj.sparams_message = sprintf('S-parameters: %s%s at %.6g MHz', ...
+                    name, ext, obj.sparams.f0_hz / 1e6);
+            end
         end
 
         function validate_config(obj)

@@ -192,3 +192,42 @@ output:
   # Maximum number of frames in the GIF. Strides automatically when the
   # iteration count exceeds this value.
   gif_max_frames: 100
+
+
+# ────────────────────────── S-PARAMETERS (manual tuner) ──────────────
+#
+# Used only by the manual tuner (OptimizerApp), and only when the element-pattern
+# folder also holds ONE Touchstone file (*.s<N>p, or a literal *.snp). Without such a
+# file this section is ignored. With one, every key below must be present (a key
+# may be null where noted); a missing key disables the S-parameter features
+# and the status bar names the key. The optimizer never uses S-parameters.
+# Equations and conventions: docs/Optimizer/scan_parameters_equations.md
+
+sparams:
+  # Frequency unit to apply to the Touchstone frequency column, overriding the
+  # option line ("# GHz S RI R 50"). null = trust the header. The customer's CST
+  # exports label MHz data as GHz, hence "MHz" here.
+  freq_unit_override: "MHz"
+
+  # Frequency of the element patterns, Hz. .ffs files state it in their header
+  # (leave null); .txt exports do not, so for a .txt folder set it, e.g. 2.4e9.
+  pattern_frequency_hz: null
+
+  # Mismatch flag: a port is flagged when its active |Gamma| reaches
+  # (VSWR - 1) / (VSWR + 1) for this VSWR, or exceeds 1 (reverse power flow).
+  vswr_flag_threshold: 3.0
+
+  # Only ports carrying at least this fraction of the total drive power
+  # (|w_n|^2 / sum |w|^2) can raise the flag; weaker ports are shown as "low drive".
+  flag_min_port_power_frac: 0.01
+
+  # Pattern / S-parameter consistency: |10 log10[(P_acc/P_stim) / (1 - |S_nn|^2)]|
+  # above "minor" is reported, above "warn" is a warning (different CST runs?).
+  consistency_minor_db: 0.01
+  consistency_warn_db: 0.5
+
+  # Scan sweep (Scan Parameters tab): beam steered over theta0 = 0..max,
+  # phi0 = 0..360, phase-only steering with the current amplitude taper.
+  sweep_theta_max_deg: 60.0
+  sweep_theta_step_deg: 2.0
+  sweep_phi_step_deg: 5.0

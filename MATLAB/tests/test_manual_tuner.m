@@ -321,3 +321,41 @@ verifyTrue(testCase, isfinite(peak) && peak > 0 && peak < 25);
 labels = findall(s.fig, 'Type', 'uilabel', 'Text', '4 [24]');
 verifyNumElements(testCase, labels, 1);
 end
+
+
+% ── WP4: S-parameter detection in the tuner ───────────────────────
+
+function lines = sparams_config_lines(freq_unit_override)
+lines = { ...
+    'sparams:', ...
+    sprintf('  freq_unit_override: %s', freq_unit_override), ...
+    '  pattern_frequency_hz: null', ...
+    '  vswr_flag_threshold: 3.0', ...
+    '  flag_min_port_power_frac: 0.01', ...
+    '  consistency_minor_db: 0.01', ...
+    '  consistency_warn_db: 0.5', ...
+    '  sweep_theta_max_deg: 60.0', ...
+    '  sweep_theta_step_deg: 2.0', ...
+    '  sweep_phi_step_deg: 5.0'};
+end
+
+
+function test_tuner_loads_sparams(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+verifyNotEmpty(testCase, s.sparams);
+verifyEqual(testCase, size(s.sparams.S0), [11 11]);
+verifySubstring(testCase, s.sparams_message, 'wifi_irregular_array_4_spacing_test.s11p');
+verifyEmpty(testCase, s.sparams_error_text);
+end
+
+
+function test_tuner_sparams_disabled_not_fatal(testCase)
+% Header unit trusted -> frequency check fails; the tuner still works.
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('null'));
+s = tuner.test_access();
+verifyEmpty(testCase, s.sparams);
+verifySubstring(testCase, s.sparams_error_text, 'freq_unit_override');
+verifySubstring(testCase, s.sparams_message, 'disabled');
+verifyTrue(testCase, isfinite(max(s.dbi_grid(:))));
+end
