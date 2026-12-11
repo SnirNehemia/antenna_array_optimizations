@@ -399,3 +399,69 @@ for k = 1:numel(weight_sets)
         sprintf('weight set %d', k));
 end
 end
+
+
+% ── WP8: steering sweep ───────────────────────────────────────────
+
+function test_scan_sweep_matches_scan_metrics(testCase)
+P = load_element_patterns(testCase.TestData.beast);
+[ports, f0, power] = beast_meta(testCase);
+s = load_array_sparams(testCase.TestData.beast, ports, f0, power, default_cfg());
+theta = P(1).theta_deg;  phi = P(1).phi_deg;
+stack_t = stack_component(P, 'Theta');
+stack_p = stack_component(P, 'Phi');
+rng(11);
+taper = 0.2 + rand(11, 1);
+theta0 = (0:10:60).';  phi0 = 0:30:330;
+sw = scan_sweep(s.S0, {stack_t}, theta, phi, taper, theta0, phi0, 50, 3, 0.01, power);
+verifySize(testCase, sw.eta_scan, [7 12]);
+verifyTrue(testCase, any(taper .^ 2 / sum(taper .^ 2) < 0.01));   % the floor matters here
+for trial = 1:5
+    it = randi(7);  ip = randi(12);
+    w = taper .* data_driven_steering_vector(stack_t, theta, phi, theta0(it), phi0(ip));
+    m = scan_metrics(s.S0, w, 50, 3, 0.01, power);
+    verifyEqual(testCase, sw.eta_scan(it, ip), m.eta_scan, 'AbsTol', 1e-14);
+    verifyEqual(testCase, sw.gamma_mag(:, it, ip), m.gamma_mag, 'AbsTol', 1e-14);
+    % worst |Gamma| counts only ports above the 1 % drive floor (D9)
+    verifyEqual(testCase, sw.gamma_max(it, ip), max(m.gamma_mag(~m.low_drive)), 'AbsTol', 1e-14);
+end
+% Two components: each direction steers on the dominant one.
+sw2 = scan_sweep(s.S0, {stack_t, stack_p}, theta, phi, taper, theta0, phi0, 50, 3, 0.01, power);
+it = 4;  ip = 3;
+[~, jt] = min(abs(theta - theta0(it)));  [~, jp] = min(abs(phi - phi0(ip)));
+if sum(abs(stack_t(:, jt, jp)) .^ 2) >= sum(abs(stack_p(:, jt, jp)) .^ 2), dom = stack_t; else, dom = stack_p; end
+m = scan_metrics(s.S0, taper .* data_driven_steering_vector(dom, theta, phi, theta0(it), phi0(ip)), 50, 3, 0.01, power);
+verifyEqual(testCase, sw2.eta_scan(it, ip), m.eta_scan, 'AbsTol', 1e-14);
+end
+
+
+function test_scan_sweep_bounds_and_coverage(testCase)
+P = load_element_patterns(testCase.TestData.beast);
+[ports, f0, power] = beast_meta(testCase);
+s = load_array_sparams(testCase.TestData.beast, ports, f0, power, default_cfg());
+theta = P(1).theta_deg;  phi = P(1).phi_deg;
+stacks = {stack_component(P, 'Theta'), stack_component(P, 'Phi')};
+theta0 = (0:2:60).';  phi0 = 0:5:355;
+% Equal amplitudes: no phase choice can beat the plan's bound, |Gamma| <= -11.9 dB (VSWR 1.68).
+sw = scan_sweep(s.S0, stacks, theta, phi, ones(11, 1), theta0, phi0, 50, 3, 0.01, power);
+verifyLessThanOrEqual(testCase, max(sw.vswr_max(:)), 1.685);
+verifyEqual(testCase, sw.frac_above, 0);
+verifyGreaterThan(testCase, min(sw.eta_scan(:)), 0.9645);              % sigma_max bound
+% Matched array: VSWR 1 everywhere.
+sw0 = scan_sweep(zeros(11), stacks, theta, phi, ones(11, 1), theta0, phi0, 50, 3, 0.01, power);
+verifyEqual(testCase, sw0.vswr_max, ones(31, 72), 'AbsTol', 1e-12);
+verifyEqual(testCase, sw0.eta_scan, ones(31, 72), 'AbsTol', 1e-12);
+% Every port reflects |S_nn| = 0.6 (VSWR 4): the whole cone is above VSWR 3.
+sw6 = scan_sweep(0.6 * eye(11), stacks, theta, phi, ones(11, 1), theta0, phi0, 50, 3, 0.01, power);
+verifyEqual(testCase, sw6.vswr_max, 4 * ones(31, 72), 'AbsTol', 1e-12);
+verifyEqual(testCase, sw6.frac_above, 1, 'AbsTol', 1e-12);
+% Above only for theta0 >= 30 deg (synthetic mask): solid-angle fraction
+% (cos 29 - cos 60) / (1 - cos 60) up to the grid's midpoint rule.
+above = repmat(theta0 >= 30, 1, 72);
+w = sin(deg2rad(theta0));  w(1) = (1 - cos(deg2rad(1))) / deg2rad(2);
+frac = sum(w(theta0 >= 30)) / sum(w);
+verifyEqual(testCase, frac, (cos(deg2rad(29)) - cos(deg2rad(61))) / (1 - cos(deg2rad(61))), 'AbsTol', 2e-3);
+verifyTrue(testCase, islogical(sw.above) && isequal(size(sw.above), size(above)));
+verifyError(testCase, @() scan_sweep(s.S0, stacks, theta, phi, zeros(11, 1), theta0, phi0, 50, 3, 0.01, power), ...
+    'scan_sweep:NoDrive');
+end

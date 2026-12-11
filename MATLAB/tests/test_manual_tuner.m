@@ -547,3 +547,29 @@ labels = findall(s.fig, 'Type', 'uilabel');
 texts = arrayfun(@(h) strjoin(cellstr(h.Text), ' '), labels, 'UniformOutput', false);
 verifyTrue(testCase, any(contains(texts, 'Scan parameters need the S-parameter file')));
 end
+
+
+% ── WP8: steering sweep window ────────────────────────────────────
+
+function test_scan_sweep_window(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+before = findall(groot, 'Type', 'figure');
+push(s.fig, ['Scan sweep' char(8230)]);
+pop = setdiff(findall(groot, 'Type', 'figure'), before);
+testCase.addTeardown(@() delete(pop));
+verifyNumElements(testCase, pop, 1);
+s = tuner.test_access();
+verifySize(testCase, s.last_sweep.vswr_max, [31 72]);                 % 0:2:60 x 0:5:355
+verifyLessThanOrEqual(testCase, max(s.last_sweep.vswr_max(:)), 1.685);
+verifyNumElements(testCase, findall(pop, 'Type', 'axes'), 3);
+labels = findall(pop, 'Type', 'uilabel');
+texts = arrayfun(@(h) strjoin(cellstr(h.Text), ' '), labels, 'UniformOutput', false);
+verifyTrue(testCase, any(contains(texts, 'Worst: VSWR')));
+verifySubstring(testCase, s.status_text, 'Scan sweep: worst VSWR');
+% Element picker in the window redraws the reflection plot.
+dd = findall(pop, 'Type', 'uidropdown');
+set_dropdown(dd, 5);
+titles = arrayfun(@(a) a.Title.String, findall(pop, 'Type', 'axes'), 'UniformOutput', false);
+verifyTrue(testCase, any(contains(titles, '[port 24]')));
+end

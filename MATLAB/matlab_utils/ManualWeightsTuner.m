@@ -72,6 +72,8 @@ classdef ManualWeightsTuner < handle
         scan_min_port_frac   % drive-power floor for the flag, 0..1 (idem)
         gain_mode            % GAIN_DIRECTIVITY | GAIN_EFFECTIVE (display only; optimizer untouched)
         gain_toggle_btn
+        beam_theta_phi_deg   % [theta phi] of the current global peak (sweep marker)
+        last_sweep           % [] or scan_sweep struct of the last sweep run
 
         active_polarization
         display_mode
@@ -287,6 +289,8 @@ classdef ManualWeightsTuner < handle
             s.sc_corporate_label   = obj.sc_corporate_label;
             s.sc_vswr_field        = obj.sc_vswr_field;
             s.sc_floor_field       = obj.sc_floor_field;
+            s.last_sweep           = obj.last_sweep;
+            s.beam_theta_phi_deg   = obj.beam_theta_phi_deg;
         end
 
         function export_scan_report(obj, filepath)
@@ -538,9 +542,9 @@ classdef ManualWeightsTuner < handle
                 'floor are shown but do not raise the flag: amber means only such ports reach it.'], 380, 10);
 
             % ── thresholds + export ──
-            controls = uigridlayout(g, [1, 6]);
+            controls = uigridlayout(g, [1, 7]);
             controls.Layout.Row = 2;
-            controls.ColumnWidth = {82, 52, 88, 52, '1x', 120};
+            controls.ColumnWidth = {82, 50, 82, 50, '1x', 96, 112};
             controls.Padding = [0 0 0 0];
             controls.ColumnSpacing = 4;
             uilabel(controls, 'Text', ['Flag at VSWR ' char(8805)], 'FontSize', 10, ...
@@ -554,9 +558,15 @@ classdef ManualWeightsTuner < handle
                 'Limits', [0 100], 'FontSize', 10, 'ValueDisplayFormat', '%.2f', ...
                 'Tooltip', 'Ports carrying less than this share of the drive power do not raise the flag.', ...
                 'ValueChangedFcn', @(~,~) obj.on_scan_threshold_change());
+            btn_sweep = uibutton(controls, 'Text', ['Scan sweep' char(8230)], 'FontSize', 10, ...
+                'Tooltip', local_word_wrap(['Steer the beam over the (' char(952) '0, ' char(966) ...
+                '0) grid of the config sparams.sweep_* keys with the current amplitude taper and ' ...
+                'phase-only steering, and map the worst VSWR and ' char(951) '_scan: scan-blindness assessment.'], 380, 10), ...
+                'ButtonPushedFcn', @(~,~) obj.on_scan_sweep());
+            btn_sweep.Layout.Column = 6;
             btn_export = uibutton(controls, 'Text', 'Export report (CSV)', 'FontSize', 10, ...
                 'ButtonPushedFcn', @(~,~) obj.on_scan_export());
-            btn_export.Layout.Column = 6;
+            btn_export.Layout.Column = 7;
 
             % ── per-element table ──
             obj.sc_table = uitable(g, 'FontSize', 9, 'RowName', {});
@@ -1645,6 +1655,64 @@ classdef ManualWeightsTuner < handle
             obj.update_scan_results();
         end
 
+        function on_scan_sweep(obj)
+        % Run scan_sweep with the current taper and show it in its own window (WP8).
+            cfg = obj.sparams.cfg;
+            taper = abs(obj.weights_complex);
+            if ~any(taper > 0)
+                uialert(obj.fig, 'All weights are zero: there is no amplitude taper to steer.', 'Scan sweep');
+                return;
+            end
+            theta0 = (0:cfg.sweep_theta_step_deg:cfg.sweep_theta_max_deg).';
+            phi0   = 0:cfg.sweep_phi_step_deg:(360 - cfg.sweep_phi_step_deg / 2);
+            if strcmp(obj.active_polarization, ManualWeightsTuner.POLARIZATION_TOTAL)
+                stacks = struct2cell(obj.element_pattern_stacks).';
+            else
+                stacks = {obj.element_pattern_stacks.(obj.active_polarization)};
+            end
+            obj.set_status('Running scan sweep...');
+            drawnow;
+            obj.last_sweep = scan_sweep(obj.sparams.S0, stacks, obj.theta_deg, obj.phi_deg, taper, ...
+                theta0, phi0, obj.sparams.z0_ohm, obj.scan_vswr_threshold, obj.scan_min_port_frac, ...
+                obj.element_power_w);
+
+            pop = uifigure('Name', sprintf('Scan sweep %s %s', char(8212), obj.model_name), ...
+                'Position', [100 80 1200 760]);
+            g = uigridlayout(pop, [4, 2]);
+            g.RowHeight   = {40, '1x', '1x', 50};
+            g.ColumnWidth = {'1.3x', '1x'};
+            summary_label = uilabel(g, 'Text', '', 'FontSize', 11, 'VerticalAlignment', 'top');
+            summary_label.Layout.Row = 1;  summary_label.Layout.Column = [1 2];
+            ax_map = uiaxes(g);
+            ax_map.Layout.Row = [2 3];  ax_map.Layout.Column = 1;
+            ax_eta = uiaxes(g);
+            ax_eta.Layout.Row = 2;  ax_eta.Layout.Column = 2;
+            ax_gamma = uiaxes(g);
+            ax_gamma.Layout.Row = 3;  ax_gamma.Layout.Column = 2;
+            bottom = uigridlayout(g, [1, 3]);
+            bottom.Layout.Row = 4;  bottom.Layout.Column = [1 2];
+            bottom.ColumnWidth = {150, 90, '1x'};
+            bottom.Padding = [0 0 0 0];
+            uilabel(bottom, 'Text', 'Reflection plot element:', 'HorizontalAlignment', 'right');
+            element_idx = 1;
+            if ~isempty(obj.sp_elem_dropdown), element_idx = obj.sp_elem_dropdown.Value; end
+            labels = obj.element_labels();
+            dd = uidropdown(bottom, 'Items', labels.', 'ItemsData', 1:obj.n_elements, 'Value', element_idx);
+            uilabel(bottom, 'FontSize', 10, 'Text', local_word_wrap(['Finite-array, single-frequency ' ...
+                'assessment at f0 from the measured/simulated S-matrix. Scan blindness appears as |' ...
+                char(915) '| ' char(8594) ' 1 and an ' char(951) '_scan dip at specific beam directions; ' ...
+                'it is not a surface-wave mode solution. Ports below the drive floor are excluded from ' ...
+                'the worst VSWR. Weights in the main window are not changed.'], 820, 10));
+            redraw = @() set(summary_label, 'Text', plot_scan_sweep(ax_map, ax_eta, ax_gamma, ...
+                obj.last_sweep, dd.Value, obj.element_ports, obj.beam_theta_phi_deg));
+            dd.ValueChangedFcn = @(~,~) redraw();
+            redraw();
+            s = obj.last_sweep;
+            obj.set_status(sprintf('Scan sweep: worst VSWR %.2f at %s0 = %g%s, %s0 = %g%s; %.1f %% of the cone above %.2f', ...
+                s.worst.vswr, char(952), s.worst.theta0_deg, char(176), char(966), s.worst.phi0_deg, char(176), ...
+                100 * s.frac_above, s.vswr_threshold));
+        end
+
         function on_scan_export(obj)
             [file, folder] = uiputfile('*.csv', 'Save scan report', 'scan_report.csv');
             figure(obj.fig);
@@ -1820,6 +1888,7 @@ classdef ManualWeightsTuner < handle
             metrics = evaluate_metrics( ...
                 ep_reference, obj.theta_deg, obj.phi_deg, ...
                 obj.weights_complex, directives, [], metrics_array_factor, p_total);
+            obj.beam_theta_phi_deg = [metrics.global_peak_theta_deg, metrics.global_peak_phi_deg];
             obj.update_metrics_labels(metrics, gain_offset_db);
         end
 

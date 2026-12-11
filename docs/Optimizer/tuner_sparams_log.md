@@ -330,3 +330,73 @@ same physics.
 shows |Γ| = 1.385. The reverse-power port carries 0.33 % of the drive, so its "reflection"
 is a large ratio of two small numbers. This is exactly why D9 puts a drive-power floor on
 the flag, and why η_scan, not the worst |Γ|, is the headline figure.
+
+## Stage 7 — WP8 steering sweep (scan-blindness assessment)
+
+**What changed**
+- New `MATLAB/matlab_utils/scan_sweep.m`. For each (θ₀, φ₀) of the config grid
+  (`sparams.sweep_theta_max_deg / _step_deg / sweep_phi_step_deg`), it sets
+  wₙ = aₙ·e^{jψₙ}: the current amplitude taper times `data_driven_steering_vector`. It then
+  runs `scan_metrics` at those weights, so the definitions are identical to the live tab.
+  - Returns maps of the worst VSWR and worst |Γ| over ports above the drive floor, η_scan,
+    the full |Γₙ| cube, the "above threshold" mask and its **solid-angle** fraction (sin θ₀
+    weights, with the θ₀ = 0 row given the exact polar-cap area), and the worst and min-η
+    points.
+- New `MATLAB/matlab_utils/plot_scan_sweep.m` draws three plots:
+  - the worst-VSWR map, with the threshold contour, a '+' at the current beam (the global
+    peak of the current pattern) and an 'x' at the worst point;
+  - η_scan vs θ₀ on the φ₀ = 0/45/90/135° cuts, plus the worst over φ₀;
+  - |Γₙ| (dB) vs θ₀ for a chosen element, with the flag threshold.
+
+  It also returns a two-line text summary.
+- `ManualWeightsTuner.m`: a **"Scan sweep…"** button in the Scan Parameters tab.
+  - It opens the plots in their own window, with an element picker that defaults to the
+    S-Parameters tab's element and a caveat text.
+  - The status line reports the worst VSWR and the fraction above the threshold.
+  - The main window's weights are not changed.
+- Runtime: 2232 directions (0:2:60 × 0:5:355) in 1.9 s on R2026a, including the window.
+
+**Judgement call (flag for review)**
+- **Which field component sets the steering phase.** With a single polarization selected
+  (Theta, Phi, …) that component is used. With **total**, each direction conjugates the
+  component with the larger Σₙ|Eₙ|² there (the dominant polarization). The phase-only weights
+  that maximize total power have no closed form, so this is the natural proxy and it is
+  documented in `scan_sweep`'s help. The alternative is to always use one fixed component
+  (e.g. Theta).
+
+**Deviations**
+- The plan put the sweep plots "in the Scan Parameters tab". The tab is about 520×470 px, too
+  small for a map plus two line plots, so they open in their own window from the tab's button.
+- The colour scale runs from 1 to the flag threshold, raised to the largest value seen and
+  capped at 6. The top colour therefore always means "at or above the threshold". With the
+  first version's fixed 1–6 scale, this well-matched array looked like a flat field.
+
+**Tests** — 38/38 on R2026a (`test_manual_tuner` 24, `test_sparams` 14).
+- `test_scan_sweep_matches_scan_metrics`: random grid points equal `scan_metrics` at
+  `taper .* steering` to 1e-14; the drive floor is exercised (some ports < 1 %); the
+  two-component case picks the dominant one.
+- `test_scan_sweep_bounds_and_coverage` checks:
+  - equal amplitudes: worst VSWR ≤ 1.685 over the whole cone (the plan's bound of 1.68 for
+    *any* phases);
+  - η_scan > 0.9645 (the σ_max bound) and nothing above the threshold;
+  - S = 0 gives VSWR 1 and η 1 everywhere;
+  - S = 0.6·I gives VSWR 4 everywhere, so the fraction above threshold is 1;
+  - the solid-angle weighting reproduces the cap formula to 2e-3;
+  - an all-zero taper is an error.
+- `test_scan_sweep_window`: the button opens one window with 3 axes and the summary, the
+  sweep grid is 31×72, the status line is set, and the element picker retitles the plot.
+
+**Bugs found while testing**
+- My first sweep test compared "worst |Γ|" with the max over *all* ports. A random 0.2–1.2
+  taper puts some ports below the 1 % drive floor, which `gamma_max` correctly skips (D9).
+  The test was wrong; it now asserts that the floor is actually exercised.
+
+**Insight (customer array).** Uniform weights over the 0–60° cone:
+- worst VSWR 1.585 at θ₀ = 46°, φ₀ = 25°;
+- min η_scan 98.38 % at θ₀ = 60°, φ₀ = 315°;
+- 0 % of the cone above VSWR 3.
+
+**No scan-blindness risk at 2.4 GHz** for this layout. That is expected: the strongest
+coupling is −22.5 dB, and σ_max = 0.188 limits every taper to η_scan ≥ 96.45 %. The φ₀ = 135°
+reflection curve of port 1 has a deep null near θ₀ = 10°, where the coupled waves cancel its
+own reflection.
