@@ -2,8 +2,9 @@
 
 Standalone build of `MATLAB/scripts/optimizer_app.m` (the interactive manual
 weight tuner), produced with MATLAB Compiler (`mcc`). Bundles all of
-`MATLAB/matlab_utils/`, the default `matlab_config.yaml`, and the default
-`data/Dipole/` element-pattern folder, so it runs without a MATLAB license —
+`MATLAB/matlab_utils/`, the default `matlab_config.yaml`, and two element-pattern folders:
+`data/irregular_4_on_beast/` (the customer array with its `.s11p`, the default) and
+`data/Dipole/` (a single dipole without S-parameters). It runs without a MATLAB license —
 only the MATLAB Runtime is needed.
 
 ## Running it
@@ -24,13 +25,14 @@ on its own without that DLL directory on `PATH`.
 
 Once running, use the **Load Config** / **Load Data Folder** buttons in the
 GUI to point at a different `config.yaml` or element-pattern folder — the
-bundled defaults (`data/Dipole/`) are only a starting point.
+bundled default (`data/irregular_4_on_beast/`) is only a starting point.
 
 Element-pattern folders may hold CST `.txt` exports or `.ffs` files. If a folder also
 holds one Touchstone `.sNp` file of the same model, the S-Parameters and Scan Parameters
 tabs and the "Show: Effective gain" toggle become active. The config must then have the
 `sparams:` section; the bundled `matlab_config.yaml` has it. The customer data folder
-(`data/irregular_4_on_beast`, 65 MB) is not bundled; load it with **Load Data Folder**.
+`data/irregular_4_on_beast` is bundled and loads at start-up, so these features are active
+straight away.
 See `docs/HOW_TO_USE.md` §2a and `docs/Optimizer/scan_parameters_equations.md`.
 
 ## Rebuilding after MATLAB source changes
@@ -43,6 +45,7 @@ mcc('-m', 'MATLAB/scripts/optimizer_app.m', ...
     '-o', 'OptimizerApp', ...
     '-d', 'MATLAB/exe', ...
     '-a', 'MATLAB/scripts/matlab_config.yaml', ...
+    '-a', 'data/irregular_4_on_beast', ...
     '-a', 'data/Dipole');
 ```
 

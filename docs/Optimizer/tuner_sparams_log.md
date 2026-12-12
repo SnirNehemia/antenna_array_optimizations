@@ -18,7 +18,8 @@ reverted on its own (`git revert <hash>`).
 | 8a | WP10 equations document (md/html/pdf) | `720769f` | done |
 | 8b | WP11 R2020a check, exe rebuild, user docs | `029f3af` | done |
 | 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | `1ab6366` | done |
-| 10 | Round 2: equations in LaTeX (md, html, pdf) | (stage 10) | done |
+| 10 | Round 2: equations in LaTeX (md, html, pdf) | `9b52402` | done |
+| 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | (stage 11) | done |
 
 ---
 
@@ -552,3 +553,32 @@ table the columns were widened to use the extra width.
     Core ignores `mathvariant` other than `normal`.
 - `docs/HOW_TO_USE.md` §2a uses the same inline notation, and describes the new layout and
   controls (committed with stage 11).
+
+## Stage 11 — Customer data as the default, exe rebuild, R2020a
+
+- `MATLAB/scripts/matlab_config.yaml`: `element_patterns_dir` is now
+  `data/irregular_4_on_beast/`, with the Dipole line kept as a comment. The polarization
+  (`"Theta"`) and the `sparams:` section already suited this folder. No test reads this file;
+  every tuner test writes its own config.
+- **Where the data goes.** A compiled MATLAB app has no data folder of its own next to the
+  exe; files are bundled into the archive with `mcc -a`, as `data/Dipole` already was. So the
+  folder is bundled with `-a data/irregular_4_on_beast`, and `data/Dipole` is kept for a
+  quick check without S-parameters. The tuner's existing path fallback (relative to the
+  bundled repo layout) finds it. No code change was needed.
+  - The alternative was a real `MATLAB/exe/data/` folder resolved from the exe's location.
+    It would keep the exe small, but it relies on the working directory the launcher sets.
+    Bundling keeps the exe self-contained, as before.
+- **Cost:** the exe grows from 1.5 MB to 27.2 MB, and it is tracked in git, so every rebuild
+  adds about 27 MB to the repository history. That is still well under GitHub's 100 MB
+  per-file limit.
+- **Exe rebuild:** 31 s, no unresolved symbols. The two new functions and the customer
+  `.ffs`/`.s11p` names are in the archive.
+  - Smoke start from `Run_OptimizerApp.bat`: the window opened on "Model:
+    irregular_4_on_beast" with the three left-column tabs (checked in a window capture).
+  - The two processes started for the check were stopped by PID afterwards.
+- **R2020a** (headless, whole `MATLAB/tests`): **132 / 133 pass**.
+  - `test_manual_tuner` 27/27, `test_sparams` 14/14.
+  - The one failure is again the pre-existing `test_metrics/test_evaluate_metrics_matches_python`
+    (`task_e45fd04f`), unchanged.
+  - R2020a-sensitive constructs added this round: `uislider` with `ValueChangingFcn` and empty
+    ticks, and `caxis` on uiaxes. Both pass on R2020a.

@@ -170,15 +170,15 @@ and conventions for all S-parameter quantities: `docs/Optimizer/scan_parameters_
 (also as `.html` / `.pdf`).
 
 ### Element weights
-- **Rescale amplitudes**: one-shot buttons. **Σ|w|² = 1** scales the weights to unit total power;
-  **max|w| = 1** scales the largest amplitude to 1. Phases and the pattern shape are unchanged.
-- **Amplitude: linear ⇄ dB**: shows and accepts amplitudes in dB (20·log₁₀|w|). Entries ≤ −60 dB
+- **Rescale amplitudes**: one-shot buttons. **Σ|w|² = 1** scales the weights to unit total power
+  ($\sum_n \lvert w_n \rvert^2 = 1$); **max|w| = 1** scales the largest amplitude to 1. Phases and the pattern shape are unchanged.
+- **Amplitude: linear ⇄ dB**: shows and accepts amplitudes in dB ($20 \log_{10} \lvert w \rvert$). Entries ≤ −60 dB
   switch the element off; the slider spans −40…+6 dB. The weights themselves don't change.
 - Element labels read `index [CST port]`, e.g. `4 [24]`.
 
 ### Element patterns: `.txt` or `.ffs`
 A data folder may hold CST `.txt` far-field exports or CST `.ffs` files (one per element,
-`…[k].ffs` with k the CST port). The two formats can't be mixed. `.ffs` files also carry the
+`…[k].ffs` with $k$ the CST port). The two formats can't be mixed. `.ffs` files also carry the
 frequency and the element powers, which the radiation-efficiency figure needs.
 
 ### S-parameters (when the folder holds one `.sNp` file)
@@ -193,48 +193,64 @@ Anything that doesn't match turns the S-parameter features off: a wrong port cou
 port numbers, or several `.sNp` files. The status bar and the S-Parameters tab say why; the
 pattern tuner still works.
 
+**Where the views are.** The left column has three tabs: **2-D Radiation Pattern**,
+**S-Parameters** and **Scan Parameters**. The status bar under them shows on all three. The
+right column keeps the weights and the Directives / Optimization / Metrics tabs, so you can
+drag a weight slider and watch the Scan Parameters table update.
+
 **S-Parameters tab.** Pick an element:
-- top plot: |Sₙₘ| (dB) vs frequency for its whole row (reflection thick, couplings thin, dashed
-  line at the pattern frequency f₀);
-- bottom plot: phase, or the whole |S(f₀)| coupling matrix;
-- span: f₀ ± 10 % or the full band;
-- readout: |Sₙₙ| and passive VSWR at f₀, the strongest coupling, and the `.ffs`-vs-S
-  consistency (dB);
-- **Pop out** opens a large window.
+- top plot: $\lvert S_{nm} \rvert$ (dB) vs frequency for its whole row (reflection thick,
+  couplings thin, dashed line at the pattern frequency $f_0$);
+- bottom plot: phase, or the whole $\lvert S \rvert$ coupling matrix;
+- span: $f_0 \pm 10\,\%$ or the full band;
+- **|S| axis**: *auto* rescales for each element. *fixed (dB)* keeps the limits typed in the two
+  fields, so ports compare at a glance; the fixed limits also set the matrix colour scale. In
+  auto mode the fields show what auto chose, so switching to fixed starts from those values;
+- matrix view only:
+  - **Matrix at:** a slider picks the matrix frequency inside the span. It snaps to the file's
+    samples and to $f_0$. A dotted red line in the top plot marks the frequency shown;
+  - **Set to f0** returns to $f_0$;
+  - the colour scale stays fixed while you slide, so frames compare;
+  - **hover** over a cell to read $\lvert S_{nm} \rvert$ (dB) and its phase at that frequency;
+- readout: $\lvert S_{nn} \rvert$ and passive VSWR at $f_0$, the strongest coupling, and the
+  `.ffs`-vs-S consistency (dB);
+- **Pop out** copies the current view into a separate window.
 
 **Scan Parameters tab** (live: updates with every weight change)
 - Summary:
-  - η_scan, the share of the incident power not returned or coupled back;
-  - η_rad, from the `.ffs` powers;
+  - $\eta_{\text{scan}}$, the share of the incident power not returned or coupled back;
+  - $\eta_{\text{rad}}$, from the `.ffs` powers;
   - the effective-gain offset;
   - the **mismatch flag** (GREEN / AMBER / RED, with the ports named);
   - the worst port.
 - **Flag at VSWR ≥** and **min drive (%)** change the flag rule for this session only.
-- Table per element: amplitude, phase, drive share, scan reflection Γ (dB, magnitude, angle),
-  scan impedance Z = R ± jX, VSWR. Red rows are flagged; grey rows are below the drive floor or
-  off. "reverse" means |Γ| > 1: the port sends power back to its source.
-- Corporate-feed line: Γ_total, Z_total, common-port match and divider-absorbed power. These are
+- Table per element: amplitude, phase, drive share, scan reflection $\Gamma$ (dB, magnitude,
+  angle), scan impedance $Z = R \pm jX$, VSWR. Red rows are flagged; grey rows are below the
+  drive floor or off. "reverse" means $\lvert \Gamma \rvert > 1$: the port sends power back to
+  its source.
+- Corporate-feed line: $\Gamma_{\text{total}}$, $Z_{\text{total}}$, common-port match and divider-absorbed power. These are
   meaningful only if a single divider feeds all ports.
 - **Scan sweep…**: steers the beam over the cone set by `sparams.sweep_*`, keeping the current
   amplitude taper and using phase-only steering. It maps the worst VSWR (scan-blindness
-  assessment) and plots η_scan and one element's |Γ| vs θ₀. The main window's weights are not
+  assessment) and plots $\eta_{\text{scan}}$ and one element's $\lvert \Gamma \rvert$ vs $\theta_0$. The main window's weights are not
   changed.
 - **Export report (CSV)**: summary plus per-element values at f₀.
 
-**Toolbar "Show: Directivity ⇄ Show: Effective gain".** Effective gain = directivity ·
-η_scan · η_rad. Every absolute readout follows the toggle: the heatmap in *absolute* mode,
+**Toolbar "Show: Directivity ⇄ Show: Effective gain".**
+$G_{\text{eff}} = D \cdot \eta_{\text{scan}} \cdot \eta_{\text{rad}}$. Every absolute readout follows the toggle: the heatmap in *absolute* mode,
 the colorbar, the hover readout, the Metrics peak and the directive labels. The *relative*
 view does not change, because mismatch is a single scalar factor. **The optimizer always
 optimizes directivity**, whatever the toggle shows.
 
 ### Worked example: customer array with S-parameters
-1. Set `element_patterns_dir: "data/irregular_4_on_beast"` in the config, with the `sparams:`
-   section as shipped.
+1. `MATLAB/scripts/matlab_config.yaml` already points `element_patterns_dir` at
+   `data/irregular_4_on_beast`, with the `sparams:` section; the exe bundles the same folder as
+   its default.
 2. Launch `manual_weights_app('MATLAB/scripts/matlab_config.yaml')`. The status bar ends with
    `S-parameters: wifi_irregular_array_4_spacing_test.s11p at 2400 MHz`.
-3. **Scan Parameters** tab, uniform weights: η_scan 99.406 %, flag GREEN, worst port `2 [3]` at
+3. **Scan Parameters** tab, uniform weights: $\eta_{\text{scan}}$ 99.406 %, flag GREEN, worst port `2 [3]` at
    VSWR 1.23.
-4. Set element `2 [3]` to amplitude 0.1 and elements 4–10 to 0. Port 3 now shows |Γ| = 1.385,
+4. Set element `2 [3]` to amplitude 0.1 and elements 4–10 to 0. Port 3 now shows $\lvert \Gamma \rvert$ = 1.385,
    "reverse", flag AMBER (it carries only 0.33 % of the drive). Set **min drive** to 0.1 to
    see it turn RED.
 5. Back to uniform weights, then **Scan sweep…**: worst VSWR 1.585 over the 0–60° cone, so no

@@ -12,7 +12,8 @@
 # One file per array element. All files in this folder are loaded.
 # The number of elements is inferred from the number of files found.
 # element_patterns_dir: "data/spacing0.9/"
-element_patterns_dir: "data/Dipole/"
+element_patterns_dir: "data/irregular_4_on_beast/"
+# element_patterns_dir: "data/Dipole/"
 
 # ────────────────────────── POLARIZATION ──────────────────────────
 

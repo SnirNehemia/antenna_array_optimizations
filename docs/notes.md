@@ -4262,3 +4262,18 @@ Judgement calls flagged for review in the log:
 
 Tests: `test_sparams` (14) and `test_manual_tuner` (24) on R2026a; the R2020a result is in
 log stage 8b. The exe was rebuilt and smoke-started.
+
+### 2026-12-12 — [Tuner] Feedback round 2 (layout, matrix slider/hover, axis limits, LaTeX, exe default)
+
+Stages 9–11 on `tuner-sparams` (`1ab6366`, `9b52402`, + stage 11), recorded in
+`docs/Optimizer/tuner_sparams_log.md`:
+- S-Parameters and Scan Parameters moved into the left-column tab group beside the pattern;
+- the |S| matrix got a frequency slider (raw file samples, or S0 at f0), "Set to f0" and a
+  hover readout;
+- the |S| plot got auto/fixed dB limits, which also set the matrix colour scale;
+- the equations document is in LaTeX; the html/pdf are rendered by the new dependency-free
+  `docs/Optimizer/tools/` (KaTeX install was refused by the permission check);
+- `data/irregular_4_on_beast` is the default data folder in `matlab_config.yaml` and is
+  bundled in the exe (27 MB, up from 1.5 MB).
+
+R2020a: 132/133 (the known `test_metrics` gain_dbi failure only).
