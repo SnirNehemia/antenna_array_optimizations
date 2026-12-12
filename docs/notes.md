@@ -4277,3 +4277,19 @@ Stages 9–11 on `tuner-sparams` (`1ab6366`, `9b52402`, + stage 11), recorded in
   bundled in the exe (27 MB, up from 1.5 MB).
 
 R2020a: 132/133 (the known `test_metrics` gain_dbi failure only).
+
+### 2026-12-12 — [Tuner] Feedback round 3 (compact layout, colorbar label, phase width, second array in exe)
+
+Stages 12–13 on `tuner-sparams` (`d3c6c53` + stage 13), recorded in
+`docs/Optimizer/tuner_sparams_log.md`:
+- the S-Parameters control row has compact fixed widths and scrolls sideways when it does not
+  fit; the scan table is narrower;
+- the colorbar `Label` was clipped because a uiaxes reserves no room for it (R2020a and
+  R2026a). The unit now sits above the bar and the meaning is in the plot title; the matrix
+  colorbar got the same fix;
+- the phase plot is as wide as the |S| plot: it carries a hidden copy of the |S| legend.
+  Measuring positions failed in a shown R2020a window, where layout is asynchronous;
+- `data/WiFi_array_2_on_beast` (23 elements, `.s23p`) is bundled in the exe, which is now
+  85 MB (GitHub's limit is 100 MB per file); the data folder itself is not committed.
+
+R2020a: 133/134 (the known `test_metrics` gain_dbi failure only).

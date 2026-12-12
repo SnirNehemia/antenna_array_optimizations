@@ -201,7 +201,8 @@ drag a weight slider and watch the Scan Parameters table update.
 **S-Parameters tab.** Pick an element:
 - top plot: $\lvert S_{nm} \rvert$ (dB) vs frequency for its whole row (reflection thick,
   couplings thin, dashed line at the pattern frequency $f_0$);
-- bottom plot: phase, or the whole $\lvert S \rvert$ coupling matrix;
+- bottom plot: phase (its plot box lines up with the top one), or the whole $\lvert S \rvert$
+  coupling matrix;
 - span: $f_0 \pm 10\,\%$ or the full band;
 - **|S| axis**: *auto* rescales for each element. *fixed (dB)* keeps the limits typed in the two
   fields, so ports compare at a glance; the fixed limits also set the matrix colour scale. In
@@ -215,6 +216,8 @@ drag a weight slider and watch the Scan Parameters table update.
 - readout: $\lvert S_{nn} \rvert$ and passive VSWR at $f_0$, the strongest coupling, and the
   `.ffs`-vs-S consistency (dB);
 - **Pop out** copies the current view into a separate window.
+
+In a narrow window the control row above the plots scrolls sideways.
 
 **Scan Parameters tab** (live: updates with every weight change)
 - Summary:
@@ -238,14 +241,16 @@ drag a weight slider and watch the Scan Parameters table update.
 
 **Toolbar "Show: Directivity ⇄ Show: Effective gain".**
 $G_{\text{eff}} = D \cdot \eta_{\text{scan}} \cdot \eta_{\text{rad}}$. Every absolute readout follows the toggle: the heatmap in *absolute* mode,
-the colorbar, the hover readout, the Metrics peak and the directive labels. The *relative*
+the colorbar (its unit sits on top of the bar; what the colours mean is spelled out in the
+plot title), the hover readout, the Metrics peak and the directive labels. The *relative*
 view does not change, because mismatch is a single scalar factor. **The optimizer always
 optimizes directivity**, whatever the toggle shows.
 
 ### Worked example: customer array with S-parameters
 1. `MATLAB/scripts/matlab_config.yaml` already points `element_patterns_dir` at
    `data/irregular_4_on_beast`, with the `sparams:` section; the exe bundles the same folder as
-   its default.
+   its default, plus the customer's 23-element `data/WiFi_array_2_on_beast` (with its `.s23p`)
+   and `data/Dipole`. **Load Data Folder** opens in the folder that holds them.
 2. Launch `manual_weights_app('MATLAB/scripts/matlab_config.yaml')`. The status bar ends with
    `S-parameters: wifi_irregular_array_4_spacing_test.s11p at 2400 MHz`.
 3. **Scan Parameters** tab, uniform weights: $\eta_{\text{scan}}$ 99.406 %, flag GREEN, worst port `2 [3]` at

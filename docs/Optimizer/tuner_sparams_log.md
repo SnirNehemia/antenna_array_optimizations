@@ -20,6 +20,8 @@ reverted on its own (`git revert <hash>`).
 | 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | `1ab6366` | done |
 | 10 | Round 2: equations in LaTeX (md, html, pdf) | `9b52402` | done |
 | 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | `7fb4377` | done |
+| 12 | Round 3: compact scrollable S-param controls, compact scan table, colorbar unit on top, phase plot width | `d3c6c53` | done |
+| 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | (this commit) | done |
 
 ---
 
@@ -582,3 +584,95 @@ table the columns were widened to use the extra width.
     (`task_e45fd04f`), unchanged.
   - R2020a-sensitive constructs added this round: `uislider` with `ValueChangingFcn` and empty
     ticks, and `caxis` on uiaxes. Both pass on R2020a.
+
+## Round 3 — layout feedback (2026-12-12)
+
+Five requests: compact S-Parameters control row (scroll when it does not fit), compact scan
+table, colorbar label off-screen, phase plot as wide as the |S| plot, and the
+`WiFi_array_2_on_beast` folder in the exe. Stages 12–13.
+
+## Stage 12 — Layout: control row, scan table, colorbar, phase-plot width
+
+**Method.** Every layout was checked in window captures of **R2020a** at 1280×760 and
+1000×760, and also in R2026a (`exportapp`). The two releases lay out uiaxes differently.
+
+- **Control row (S-Parameters).** Fixed compact widths (`SP_CONTROL_WIDTHS`, 648 px in
+  total) instead of a `'1x'` gap, with `Scrollable = 'on'`. At 1280 px it fits.
+  - When the tab is narrower, the tab's `SizeChangedFcn` adds 20 px to the row for the
+    horizontal scroll bar. The tab needs `AutoResizeChildren = 'off'` for that; the grid
+    still fills it.
+  - The controls' own row height is fixed at 24 px. Otherwise R2020a stretches the dropdowns
+    to the taller row.
+  - R2020a still draws a tiny vertical arrow beside the horizontal bar, whatever the extra
+    room (tried 16, 20, 28 and 30 px). It is cosmetic; R2026a shows only the horizontal bar.
+- **Frequency row.** The slider and the hover readout now share the remaining width
+  (`'1x'`, `'1.6x'`). The old fixed 330 px readout squeezed the slider to nothing in a
+  narrow window.
+- **Scan table.** Column widths cut from 784 to 546 px in total. Values still fit
+  (`53.3 − j1.0`, `reverse`).
+- **Colorbar label.** A uiaxes leaves room for the colorbar and its tick labels, but not for
+  the rotated `Label`. The label was drawn past the cell and clipped, in R2020a and R2026a
+  alike.
+  - R2020a cannot fix this with positions: `InnerPosition` is read-only on uiaxes, and
+    `PositionConstraint`/`ActivePositionProperty` do not exist. A manual layout inside a
+    panel also clips the colorbar itself (R2026a).
+  - Fix: the unit (`dB` / `dBi`) goes in the colorbar `Title`, above the bar. The full
+    meaning goes in the axes title, e.g. "Array Factor — irregular_4_on_beast · dBi,
+    effective gain (D · η_scan · η_rad)".
+  - The matrix colorbar had the same clipped `dB` label and got the same fix. The
+    `cbar_label` test hook now returns the meaning, and a new `cbar_unit` returns the unit.
+- **Phase plot width.** The |S| legend (`eastoutside`) narrows the top plot box.
+  - First attempt: measure both plot boxes and narrow the phase plot with a spacer grid
+    column. It worked headless, but failed in a shown R2020a window, where layout is
+    computed asynchronously and the positions read after `drawnow` were stale. Dropped.
+  - Fix: the phase plot gets a **hidden copy of the |S| legend**. A hidden legend still
+    reserves its space (checked on R2020a and R2026a), so both boxes end at the same x and
+    stay aligned on resize, with no measuring.
+  - The copy is built from empty solid lines (`NaN` data, `HandleVisibility 'off'`, Tag
+    `width_spacer`). Legend tokens of the marker-only phase traces are about 30 px narrower
+    per column in R2026a: on the 23-port array the plots were 96 px apart until this change.
+  - Matrix view: no spacer legend, so the matrix keeps the full width, as asked.
+  - The left edges can differ by a few px when the |S| tick labels are narrower than
+    `-180`.
+- **Small fixes.**
+  - **Load Data Folder** opened inside the current data folder, because the configured path
+    ends with `/` and `fileparts` returned the folder itself. It now opens in the parent
+    folder, which in the exe lists the bundled arrays.
+  - The auto upper |S| limit could show `-0`.
+- **Tests.** New `test_sparams_layout_compact`:
+  - fixed widths and `Scrollable`;
+  - the spacer legend matches the |S| legend's entries and columns;
+  - no spacer legend in matrix mode;
+  - the narrow window grows the row;
+  - the scan table is under 600 px.
+
+  `test_effective_gain_toggle` checks the colorbar unit and title.
+  - R2020a cannot find a uiaxes colorbar from outside (its parent is the uiaxes, and
+    `findall` misses it), so the matrix `dB` title check runs only where the colorbar can be
+    found.
+  - The pop-out line count stayed at 22 because the spacer lines are hidden handles.
+- **Results.**
+  - R2026a: `test_manual_tuner` 28/28, `test_sparams` 14/14.
+  - R2020a: `test_manual_tuner` 28/28. The whole folder: 133 / 134. The only failure is the
+    pre-existing `test_metrics/test_evaluate_metrics_matches_python` (`task_e45fd04f`).
+
+## Stage 13 — `WiFi_array_2_on_beast` in the exe
+
+- **Parser check first.** The folder holds 23 `.ffs` files (2400 MHz) and one `.s23p` file
+  (18 MB).
+  - It loads with no code change: 23 elements, ports 1–23, f0 2400 MHz, S0 23×23, Z0 50 Ω.
+  - `.ffs` vs S consistency: −0.004 to −0.059 dB.
+  - Uniform weights: η_scan 98.49 %, flag GREEN.
+  - The 3-column legend and the 23×23 matrix display correctly (R2020a captures).
+- **Exe.** Built with an extra `-a data/WiFi_array_2_on_beast`: 27 s, nothing excluded.
+  **85.0 MB** (was 27.2 MB). That is under GitHub's 100 MB per-file limit, but over its
+  50 MB warning, and each rebuild adds about 85 MB to the repository history.
+  - Smoke start: the window opened on irregular_4_on_beast with the new colorbar title.
+  - The runtime cache held `data/Dipole`, `data/WiFi_array_2_on_beast` (24 files) and
+    `data/irregular_4_on_beast`.
+  - The exe uses the **R2026a** runtime, so it looks like the R2026a captures (dark theme).
+    R2020a stays the minimum version for running from source.
+  - The process started for the check was stopped by PID.
+- The data folder itself (143 MB) is **not committed**. It is the user's untracked data; the
+  exe carries a copy.
+
