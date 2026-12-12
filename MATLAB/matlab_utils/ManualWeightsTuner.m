@@ -38,7 +38,11 @@ classdef ManualWeightsTuner < handle
         DIRECTIVE_ROW_HEIGHT = 30    % pixels per directive table row
         WEIGHTS_PANEL_HEIGHT = 260   % visible height of scrollable weights area (px)
         RIGHT_PANEL_WIDTH    = 530   % right-column width (px)
-        MAIN_TEXT_WRAP_PX    = 840   % wrap width of long labels in the left-column tabs (px)
+        MAIN_TEXT_WRAP_PX    = 680   % wrap width of long labels in the left-column tabs (px)
+        % S-Parameters controls row: Element: | element | span | lower | |S| axis: |
+        % mode | min | to | max | Pop out (px). Wider than the tab -> it scrolls.
+        SP_CONTROL_WIDTHS    = {50, 66, 106, 118, 50, 80, 46, 14, 46, 60}
+        SCROLLBAR_ROOM_PX    = 20    % extra row height while a row scrolls sideways
         FIG_WIDTH            = 1440  % initial figure width  (px)
         FIG_HEIGHT           = 900   % initial figure height (px)
     end
@@ -132,6 +136,9 @@ classdef ManualWeightsTuner < handle
 
         % Left-column tabs
         main_tabgroup
+        colorbar_meaning = ''  % what the pattern colours mean (shown in the axes title)
+        sp_grid              % S-Parameters tab grid
+        sp_controls_grid     % scrollable controls row of the S-Parameters tab
         pattern_tab
         sparams_tab
 
@@ -303,7 +310,11 @@ classdef ManualWeightsTuner < handle
             s.gain_mode            = obj.gain_mode;
             s.gain_toggle_btn      = obj.gain_toggle_btn;
             s.last_display_grid    = obj.last_display_grid;
-            s.cbar_label           = obj.cbar.Label.String;
+            s.cbar_label           = obj.colorbar_meaning;
+            s.cbar_unit            = obj.cbar.Title.String;
+            s.pattern_title        = obj.ax.Title.String;
+            s.sp_grid              = obj.sp_grid;
+            s.sp_controls_grid     = obj.sp_controls_grid;
             s.label_peak           = obj.label_peak.Text;
             s.directive_metric_texts = cellfun(@(r) r.metric_lbl.Text, obj.directive_widget_rows, 'UniformOutput', false);
             s.sc_table             = obj.sc_table;
@@ -498,13 +509,19 @@ classdef ManualWeightsTuner < handle
             g.ColumnWidth = {'1x'};
             g.Padding     = [4 4 4 4];
             g.RowSpacing  = 2;
+            obj.sp_grid = g;
 
             % ── element | span | lower plot | y-axis limits | pop out ──
-            controls = uigridlayout(g, [1, 11]);
+            % Fixed widths; the row scrolls sideways when the tab is narrower
+            % (on_sparams_tab_resize makes room for the scroll bar).
+            controls = uigridlayout(g, [1, 10]);
             controls.Layout.Row = 1;
-            controls.ColumnWidth = {50, 74, 130, 150, 50, 92, 56, 16, 56, '1x', 64};
+            controls.ColumnWidth = ManualWeightsTuner.SP_CONTROL_WIDTHS;
+            controls.RowHeight = {24};   % fixed: a stretched row would also scroll vertically
             controls.Padding = [0 0 0 0];
             controls.ColumnSpacing = 4;
+            controls.Scrollable = 'on';   % [MATLAB] uigridlayout Scrollable: R2020a+
+            obj.sp_controls_grid = controls;
             uilabel(controls, 'Text', 'Element:', 'FontSize', 10, 'HorizontalAlignment', 'right');
             items = cell(1, obj.n_elements);
             for n = 1:obj.n_elements
@@ -545,7 +562,7 @@ classdef ManualWeightsTuner < handle
             btn_pop = uibutton(controls, 'Text', 'Pop out', 'FontSize', 10, ...
                 'Tooltip', 'Open these plots in a separate window (a snapshot of the current view)', ...
                 'ButtonPushedFcn', @(~,~) obj.on_sparams_pop_out());
-            btn_pop.Layout.Column = 11;
+            btn_pop.Layout.Column = 10;
 
             obj.sp_ax_mag = uiaxes(g);
             obj.sp_ax_mag.Layout.Row = 2;
@@ -557,7 +574,7 @@ classdef ManualWeightsTuner < handle
             % ── matrix frequency | set to f0 | hover readout ──
             freq_row = uigridlayout(g, [1, 5]);
             freq_row.Layout.Row = 4;
-            freq_row.ColumnWidth = {70, '1x', 96, 70, 330};
+            freq_row.ColumnWidth = {64, '1x', 92, 68, '1.6x'};   % slider and readout share the rest
             freq_row.Padding = [0 0 0 0];
             freq_row.ColumnSpacing = 6;
             uilabel(freq_row, 'Text', 'Matrix at:', 'FontSize', 10, 'HorizontalAlignment', 'right');
@@ -578,7 +595,13 @@ classdef ManualWeightsTuner < handle
                 'VerticalAlignment', 'top');
             obj.sp_readout_label.Layout.Row = 5;
 
+            % [MATLAB] uitab SizeChangedFcn needs AutoResizeChildren off; the grid
+            % still fills the tab.
+            parent.AutoResizeChildren = 'off';
+            parent.SizeChangedFcn = @(~,~) obj.on_sparams_tab_resize();
+
             obj.refresh_sparams_plots();
+            obj.on_sparams_tab_resize();
         end
 
         % ── BUILD SCAN PARAMETERS PANEL ───────────────────────────
@@ -669,7 +692,7 @@ classdef ManualWeightsTuner < handle
             % [MATLAB] '|' in uitable ColumnName is a line break: no |x| in headers.
             obj.sc_table.ColumnName = {'Elem', 'Amp', [char(8736) 'w' char(176)], 'Drive%', ...
                 [gam ' dB'], [gam ' mag'], [char(8736) gam char(176)], ['Z (' char(937) ')'], 'VSWR'};
-            obj.sc_table.ColumnWidth = {72, 72, 72, 84, 84, 84, 72, 160, 84};
+            obj.sc_table.ColumnWidth = {54, 50, 50, 56, 56, 54, 50, 112, 64};   % fits a ~600 px tab
             table_tip = local_word_wrap([gam ' = (S w)_n / w_n and Z = Z0 (1+' gam ')/(1' char(8722) gam ...
                 ') with every port driven by the current weights at f0. Red: reaches the flag threshold. ' ...
                 'Grey: below the drive floor. "reverse": |' gam '| > 1, the port delivers power back ' ...
@@ -868,9 +891,11 @@ classdef ManualWeightsTuner < handle
             obj.heatmap_surf.EdgeColor = 'none';
             colormap(obj.ax, 'jet');
             obj.cbar = colorbar(obj.ax);
-            obj.cbar.Label.String = 'dB (normalized to peak)';
-            obj.cbar.Label.FontSize = 10;
+            % The unit sits on top of the colorbar and the full description in the
+            % axes title: a uiaxes reserves no room for a rotated colorbar Label,
+            % which was clipped at the tab edge (update_colorbar_label).
             obj.cbar.FontSize = 10;
+            obj.cbar.Title.FontSize = 10;
             obj.cbar.Ticks = -ManualWeightsTuner.DYNAMIC_RANGE_DB:10:0;
             caxis(obj.ax, [-ManualWeightsTuner.DYNAMIC_RANGE_DB, 0]);  % [MATLAB] caxis (clim is R2022a+)
 
@@ -1607,7 +1632,10 @@ classdef ManualWeightsTuner < handle
                 repo_root    = fileparts(fileparts(fileparts(mfilename('fullpath'))));
                 patterns_dir = fullfile(repo_root, patterns_dir);
             end
-            start_dir = fileparts(patterns_dir);
+            % Start in the parent of the current data folder, so sibling folders
+            % (e.g. the ones bundled in the exe) are listed; a trailing '/' would
+            % make fileparts return the data folder itself.
+            start_dir = fileparts(regexprep(patterns_dir, '[\\/]+$', ''));
             folder = uigetdir(start_dir, 'Select Element Patterns Data Folder');
             if isequal(folder, 0), return; end
 
@@ -1832,6 +1860,21 @@ classdef ManualWeightsTuner < handle
             end
             [obj.sp_freq_slider.Enable, obj.sp_f0_btn.Enable] = deal(ManualWeightsTuner.on_off(is_matrix));
             obj.update_matrix_freq_label();
+        end
+
+        function on_sparams_tab_resize(obj)
+        % Give the controls row room for its horizontal scroll bar only while it
+        % is wider than the tab.
+            if isempty(obj.sp_grid) || ~isvalid(obj.sp_grid), return; end
+            widths = ManualWeightsTuner.SP_CONTROL_WIDTHS;
+            needed = sum([widths{:}]) + obj.sp_controls_grid.ColumnSpacing * (numel(widths) - 1) ...
+                + sum(obj.sp_grid.Padding([1 3]));
+            available = obj.sparams_tab.Position(3);
+            row_height = 24;
+            if available < needed
+                row_height = 24 + ManualWeightsTuner.SCROLLBAR_ROOM_PX;
+            end
+            obj.sp_grid.RowHeight{1} = row_height;
         end
 
         function opts = sparams_plot_options(obj)
@@ -2166,15 +2209,22 @@ classdef ManualWeightsTuner < handle
         end
 
         function update_colorbar_label(obj)
+        % Colorbar unit (on top of the bar) and what it means (in the axes title).
+            eta = char(951);  dot = char(183);
             if ~strcmp(obj.display_mode, ManualWeightsTuner.DISPLAY_ABSOLUTE)
-                obj.cbar.Label.String = 'dB (normalized to peak)';
+                unit = 'dB';   meaning = 'dB normalized to peak';
             elseif ~obj.is_effective_mode()
-                obj.cbar.Label.String = 'dBi (absolute directivity)';
+                unit = 'dBi';  meaning = 'dBi, absolute directivity';
             elseif isnan(obj.scan_result.eta_rad)
-                obj.cbar.Label.String = 'dBi, effective gain (scan mismatch only)';
+                unit = 'dBi';  meaning = 'dBi, effective gain (scan mismatch only)';
             else
-                obj.cbar.Label.String = 'dBi, effective gain (D \cdot \eta_{scan} \cdot \eta_{rad})';
+                unit = 'dBi';  meaning = sprintf('dBi, effective gain (D %s %s_scan %s %s_rad)', ...
+                    dot, eta, dot, eta);
             end
+            obj.colorbar_meaning = meaning;
+            obj.cbar.Title.String = unit;
+            obj.ax.Title.String = sprintf('Array Factor %s %s   %s   %s', char(8212), ...
+                obj.model_name, dot, meaning);
         end
 
         function update_scan_results(obj)

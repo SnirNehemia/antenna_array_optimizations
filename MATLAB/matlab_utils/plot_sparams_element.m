@@ -83,8 +83,9 @@ ax_mag.XLabel.String = 'Frequency (MHz)';
 grid(ax_mag, 'on');
 ax_mag.YLabel.String = '|S| (dB)';
 ax_mag.Title.String = sprintf('Port %d: reflection (thick) and coupling', port_n);
-legend(ax_mag, handles, names, 'Location', 'eastoutside', 'FontSize', 7, 'Box', 'off', ...
-    'NumColumns', ceil(n_ports / LEGEND_ROWS_MAX));
+legend_args = {'Location', 'eastoutside', 'FontSize', 7, 'Box', 'off', ...
+    'NumColumns', ceil(n_ports / LEGEND_ROWS_MAX)};
+legend(ax_mag, handles, names, legend_args{:});
 
 % ── lower axes ──
 cla(ax_lower);
@@ -95,14 +96,24 @@ c_limits = [];
 switch lower_mode
     case 'phase'
         hold(ax_lower, 'on');
+        spacer_handles = gobjects(n_ports, 1);
         for m = 1:n_ports
             width = 0.75;
             if m == element_idx, width = 2.2; end
             plot(ax_lower, f_mhz, rad2deg(angle(row(:, m))), '.', ...
                 'Color', colors(m, :), 'MarkerSize', 2 + 2 * width);
+            % Empty line styled like the |S| trace: legend tokens of marker-only
+            % plots are narrower in newer releases, so the spacer legend uses these.
+            spacer_handles(m) = plot(ax_lower, NaN, NaN, 'Color', colors(m, :), 'LineWidth', width, ...
+                'Tag', 'width_spacer', 'HandleVisibility', 'off');
         end
         xline(ax_lower, f0_mhz, '--', 'Color', [0.3 0.3 0.3]);
         hold(ax_lower, 'off');
+        % A hidden copy of the |S| legend reserves the same room on the right, so
+        % both plot boxes have the same width (a hidden legend keeps its space).
+        ghost = legend(ax_lower, spacer_handles, names, legend_args{:}, 'AutoUpdate', 'off');
+        ghost.Visible = 'off';
+        ghost.Tag = 'width_spacer';
         ax_lower.XLim = x_limits;
         ax_lower.YLim = [-180 180];
         ax_lower.YTick = -180:90:180;
@@ -154,6 +165,6 @@ end
 
 function limits = local_auto_limits(values_db)
 % Round outward to 10 dB; the top never below 0 dB.
-limits = [floor(min(values_db(:)) / 10) * 10, max(ceil(max(values_db(:)) / 10) * 10, 0)];
+limits = [floor(min(values_db(:)) / 10) * 10, max(ceil(max(values_db(:)) / 10) * 10, 0)] + 0;   % + 0: no '-0'
 if limits(1) >= limits(2), limits(1) = limits(2) - 10; end
 end

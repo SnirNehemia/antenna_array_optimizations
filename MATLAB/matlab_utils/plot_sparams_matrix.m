@@ -39,7 +39,7 @@ at_f0 = '';
 if freq_used_hz == sparams.f0_hz, at_f0 = ' = f0'; end
 ax.Title.String = sprintf('|S_{nm}| at %.6g MHz%s (dB)', freq_used_hz / 1e6, at_f0);
 cb = colorbar(ax);
-cb.Label.String = 'dB';
+cb.Title.String = 'dB';   % a uiaxes leaves no room for a rotated Label (clipped)
 hold(ax, 'on');
 rectangle(ax, 'Position', [0.5, element_idx - 0.5, n_ports, 1], ...
     'EdgeColor', [1 1 1], 'LineWidth', 1.5);

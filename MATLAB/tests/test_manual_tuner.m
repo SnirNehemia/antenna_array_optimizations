@@ -490,6 +490,41 @@ verifyNotEqual(testCase, s.sp_ax_mag.YLim, [-70 5]);
 end
 
 
+function test_sparams_layout_compact(testCase)
+% Round 3: fixed-width scrollable controls row, phase plot as wide as the |S|
+% plot (hidden copy of its legend), matrix full width, compact scan table.
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+widths = s.sp_controls_grid.ColumnWidth;
+verifyTrue(testCase, all(cellfun(@isnumeric, widths)));   % no '1x': the row scrolls instead
+verifyEqual(testCase, char(s.sp_controls_grid.Scrollable), 'on');
+% Phase view: a hidden legend with the same entries as the |S| legend.
+ghost = s.sp_ax_lower.Legend;
+verifyNotEmpty(testCase, ghost);
+verifyEqual(testCase, ghost.Tag, 'width_spacer');
+verifyEqual(testCase, char(ghost.Visible), 'off');
+verifyEqual(testCase, ghost.String, s.sp_ax_mag.Legend.String);
+verifyEqual(testCase, ghost.NumColumns, s.sp_ax_mag.Legend.NumColumns);
+% Matrix view: no spacer legend.
+set_dropdown(s.sp_lower_dropdown, 'matrix');
+verifyEmpty(testCase, s.sp_ax_lower.Legend);
+% [MATLAB] a uiaxes colorbar cannot be found from outside in R2020a: checked where it can.
+cb = findall(s.sp_ax_lower.Parent, 'Type', 'colorbar');
+if ~isempty(cb)
+    verifyEqual(testCase, cb(1).Title.String, 'dB');
+end
+set_dropdown(s.sp_lower_dropdown, 'phase');
+verifyEqual(testCase, s.sp_ax_lower.Legend.Tag, 'width_spacer');
+% Narrow window: the controls row gets room for its scroll bar.
+s.fig.Position(3) = 900;  drawnow;
+verifyGreaterThan(testCase, s.sp_grid.RowHeight{1}, 24);
+s.fig.Position(3) = 1440;  drawnow;
+verifyEqual(testCase, s.sp_grid.RowHeight{1}, 24);
+% Scan table fits a ~600 px tab.
+verifyLessThan(testCase, sum([s.sc_table.ColumnWidth{:}]), 600);
+end
+
+
 function test_sparams_tab_explains_when_disabled(testCase)
 tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('null'));
 s = tuner.test_access();
@@ -590,6 +625,8 @@ verifyEqual(testCase, s.gain_toggle_btn.Enable, matlab.lang.OnOffSwitchState('on
 directivity_grid = s.last_display_grid;
 peak_text_d = s.label_peak;
 verifySubstring(testCase, s.cbar_label, 'directivity');
+verifyEqual(testCase, s.cbar_unit, 'dBi');                % unit on top of the colorbar
+verifySubstring(testCase, s.pattern_title, s.cbar_label);  % meaning in the axes title
 % On: every absolute readout shifts by 10 log10(eta_scan * eta_rad).
 s.gain_toggle_btn.Value = true;
 s.gain_toggle_btn.ValueChangedFcn(s.gain_toggle_btn, []);
