@@ -727,3 +727,10 @@ elements, cyan and amber on navy.
   `ExtractAssociatedIcon`) and its running window's title bar both show the new icon. The
   first exe start after a rebuild takes ~1 min while the Runtime cache unpacks.
 - `make_delivery.ps1` ships `MATLAB/assets/`; both READMEs give the new build command.
+- **Layout test made reliable.** On R2020a `test_sparams_layout_compact` failed one run in
+  two: the tab's `SizeChangedFcn` runs one resize late there, so the row height read straight
+  after `drawnow` was the previous width's. Then R2026a failed too: this session's screen is
+  1280×720, Windows caps the window below the 1440 px the test asked for, and the row rightly
+  stayed at 44 px. The test now waits up to 3 s for the layout (`wait_for`) and checks the rule
+  against the tab's actual width (`expected_controls_row`); a 900 px window must still scroll.
+  The app is unchanged. `test_manual_tuner` 29/29 on R2026a (twice) and R2020a.

@@ -64,6 +64,33 @@ testCase.TestData.tuner = tuner;
 end
 
 
+function row = expected_controls_row(s)
+% S-Parameters controls row height for the tab's current width: 24 px, plus
+% room for a scroll bar when the fixed-width controls do not fit.
+widths = s.sp_controls_grid.ColumnWidth;
+needed = sum([widths{:}]) + s.sp_controls_grid.ColumnSpacing * (numel(widths) - 1) ...
+    + sum(s.sp_grid.Padding([1 3]));
+if s.sparams_tab.Position(3) < needed
+    row = 24 + 20;   % ManualWeightsTuner.SCROLLBAR_ROOM_PX
+else
+    row = 24;
+end
+end
+
+
+function wait_for(condition)
+% Give an asynchronous UI layout up to 3 s to reach the condition. Returns
+% either way; the caller's verification reports a condition never reached.
+TIMEOUT_S = 3;
+t0 = tic;
+drawnow;
+while ~condition() && toc(t0) < TIMEOUT_S
+    pause(0.05);
+    drawnow;
+end
+end
+
+
 function verify_app_icon(testCase, fig)
 if ~isprop(fig, 'Icon')
     return;   % R2020a: no Icon property, apply_app_icon leaves the window alone
@@ -533,11 +560,17 @@ if ~isempty(cb)
 end
 set_dropdown(s.sp_lower_dropdown, 'phase');
 verifyEqual(testCase, s.sp_ax_lower.Legend.Tag, 'width_spacer');
-% Narrow window: the controls row gets room for its scroll bar.
-s.fig.Position(3) = 900;  drawnow;
+% The controls row gets room for its scroll bar exactly when the controls do
+% not fit the tab. Checked against the tab's real width: the OS caps a window
+% at the screen size, so a requested width is not always the one obtained.
+% Layout is asynchronous (R2020a runs SizeChangedFcn one resize late), hence
+% wait_for. A 900 px window is always too narrow.
+s.fig.Position(3) = 900;
+wait_for(@() s.sp_grid.RowHeight{1} == expected_controls_row(s));
 verifyGreaterThan(testCase, s.sp_grid.RowHeight{1}, 24);
-s.fig.Position(3) = 1440;  drawnow;
-verifyEqual(testCase, s.sp_grid.RowHeight{1}, 24);
+s.fig.Position(3) = 1440;
+wait_for(@() s.sp_grid.RowHeight{1} == expected_controls_row(s));
+verifyEqual(testCase, s.sp_grid.RowHeight{1}, expected_controls_row(s));
 % Scan table fits a ~600 px tab.
 verifyLessThan(testCase, sum([s.sc_table.ColumnWidth{:}]), 600);
 end
