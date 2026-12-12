@@ -14,7 +14,7 @@ $name = 'OptimizerApp_' + (Get-Date -Format 'yyyy-MM-dd')
 $out  = Join-Path $repo "dist\$name"
 $zip  = "$out.zip"
 
-$sourceDirs  = @('MATLAB\matlab_utils', 'data\irregular_4_on_beast', 'data\WiFi_array_2_on_beast', 'data\Dipole')
+$sourceDirs  = @('MATLAB\matlab_utils', 'MATLAB\assets', 'data\irregular_4_on_beast', 'data\WiFi_array_2_on_beast', 'data\Dipole')
 $sourceFiles = @('MATLAB\scripts\optimizer_app.m', 'MATLAB\scripts\matlab_config.yaml')
 $appFiles    = @('OptimizerApp.exe', 'Run_OptimizerApp.bat', 'README.md')
 $docFiles    = @('docs\Optimizer\scan_parameters_equations.pdf', 'docs\Optimizer\scan_parameters_equations.md')

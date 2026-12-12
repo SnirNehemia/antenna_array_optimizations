@@ -20,6 +20,7 @@ app/
 source/
     MATLAB/scripts/optimizer_app.m        entry point
     MATLAB/scripts/matlab_config.yaml     default configuration, commented
+    MATLAB/assets/                        app icon (.svg master, .png, .ico) and make_icon.ps1
     MATLAB/matlab_utils/                  all functions and the ManualWeightsTuner class
     data/irregular_4_on_beast/            11-element array, .ffs patterns + .s11p (default)
     data/WiFi_array_2_on_beast/           23-element array, .ffs patterns + .s23p
@@ -56,8 +57,10 @@ Requires MATLAB R2026a with MATLAB Compiler. From the `source` folder:
 
 ```matlab
 addpath(genpath('MATLAB/matlab_utils'));
+mkdir('build');
 mcc('-m', 'MATLAB/scripts/optimizer_app.m', '-o', 'OptimizerApp', '-d', 'build', ...
-    '-a', 'MATLAB/scripts/matlab_config.yaml', ...
+    '-r', 'MATLAB/assets/optimizer_app_icon.ico', ...
+    '-a', 'MATLAB/scripts/matlab_config.yaml', '-a', 'MATLAB/assets/optimizer_app_icon.png', ...
     '-a', 'data/irregular_4_on_beast', '-a', 'data/WiFi_array_2_on_beast', '-a', 'data/Dipole');
 ```
 

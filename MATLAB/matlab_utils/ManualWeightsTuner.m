@@ -407,6 +407,7 @@ classdef ManualWeightsTuner < handle
                 'Position',        [80 60 ManualWeightsTuner.FIG_WIDTH ManualWeightsTuner.FIG_HEIGHT], ...
                 'Resize',          'on', ...
                 'CloseRequestFcn', @(~,~) obj.on_close());
+            apply_app_icon(obj.fig);
 
             % Top-level 2-row grid: [toolbar (fixed); content (fills)].
             top_grid = uigridlayout(obj.fig, [2, 1]);
@@ -1788,6 +1789,7 @@ classdef ManualWeightsTuner < handle
 
             pop = uifigure('Name', sprintf('Scan sweep %s %s', char(8212), obj.model_name), ...
                 'Position', [100 80 1200 760]);
+            apply_app_icon(pop);
             g = uigridlayout(pop, [4, 2]);
             g.RowHeight   = {40, '1x', '1x', 50};
             g.ColumnWidth = {'1.3x', '1x'};
@@ -1940,6 +1942,7 @@ classdef ManualWeightsTuner < handle
             [~, name, ext] = fileparts(obj.sparams.file);
             pop = uifigure('Name', sprintf('S-parameters %s %s%s', char(8212), name, ext), ...
                 'Position', [120 120 1000 720]);
+            apply_app_icon(pop);
             g = uigridlayout(pop, [3, 1]);
             g.RowHeight = {'1x', '1x', 30};
             ax_mag = uiaxes(g);

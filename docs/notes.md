@@ -4692,3 +4692,10 @@ machine's MATLAB. New `MATLAB/exe/make_delivery.ps1` builds `dist\OptimizerApp_<
 (exe + source + the three bundled arrays + README + user guide + equations; tests are left
 out because they need repository-only data). The packaged source runs in a clean R2020a.
 Details: `docs/Optimizer/tuner_sparams_log.md`, Stage 14.
+
+### 2026-12-12 — [Tuner] App icon
+
+A beam over an element row (option 1 of five). `MATLAB/assets/` holds the SVG master and
+`make_icon.ps1`, which draws the PNG and the multi-size ICO. The ICO is embedded in the exe
+with `mcc -r`; `apply_app_icon.m` sets the window icon on R2020b and newer (R2020a keeps
+MATLAB's). Details: `docs/Optimizer/tuner_sparams_log.md`, Stage 15.

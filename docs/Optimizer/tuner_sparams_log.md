@@ -23,6 +23,7 @@ reverted on its own (`git revert <hash>`).
 | 12 | Round 3: compact scrollable S-param controls, compact scan table, colorbar unit on top, phase plot width | `d3c6c53` | done |
 | 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | `34cdc33` | done |
 | 14 | Delivery: exe rebuilt on the rooted-gain parser, portable launcher, packaging script | `1f3f685` | done |
+| 15 | App icon (beam over array): window icon, exe file icon, assets folder | _this commit_ | done |
 
 ---
 
@@ -704,3 +705,25 @@ Request: deliver the exe and the source code, so the customer can build on it. W
   from the package's `source/`: the tuner builds on `irregular_4_on_beast` with S-parameters;
   `Dipole` reads as `sqrt_gain`, peak gain 1.595 (2.03 dBi, a half-wave dipole is 2.15 dBi).
 - `HOW_TO_USE.md` named a non-existent `manual_weights_app`; it is `optimizer_app`.
+
+## Stage 15 — App icon (2026-12-12)
+
+The user picked option 1 of five sketches: a main beam with two side lobes over a row of five
+elements, cyan and amber on navy.
+
+- `MATLAB/assets/optimizer_app_icon.svg` is the master. `make_icon.ps1` draws the same shapes
+  with GDI+ (4x oversampled, then scaled down) into `optimizer_app_icon.png` (256 px) and a
+  9-size `.ico` (16 to 256 px).
+- **ICO layout.** A first version stored every size as PNG; .NET's `Icon` could not read the
+  small ones back ("range extends past the end of the array"). Now only 256 px is PNG and the
+  others are 32-bit DIBs with an AND mask, the layout every reader accepts. All sizes read back.
+- **Window icon.** New `apply_app_icon.m` sets `uifigure.Icon` on the main window and both
+  pop-outs. The property exists from R2020b; on R2020a the helper does nothing. The path is
+  resolved from the helper's own folder, which works inside the exe too
+  (`-a MATLAB/assets/optimizer_app_icon.png` keeps the layout).
+- **Exe file icon.** `mcc -r MATLAB/assets/optimizer_app_icon.ico`. Rebuilt (85.1 MB, 22 s).
+- **Checks.** R2026a 52/52 (tuner, S-parameters, parser) with the new `test_app_icon` and an
+  icon check on the S-parameter pop-out. The exe's file icon (extracted with
+  `ExtractAssociatedIcon`) and its running window's title bar both show the new icon. The
+  first exe start after a rebuild takes ~1 min while the Runtime cache unpacks.
+- `make_delivery.ps1` ships `MATLAB/assets/`; both READMEs give the new build command.

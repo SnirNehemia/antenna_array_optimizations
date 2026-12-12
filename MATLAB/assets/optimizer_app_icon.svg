@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="256" height="256">
+  <title>Manual Pattern Tuner</title>
+  <!-- Main beam with two side lobes, rising from a row of array elements.
+       make_icon.ps1 draws the PNG/ICO files from these same shapes; keep them in step. -->
+  <rect width="104" height="104" rx="22" fill="#12233D"/>
+  <ellipse cx="52" cy="70" rx="5" ry="11" fill="#3FC1E0" fill-opacity="0.55" transform="rotate(-48 52 82)"/>
+  <ellipse cx="52" cy="70" rx="5" ry="11" fill="#3FC1E0" fill-opacity="0.55" transform="rotate(48 52 82)"/>
+  <path d="M52 82 C36 62 38 20 52 16 C66 20 68 62 52 82 Z" fill="#3FC1E0"/>
+  <g fill="#F5A524">
+    <circle cx="28" cy="88" r="3.5"/>
+    <circle cx="40" cy="88" r="3.5"/>
+    <circle cx="52" cy="88" r="3.5"/>
+    <circle cx="64" cy="88" r="3.5"/>
+    <circle cx="76" cy="88" r="3.5"/>
+  </g>
+</svg>

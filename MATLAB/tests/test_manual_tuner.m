@@ -64,6 +64,15 @@ testCase.TestData.tuner = tuner;
 end
 
 
+function verify_app_icon(testCase, fig)
+if ~isprop(fig, 'Icon')
+    return;   % R2020a: no Icon property, apply_app_icon leaves the window alone
+end
+[~, name, ext] = fileparts(char(fig.Icon));
+verifyEqual(testCase, [name ext], 'optimizer_app_icon.png');
+end
+
+
 function set_field(field, value)
 field.Value = value;
 field.ValueChangedFcn(field, []);
@@ -404,7 +413,16 @@ after = findall(groot, 'Type', 'figure');
 pop = setdiff(after, before);
 verifyNumElements(testCase, pop, 1);
 verifyNumElements(testCase, findobj(pop, 'Type', 'line'), 22);   % 11 |S| + 11 phase traces
+verify_app_icon(testCase, pop);
 delete(pop);
+end
+
+
+function test_app_icon(testCase)
+% The main window carries the app icon (uifigure Icon exists from R2020b).
+tuner = make_tuner(testCase, 'Dipole');
+s = tuner.test_access();
+verify_app_icon(testCase, s.fig);
 end
 
 
