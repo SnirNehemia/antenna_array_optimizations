@@ -19,7 +19,7 @@ reverted on its own (`git revert <hash>`).
 | 8b | WP11 R2020a check, exe rebuild, user docs | `029f3af` | done |
 | 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | `1ab6366` | done |
 | 10 | Round 2: equations in LaTeX (md, html, pdf) | `9b52402` | done |
-| 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | (stage 11) | done |
+| 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | `7fb4377` | done |
 
 ---
 
