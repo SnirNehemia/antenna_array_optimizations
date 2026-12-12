@@ -4280,7 +4280,7 @@ R2020a: 132/133 (the known `test_metrics` gain_dbi failure only).
 
 ### 2026-12-12 — [Tuner] Feedback round 3 (compact layout, colorbar label, phase width, second array in exe)
 
-Stages 12–13 on `tuner-sparams` (`d3c6c53` + stage 13), recorded in
+Stages 12–13 on `tuner-sparams` (`d3c6c53`, `34cdc33`), recorded in
 `docs/Optimizer/tuner_sparams_log.md`:
 - the S-Parameters control row has compact fixed widths and scrolls sideways when it does not
   fit; the scan table is narrower;
