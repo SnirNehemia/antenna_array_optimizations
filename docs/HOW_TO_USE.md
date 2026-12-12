@@ -163,7 +163,7 @@ python scripts/manual_weights.py --config path/cfg.yaml
 
 ---
 
-## 2a. MATLAB tuner (`manual_weights_app` / `OptimizerApp.exe`): extra features
+## 2a. MATLAB tuner (`optimizer_app` / `OptimizerApp.exe`): extra features
 
 The MATLAB tuner (`ManualWeightsTuner`) has everything above, plus the features below. Equations
 and conventions for all S-parameter quantities: `docs/Optimizer/scan_parameters_equations.md`
@@ -251,7 +251,7 @@ optimizes directivity**, whatever the toggle shows.
    `data/irregular_4_on_beast`, with the `sparams:` section; the exe bundles the same folder as
    its default, plus the customer's 23-element `data/WiFi_array_2_on_beast` (with its `.s23p`)
    and `data/Dipole`. **Load Data Folder** opens in the folder that holds them.
-2. Launch `manual_weights_app('MATLAB/scripts/matlab_config.yaml')`. The status bar ends with
+2. Launch `optimizer_app('MATLAB/scripts/matlab_config.yaml')`. The status bar ends with
    `S-parameters: wifi_irregular_array_4_spacing_test.s11p at 2400 MHz`.
 3. **Scan Parameters** tab, uniform weights: $\eta_{\text{scan}}$ 99.406 %, flag GREEN, worst port `2 [3]` at
    VSWR 1.23.

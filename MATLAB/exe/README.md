@@ -10,19 +10,20 @@ only the MATLAB Runtime is needed.
 
 ## Running it
 
-Double-click **`Run_OptimizerApp.bat`**, not `OptimizerApp.exe` directly — the
-batch file puts the MATLAB Runtime DLLs on `PATH` first. `OptimizerApp.exe`
-will fail with `Could not find version 26.1 of the MATLAB Runtime` if launched
-on its own without that DLL directory on `PATH`.
+The exe needs the **MATLAB Runtime R2026a** (version 26.1 exactly), free from
+https://www.mathworks.com/products/compiler/matlab-runtime.html. Start it with
+**`Run_OptimizerApp.bat`**. The launcher puts the Runtime's `runtime\win64` folder on `PATH`,
+looking in this order:
 
-- On a machine with full **MATLAB R2026a** installed (this build machine), the
-  required DLLs live under `<matlabroot>\runtime\win64` — already set in the
-  `.bat` file.
-- On a machine with only the **MATLAB Runtime R2026a** installed (no full
-  MATLAB), edit `MATLAB_RUNTIME_DIR` in `Run_OptimizerApp.bat` to point at that
-  installation's `runtime\win64` folder instead. Get the installer from
-  https://www.mathworks.com/products/compiler/matlab-runtime.html (must match
-  R2026a exactly).
+1. `MATLAB_RUNTIME_DIR`, if you set it at the top of the `.bat` file;
+2. the Runtime's default install folder,
+   `C:\Program Files\MATLAB\MATLAB Runtime\R2026a\runtime\win64`;
+3. `D:\MATLAB\runtime\win64`, the full MATLAB R2026a on the build machine.
+
+If none of these exists, the `PATH` stays as it is. The Runtime installer adds its own folder
+to `PATH`, so the exe usually starts anyway. If it reports
+`Could not find version 26.1 of the MATLAB Runtime`, set `MATLAB_RUNTIME_DIR` in the `.bat`
+file.
 
 Once running, use the **Load Config** / **Load Data Folder** buttons in the
 GUI to point at a different `config.yaml` or element-pattern folder — the
