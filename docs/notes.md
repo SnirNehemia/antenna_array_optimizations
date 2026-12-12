@@ -4683,3 +4683,12 @@ Stages 12–13 on `tuner-sparams` (`d3c6c53`, `34cdc33`), recorded in
   85 MB (GitHub's limit is 100 MB per file); the data folder itself is not committed.
 
 R2020a: 133/134 (the known `test_metrics` gain_dbi failure only).
+
+### 2026-12-12 — [Tuner] Customer delivery package
+
+`tuner-sparams` merged to `main` (`e1d8999`), pushed, and deleted. The exe predated the
+gain-export parser fix (`eeb1830`) and was rebuilt; the launcher no longer hard-codes this
+machine's MATLAB. New `MATLAB/exe/make_delivery.ps1` builds `dist\OptimizerApp_<date>.zip`
+(exe + source + the three bundled arrays + README + user guide + equations; tests are left
+out because they need repository-only data). The packaged source runs in a clean R2020a.
+Details: `docs/Optimizer/tuner_sparams_log.md`, Stage 14.

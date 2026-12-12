@@ -22,6 +22,7 @@ reverted on its own (`git revert <hash>`).
 | 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | `7fb4377` | done |
 | 12 | Round 3: compact scrollable S-param controls, compact scan table, colorbar unit on top, phase plot width | `d3c6c53` | done |
 | 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | `34cdc33` | done |
+| 14 | Delivery: exe rebuilt on the rooted-gain parser, portable launcher, packaging script | `1f3f685` | done |
 
 ---
 
@@ -676,3 +677,30 @@ table, colorbar label off-screen, phase plot as wide as the |S| plot, and the
 - The data folder itself (143 MB) is **not committed**. It is the user's untracked data; the
   exe carries a copy.
 
+
+## Stage 14 — Customer delivery package (2026-12-12)
+
+Request: deliver the exe and the source code, so the customer can build on it. Work on `main`
+(`tuner-sparams` was merged as `e1d8999` and deleted).
+
+- **The exe was older than the source.** It was built at 15:48; the gain-export fix in
+  `parse_cst_file.m` (`eeb1830`) came after. The old exe squared `Dipole`'s pattern. Rebuilt
+  from current source (85.0 MB, 24 s). `test_cst_parser`, `test_manual_tuner`, `test_sparams`:
+  51/51 on R2026a before the rebuild.
+- **Launcher.** `Run_OptimizerApp.bat` hard-coded `D:\MATLAB\runtime\win64`. It now uses
+  `MATLAB_RUNTIME_DIR` if set, else the Runtime's default install folder, else `D:\MATLAB`,
+  else leaves `PATH` alone (the Runtime installer adds itself). CRLF line endings. Smoke test
+  through the launcher: window up on `irregular_4_on_beast`, S-parameters active.
+- **`MATLAB/exe/make_delivery.ps1`** builds `dist\OptimizerApp_<date>\` and its zip (149 MB):
+  `app/` (exe, launcher, exe README), `source/` (`matlab_utils`, `optimizer_app.m`,
+  `matlab_config.yaml`, the three bundled data folders, in the repository's layout so the
+  config's relative data path still works), `README.md` (from `DELIVERY_README.md`),
+  `USER_GUIDE.md` (the tuner sections of `HOW_TO_USE.md`, extracted at build time so it
+  cannot drift) and the equations `.pdf`/`.md`. It refuses when a shipped source file is
+  newer than the exe or a shipped tracked file has uncommitted changes. `dist/` is ignored.
+- **Not shipped:** the tests. They read five other data folders and `MATLAB/antijam_clear`, so
+  they would fail outside the repository.
+- **Check:** clean R2020a (`restoredefaultpath`, nothing from the repository on the path) run
+  from the package's `source/`: the tuner builds on `irregular_4_on_beast` with S-parameters;
+  `Dipole` reads as `sqrt_gain`, peak gain 1.595 (2.03 dBi, a half-wave dipole is 2.15 dBi).
+- `HOW_TO_USE.md` named a non-existent `manual_weights_app`; it is `optimizer_app`.

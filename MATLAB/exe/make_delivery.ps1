@@ -83,7 +83,8 @@ $guide = @('# Manual Pattern Tuner: user guide', '',
          $lines[($panelsStart + 1)..($panelsEnd - 1)] +
          @('## Further features') + $features
 $guide = $guide -replace '`docs/Optimizer/scan_parameters_equations\.md`\s*$', '`scan_parameters_equations.pdf`' `
-                -replace '^\(also as `\.html` / `\.pdf`\)\.', '(also as `.md`).'
+                -replace '^\(also as `\.html` / `\.pdf`\)\.', '(also as `.md`).' `
+                -replace 'produced by `run_optimization\.py`', 'from an earlier run (the Optimization tab saves one in its results folder)'
 # [UTF-8 without BOM, so the file reads cleanly everywhere]
 [System.IO.File]::WriteAllLines((Join-Path $out 'USER_GUIDE.md'), [string[]]$guide, (New-Object System.Text.UTF8Encoding $false))
 
