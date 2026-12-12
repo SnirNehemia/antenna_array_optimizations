@@ -21,7 +21,7 @@ reverted on its own (`git revert <hash>`).
 | 10 | Round 2: equations in LaTeX (md, html, pdf) | `9b52402` | done |
 | 11 | Round 2: customer data bundled in the exe and default; exe rebuild; R2020a | `7fb4377` | done |
 | 12 | Round 3: compact scrollable S-param controls, compact scan table, colorbar unit on top, phase plot width | `d3c6c53` | done |
-| 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | (this commit) | done |
+| 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | `34cdc33` | done |
 
 ---
 
