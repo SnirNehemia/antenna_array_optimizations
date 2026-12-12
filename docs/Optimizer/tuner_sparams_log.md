@@ -17,7 +17,8 @@ reverted on its own (`git revert <hash>`).
 | 7 | WP8 steering sweep | `096fdf9` | done |
 | 8a | WP10 equations document (md/html/pdf) | `720769f` | done |
 | 8b | WP11 R2020a check, exe rebuild, user docs | `029f3af` | done |
-| 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | (stage 9) | done |
+| 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | `1ab6366` | done |
+| 10 | Round 2: equations in LaTeX (md, html, pdf) | (stage 10) | done |
 
 ---
 
@@ -525,3 +526,29 @@ colours, refusal of min ≥ max). `test_sparams` 14/14.
 
 **Checked by eye** (exportapp screenshots): all three tabs at 1440 × 900. In the scan
 table the columns were widened to use the extra width.
+
+## Stage 10 — Equations in LaTeX
+
+- `scan_parameters_equations.md` now writes every equation and symbol in LaTeX: `$…$` inline
+  and `$$…$$` display blocks. GitHub and VS Code render it.
+  - Inside tables, bars are written `\lvert … \rvert` and `\lVert … \rVert`, never a raw `|`,
+    so the table syntax is not broken.
+  - The text is unchanged except for the notation.
+- The HTML/PDF copies have the same math, as MathML that Edge renders natively.
+  - Installing KaTeX (npm) was refused by the session's permission check. Instead,
+    `docs/Optimizer/tools/texmathml.py` converts the LaTeX subset the document uses. It has no
+    dependencies.
+  - It raises on any command it does not know rather than passing it through, so a typo
+    shows up as an error, not as raw LaTeX in the PDF.
+  - The renderer now lives in `docs/Optimizer/tools/md2html.py`, so the PDF can be rebuilt
+    (usage in its docstring). Its output is byte-identical to the committed HTML.
+- Rendering issues fixed on the way, all checked in Edge screenshots:
+  - Plain `( ) [ ] | ‖` stretched to the height of the whole equation; they are now
+    non-stretchy.
+  - `\left…\right` pairs now sit in their own `mrow`, so they stretch only to what they
+    enclose.
+  - `\log`/`\max` get LaTeX's thin space.
+  - Bold and sans-serif letters (𝐒, 𝐰, 𝖳, 𝖧) use Unicode math alphanumerics, because MathML
+    Core ignores `mathvariant` other than `normal`.
+- `docs/HOW_TO_USE.md` §2a uses the same inline notation, and describes the new layout and
+  controls (committed with stage 11).
