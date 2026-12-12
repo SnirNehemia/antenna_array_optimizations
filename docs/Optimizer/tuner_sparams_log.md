@@ -23,7 +23,7 @@ reverted on its own (`git revert <hash>`).
 | 12 | Round 3: compact scrollable S-param controls, compact scan table, colorbar unit on top, phase plot width | `d3c6c53` | done |
 | 13 | Round 3: second customer array bundled in the exe; exe rebuild; R2020a | `34cdc33` | done |
 | 14 | Delivery: exe rebuilt on the rooted-gain parser, portable launcher, packaging script | `1f3f685` | done |
-| 15 | App icon (beam over array): window icon, exe file icon, assets folder | _this commit_ | done |
+| 15 | App icon (beam over array): window icon, exe file icon, assets folder | `55545d4` | done |
 
 ---
 
