@@ -310,7 +310,9 @@ if numel(comps) > 1
     c2 = stack_component(patterns, comps{2});
     p2 = 10 * log10(max(abs(c2(:)).^2) + eps);
 end
-if (p1 - p2) > 60
+% [BUG-CST] 30 dB, was 60: the residue test of select_polarization_stacks
+% (ManyDipoles' E_phi residue is 54 dB down once gain exports are rooted).
+if (p1 - p2) > 30
     pol = comps{1};
 else
     pol = 'total';

@@ -96,3 +96,83 @@ copol_p1 = get_component(p1, 'Copol');
 verifyEqual(testCase, sum(copol1.abs(:)), ref.copol_abs_sum, 'RelTol', 1e-9);
 verifyEqual(testCase, copol1.complex, copol_p1.complex, 'AbsTol', 1e-12);
 end
+
+
+% ─── [BUG-CST] gain-unit exports (2026-12-12) ───────────────────────
+
+function test_field_export_is_untouched(testCase)
+% V/m exports keep their raw magnitudes (the Python-parity tests above pin
+% the values); they are tagged as fields.
+p = parse_cst_file(testCase.TestData.oneFile);
+verifyEqual(testCase, p.field_units, 'V/m');
+end
+
+
+function test_gain_export_is_rooted(testCase)
+% A gain export's components are partial gains: after parsing, the
+% components' power must add up to CST's own total gain column.
+gain_file = dipole_file();
+raw = readmatrix(gain_file, 'NumHeaderLines', 2);
+p   = parse_cst_file(gain_file);
+verifyEqual(testCase, p.field_units, 'sqrt_gain');
+theta = get_component(p, 'Theta');
+phi   = get_component(p, 'Phi');
+power = abs(theta.complex) .^ 2 + abs(phi.complex) .^ 2;
+total = reshape(raw(:, 3), size(power));
+region = total >= 1e-2 * max(total(:));
+verifyLessThan(testCase, max(abs(10 * log10(power(region) ./ total(region)))), 0.01);
+verifyEqual(testCase, p.E_abs .^ 2, total, 'RelTol', 1e-12);
+end
+
+
+function test_gain_export_dipole_directivity(testCase)
+% Physical anchor: a half-wave dipole has ~2.15 dBi. Read unrooted (the old
+% bug), the same file gave 3.24 dBi.
+p = parse_cst_file(dipole_file());
+d_peak_dbi = max(compute_directivity_dbi_grid( ...
+    sqrt(abs(p.components.Theta.complex) .^ 2 + abs(p.components.Phi.complex) .^ 2), ...
+    p.theta_deg, p.phi_deg), [], 'all');
+verifyGreaterThan(testCase, d_peak_dbi, 1.9);
+verifyLessThan(testCase, d_peak_dbi, 2.3);
+end
+
+
+function test_inconsistent_total_is_refused(testCase)
+% A gain header whose total column is the field-style RMS of the components
+% contradicts itself and must be refused, not guessed.
+src = dipole_file();
+raw = readmatrix(src, 'NumHeaderLines', 2);
+raw(:, 3) = 2 * (raw(:, 4) + raw(:, 6));      % total twice the partial-gain sum
+bad = write_variant(src, raw);
+verifyError(testCase, @() parse_cst_file(bad), 'parse_cst_file:InconsistentTotal');
+end
+
+
+function test_db_scaled_export_is_refused(testCase)
+src = dipole_file();
+raw = readmatrix(src, 'NumHeaderLines', 2);
+raw(:, [3 4 6]) = 10 * log10(max(raw(:, [3 4 6]), 1e-12));
+bad = write_variant(src, raw);
+verifyError(testCase, @() parse_cst_file(bad), 'parse_cst_file:NegativeMagnitude');
+end
+
+
+function f = dipole_file()
+here = fileparts(mfilename('fullpath'));
+listing = dir(fullfile(fileparts(fileparts(here)), 'data', 'Dipole', '*.txt'));
+f = fullfile(listing(1).folder, listing(1).name);
+end
+
+
+function out = write_variant(src, raw)
+% Same 2-line header as src, new numeric body.
+fid = fopen(src, 'r');
+h1 = fgetl(fid);
+h2 = fgetl(fid);
+fclose(fid);
+out = [tempname, '.txt'];
+fid = fopen(out, 'w');
+fprintf(fid, '%s\n%s\n', h1, h2);
+fprintf(fid, '%.6f %.6f %.6e %.6e %.6f %.6e %.6f %.6e\n', raw.');
+fclose(fid);
+end

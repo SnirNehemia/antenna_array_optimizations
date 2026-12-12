@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress since the 2 November meeting</title>
+<meta name="claude:search" content="A one-page progress report for an antenna-array project: each request from the previous meeting, what was done, the answer in one or two numbers, and where the full report is. Covers four anti-jam robustness studies, five weight-tuner features, and an investigation of a 1 dB CST-versus-MATLAB pattern difference. Laid out as a status table followed by short sections with small bar charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f8fa,#0f1319);--surface:light-dark(#fff,#161b23);--sunken:light-dark(#eef1f5,#1c222b);
+  --ink:light-dark(#10151c,#eef2f7);--ink2:light-dark(#3d4756,#b9c2d0);--ink3:light-dark(#6b7688,#8a94a4);
+  --rule:light-dark(#dfe3ea,#262d38);--accent:light-dark(#1c5cab,#6da7ec);
+  --good:light-dark(#2b7a4b,#5cc48a);--good-bg:light-dark(#e3f1e8,#16301f);
+  --ok:light-dark(#a8690e,#e0a640);--ok-bg:light-dark(#f8ecd6,#33270f);
+  --bad:light-dark(#b8322a,#ec6b60);--bad-bg:light-dark(#f6e0de,#3a1a17);
+  --bar:light-dark(#1c5cab,#6da7ec);--bar2:light-dark(#b9c6d8,#3a4658);
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--serif);overflow-x:clip}
+html{scroll-padding-top:72px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left)) 90px}
+.col{max-width:760px}
+h1,h2,h3,table,.pill,.note,.figcap,nav,.lede,.kpi{font-family:var(--sans)}
+h1{font-size:clamp(1.9rem,4vw,2.5rem);line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:0 0 .45em}
+h2{font-size:1.4rem;font-weight:600;margin:0 0 .6em;line-height:1.25}
+h3{font-size:1.05rem;font-weight:600;margin:1.7em 0 .45em}
+p{margin:0 0 1em}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+header{padding:52px 0 28px}
+.lede{font-size:1.1rem;line-height:1.55;color:var(--ink2)}
+.meta{font-family:var(--sans);font-size:.85rem;color:var(--ink3);margin-bottom:1.1em}
+section{padding:38px 0;border-top:1px solid var(--rule)}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:.88rem;padding:12px 0;border-top:1px solid var(--rule)}
+nav a{text-decoration:none}
+@media(min-width:900px){nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:5px;padding:16px 20px;margin:20px 0}
+.answer p:last-child,.answer ul:last-child{margin-bottom:0}
+ul{margin:0 0 1em;padding-left:1.25em}li{margin:.25em 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:8px 0 14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--ink2);font-size:.82rem}
+td.n{font-family:var(--mono);font-size:.85rem;white-space:nowrap}
+.pill{display:inline-block;font-size:.76rem;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.done{color:var(--good);background:var(--good-bg)}.part{color:var(--ok);background:var(--ok-bg)}.open{color:var(--bad);background:var(--bad-bg)}
+.note,.figcap{font-size:.82rem;color:var(--ink3);line-height:1.45}
+.point{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 26px}
+.point dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 14px;margin:0;font-size:.98rem}
+.point dt{font-family:var(--sans);font-size:.8rem;font-weight:600;color:var(--ink3);padding-top:.25em}
+.point dd{margin:0}
+.bars{font-family:var(--sans);font-size:.84rem;margin:10px 0 4px}
+.bars .row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:5px 0}
+.bars .track{background:var(--sunken);border-radius:3px;height:16px;position:relative}
+.bars .fill{height:100%;border-radius:3px;background:var(--bar)}
+.bars .fill.b{background:var(--bar2)}
+.bars .v{font-family:var(--mono);font-size:.8rem;text-align:right}
+.bars .mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.kpi{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.kpi b{display:block;font-size:1.5rem;font-weight:600;line-height:1.15}
+.kpi span{font-size:.8rem;color:var(--ink3)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--ink3)}.stack td:empty{display:none}
+.point dl{grid-template-columns:minmax(0,1fr)}.bars .row{grid-template-columns:7em minmax(0,1fr) 3.6em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header class="col">
+<p class="meta">Progress report · December 2026 · covers the work since the meeting of 2 November 2026</p>
+<h1>The four scenarios and five tool items are done; the 1 dB difference now needs your example</h1>
+<p class="lede">The four anti-jam scenarios were run on both swept arrays and each has a full report. The five tool items ship in the rebuilt tuner. On the 1 dB difference: for .ffs and V/m exports, MATLAB reproduces CST's own stored numbers to within 0.05 dB, and export resolution cannot explain it for a single element. We found and fixed one real loader defect, for gain-unit .txt exports. Your example will tell us whether that was the cause.</p>
+</header>
+
+<nav aria-label="Sections"><a href="#status">Status</a><a href="#antijam">Anti-jam scenarios</a><a href="#which">Which method</a><a href="#tool">Tool items</a><a href="#bug">1 dB difference</a><a href="#need">What we need</a></nav>
+
+<section id="status">
+<h2>Where each request stands</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Request (2 Nov)</th><th>Status</th><th>One-line answer</th><th>Full report</th></tr></thead>
+<tbody>
+<tr><td>Low SNR and JNR (≈ 5 dB)</td><td><span class="pill done">Done</span></td><td>Null-based methods stay within 0.5 dB of the ideal; max SINR needs its loading set per array.</td><td><a href="../anti-jammer-OFDM/weak_signal_weak_jammer.html">weak_signal_weak_jammer</a></td></tr>
+<tr><td>Noisy patterns vs clean calibration</td><td><span class="pill done">Done</span></td><td>Model-built nulls are limited by calibration accuracy; max SINR is not.</td><td><a href="../anti-jammer-OFDM/pattern_noise.html">pattern_noise</a></td></tr>
+<tr><td>Samples for the covariance</td><td><span class="pill done">Done</span></td><td>2–6 samples for a null; the limit is update rate and memory, not samples.</td><td><a href="../anti-jammer-OFDM/reaction_time.html">reaction_time</a></td></tr>
+<tr><td>Re-scan scheduler (pseudo-tracking)</td><td><span class="pill done">Done</span></td><td>A trigger plus memory flush re-acquires a relocated jammer on the first packet.</td><td><a href="../anti-jammer-OFDM/rescan_scheduler.html">rescan_scheduler</a></td></tr>
+<tr><td>CST vs MATLAB 1 dB difference</td><td><span class="pill part">Our side checked</span></td><td>Loading is exact; resolution only matters for array beams at ≥ 5° steps. Your example is needed.</td><td><a href="#bug">below</a></td></tr>
+<tr><td>Normalize weights to max = 1</td><td><span class="pill done">Done</span></td><td>One-click rescale, beside the existing Σ|w|² = 1.</td><td><a href="#tool">below</a></td></tr>
+<tr><td>Weights in dB</td><td><span class="pill done">Done</span></td><td>Amplitude toggle linear ⇄ dB; after max = 1 it reads dB below the strongest weight.</td><td><a href="#tool">below</a></td></tr>
+<tr><td>Load and show .sNp</td><td><span class="pill done">Done</span></td><td>S-Parameters tab: per-element |S| and phase, full matrix with frequency slider.</td><td><a href="#tool">below</a></td></tr>
+<tr><td>Active S and effective efficiency</td><td><span class="pill done">Done</span></td><td>Scan Parameters tab and an effective-gain view; display only, as you clarified.</td><td><a href="../Optimizer/scan_parameters_equations.html">scan_parameters_equations</a></td></tr>
+</tbody></table>
+</div>
+<p class="note">All anti-jam results are pattern-level OFDM simulations on the two arrays that have a CST frequency sweep: <code>irregular_array_4</code> (8 elements) and <code>patchs_with_monopoles</code> (6 elements). Signal is Wi-Fi-like OFDM at 20 MS/s, one weight update per 88 µs packet; the jammer is a CW tone. "Oracle" is the best single weight possible with full knowledge, used as the reference.</p>
+</section>
+
+<section id="antijam">
+<div class="col">
+<h2>The four anti-jam scenarios</h2>
+
+<div class="point">
+<h3>1 · Weak signal, weak jammer</h3>
+<dl>
+<dt>Asked</dt><dd>How do the methods behave when the jammer's direction is hard to estimate, around 5 dB SNR and 5 dB JNR?</dd>
+<dt>Done</dt><dd>Grid of SNR {0, 5, 10, 20} × JNR {−5, 0, 5, 10, 20} dB, 22 angle pairs, 3 seeds, 2,640 cases, with 5/5 as the headline cell.</dd>
+<dt>Answer</dt><dd>Detection held in every case down to −5 dB JNR, with angle error ≤ 1°. At 5/5, detect &amp; null and fix 1 are 0.0–0.5 dB from the oracle. Max SINR is 3.3 / 5.5 dB short on the two arrays. The cause is its fixed diagonal loading, which hides a weak jammer. A loading set per array, L = ε·N·SNR, from the array's calibration accuracy ε, closes most of the gap.</dd>
+<dt>Note</dt><dd>A "5 dB" CW jammer is quoted over 20 MHz but lands in one subcarrier, about +23 dB above that bin's noise. And at 5 dB SNR, 64-QAM is out of reach even without a jammer: the oracle's MER is 14.4 / 12.0 dB, so we score the 6 Mb/s rate (detect &amp; null and fix 1: 100 %; max SINR: 91 / 94 %).</dd>
+<dt>Fixed</dt><dd>When SNR ≈ JNR, fix 1's angle refinement could lock onto the signal. It now removes the look direction first; earlier results are unchanged.</dd>
+</dl>
+</div>
+
+<div class="point">
+<h3>2 · Hardware noise on the patterns</h3>
+<dl>
+<dt>Asked</dt><dd>The algorithm uses the clean CST calibration while the hardware differs by per-element Gaussian noise. How much does the null suffer?</dd>
+<dt>Done</dt><dd>A separate "truth" array (clean pattern × per-element gain/phase bias × smooth angle-dependent noise) drives the simulation; the algorithms see only the clean model. 4,032 cases, later extended to five more arrays.</dd>
+<dt>Answer</dt><dd>Nulls built from the model (detect &amp; null, fix 1) are capped by calibration: they lose 3 dB at 0.06–1.8° RMS phase error, depending on the case. With 1° phase, 0.5 dB gain and −30 dB pattern noise, they fail against a +40 dB jammer. Max SINR places its null from the data, so its loss does not grow with jammer power: 3 dB at 0.67° on <code>irregular_array_4</code>, and beyond 5° on <code>patchs_with_monopoles</code>.</dd>
+</dl>
+</div>
+
+<div class="point">
+<h3>3 · How many samples</h3>
+<dl>
+<dt>Asked</dt><dd>How many samples does the covariance need before the jammer can be detected and nulled?</dd>
+<dt>Done</dt><dd>Block length swept from 2 to 1,760 samples, plus jammer on/off onset tests and duty cycles of 1, 0.5, 0.1 and 0.01.</dd>
+<dt>Answer</dt><dd>Samples are not the bottleneck. Detect &amp; null and fix 1 form a good null from 2–6 samples (0.1–0.3 µs at 20 MS/s). Max SINR needs 384–768 at SNR 20, still under half a packet. What sets the reaction time is the update cadence and the covariance memory. With one packet buffered, the first jammed packet is already protected; causal hardware loses it. After switch-off the null is held 6–14 ms, at a cost of 0.3–1.7 dB.</dd>
+</dl>
+</div>
+
+<div class="point">
+<h3>4 · Re-scan scheduler</h3>
+<dl>
+<dt>Asked</dt><dd>Re-estimate the jammer periodically, to follow a jammer that disappears and reappears elsewhere.</dd>
+<dt>Done</dt><dd>Jammers that hop 8 times per run, with gaps of 0, 20 packets and long; six scheduling options compared over 192 runs and 1,344 scored hops; then repeated on hardware with calibration errors.</dd>
+<dt>Answer</dt><dd>The covariance memory decides, not the scan rate. The delivered loop tracks only 31–54 % of relocations that arrive while it still holds the old null. An <b>innovation trigger plus memory flush</b> re-acquires on the hop's first packet: 100 % tracked with one packet buffered, 98 % causal, MER within 0.1 dB of the oracle, using 85 % fewer scans than the delivered loop at this dense hop rate. The trigger had 100 % hits and no false alarms in all cells, also with calibration errors.</dd>
+</dl>
+<div class="bars" role="img" aria-label="Share of hops tracked at JNR 20: delivered loop 31 to 54 percent, trigger plus flush 98 to 100 percent">
+<div class="row"><span>Delivered loop</span><div class="track"><div class="fill b" style="width:54%"></div></div><span class="v">31–54 %</span></div>
+<div class="row"><span>Trigger + flush</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">98–100 %</span></div>
+</div>
+<p class="figcap">Hops tracked at JNR 20 by detect &amp; null and fix 1, clean hardware, relocation inside the hold.</p>
+</div>
+</div>
+</section>
+
+<section id="which">
+<div class="col">
+<h2>Which method: the scenarios split the answer, and a third option overtook both</h2>
+<p>In November we expected these scenarios to decide between detect &amp; null + fix 1 and max SINR. They split it by regime:</p>
+<ul>
+<li><b>Moderate jammer (JNR 20):</b> fix 1 is the better method. It sits at the oracle with accurate calibration, and 2–2.6 dB short of it with calibration errors.</li>
+<li><b>Real hardware and a strong jammer (JNR 40):</b> model-built nulls are capped by calibration, and max SINR with its loading matched to the array is better.</li>
+<li><b>Weak jammer:</b> max SINR needs its loading set per array, or it does not null at all.</li>
+</ul>
+<p>Since then we tested a method that needs no array model for the null and no knowledge of the protocol: <b>gap MVDR</b>. It takes the covariance from the quiet gaps between packets, where only jammer and noise are present. In simulation its median gap to the oracle is ≤ 0.30 dB in 47 of 48 cells, including imperfect hardware, where max SINR at its per-array loading loses 4–7 dB. Our recommendation is now gap MVDR with the innovation trigger as the core, max SINR as the fallback for links without gaps, and preamble training and an RF notch as optional add-ons.</p>
+<div class="answer"><p>Gap MVDR is a pilot result. It assumes a 16 µs quiet gap before each packet and a simple power detector. The full comparison is in the approaches overview and deep dive we shared.</p></div>
+</div>
+</section>
+
+<section id="tool">
+<div class="col">
+<h2>Tool items: all five in the rebuilt tuner</h2>
+<ul>
+<li><b>Normalize to max = 1.</b> A one-click rescale button next to the existing Σ|w|² = 1. Phases and the pattern do not change, only the numbers.</li>
+<li><b>Weights in dB.</b> The amplitude column toggles linear ⇄ dB (20·log10|w|). After max = 1, every entry reads directly as dB below the strongest weight. Entering ≤ −60 dB switches an element off.</li>
+<li><b>.sNp loading and display.</b> The tuner detects a Touchstone file next to the patterns and opens an S-Parameters tab. It shows per-element |S| and phase versus frequency, and the full |S| matrix with a frequency slider and hover readout. Port numbers are mapped from CST's <code>Ports:</code> comment.</li>
+<li><b>Active S and effective efficiency.</b> A Scan Parameters tab gives the active reflection coefficient, scan impedance, VSWR, scan efficiency and radiation efficiency for the current weights. It also has a steering sweep for scan-blindness. A "Directivity ⇄ Effective gain" switch applies D·η_scan·η_rad to every view. <b>The optimizer is unchanged</b>: as you noted, using this inside the optimization would be a change at the algorithm level.</li>
+<li><b>Also added:</b> direct loading of CST <code>.ffs</code> far-field files, which carry the radiated and accepted powers needed for η_rad.</li>
+</ul>
+<div class="kpis">
+<div class="kpi"><b>0.022 dB</b><span>effective gain from S-matrix vs from the .ffs fields alone</span></div>
+<div class="kpi"><b>1.585</b><span>worst VSWR over a 0–60° scan cone (no blindness)</span></div>
+<div class="kpi"><b>R2020a</b><span>verified, exe rebuilt with two arrays bundled</span></div>
+</div>
+<p class="note">Figures for <code>irregular_4_on_beast</code> at 2.4 GHz. The 0.022 dB agreement means the S-matrix and the patterns describe the same physics.</p>
+<h3>Two corrections to the scan-impedance guide</h3>
+<p>Implementing the guide turned up errors, and the tuner uses corrected forms. The total reflection coefficient needs Wᴴ in the denominator, not Wᵀ: with Wᵀ, the guide's own 4-element example divides by zero. The VSWR mismatch rule returns a negative VSWR, and so raises no flag, when |Γ| &gt; 1. Instead, the tuner flags |Γₙ| ≥ 0.5 (VSWR 3) directly. All equations, with sources, are in <a href="../Optimizer/scan_parameters_equations.html">scan_parameters_equations</a>.</p>
+</div>
+</section>
+
+<section id="bug">
+<div class="col">
+<h2>The 1 dB difference: loading .ffs and V/m exports reproduces CST; the likely cause is what is compared, or a gain-unit export</h2>
+<p>Without CST we checked everything that can be checked against numbers CST itself writes into the export files. The script is <code>MATLAB/scripts/check_cst_loading_script.m</code>; it runs on any export folder.</p>
+
+<h3>Loading is exact</h3>
+<ul>
+<li><b>.ffs files:</b> we integrated the loaded fields over the sphere and compared the result with the radiated power CST states in each file's header. They agree to −0.015 … +0.046 dB over 105 files and 5 arrays. The tuner's directivity uses exactly this integral, so it matches CST's to within 0.05 dB.</li>
+<li><b>.txt files (V/m):</b> CST's total column <code>Abs(E)</code> is rebuilt from the two loaded components to within 0.01 dB.</li>
+</ul>
+
+<h3>Resolution matters for array beams, not for a single element</h3>
+<p>We thinned a 1° export to coarser steps and measured how far the peak on the coarse grid falls below the true peak, at the worst grid alignment:</p>
+<div class="bars" role="img" aria-label="Worst-case peak missed by a coarse export grid">
+<div class="row"><span>element, 5°</span><div class="track"><div class="fill b" style="width:0.6%"></div></div><span class="v">0.03 dB</span></div>
+<div class="row"><span>element, 10°</span><div class="track"><div class="fill b" style="width:1.6%"></div></div><span class="v">0.08 dB</span></div>
+<div class="row"><span>array beam, 2°</span><div class="track"><div class="fill" style="width:2.3%"></div><div class="mark" style="left:19.6%"></div></div><span class="v">0.12 dB</span></div>
+<div class="row"><span>array beam, 3°</span><div class="track"><div class="fill" style="width:7.2%"></div><div class="mark" style="left:19.6%"></div></div><span class="v">0.37 dB</span></div>
+<div class="row"><span>array beam, 5°</span><div class="track"><div class="fill" style="width:26%"></div><div class="mark" style="left:19.6%"></div></div><span class="v">1.33 dB</span></div>
+<div class="row"><span>array beam, 10°</span><div class="track"><div class="fill" style="width:100%"></div><div class="mark" style="left:19.6%"></div></div><span class="v">5.11 dB</span></div>
+</div>
+<p class="figcap"><code>irregular_4_on_beast</code>, 11 elements, beam steered to θ 20°, φ 60°. The dashed line marks 1 dB. The directivity normalization itself changes by at most 0.06 dB even at 10°.</p>
+<p>So an export step of 5° or coarser can make an array beam look about 1 dB low. For a single loaded element, resolution cannot produce 1 dB.</p>
+
+<h3>Quantities that differ by about 1 dB and are easy to mix up</h3>
+<ul>
+<li><b>CST's <code>Abs(E)</code> is the polarization-ellipse peak, not the total field.</b> In the V/m exports it equals the major axis of the polarization ellipse, to within 0.01 dB. The tuner shows the RMS total, |E_co|² + |E_cross|², which is what directivity needs. The two differ by 0–3 dB depending on axial ratio: up to 1.0 dB inside the main beam on the 16-element patch array, and up to 3 dB on <code>patchs_with_monopoles</code>.</li>
+<li><b>Directivity vs gain vs realized gain.</b> On the arrays we hold, radiation and mismatch efficiency together are ≤ 0.15 dB, but a poorly matched element would show more.</li>
+<li><b>Co-pol label.</b> In these Ludwig-3 exports the main polarization sits in the <code>Cross</code> column, because of CST's reference axis.</li>
+<li><b>Gain-unit .txt exports.</b> These have a gain total column such as <code>Abs(Grlz)</code>. Their component columns hold partial gains (power), and the loader read them as field amplitudes. This was a loader defect, and it is fixed: the loader now takes the square root and checks the total column against the components. The old reading doubled every dB level below the peak and overstated peak directivity by 1.1 dB on a single dipole and by 3–5 dB on our multi-element gain exports. Your arrays as we hold them (.ffs and V/m .txt) were not affected. If your comparison used a gain-unit export, this was the cause; the next tool build will show the corrected pattern.</li>
+</ul>
+</div>
+</section>
+
+<section id="need">
+<div class="col">
+<h2>What we need from you</h2>
+<ul>
+<li><b>The 1 dB example:</b> the export file(s), the CST plot settings (quantity: directivity, gain, realized gain or E-field; component: Abs or Ludwig-3; export step), the angle(s) compared, and the tuner settings (polarization; directivity or effective gain).</li>
+<li><b>An all-port .sNp for <code>irregular_array_4</code>.</b> The file we have is 2-port for an 8-element array. Both files we received also label MHz values as GHz; the tuner has an override for this, but a correct header is safer.</li>
+<li><b>Packaging, the next step as agreed for December:</b> please confirm the method set to package. We recommend gap MVDR with the innovation trigger as the core, and max SINR at the per-array loading as the fallback. If you have a compute budget for re-scans, please tell us; none was given, so the scheduler report gives scans per second as an axis.</li>
+</ul>
+</div>
+</section>
+</div>
+</body>
+</html>

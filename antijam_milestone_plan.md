@@ -67,6 +67,24 @@ New code in **bold**; Milestone-1 `matlab_utils/` functions reused **unmodified*
 > `antijam_clear/load_ffs_array.m`, so nothing in this milestone changes. New tuner-only
 > files are added alongside (`max_normalize_weights`, `read_touchstone`, `scan_*`).
 
+> **Noted change to `matlab_utils/` (2026-12-12, bug fix [BUG-CST], user: "Fix it"):**
+> `parse_cst_file.m` read the component columns of gain-unit `.txt` exports (total column
+> `Abs(Grlz)` / `Abs(Gain)` / `Abs(Dir.)`) as field amplitudes, although CST writes them as
+> partial gains (power): Abs(Grlz) = Abs(Theta) + Abs(Phi). Every pattern from such a file was
+> squared. The fix takes √ of those component magnitudes (and of the total column), checks the
+> total against the components in both export kinds (error if neither reading fits), and adds the
+> field `field_units` ('V/m' or 'sqrt_gain'; 'V/m' for `.ffs` via `load_element_patterns`).
+> **V/m `.txt` and `.ffs` loading is bit-identical.** `antijam_clear/load_array.m` now skips its
+> V/m → √(realized gain) scale for 'sqrt_gain' folders. Affected anti-jam data: Dipole,
+> ManyDipoles, Monopoles; results computed on them before this date used squared patterns.
+>
+> **Follow-on change to `antijam_utils/` (2026-12-12, [BUG-CST]):** `select_polarization_stacks`'
+>  residue threshold moved from −60 to −30 dB (and the matching 60 → 30 dB test in
+> `run_onoff_campaign_script` / `run_onoff_videos_script`). It was set on squared data
+> (ManyDipoles' E_phi residue −107 dB); rooted, the residue is −55 dB, while real dual-pol arrays
+> sit at −0.7 … −12.0 dB, so −30 dB is mid-gap. Without it ManyDipoles fell into the degenerate
+> 'total' pairing that blinded presence detection in P12. Re-runs: notes.md 2026-12-12.
+
 Layout follows the repo convention: flat folder, file = function, module boundary expressed by filename prefix (`sim_` / `adapt_` / `agent_` / `kpi_` / `plot_`).
 
 ```

@@ -281,5 +281,6 @@ if numel(comps) > 1
     c2 = stack_component(patterns, comps{2});
     p2 = 10 * log10(max(abs(c2(:)).^2) + eps);
 end
-if (p1 - p2) > 60, pol = comps{1}; else, pol = 'total'; end
+% [BUG-CST] 30 dB, was 60 -- see select_polarization_stacks.
+if (p1 - p2) > 30, pol = comps{1}; else, pol = 'total'; end
 end

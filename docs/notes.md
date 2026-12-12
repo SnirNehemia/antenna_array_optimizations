@@ -93,6 +93,17 @@ L-BFGS-B **minimizes**. Therefore:
 5. **`Ax.Ratio` column**: Currently parsed but not used. Reserved for future
    polarization-diversity optimization.
 
+6. **Gain-unit `.txt` exports were loaded as fields (found and FIXED 2026-12-12).** In a CST `.txt`
+   with a gain total column (`Abs(Grlz)`), the component columns are partial gains (power):
+   Abs(Grlz) = Abs(Theta) + Abs(Phi) to 0.004 dB. `parse_cst_file` (and the frozen Python
+   `cst_parser.py`) use them as field amplitudes, so the pattern is squared. Affects Dipole,
+   ManyDipoles and Monopoles in the tuner/optimizer and, through `load_element_patterns`, in
+   `antijam_clear/load_array`. V/m `.txt` and `.ffs` are correct. Fix: √ of the component
+   magnitudes for a gain total column, plus a regression test. **Applied** in `parse_cst_file`
+   (and `load_array` skips its V/m scale for these folders); results computed on Dipole,
+   ManyDipoles or Monopoles before 2026-12-12 used squared patterns and were not re-run. The
+   frozen Python parser still has the bug. See Session Log [BUG-CST] 2026-12-12 (fix).
+
 ---
 
 ## MATLAB Porting Notes
@@ -204,6 +215,385 @@ or `ValueError` — never silently fall back to a hardcoded default.
 
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
+
+### 2026-12-12 — [BUG-CST][C2][C5][O] Fix double-checked from raw data; affected studies re-run
+
+The user asked to double-check the square error before any re-run ("it seems very weird we missed
+something like that"), then re-run.
+
+**Double check** (raw file columns only, no parser; scratch `verify_gain_units.m`):
+- Dipole, read as power vs read as amplitude: peak 2.03 vs 4.06 dBi (λ/2 ideal 2.15); radiated /
+  fed power 0.977 vs 1.207; shape vs the analytic dipole ≤ 0.15 vs 23 dB.
+- Monopoles (1° grid): radiated / fed 0.63–0.88 vs up to 2.47; total = Theta + Phi as power to
+  0.004 dB vs 1.5 dB off as field. ManyDipoles is single-pol, so it cannot discriminate; same export.
+- The pre-fix MATLAB and Python parsers had no √ anywhere. Why missed: the gain folders arrived
+  2026-07-09 (R2020a port), after the parser was validated on V/m data; the header carries no unit;
+  no check ever balanced power.
+
+**Re-runs** (old results in `anti-jammer-OFDM/results/squared_patterns_backup_2026-12-12/`):
+- [C2] other_arrays, Monopoles + ManyDipoles (phase centres refitted): the "weak signal" class is
+  gone. Oracle 27–32 dB (was 11–16). At the combined point max SINR is 1.3 dB short at L100
+  (Monopoles) and 1.1 dB at L300 (ManyDipoles); d&n / fix 1 are 13.6–16.8 dB short. Rule check:
+  predicted ~45 / ~120, best tested 100 / 300. Report section 6 rewritten with a correction note
+  and rebuilt.
+- [C5] E1 map: per-array c Monopoles −13.5 → −14.0, ManyDipoles −11.0 unchanged; global fits
+  identical (best constant τ 300 → 100). Leak probe: Monopoles ε² −24.6, ManyDipoles −24.3 dB (the 5-array range was −24.6…−25.1, now −24.3…−25.1), s ≤ 1.5.
+  Weak-signal report table row updated and rebuilt.
+- [O] on/off campaign, binary-repair arm (scratch copy of the script, control
+  patchs_with_monopoles reproduced to 0.1 dB): Monopoles predict 84.5 → 88.0, ManyDipoles
+  77.8 → 79.5; campaign 80.6 → 81.7, pass-mark cells 32 → 36 of 90. The base arm now equals
+  the repair arm (repair is on by default in config.yaml), so the no-repair 73.5, graded 76.1
+  and best-of 81.5 were not re-run.
+- [O2] amplitude regimes (single video cases; patchs control identical): capture of 20 dB
+  ManyDipoles 19.7 → 19.8, Monopoles 19.8 → 19.5. My hypothesis that these were a bug artifact
+  was wrong.
+- **Second defect exposed by the fix.** The first ManyDipoles on/off re-run scored ~50 with
+  presence error 0.50 in every cell: the residue test (60 dB) now let the E_phi residue (54 dB
+  down once rooted, 108 before) into a 'total' pairing, the P12 degenerate case. Threshold → 30 dB
+  in `select_polarization_stacks` and both campaign scripts (noted in the plan); measured gap now
+  −0.7…−12.0 dB (real) vs −55 / −106 dB (residue). test_antijam_onoff + predict 11/11.
+- Rewrite brief §5.1 and §8 rows updated with a [BUG-CST] footnote.
+
+**Not re-run.** The per-array 8-cycle on/off video scores (brief §8), the graded / no-repair arms,
+the tuner exe, the frozen Python parser.
+
+### 2026-12-12 — [BUG-CST] Gain-unit `.txt` loader fixed; how wrong it was
+
+User: "Fix it." Change noted first in `antijam_milestone_plan.md` §3, as CLAUDE.md requires.
+- **`parse_cst_file`**:
+  - The total column's name decides the export kind: `E` gives 'V/m'; `Grlz`/`Gain`/`Dir` give
+    'sqrt_gain'. Any other name is an error.
+  - Gain exports get √ on the components and on `E_abs`.
+  - The total column is checked against the components (power sum for gain; RMS or ellipse major
+    axis for field), with a 0.05 dB tolerance within 20 dB of the peak. A mismatch is an error, and so
+    are negative (dB-scaled) magnitudes.
+  - New struct field `field_units`, also set to 'V/m' for `.ffs` in `load_element_patterns`.
+  - V/m `.txt` and `.ffs` output is bit-identical: the Python-parity tests still pass.
+- **`antijam_clear/load_array`** returns 'sqrt_gain' folders as they are, because they are already
+  √(realized gain), instead of applying the V/m → √gain scale with an assumed 0.5 W.
+- **Tests:** 5 new in `test_cst_parser`, which is now 9/9. Of `test_cst_parser`, `test_manual_tuner`,
+  `test_sparams`, `test_metrics`, `test_plotting` and `test_compare_classical`, 58/59 pass; the only
+  failure is the known `test_metrics` gain_dbi one, on V/m data. `test_perturb_array_patterns`
+  passes 6/6. After the fix the Dipole peak directivity is 2.13 dBi; read unrooted it was 3.24 dBi.
+- **How wrong it was.** Squaring the amplitude doubles every dB level relative to the peak.
+  - Tuner/optimizer, per element: peak directivity +1.1 dB (Dipole), +2.9…+4.9 dB (ManyDipoles),
+    +3.5…+4.5 dB (Monopoles). The shape error inside the −10 dB region reached 7–9 dB, and 15–18 dB
+    further down.
+  - Anti-jam (`load_array`, θ = 90° plane):
+    - Absolute element level: median −15 dB (ManyDipoles) and −17.5 dB (Monopoles), range −9 to
+      −32 dB. This matters wherever SNR/JNR were set relative to an isotropic level.
+    - The amplitude spread across elements toward a direction doubled: 7.9 → 15.7 dB and
+      10.1 → 20.1 dB.
+    - Correlation between directions 30° apart barely moved: null cost median 0.07 → 0.11 and
+      0.19 → 0.31 dB, worst 0.6 dB. So null geometry and method rankings should survive, while
+      per-array numbers (ε, gaps, availability) do not.
+  - Affected: the [C2] five-array extension, the [C5] E1 seven-array map and its "other arrays"
+    ε, the Sep on/off seven-array campaign, and the P12 rows of the rewrite brief. Re-run: see the
+    entry above.
+- `check_cst_loading_script` CHECK 2 now reads the raw file columns, so it still shows what the
+  file holds after the fix.
+
+### 2026-12-12 — [BUG-CST][PRE] CST-vs-MATLAB 1 dB check without CST; progress pages for the December meeting
+
+**Why.** The 2026-11-02 meeting asked us to look at a "1 dB" CST-vs-MATLAB pattern difference right away.
+The user has lost CST access and the client has not yet sent a reproduction. So we checked everything
+that can be compared against numbers CST writes into its own exports. New script:
+`MATLAB/scripts/check_cst_loading_script.m` (4 checks, runs on the repo's data folders).
+
+**Results.**
+- **.ffs loading is exact.** The radiated power MATLAB integrates on the 1° grid matches the header's
+  CST-stated P_rad to −0.015 … +0.046 dB over 105 files and 5 arrays. The tuner's directivity uses
+  the same integral.
+- **V/m `.txt`:** CST's `Abs(E)` is the polarization-ellipse **major axis**,
+  √((|a|²+|b|²+|a²+b²|)/2), to 0.009 dB. It is not the RMS total that the tuner and directivity use.
+  The two differ by 0–3 dB with axial ratio: ≤ 1.02 dB in the −3 dB beam on spacing0.6, ≤ 2.96 dB on
+  patchs_with_monopoles. This is a candidate for the client's symptom if they read CST's E-field plot.
+- **Resolution** (irregular_4_on_beast thinned from 1°): an element is unaffected (normalization
+  ≤ 0.05 dB, peak miss ≤ 0.08 dB at 10°). A steered 11-element beam's worst-case peak miss is
+  0.12 / 0.37 / 1.33 / 5.11 dB at 2 / 3 / 5 / 10°. Resolution can explain ~1 dB only for array
+  patterns at ≥ 5° export steps.
+- **Defect found: gain-unit `.txt` exports are squared** (Known Issues #6). On the Dipole the tuner
+  shows a 3.24 dBi peak against 2.13 dBi correct, and the shape error reaches 15–18 dB.
+  `antijam_clear/load_array` is also affected, for Dipole, ManyDipoles and Monopoles. That covers the
+  [C2] five-array extension, the [C5] E1 seven-array map, the Sep on/off seven-array campaign and the
+  P12 rows. None of the C1–C4 headline numbers (irr4 .ffs, patchs V/m) are affected. Not fixed;
+  awaiting the user's decision.
+- Efficiencies on the .ffs arrays: η_rad ≥ 0.988 and Pacc/Pstim ≥ 0.981, so directivity vs realized
+  gain is ≤ 0.15 dB there.
+- In these Ludwig-3 exports the main polarization sits in the `Cross` column.
+
+**Progress pages** (user's choices: HTML, engineer-level client page plus a short internal sheet):
+- `docs/progress_2026-12/progress_client.html`: status per November request, the four scenarios, the
+  evolved method answer (gap MVDR), the tool items, the 1 dB findings, and what we need from the
+  client. It discloses the gain-export defect; the internal sheet flags that this is the user's call.
+- `docs/progress_2026-12/progress_internal.html`: what to raise first (December packaging not started),
+  honest status with weak spots, the defect's impact, caveats, hard questions, a pre-meeting checklist
+  and a numbers table.
+- Both browser-checked (no overflow at 375 px; the fonts did not load offline, which is expected).
+  Published as private artifacts. The relative links to the reports work only from the repo folder.
+
+### 2026-12-03 — [C4] Scheduler on hardware with calibration errors
+
+The user asked whether point 2's hardware mismatch changes the [C4] conclusions, then approved a targeted
+re-run.
+
+**Built.**
+- `run_scheduled_loop`: optional `truth_array` (packets, scorer, jammer response, oracles; algorithms
+  on the clean model) and a required `settings.actions`.
+- `scheduler_shard(a, c, o, [], 'hardware')`, using `design.hardware` in `scheduler_design`: the [C2]
+  combined point, builds 20261103+1..3, packet seed 20260912, relocation / short gaps, and the arms
+  every, p10, and innovation at 10 dB with reset / flush / λ.
+- `analyze_scheduler_hw`: paired with the clean seed-1 runs. The hops are checked equal per run. The
+  difference CI is a cluster bootstrap. It writes `results/scheduler/scheduler_report.json` for the
+  report.
+- `test_scheduler` test 5: perturbed truth, every-unit = run_ofdm_closed_loop to 9e−7 dB. 5/5.
+- Runs take ~24 s each (12 units instead of 75). 192 runs on 4 MATLABs, ~45 min.
+
+**Found.** The verdict holds:
+- The innovation trigger has 100 % hit and 0 false/s.
+- The flush re-acquires on the first packet: the gap over packets 1–10 equals that over 11–60.
+- The flush is the best arm for every method. It gains 10–11 dB MER (J20) and 13–17 dB (J40) over the
+  delivered loop for d&n / fix 1.
+
+The ceiling drops:
+- d&n / fix 1 settle 2.1–2.6 dB short at J20 (track 65–77 %) and 16.3–16.8 dB short at J40 (track
+  ≤ 2 %, MER 10–13 dB).
+- Max SINR is set by its loading: irr4 L30 ≤ 10 % (signal cancellation, as [C5]); rule L53 is best on
+  irr4 at J40 (26.6 dB); L30 is best on patchs at J40 (25.2 dB, 96 %).
+
+Report section 5 was added, sections renumbered to 7, and the header and verdict cards updated. The
+plan's point 4 has a follow-up bullet.
+
+**Not done.** Other mismatch levels (one level only); the long gap on hardware (the clean result was
+already 100 %).
+
+### 2026-12-02 — [C4] Re-scan scheduler for a hopping jammer: done
+
+Client point 4. Decisions (AskUserQuestion, all as recommended):
+- hops of 60 packets × 8, ≥ 15° apart; off gap 0 / 20 / long (hold + 3 horizons);
+- port JNR constant per hop;
+- arms: every packet, periodic 10 / 100, trigger → burst / + reset / + flush / + temporary λ 0.5;
+- output-power trigger at 3 / 6 / 10 dB;
+- J20 + J40, L30 + rule.
+
+The power trigger proved blind at J20 (edges 0.4–1.9 dB). The user chose to run the whitened innovation
+λmax(R_mem^−½ R_t R_mem^−½) beside it as arms.
+
+**Built** in `MATLAB/anti-jammer-OFDM/`:
+- `make_hop_scenario`, `scenario_at_step`;
+- `cw_mer_batch_db` (vectorised MER, = predict_gated to 4e−15 dB);
+- `run_scheduled_loop`: 75 memory/schedule units on the same packets; the every-unit = run_ofdm_closed_loop
+  to 1e−6 dB;
+- `scheduler_design` / `_shard`, `analyze_scheduler` (base-MATLAB percentiles);
+- `test_scheduler` 4/4.
+
+12 shards on 4 batch MATLABs, ~3 h: 192 runs, 1,344 scored hops. Report:
+`docs/anti-jammer-OFDM/rescan_scheduler.html`.
+
+**Found.**
+- **Delivered loop.** It misses hops that return inside the hold: track 31–54 % at J20, 18–42 % at J40.
+  With a long gap it is at 100 %.
+- **Innovation trigger + flush** (history reset, R ← block, 10-scan burst): d&n and fix 1 are at 100 %
+  (98 % causal) everywhere the method can null, using 15 % of the scans.
+  - Reset alone gives about half; temporary λ helps only with an off gap at J20.
+  - A burst alone, and periodic scans, are worse than the delivered loop. The 30-scan median counts
+    scans.
+- **What-if: periodic with a matched window** (3 scans, d&n J20, 4 pairs × 1 seed, both arrays, results
+  in `results/scheduler/probe_periodic_window.*`). p10 goes from 15 → 52 % and every-packet from
+  49 → 69 %. Both are still far below the flush.
+- **Triggers.**
+  - Innovation: 100 % hit, 0 false/s at every threshold (clean sim, continuous signal). Recommend
+    10 dB.
+  - Power at J20: 0 % hit, so a trigger-only d&n never scans.
+- **Held null unchanged** by the flush: 0.8 / 1.9 dB.
+- **Not schedule issues.**
+  - d&n J40 ~46 % never in any arm (use fix 1).
+  - Max SINR loading ceilings: L30 on patchs J20 ~50 %, rule L53 on irr4 J20 ~20 %.
+
+**Not done.**
+- Bursty-signal false triggers. A false flush acts on one packet, which false-alarms 35–95 % per
+  [C3].
+- Drift (shelved), the minimum burst length, hardware errors on the statistic, 40/80 MHz.
+- The smoke file `sched_irregular_array_4_s20_j20_relocate_smoke.mat` remains in `results/scheduler/`.
+
+### 2026-12-02 — [PRE] Approaches review pages: overview, client deep dive, internal deep dive
+
+The user asked for HTML pages explaining every approach, where each is usable, shines and fails,
+with interactive figures, ahead of the slide deck. Decisions (AskUserQuestion): an overview for
+the client's manager, a deep dive for the client's engineers, a third internal one; map plus a
+marked recommendation; entries for no nulling, the re-scan scheduler and failure modes (not the
+selective null); repo files plus private claude.ai links; the internal page adds definitions,
+traps, ranked risks, likely questions and file pointers; the overview closes with the tool
+proposal; figures are a live toy model plus measured-data explorers.
+
+- **Built** `MATLAB/anti-jammer-OFDM/approaches_review/` (own README): `extract_review_data`
+  (pilot steady cells, onset median series incl. E3's L_rule, point 2 phase tolerance, point 4
+  track scores), `build_reviews` (one deep-dive template; `<!--INTERNAL-->` blocks only in the
+  internal page), shared CSS/JS, the toy model (8-element line array, exact covariance + one
+  simulated 160-sample L-LTF block), and the situation verdicts with source tags.
+- **Pages:** `docs/anti-jammer-OFDM/approaches_overview.html`, `approaches_deep_dive.html`,
+  `approaches_deep_dive_internal.html`. Checked in the browser pane (no console errors, no
+  horizontal overflow at 375 px, dark theme). Private links: overview
+  https://claude.ai/artifact/Y4BY6urPDKHhU3fr3KNNWb, deep dive
+  https://claude.ai/artifact/DW4vfp8AJvykZ71ggbu23M, internal
+  https://claude.ai/artifact/RhRKxMbEVwPTsVMVdhHNWW.
+- **Found while writing:** on one training block MMSE and MVDR-on-residual are the same weights
+  (matrix inversion lemma, E ⟂ d); the pilot's differences come from MVDR's memory and the
+  noise-floor estimate. The toy model reproduces it exactly. New open risk recorded: a jammer
+  absent during the L-LTF (gated or reactive) is not learned by MMSE, and by MVDR only through
+  its 10-packet memory.
+- **Correction:** the pilot replayed 1,728 E2 cases (SNR 5 and 20), not 3,456 as said in chat.
+- **2026-12-03 fix (toy beam patterns):** the patterns were normalised to each method's
+  own gain toward the true signal. When max SINR self-cancels (e.g. SNR 28, JNR 14,
+  3.9°/1.25 dB, L = 35: 30 dB loss, signal gain −24.9 dB), the whole pattern sat 20 dB
+  above "0 dB" and clipped at the top of the chart. It now uses the full coherent array gain,
+  |wᴴa|²/(‖w‖²N), which can only exceed 0 dB by the hardware gain error (+0.07 dB at
+  1.25 dB). A dot at the signal line marks each method's gain toward the true signal, so
+  self-cancellation shows as a dip. Both pages and all three artifacts were republished.
+- **2026-12-07:** the toy beam legend now also offers "No nulling" (off by default). All
+  deep-dive equations are now LaTeX, rendered by MathJax 3.2.2 from cdn.jsdelivr (SVG
+  output, so no font or CSS loads). Without internet the raw LaTeX shows. The overview has
+  no equations. The shared CSS's global `svg` rules now exclude MathJax's SVGs (they were
+  stretching inline maths to full width). Republished all three.
+- **2026-12-09, recommendation reframed for any protocol.** The user pointed out that the
+  goal is a flow for general communication protocols; Wi-Fi is only the test waveform. So
+  preamble MVDR, which needs a known training field and packet sync, is now a **plug-in**,
+  not the recommendation. The new recommendation, in all three pages:
+  - the core is max SINR at the D5 rule plus the innovation trigger;
+  - the plug-ins are preamble MVDR where the waveform has a known reference, and an RF notch
+    for narrowband jammers;
+  - Mode S (bandit) is the option when the receiver exposes no element samples.
+- **2026-12-09, studies added** (user's choice: their own section plus situation-map
+  entries). New section "Earlier studies" (deep dive §6, overview §7), with figures:
+  - [M10] P10 RF notch: main-beam jammer 0.0 → 27.9 dB SINR;
+  - [M6] P3–P6 Mode S: bandit 2.8–4.3 dB gap, 85–97 % availability; SPSA ≤ 15 % under
+    drift. Source: `results/antijam/2026-07-19_222223/kpi_table.csv`;
+  - [NB] narrowband vs Wi-Fi plus the barrage jammer: fix 2 0.0–0.7 dB, max SINR L30
+    0.0–2.3 dB, d&n and fix 1 up to 36–39 dB.
+
+  M10 and M6 are output SINR from the pattern-level simulator, and the pages say so
+  everywhere. The numbers are hand-copied into the new `approaches_review/review_earlier.js`.
+- **2026-12-09, situation map.** The old "no per-element samples or no preamble" situation
+  was wrong: it said max SINR runs without element samples. It is now split into
+  `no-samples` and `no-preamble`. New situations: `main-beam`, `barrage`,
+  `narrowband-signal`. Add-on cards (dashed) carry the notch, fix 2, bandit and SPSA.
+  Internal page:
+  - new top-ranked risk: a signal-free covariance without a reference (gap-based or
+    spectral), **not run yet**;
+  - new likely questions: "Isn't preamble Wi-Fi specific?" and "Only the combined output?".
+  Sections renumbered. Republished all three.
+
+### 2026-12-09 — [PRE] Protocol-agnostic pilot: gap MVDR and spectral MVDR
+
+The next experiment named in the reframed recommendation: a signal-free covariance
+without a training field. New folder `MATLAB/anti-jammer-OFDM/agnostic_pilot/`, which
+changes nothing outside itself. Design choices are the user's:
+- a simple power detector, run on the previous weights' output;
+- a 16 µs gap before each packet;
+- steady plus onset runs.
+
+Both methods use MVDR at L = 1 with the model's e_s.
+
+**Gap MVDR (`gap_l1`)** takes its covariance from 80-sample blocks the detector marks as
+silent. **Spectral MVDR (`spectral_l1`)** uses the jammer's FFT bins with the typical
+bin's covariance subtracted.
+- The unit test caught a rectangular-window bug: tone leakage over the band left signal
+  in R, a 5.5 dB loss. Fixed with Blackman–Harris and 50 % overlap; now 9/9 PASS.
+- The shards replay all E2 / E3 packets with the pairing check passing (gap samples come
+  from their own random stream). Runtime about 20 min with 4 chains.
+- **Steady result:** gap MVDR's median gap to the oracle is ≤ 0.30 dB in 47 of 48
+  cells. The exception is irr4 SNR 20 combined J40: 0.76 dB, against 0.02 dB with ideal
+  timing; the cause has not been checked. This includes the closed band, where max SINR
+  at the D5 rule loses 4–7 dB on imperfect hardware. Gap MVDR is on a par with preamble
+  MVDR (`pre_mvdr_l1`).
+- **Spectral result:** good (≤ 0.4 dB) only once the jammer is above the signal's per-bin
+  level; below that it is the plain beam.
+- **Onset result:** gap 0.1–0.2 dB over the first 10 packets, except irr4 J40 combined:
+  3.8 dB and 8 packets to settle, the detector bootstrapping through the pre-onset
+  weights.
+- Numbers are in `agnostic_pilot/README.md` and `results/agnostic_pilot.{mat,json}`.
+- **2026-12-10, review pages updated** (at the user's request). Gap MVDR is now the
+  recommended protocol-agnostic core, with max SINR at the rule as the fallback for links
+  without gaps. The plug-ins are the RF notch and preamble MVDR.
+  - `extract_review_data` now also reads `agnostic_pilot.json` and the onset mats, with a
+    pairing check; new steady and onset keys `gap` / `gapideal` / `spectral`.
+  - The toy model has gap MVDR (one simulated 320-sample silent block).
+  - The situation map has a sixth main column, gap. Spectral MVDR appears as dashed cards.
+    New situation: `no-gaps`.
+  - Overview: rewritten recommendation, knowledge grid, a gap MVDR card, gap in the bars,
+    the demo and the onset strip, caveats and tool questions.
+  - Deep dive: new §4.6 on gap and spectral MVDR (old 4.6–4.9 become 4.7–4.10); gap in
+    5.1 / 5.2; new limits, definitions, traps, risks, questions and pointers.
+  - Verified in the browser: no console or MathJax errors, no overflow, and no internal
+    sections in the client page. Republished all three.
+- **2026-12-11, two short briefs added** at the user's request (5–10 min each, static,
+  2–3 figures). Reader, scope and format were chosen by the user.
+  - `approaches_brief.html`: for the client manager, plain words, no equations.
+  - `approaches_brief_internal.html`: the user's frank pre-meeting refresher, with
+    equations, exact settings, weak spots and hard questions.
+  - Templates `brief_{client,internal}_template.html`, built by `build_reviews` (now five
+    pages). The bar charts read DATA (worse array, SNR 20, calibration error, JNR 10 and
+    40).
+  - Browser-checked (no errors or overflow; a timeline box fill fixed). Published as two
+    new private artifacts.
+- **2026-12-11, algorithms catalogue added** (`approaches_algorithms.html`, template
+  `algorithms_template.html`, the sixth page of `build_reviews`).
+  - Covers all 16 algorithms, with status, when to use each, its textbook origin and what we
+    added. Framed plainly: every core is textbook; ours is how each is fed and set, plus the
+    evidence.
+  - Simulator-only numbers are labelled as such.
+  - Browser-checked; published as a new private artifact.
+
+### 2026-12-02 — [PRE] Preamble-trained beamformer pilot: built, smoke-tested, full run done
+
+The user asked what algorithm to recommend at the next client meeting (d&n + fix 1, max SINR, or
+something pattern-free). Recommendation given in chat: max SINR, since d&n / fix 1 are capped by
+calibration ([C2]). Max SINR's remaining losses (closed band, weak jammer, onset, duty cycle) all come
+from taking `e_s` from the patterns. Proposed: measure `e_s` per packet from the L-LTF. The user
+asked for the pilot. Decisions (AskUserQuestion, all as recommended): modes A (textbook MMSE-IRC) and
+B (MVDR on the LTF residual) at L = 1 and 10; replay E2 at SNR 5 / 20 plus the E3 onset runs; smoke
+now, full run after point 4.
+
+**Built** in a self-contained `MATLAB/anti-jammer-OFDM/preamble_pilot/` (own README; nothing else
+edited). `preamble_beamformer`, `preamble_extras`, `test_preamble_beamformer` (10/10 PASS),
+`preamble_steady_shard` / `preamble_onset_shard` (replay E2 / E3 and assert the built-in columns
+equal the stored files case by case), `analyze_preamble_pilot`, and a queue (`wait_then_run.sh`).
+
+**Found while building.** A first mode A paired the per-packet `h_hat` with the loop's long
+covariance. It still cancels the signal: 10 dB at L = 1 with no jammer, at an estimation error of
+ε² ≈ −43 dB. The cost is ε²·(N·SNR/(1+L))², the loading study's lower edge again. The textbook MMSE
+takes R and r_xd from the same 160 samples, so their errors cancel (0.05 dB). Mode A was changed to
+that; the first form is kept as `hybrid` (L = 10), a diagnostic column.
+
+**Smoke** (irr4, SNR 20, pair 30→75, 3 seeds × clean / combined hardware; paired with E2 / E3):
+- Steady, median gap to the oracle, combined hardware: max SINR L30 5.9–6.8 dB, D5 rule 3.7–6.6, best
+  L in hindsight 1.0–6.5, d&n 0.03–8.4; `mvdr_l1` 0.01–0.08, `mmse_l1` 0.11–0.16, at every JNR
+  −5…40. The closed band (JNR 5–10) is 0.02–0.04 dB for `mvdr_l1`.
+- Measured hardware-vs-model mismatch: −23.2 dB combined (leak probe: −23.5), −40 dB clean.
+- Onset J20, first 10 packets: `mmse` / `mvdr` 0.1 dB (same) / 2.0–2.1 (next), like d&n; max SINR L30
+  3.8–8.1, D5 rule 6.1–8.3.
+- One pair only; the full run is pending.
+
+**Full run** (started 12:28 when point 4 finished, done 13:20; 8 shards exit 0, every case paired
+with E2 / E3; `results/preamble_pilot.{mat,json}`, tables in `results/logs/analysis.log`).
+Both arrays × SNR 5 / 20 × clean / combined × JNR −5…40, 432 cases per array × SNR:
+- Median gap to the oracle, worst cell over all 48 cells (mean over cells): `mvdr_l1` 0.41 (0.12),
+  p90 worst 0.57; `mmse_l1` 0.58 (0.23), p90 worst 0.76. For comparison: max SINR L30 7.03 (3.08),
+  D5 rule 6.93 (2.14), best L in hindsight 6.95 (1.11), d&n 17.1 (1.91, the JNR 40 cells),
+  selective τ = 300 12.8 (3.77).
+- L = 10 costs up to 3.3 dB (patchs, JNR 0–10): the loading hides moderate jammers. L = 1 is the
+  setting; `hybrid_l10` up to 3.8 (self-cancellation confirmed at scale).
+- Measured mismatch at SNR 20, low JNR: irr4 combined −23.2 (leak probe −23.5), patchs combined
+  −28.9 (−29.6), clean −40 to −41. At SNR 5 it bottoms at −25…−28 (estimation noise); at JNR ≥ 20
+  it rises to about −12 (the jammer biases the diagnostic; weights unaffected).
+- Onset, first 10 jammed packets, same / next latency: `mvdr_l1` 0.0–0.4 / 2.0–4.2 dB, settles in 0
+  packets, every cell; `mmse_l1` the same within 0.3. d&n 0.1–17.2 (J40 combined never settles);
+  max SINR L30 0.5–8.0; D5 rule 0.5–8.1. The "next" cost is the unprotected first jammed packet
+  (≈ JNR / 10 over 10 packets), the same for every method.
+- `rate16` does not discriminate here (oracle MER 11.6–14.6 dB at SNR 5); not used.
+
+**Not done.** The deck, sync under jamming (perfect timing assumed throughout), and a non-Wi-Fi
+signal without a known preamble.
 
 ### 2026-12-02 — [C5] Onset re-run with the chosen rule (c = ε per array)
 

@@ -35,7 +35,9 @@ function [element_patterns, theta_deg, phi_deg] = load_array(array_folder, compo
 %   direction, and a source quoted at "S dB over noise" is S dB over noise AS
 %   AN ISOTROPIC ANTENNA WOULD RECEIVE IT; each element's real gain in that
 %   direction and polarization raises or lowers it. P_in is the stimulated
-%   power: read from each .ffs file; for the .txt exports, which do not record
+%   power: read from each .ffs file; gain-unit .txt exports (Abs(Grlz)) are
+%   already sqrt(realized gain) from parse_cst_file and are not rescaled; for
+%   the V/m .txt exports, which do not record
 %   it, CST's default 0.5 W is assumed and a warning says so.
 %
 %   [FUTURE] Two-component ("total") operation is a documented extension, not a
@@ -92,6 +94,13 @@ else
     theta_deg = patterns(1).theta_deg(:);
     phi_deg   = patterns(1).phi_deg(:);
 
+    if strcmp(patterns(1).field_units, 'sqrt_gain')
+        % Gain-unit export (Abs(Grlz)): parse_cst_file already returns
+        % sqrt(realized gain), the target unit. No power to assume.
+        % [2026-12-12, BUG-CST] Before this, these folders were scaled as if
+        % V/m, on top of unrooted partial gains: every pattern was squared.
+        return;
+    end
     input_power_w = CST_DEFAULT_INPUT_POWER_W * ones(size(element_patterns, 1), 1);
     warning('load_array:AssumedInputPower', ...
         ['%s: normalized to realized gain ASSUMING %.1f W stimulated power per ' ...

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress prep sheet (internal)</title>
+<meta name="claude:search" content="An internal preparation sheet for a client progress meeting on an antenna-array anti-jam project: items to raise first, an honest status table with weak spots, a loader defect and its impact, untested caveats, likely hard questions with answers, a pre-meeting checklist and a table of key numbers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f8fa,#0f1319);--surface:light-dark(#fff,#161b23);--sunken:light-dark(#eef1f5,#1c222b);
+  --ink:light-dark(#10151c,#eef2f7);--ink2:light-dark(#3d4756,#b9c2d0);--ink3:light-dark(#6b7688,#8a94a4);
+  --rule:light-dark(#dfe3ea,#262d38);--accent:light-dark(#1c5cab,#6da7ec);
+  --good:light-dark(#2b7a4b,#5cc48a);--good-bg:light-dark(#e3f1e8,#16301f);
+  --ok:light-dark(#a8690e,#e0a640);--ok-bg:light-dark(#f8ecd6,#33270f);
+  --bad:light-dark(#b8322a,#ec6b60);--bad-bg:light-dark(#f6e0de,#3a1a17);
+  --bar:light-dark(#1c5cab,#6da7ec);--bar2:light-dark(#b9c6d8,#3a4658);
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--serif);overflow-x:clip}
+html{scroll-padding-top:72px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left)) 90px}
+.col{max-width:760px}
+h1,h2,h3,table,.pill,.note,.figcap,nav,.lede,.kpi{font-family:var(--sans)}
+h1{font-size:clamp(1.9rem,4vw,2.5rem);line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:0 0 .45em}
+h2{font-size:1.4rem;font-weight:600;margin:0 0 .6em;line-height:1.25}
+h3{font-size:1.05rem;font-weight:600;margin:1.7em 0 .45em}
+p{margin:0 0 1em}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+header{padding:52px 0 28px}
+.lede{font-size:1.1rem;line-height:1.55;color:var(--ink2)}
+.meta{font-family:var(--sans);font-size:.85rem;color:var(--ink3);margin-bottom:1.1em}
+section{padding:38px 0;border-top:1px solid var(--rule)}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:.88rem;padding:12px 0;border-top:1px solid var(--rule)}
+nav a{text-decoration:none}
+@media(min-width:900px){nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:5px;padding:16px 20px;margin:20px 0}
+.answer p:last-child,.answer ul:last-child{margin-bottom:0}
+ul{margin:0 0 1em;padding-left:1.25em}li{margin:.25em 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:8px 0 14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--ink2);font-size:.82rem}
+td.n{font-family:var(--mono);font-size:.85rem;white-space:nowrap}
+.pill{display:inline-block;font-size:.76rem;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.done{color:var(--good);background:var(--good-bg)}.part{color:var(--ok);background:var(--ok-bg)}.open{color:var(--bad);background:var(--bad-bg)}
+.note,.figcap{font-size:.82rem;color:var(--ink3);line-height:1.45}
+.point{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 26px}
+.point dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 14px;margin:0;font-size:.98rem}
+.point dt{font-family:var(--sans);font-size:.8rem;font-weight:600;color:var(--ink3);padding-top:.25em}
+.point dd{margin:0}
+.bars{font-family:var(--sans);font-size:.84rem;margin:10px 0 4px}
+.bars .row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:5px 0}
+.bars .track{background:var(--sunken);border-radius:3px;height:16px;position:relative}
+.bars .fill{height:100%;border-radius:3px;background:var(--bar)}
+.bars .fill.b{background:var(--bar2)}
+.bars .v{font-family:var(--mono);font-size:.8rem;text-align:right}
+.bars .mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.kpi{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.kpi b{display:block;font-size:1.5rem;font-weight:600;line-height:1.15}
+.kpi span{font-size:.8rem;color:var(--ink3)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--ink3)}.stack td:empty{display:none}
+.point dl{grid-template-columns:minmax(0,1fr)}.bars .row{grid-template-columns:7em minmax(0,1fr) 3.6em}}
+.qa dt{font-family:var(--sans);font-weight:600;margin-top:1em}.qa dd{margin:.2em 0 0}
+ol{padding-left:1.3em}ol li{margin:.5em 0}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header class="col">
+<p class="meta">Internal prep sheet · not for the client · December 2026 · companion to the client progress page</p>
+<h1>Before the meeting: three things to raise first, the honest status, and the hard questions</h1>
+<p class="lede">The client page claims nothing we have not measured. This sheet holds what it leaves out: what is weaker than it looks, what we found that the client has not asked about yet, and what to commit before you present.</p>
+</header>
+
+<nav aria-label="Sections"><a href="#first">Raise first</a><a href="#status">Honest status</a><a href="#grlz">Loader defect</a><a href="#caveats">Caveats</a><a href="#qa">Hard questions</a><a href="#todo">Before the meeting</a><a href="#numbers">Numbers</a></nav>
+
+<section id="first">
+<div class="col">
+<h2>Raise these yourself, before the client does</h2>
+<ol>
+<li><b>December was meant for packaging, and packaging has not started.</b> Early December went into the preamble and gap-MVDR pilots, the approaches review pages and the tuner features. The pilots are the justification, because they changed the recommendation. Say so, and ask the client to confirm the method set so that packaging starts on the right thing (client page, last section).</li>
+<li><b>The "which method" answer is no longer either of November's two.</b> The scenarios split them by regime, and gap MVDR, a pilot, now leads. Present it as a pilot result with a stated assumption (a 16 µs quiet gap before each packet), not as settled.</li>
+<li><b>We found and fixed a loader defect while checking the 1 dB issue</b> (next section). The client page discloses it as fixed, because a gain-unit export on their side would produce their symptom. Our earlier results on the two affected anti-jam arrays were re-run on 2026-12-12; one conclusion changed (below).</li>
+</ol>
+</div>
+</section>
+
+<section id="status">
+<h2>Honest status per item</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Item</th><th>State</th><th>Weak spot</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>[C1] Low SNR / JNR</td><td><span class="pill done">Done</span></td><td>The loading rule's top-of-range offset was fitted with the old constant and carried over to c = ε untested. E1 and E2 disagree on the margin above the edge (+3 dB).</td><td><code>weak_signal_weak_jammer.html</code> §8, notes [C1] [C5]</td></tr>
+<tr><td>[C2] Pattern noise</td><td><span class="pill done">Done</span></td><td>Five-array extension re-run on the fixed loader: Monopoles and ManyDipoles now behave like the other three (below).</td><td><code>pattern_noise.html</code>, notes [C2]</td></tr>
+<tr><td>[C3] Samples</td><td><span class="pill done">Done</span></td><td>A single packet false-alarms the detector 35–95 % of the time; it is conservative only because of its memory.</td><td><code>reaction_time.html</code>, notes [C3]</td></tr>
+<tr><td>[C4] Scheduler</td><td><span class="pill done">Done</span></td><td>False triggers on a bursty signal were not tested; a false trigger + flush acts on one packet. Detect &amp; null at J40 misses ~46 % of hops in any arm (use fix 1).</td><td><code>rescan_scheduler.html</code>, notes [C4]</td></tr>
+<tr><td>1 dB CST vs MATLAB</td><td><span class="pill part">Our side checked</span></td><td>Not reproduced, because we do not have their case. We ruled out loading and single-element resolution, and named the candidates.</td><td><code>MATLAB/scripts/check_cst_loading_script.m</code></td></tr>
+<tr><td>Tuner items (5)</td><td><span class="pill done">Done, merged to main</span></td><td>"dB relative to max" is two clicks (max = 1, then dB), not a dedicated mode. The irr4 .snp is 2-port, so we validated on <code>irregular_4_on_beast</code> instead.</td><td><code>docs/Optimizer/tuner_sparams_log.md</code></td></tr>
+<tr><td>Recommendation</td><td><span class="pill part">Pilot-backed</span></td><td>Gap MVDR: irr4 SNR 20 combined J40 has 0.76 dB unexplained (0.02 with ideal timing), and onset there takes 3.8 dB and 8 packets. A signal-free covariance has been run only in simulation.</td><td>approaches overview / deep dive (internal)</td></tr>
+</tbody></table>
+</div>
+</section>
+
+<section id="grlz">
+<div class="col">
+<h2>The loader defect: gain-unit .txt exports were loaded as fields (fixed 2026-12-12)</h2>
+<p><b>What.</b> In a CST .txt export with a gain total column (<code>Abs(Grlz)</code>), the component columns are partial gains, which are power: Abs(Grlz) = Abs(Theta) + Abs(Phi) to 0.004 dB. In V/m exports they are field amplitudes. <code>parse_cst_file</code> builds <code>complex = abs · e^{jφ}</code> in both cases, so a gain export enters the array sum as gain instead of √gain. The pattern is effectively squared. On the Dipole export the tuner shows 3.24 dBi at the peak against 2.13 dBi correct, and the shape error reaches 15–18 dB away from the peak.</p>
+<p><b>Where it bites.</b></p>
+<ul>
+<li><code>matlab_utils</code>: the tuner and the optimizer, on Dipole, ManyDipoles and Monopoles (all <code>_RG.txt</code>).</li>
+<li><code>antijam_clear/load_array</code> goes through <code>load_element_patterns</code> and labels the result "sqrt(realized gain)", so the same three arrays are squared there too. That affects the [C2] five-array extension, the [C5] E1 seven-array map (and the ε values for "the other 5 arrays"), the September on/off seven-array campaign and the P12 rows in the rewrite brief.</li>
+<li>The frozen Python <code>src/io/cst_parser.py</code> makes the same assumption.</li>
+</ul>
+<p><b>Not affected:</b> everything on <code>irregular_array_4</code> (.ffs) and <code>patchs_with_monopoles</code> (V/m), which covers every headline number of C1–C4, and all .ffs arrays.</p>
+<p><b>Double-checked from the raw files, without the parser.</b> Read as power, the Dipole export peaks at 2.03 dBi (an ideal λ/2 is 2.15), radiates 98 % of the power fed, and matches the analytic dipole shape within 0.15 dB. Read as amplitude, as the old loader did, it would peak at 4.06 dBi, radiate 121 % of the input power, and be 23 dB off in shape. Monopoles read as amplitude would radiate up to 247 % of the input power.</p>
+<p><b>Fixed.</b> <code>parse_cst_file</code> now takes √ of gain-export components, checks the total column against the components (an error otherwise), and tags <code>field_units</code>. <code>load_array</code> no longer applies the V/m scale to these folders. The change is noted in the antijam plan. V/m and .ffs output is bit-identical. 5 new tests pass.</p>
+<p><b>How wrong it was.</b> Squaring the amplitude doubles every dB level below the peak.</p>
+<ul>
+<li>Tuner/optimizer: peak directivity +1.1 dB (Dipole), +2.9…+4.9 (ManyDipoles), +3.5…+4.5 (Monopoles); shape error 7–9 dB inside the −10 dB region, 15–18 dB further down.</li>
+<li>Anti-jam: absolute element level −15 / −17.5 dB median (to −32 dB); element-to-element amplitude spread doubled (7.9 → 15.7 dB, 10.1 → 20.1 dB). Correlation between directions barely moved (null cost within 0.6 dB), so rankings should hold while per-array numbers do not.</li>
+</ul>
+<p><b>Re-run results</b> (control array reproduced to 0.1 dB):</p>
+<ul>
+<li><b>[C2] pattern noise, changed.</b> The "weak signal at the ports" class (oracle 11–16 dB, heavy loading only hurts) was produced by the defect. Re-run, both arrays reach an oracle of 27–32 dB and behave like the strong arrays. Max SINR with heavy loading is 1.1–1.3 dB short at the combined point, while detect &amp; null and fix 1 are 13.6–16.8 dB short. The report section was rewritten with a correction note.</li>
+<li><b>[C5] loading rule, unchanged.</b> Monopoles' c moved from −13.5 to −14.0 dB, and the global fit is identical.</li>
+<li><b>September on/off campaign.</b> The mean with repair went from 80.6 to 81.7, and cells at the pass mark from 32 to 36 of 90. The amplitude-regime capture moved by 0.3 dB or less.</li>
+<li><b>A second, dependent fix.</b> The polarization residue threshold (−60 dB) had been set on squared data. After the loader fix, ManyDipoles' E_phi residue (now −55 dB) slipped through it and disabled presence detection, so the threshold is now −30 dB.</li>
+</ul>
+<p>Still not re-run: the graded and no-repair arms, and the per-array video scores. The frozen Python parser still has the bug.</p>
+<p class="note">Do not confuse this with the known <code>test_metrics</code> gain_dbi failure, which is a MATLAB-vs-Python difference on φ-wrapping null windows and is unrelated.</p>
+</div>
+</section>
+
+<section id="caveats">
+<div class="col">
+<h2>Untested or soft points the client could press on</h2>
+<ul>
+<li>Every result is a pattern-level simulation. Nothing has run on hardware or on measured IQ data.</li>
+<li>Max SINR has a fixed-loading ceiling: L30 on patchs at J20 never recovers in about 50 % of hops, and rule L53 on irr4 at J20 in about 20 %.</li>
+<li>The causal receiver loses the first jammed packet in full. Only a one-packet buffer avoids that.</li>
+<li>Spectral MVDR works only once the jammer is above the signal's per-bin level. Below that it is the plain beam.</li>
+<li>The 1 dB candidates are inferences from the files. Ellipse major axis vs RMS total is a 0–3 dB effect, but we have not seen which CST plot the client read.</li>
+<li>Efficiency is near 1 on every array we hold (η_rad ≥ 0.988, Pacc/Pstim ≥ 0.981). Directivity vs realized gain would matter only on their own hardware.</li>
+</ul>
+</div>
+</section>
+
+<section id="qa">
+<div class="col">
+<h2>Likely hard questions</h2>
+<dl class="qa">
+<dt>"You said December is packaging. What is packaged?"</dt>
+<dd>Nothing yet. The pilots changed which method is worth packaging, and packaging the wrong one would cost more. <code>docs/antijam_rewrite_brief.md</code> is the input to the rewrite. Ask for the method-set confirmation now.</dd>
+<dt>"So which one wins, detect &amp; null + fix 1 or max SINR?"</dt>
+<dd>By regime: fix 1 at JNR 20 (at the oracle when clean, 2–2.6 dB short on miscalibrated hardware), max SINR with array-matched loading at JNR 40 on real hardware. Gap MVDR beats both where packets have quiet gaps.</dd>
+<dt>"Is the 1 dB fixed?"</dt>
+<dd>For .ffs and V/m exports there was nothing to fix: loading reproduces CST's stored numbers to 0.05 dB. Gain-unit exports had a real defect, now fixed. Resolution explains ~1 dB only for array beams at ≥ 5° export steps. We need their case to say which applied.</dd>
+<dt>"Can the optimizer use the active S-parameters?"</dt>
+<dd>The client already scoped it out. If raised: η_scan(w) is a smooth ratio of quadratic forms in w, so it fits the existing gradient optimizer as a term in the cost. It is a scope decision, not a research problem. It needs the S-matrix at f₀ inside the cost function.</dd>
+<dt>"Why is a 5 dB jammer called strong?"</dt>
+<dd>JNR is quoted over 20 MHz; a CW tone puts it all in one of 64 subcarriers, about +23 dB over that bin's noise.</dd>
+<dt>"How many samples, in one number?"</dt>
+<dd>2–6 for a null by detect &amp; null and fix 1; 384–768 for max SINR at SNR 20. Both are under one packet (1,760 samples).</dd>
+<dt>"Your guide errata: are you sure?"</dt>
+<dd>E1: the guide's own example gives Σwₙ² = 0, a division by zero. With a 44° step its form gives |Γ_total| = 1.14, which no passive network can produce. Full errata E1–E8 are in <code>tuner_sparams_plan.md</code>, Appendix B.</dd>
+</dl>
+</div>
+</section>
+
+<section id="todo">
+<div class="col">
+<h2>Before you present</h2>
+<ul>
+<li><b>Commit the untracked work.</b> 26 entries are uncommitted, including the C4 scheduler code, both pilots, <code>approaches_review/</code>, the six review pages and these two pages. The tuner work is already merged to main.</li>
+<li><b>Be ready for "what else did the defect touch?"</b> Only the internal Monopoles/ManyDipoles results, all now re-run. One finding changed: the weak-signal class in the five-array pattern-noise check. No headline number moved.</li>
+<li><b>The exe predates the loader fix.</b> It only matters for gain-unit .txt exports (the bundled arrays are .ffs), but rebuild it before sending a new build.</li>
+<li>Bring the exe (85 MB, two arrays bundled) and <code>scan_parameters_equations.pdf</code> for the guide corrections.</li>
+<li>Have <code>check_cst_loading_script.m</code> ready to run live if the client brings their file.</li>
+</ul>
+</div>
+</section>
+
+<section id="numbers">
+<h2>Numbers to have at hand</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Topic</th><th>Number</th><th>Context</th></tr></thead>
+<tbody>
+<tr><td>C1 at 5/5</td><td class="n">≤ 0.1 / ≤ 0.5 dB</td><td>detect &amp; null / fix 1 median gap to oracle, both arrays</td></tr>
+<tr><td>C1 at 5/5</td><td class="n">3.3 / 5.5 dB</td><td>max SINR gap, irr4 / patchs, at loading 30</td></tr>
+<tr><td>C1 loading sweep</td><td class="n">30 → 1: 2.80 → 0.04 dB</td><td>irr4 gap at 30/75, one seed</td></tr>
+<tr><td>Loading rule</td><td class="n">L = ε·N·SNR</td><td>ε² −23.5 (irr4) / −29.6 dB (patchs); L ≈ 53 / 20</td></tr>
+<tr><td>C2</td><td class="n">0.06–1.8° · 0.67° · &gt; 5°</td><td>3 dB loss: model nulls · max SINR irr4 · max SINR patchs</td></tr>
+<tr><td>C3 samples</td><td class="n">2–6 · 384–768</td><td>null-based · max SINR at SNR 20</td></tr>
+<tr><td>C3 hold</td><td class="n">73–155 packets</td><td>6–14 ms, cost 0.3–1.7 dB</td></tr>
+<tr><td>C4 track</td><td class="n">31–54 % → 98–100 %</td><td>delivered → trigger + flush, J20</td></tr>
+<tr><td>C4 hardware</td><td class="n">+10–11 / +13–17 dB</td><td>MER gain of flush over delivered loop, J20 / J40</td></tr>
+<tr><td>Gap MVDR</td><td class="n">≤ 0.30 dB, 47/48</td><td>median gap to oracle, cells</td></tr>
+<tr><td>Tuner</td><td class="n">0.022 dB · VSWR 1.585</td><td>two-route agreement · worst over 0–60° cone</td></tr>
+<tr><td>1 dB check</td><td class="n">−0.015 … +0.046 dB</td><td>integrated vs CST-stated power, 105 .ffs files</td></tr>
+<tr><td>1 dB check</td><td class="n">0.12 / 0.37 / 1.33 / 5.11 dB</td><td>array peak missed at 2 / 3 / 5 / 10° export step</td></tr>
+<tr><td>1 dB check</td><td class="n">≤ 1.0 / 3.0 dB</td><td>Abs(E) vs RMS total in beam: spacing0.6 / patchs</td></tr>
+</tbody></table>
+</div>
+</section>
+</div>
+</body>
+</html>

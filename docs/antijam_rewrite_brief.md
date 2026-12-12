@@ -162,7 +162,7 @@ difficulty coordinate. Use it as the x-axis whenever comparing arrays.
 - **Graded release** (relaxing the null continuously instead of dropping it). Built,
   measured at scale, rejected: 76.1 against the binary policy's 80.6, worse on 45 of 90
   cells. More importantly, **best-of-{none, binary} per cell — an oracle no real
-  switching rule can beat — scores 81.5 against binary's 80.6.** The entire family of
+  switching rule can beat — scores 81.5 against binary's 80.6.** (Both on the pre-fix Monopoles/ManyDipoles rows; see §8, [BUG-CST].) The entire family of
   switching, hybrid and confidence-weighted release policies is bounded at **+0.9 mean
   and zero extra passing cells.** That bound is the useful output of having built it.
   The code ships present and disabled; the rewrite can drop it to a documented note.
@@ -240,8 +240,8 @@ Sweeping signal and jammer amplitude independently:
 |---|---|---|
 | spacing0.6 | 11.9 dB | **8.1** |
 | patchs_with_monopoles | 17.3 dB | 2.7 |
-| ManyDipoles | 19.7 dB | 0.3 |
-| Monopoles | 19.8 dB | 0.2 |
+| ManyDipoles | 19.8 dB | 0.2 |
+| Monopoles | 19.5 dB | 0.5 |
 
 Raising the **jammer** 20 dB costs at most 2.1 dB — the nulling works. Raising the
 **wanted signal** 20 dB costs up to 8.1 dB. The mechanism is MPDR self-cancellation: the
@@ -412,14 +412,20 @@ If a rewrite *were* aiming at parity, these are what it would have to come back 
 |---|---|
 | drift cells at the pass mark, before → after CV | 2 → 11 of 15 |
 | drift score, lcmv / predict / predict+CV | 55.2 / 55.0 / 90.1 |
-| on/off mean score, no repair → binary repair | 73.5 → 80.6 |
-| on/off cells at the pass mark | 24 → 32 of 90 |
+| on/off mean score, no repair → binary repair | 73.5 → 81.7 ¹ |
+| on/off cells at the pass mark | 24 → 36 of 90 ¹ |
 | graded release (rejected) | 76.1 |
 | best-of-{none, binary} oracle bound | 81.5 |
-| per-array on/off score (8 cycles) | spacing0.6 80.1 · ManyDipoles 81.0 · Monopoles 82.6 · patchs 80.4 |
+| per-array on/off score (8 cycles) | spacing0.6 80.1 · ManyDipoles 81.0 ² · Monopoles 82.6 ² · patchs 80.4 |
 | presence error, before → after | 0.46 → 0.13 |
 | calibration usable limit | ~1° RMS per-element phase |
-| strong-signal capture of 20 dB | 11.9 / 17.3 / 19.7 / 19.8 dB (§5.1) |
+| strong-signal capture of 20 dB | 11.9 / 17.3 / 19.8 / 19.5 dB (§5.1) |
+
+**[BUG-CST] 2026-12-12.** Until then the gain-unit `.txt` exports (Dipole, ManyDipoles, Monopoles) were read squared; see `notes.md` Known Issues #6. The Monopoles and ManyDipoles rows were re-run with the fixed loader (a control array, patchs_with_monopoles, reproduced its September numbers to 0.1 dB):
+- ¹ binary-repair arm only: Monopoles 84.5 → 88.0, ManyDipoles 77.8 → 79.5 (lcmv 77.5 → 82.2, 73.6 → 76.1). The no-repair score (73.5), the graded release (76.1) and the best-of bound (81.5) in §3.1 still contain the pre-fix rows of these two arrays.
+- ² not re-run (single video cases).
+- §5.1: the per-array capture moved by ≤ 0.3 dB (single video cases, as before); the ordering stands.
+- The residue threshold in `select_polarization_stacks` moved from −60 to −30 dB: with rooted patterns ManyDipoles' E_phi residue is −55 dB, not −107.
 
 Seed-to-seed spread of the score was median **0.65 pp** (p90 4.27, max 10.46) over 198
 cases, so three seeds is adequate for differences of this size. One unrelated repository

@@ -15,6 +15,8 @@ function element_patterns = load_element_patterns(directory_path)
 %       element_index : the [N] number from its filename (the CST port number;
 %                       may be non-contiguous, e.g. 1..4, 24..30)
 %       file_format   : 'txt' | 'ffs'
+%       field_units   : 'V/m' | 'sqrt_gain' (gain-unit .txt exports, whose
+%                       partial-gain columns parse_cst_file roots)
 %   and, for .ffs only, power_radiated_w / power_accepted_w /
 %   power_stimulated_w / frequency_hz (see parse_ffs_file). For .txt these four
 %   are NaN (the export does not state them).
@@ -76,6 +78,7 @@ for i = 1:n_files
     element_file = fullfile(listing(i).folder, listing(i).name);
     if strcmp(file_format, 'ffs')
         pattern = parse_ffs_file(element_file);
+        pattern.field_units = 'V/m';     % E at the 1 m reference, as parse_cst_file's field exports
     else
         pattern = parse_cst_file(element_file);
         pattern.power_radiated_w   = NaN;
