@@ -76,7 +76,7 @@ td.n{font-family:var(--mono);font-size:.85rem;white-space:nowrap}
 <p class="lede">The four anti-jam scenarios were run on both swept arrays and each has a full report. The five tool items ship in the rebuilt tuner. On the 1 dB difference: for .ffs and V/m exports, MATLAB reproduces CST's own stored numbers to within 0.05 dB, and export resolution cannot explain it for a single element. We found and fixed one real loader defect, for gain-unit .txt exports. Your example will tell us whether that was the cause.</p>
 </header>
 
-<nav aria-label="Sections"><a href="#status">Status</a><a href="#antijam">Anti-jam scenarios</a><a href="#which">Which method</a><a href="#tool">Tool items</a><a href="#bug">1 dB difference</a><a href="#need">What we need</a></nav>
+<nav aria-label="Sections"><a href="#status">Status</a><a href="#antijam">Anti-jam scenarios</a><a href="#which">Which method</a><a href="#tool">Tool items</a><a href="#bug">1 dB difference</a><a href="#deliver">Deliverable</a><a href="#need">What we need</a></nav>
 
 <section id="status">
 <h2>Where each request stands</h2>
@@ -107,7 +107,7 @@ td.n{font-family:var(--mono);font-size:.85rem;white-space:nowrap}
 <dl>
 <dt>Asked</dt><dd>How do the methods behave when the jammer's direction is hard to estimate, around 5 dB SNR and 5 dB JNR?</dd>
 <dt>Done</dt><dd>Grid of SNR {0, 5, 10, 20} × JNR {−5, 0, 5, 10, 20} dB, 22 angle pairs, 3 seeds, 2,640 cases, with 5/5 as the headline cell.</dd>
-<dt>Answer</dt><dd>Detection held in every case down to −5 dB JNR, with angle error ≤ 1°. At 5/5, detect &amp; null and fix 1 are 0.0–0.5 dB from the oracle. Max SINR is 3.3 / 5.5 dB short on the two arrays. The cause is its fixed diagonal loading, which hides a weak jammer. A loading set per array, L = ε·N·SNR, from the array's calibration accuracy ε, closes most of the gap.</dd>
+<dt>Answer</dt><dd>Detection held in every case down to −5 dB JNR, with angle error ≤ 1°. At 5/5, detect &amp; null and fix 1 are 0.0–0.5 dB from the oracle. Max SINR is 3.3 / 5.5 dB short on the two arrays. The cause is its fixed diagonal loading (30× the noise floor), which hides a weak jammer. A loading set per array, L = ε·N·SNR, from the port SNR and the array's calibration accuracy ε, closes most of the gap. In the loading study's packet runs (12 angle pairs × 3 seeds per cell) at 5/5, max SINR is 2.6 / 5.8 dB short at loading 30 and 0.1 / 0.2 dB short with the per-array loading. With calibration errors it goes from 2.7 / 5.7 dB to 1.8 / 0.6 dB. (These runs use another set of angle pairs, so loading 30 reads 2.6 / 5.8 rather than 3.3 / 5.5 dB.) The loading cannot fix every case: at 20 dB SNR with calibration errors and a 5–10 dB jammer, every loading value loses 5.4–7.0 dB.</dd>
 <dt>Note</dt><dd>A "5 dB" CW jammer is quoted over 20 MHz but lands in one subcarrier, about +23 dB above that bin's noise. And at 5 dB SNR, 64-QAM is out of reach even without a jammer: the oracle's MER is 14.4 / 12.0 dB, so we score the 6 Mb/s rate (detect &amp; null and fix 1: 100 %; max SINR: 91 / 94 %).</dd>
 <dt>Fixed</dt><dd>When SNR ≈ JNR, fix 1's angle refinement could lock onto the signal. It now removes the look direction first; earlier results are unchanged.</dd>
 </dl>
@@ -216,13 +216,44 @@ td.n{font-family:var(--mono);font-size:.85rem;white-space:nowrap}
 </div>
 </section>
 
+<section id="deliver">
+<div class="col">
+<h2>Proposed deliverable for 28 December: two methods, their descriptions, and a link test bench</h2>
+<p>We propose to close the anti-jam work as a package of two methods, frozen and documented, with a simulator in which you can test them on your own arrays and scenarios. No new research goes into it: every number in the package is one we have already measured.</p>
+<table class="stack">
+<thead><tr><th>Part</th><th>What it contains</th></tr></thead>
+<tbody>
+<tr><td>1 · Algorithm code</td><td>Base MATLAB (R2020a, no toolboxes). One function per method, one shared interface: received samples and array model in, weights out.<br><b>Gap MVDR</b>, with its quiet-time detector, for links that have idle time between transmissions (most packet links).<br><b>Max SINR</b> with its per-deployment loading, for continuous links. It is also the automatic fallback when gap MVDR finds no quiet time.</td></tr>
+<tr><td>2 · Algorithm description</td><td>For each method: what it does, its inputs, the knowledge it needs, its parameters and how to set them, where it fails, and the measured performance.</td></tr>
+<tr><td>3 · Link test bench</td><td>One configuration file and one script. You give your CST exports, the signal and jammer directions, SNR, JNR, hardware error, whether the link has gaps, and when the jammer switches on. It runs both methods and the ideal (oracle) beamformer on Wi-Fi packets and reports MER, EVM and the loss against the oracle.</td></tr>
+<tr><td>4 · Validation and user guide</td><td>Automated tests; a table showing that the bench reproduces the headline numbers of our reports; a short guide to loading your own exports and reading the results.</td></tr>
+</tbody></table>
+<h3>What each method needs to know</h3>
+<ul>
+<li><b>Both:</b> the array model (your CST exports) and the wanted signal's direction. Neither needs the jammer's direction or its power (JNR).</li>
+<li><b>Gap MVDR:</b> that the link has idle times during which the jammer stays on. It finds them itself, from the power at its own output. With a covariance free of the wanted signal, errors in the array model cost only beam gain: in simulation it stays within 0.3 dB of the oracle in 47 of 48 cases, including hardware with calibration errors.</li>
+<li><b>Max SINR:</b> two numbers per deployment, the <b>top of the expected SNR range</b> at the element ports, and the <b>calibration accuracy</b> of the units. They set its loading, L = ε·N·SNR.
+<ul>
+<li><b>SNR set 10 dB too high</b> (loading too heavy) is the cheap mistake: 0.1–1.1 dB in the median case, but weak jammers can lose 11–18 dB.</li>
+<li><b>SNR set 10 dB too low</b> (loading too light) is the expensive one: the method cancels part of the wanted signal, 8–15 dB in the median case and 17–30 dB in the worst.</li>
+<li>Hence the advice to configure the <b>top</b> of the range. Over a 10 dB range this costs 0.3–0.4 dB in the median case, and up to 3.8–5.8 dB for weak jammers when the top is 20 dB.</li>
+<li><b>Calibration accuracy matters as much as the SNR.</b> Tuned for calibration errors on hardware that is in fact perfect, the worst case loses 17.5 dB; on hardware with twice the assumed error, the median case loses 4.1 dB.</li>
+</ul>
+Source: <a href="../anti-jammer-OFDM/weak_signal_weak_jammer.html#loading">weak_signal_weak_jammer</a>, sections 8.3 and 8.4.</li>
+</ul>
+<h3>Not in the package</h3>
+<p>Real-time or hardware implementation; packet timing and frequency synchronisation (assumed perfect, as in all our studies); multiple, wideband or frequency-hopping jammers; the methods studied but not chosen (detect &amp; null, fix 1, preamble training, RF notch, spectral MVDR, the scalar-SINR mode). The gap MVDR results stated in the description are its tested assumptions: a quiet time of at least 16 µs before each packet, a CW jammer, and the two swept arrays.</p>
+<div class="answer"><p>Please confirm at the meeting: the two methods, the four parts, and the out-of-scope list. If your links include continuous transmissions, or you know your expected SNR range and calibration accuracy, tell us: they set which method leads and how max SINR is configured.</p></div>
+</div>
+</section>
+
 <section id="need">
 <div class="col">
 <h2>What we need from you</h2>
 <ul>
 <li><b>The 1 dB example:</b> the export file(s), the CST plot settings (quantity: directivity, gain, realized gain or E-field; component: Abs or Ludwig-3; export step), the angle(s) compared, and the tuner settings (polarization; directivity or effective gain).</li>
 <li><b>An all-port .sNp for <code>irregular_array_4</code>.</b> The file we have is 2-port for an 8-element array. Both files we received also label MHz values as GHz; the tuner has an override for this, but a correct header is safer.</li>
-<li><b>Packaging, the next step as agreed for December:</b> please confirm the method set to package. We recommend gap MVDR with the innovation trigger as the core, and max SINR at the per-array loading as the fallback. If you have a compute budget for re-scans, please tell us; none was given, so the scheduler report gives scans per second as an axis.</li>
+<li><b>Packaging, the next step as agreed for December:</b> please confirm the proposed deliverable <a href="#deliver">above</a>: gap MVDR for links with idle time, and max SINR at the per-deployment loading for continuous links and as the fallback. If you have a compute budget for re-scans, please tell us; none was given, so the scheduler report gives scans per second as an axis.</li>
 </ul>
 </div>
 </section>
