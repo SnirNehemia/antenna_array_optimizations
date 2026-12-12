@@ -408,6 +408,88 @@ delete(pop);
 end
 
 
+function test_sparams_tabs_beside_pattern(testCase)
+% S-Parameters and Scan Parameters are tabs of the left column, next to the
+% pattern; the right column keeps Directives / Optimization / Metrics.
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+verifyEqual(testCase, {s.main_tabgroup.Children.Title}, ...
+    {'2-D Radiation Pattern', 'S-Parameters', 'Scan Parameters'});
+right = findall(s.fig, 'Type', 'uitab', 'Title', 'Directives');
+verifyEqual(testCase, {right.Parent.Children.Title}, {'Directives', 'Optimization', 'Metrics'});
+end
+
+
+function test_sparams_matrix_frequency_and_hover(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+% Phase view: the slider and f0 button do nothing and are disabled.
+verifyEqual(testCase, char(s.sp_freq_slider.Enable), 'off');
+set_dropdown(s.sp_lower_dropdown, 'matrix');
+s = tuner.test_access();
+verifyEqual(testCase, char(s.sp_freq_slider.Enable), 'on');
+verifyEqual(testCase, s.sp_freq_slider.Limits, [2160 2640], 'AbsTol', 1e-9);
+verifyEqual(testCase, s.sp_freq_label.Text, '2400 MHz (f0)');
+c_limits_f0 = caxis(s.sp_ax_lower);
+% Slide: the matrix snaps to the nearest file sample and shows its data.
+tuner.set_matrix_frequency_for_test(2301e6, true);
+s = tuner.test_access();
+[~, k] = min(abs(s.sparams.f_hz - 2301e6));
+verifyEqual(testCase, s.sp_matrix_freq_hz, s.sparams.f_hz(k));
+verifyEqual(testCase, s.sp_freq_slider.Value, s.sparams.f_hz(k) / 1e6, 'AbsTol', 1e-9);
+img = findobj(s.sp_ax_lower, 'Type', 'image');
+verifyEqual(testCase, img.CData, 20 * log10(abs(s.sparams.S_band(:, :, k))), 'AbsTol', 1e-9);
+verifyEqual(testCase, caxis(s.sp_ax_lower), c_limits_f0);   % colour scale kept while sliding
+marker = findobj(s.sp_ax_mag, 'Tag', 'matrix_freq_marker');
+verifyEqual(testCase, char(marker.Visible), 'on');
+verifyEqual(testCase, marker.Value, s.sparams.f_hz(k) / 1e6, 'AbsTol', 1e-9);
+% Hover readout of a cell at that frequency: element 4 [24] row, element 2 [3] column.
+tuner.matrix_hover_at(5, 3);
+s = tuner.test_access();
+expected = sprintf('|S24,3| = %.2f dB', 20 * log10(abs(s.sparams.S_band(5, 3, k))));
+verifySubstring(testCase, s.sp_hover_label.Text, expected);
+verifySubstring(testCase, s.sp_hover_label.Text, sprintf('at %.6g MHz', s.sparams.f_hz(k) / 1e6));
+% Set to f0: back to the interpolated S0.
+push(s.fig, 'Set to f0');
+s = tuner.test_access();
+verifyEqual(testCase, s.sp_matrix_freq_hz, s.sparams.f0_hz);
+img = findobj(s.sp_ax_lower, 'Type', 'image');
+verifyEqual(testCase, img.CData, 20 * log10(abs(s.sparams.S0)), 'AbsTol', 1e-9);
+verifyEqual(testCase, char(findobj(s.sp_ax_mag, 'Tag', 'matrix_freq_marker').Visible), 'off');
+tuner.matrix_hover_at(5, 5);
+s = tuner.test_access();
+verifySubstring(testCase, s.sp_hover_label.Text, '|S24,24| = -21.57 dB');
+end
+
+
+function test_sparams_fixed_axis_limits(testCase)
+tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('"MHz"'));
+s = tuner.test_access();
+auto_limits = s.sp_ax_mag.YLim;
+% Auto: the fields show what auto chose and are disabled.
+verifyEqual(testCase, [s.sp_ymin_field.Value, s.sp_ymax_field.Value], auto_limits);
+verifyEqual(testCase, char(s.sp_ymin_field.Enable), 'off');
+set_dropdown(s.sp_ymode_dropdown, 'fixed');
+verifyEqual(testCase, char(s.sp_ymin_field.Enable), 'on');
+set_field(s.sp_ymin_field, -70);
+set_field(s.sp_ymax_field, 5);
+verifyEqual(testCase, s.sp_ax_mag.YLim, [-70 5]);
+% The limits stay when the element changes, and also set the matrix colours.
+set_dropdown(s.sp_elem_dropdown, 5);
+verifyEqual(testCase, s.sp_ax_mag.YLim, [-70 5]);
+set_dropdown(s.sp_lower_dropdown, 'matrix');
+verifyEqual(testCase, caxis(s.sp_ax_lower), [-70 5]);
+% Lower >= upper is refused and the field goes back.
+s.sp_ymin_field.Value = 10;
+s.sp_ymin_field.ValueChangedFcn(s.sp_ymin_field, struct('PreviousValue', -70));
+verifyEqual(testCase, s.sp_ymin_field.Value, -70);
+verifyEqual(testCase, s.sp_ax_mag.YLim, [-70 5]);
+% Back to auto.
+set_dropdown(s.sp_ymode_dropdown, 'auto');
+verifyNotEqual(testCase, s.sp_ax_mag.YLim, [-70 5]);
+end
+
+
 function test_sparams_tab_explains_when_disabled(testCase)
 tuner = make_tuner(testCase, 'irregular_4_on_beast', sparams_config_lines('null'));
 s = tuner.test_access();

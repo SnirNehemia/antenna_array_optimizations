@@ -38,6 +38,7 @@ classdef ManualWeightsTuner < handle
         DIRECTIVE_ROW_HEIGHT = 30    % pixels per directive table row
         WEIGHTS_PANEL_HEIGHT = 260   % visible height of scrollable weights area (px)
         RIGHT_PANEL_WIDTH    = 530   % right-column width (px)
+        MAIN_TEXT_WRAP_PX    = 840   % wrap width of long labels in the left-column tabs (px)
         FIG_WIDTH            = 1440  % initial figure width  (px)
         FIG_HEIGHT           = 900   % initial figure height (px)
     end
@@ -119,6 +120,20 @@ classdef ManualWeightsTuner < handle
         sp_ax_mag
         sp_ax_lower
         sp_readout_label
+        sp_ymode_dropdown    % 'auto' | 'fixed' |S| axis limits (item 6)
+        sp_ymin_field
+        sp_ymax_field
+        sp_freq_slider       % frequency of the |S| matrix image (MHz)
+        sp_freq_label
+        sp_f0_btn
+        sp_hover_label       % value of the matrix cell under the mouse
+        sp_matrix_freq_hz    % frequency the matrix image shows (f0 or a file sample)
+        sp_span_mhz          % [low high] frequency span of the plots (MHz)
+
+        % Left-column tabs
+        main_tabgroup
+        pattern_tab
+        sparams_tab
 
         % Scan Parameters tab widgets (empty when no S-parameters are loaded)
         sc_table
@@ -273,6 +288,17 @@ classdef ManualWeightsTuner < handle
             s.sp_ax_mag            = obj.sp_ax_mag;
             s.sp_ax_lower          = obj.sp_ax_lower;
             s.sp_readout_label     = obj.sp_readout_label;
+            s.sp_ymode_dropdown    = obj.sp_ymode_dropdown;
+            s.sp_ymin_field        = obj.sp_ymin_field;
+            s.sp_ymax_field        = obj.sp_ymax_field;
+            s.sp_freq_slider       = obj.sp_freq_slider;
+            s.sp_freq_label        = obj.sp_freq_label;
+            s.sp_f0_btn            = obj.sp_f0_btn;
+            s.sp_hover_label       = obj.sp_hover_label;
+            s.sp_matrix_freq_hz    = obj.sp_matrix_freq_hz;
+            s.main_tabgroup        = obj.main_tabgroup;
+            s.pattern_tab          = obj.pattern_tab;
+            s.sparams_tab          = obj.sparams_tab;
             s.scan_result          = obj.scan_result;
             s.gain_mode            = obj.gain_mode;
             s.gain_toggle_btn      = obj.gain_toggle_btn;
@@ -340,6 +366,16 @@ classdef ManualWeightsTuner < handle
             text = obj.hover_text_h.String;
         end
 
+        function matrix_hover_at(obj, n, m)
+        % Test hook: matrix-cell readout for row n, column m (1-based elements).
+            obj.show_matrix_hover(n, m);
+        end
+
+        function set_matrix_frequency_for_test(obj, freq_hz, is_final)
+        % Test hook: what the frequency slider does (no mouse in headless tests).
+            obj.set_matrix_frequency(freq_hz, is_final);
+        end
+
     end
 
     % ══════════════════════════════════════════════════════════════
@@ -384,7 +420,32 @@ classdef ManualWeightsTuner < handle
             content_grid.Padding       = [4 4 4 4];
             content_grid.ColumnSpacing = 6;
 
-            obj.build_pattern_panel(content_grid);   % places panel at column 1
+            % Left column: tab group (pattern | S-parameters | scan parameters) above
+            % the status bar, which stays visible on every tab.
+            left_grid = uigridlayout(content_grid, [2, 1]);
+            left_grid.Layout.Row    = 1;
+            left_grid.Layout.Column = 1;
+            left_grid.RowHeight     = {'1x', 24};
+            left_grid.ColumnWidth   = {'1x'};
+            left_grid.Padding       = [0 0 0 0];
+            left_grid.RowSpacing    = 2;
+
+            obj.main_tabgroup = uitabgroup(left_grid);
+            obj.main_tabgroup.Layout.Row    = 1;
+            obj.main_tabgroup.Layout.Column = 1;
+            obj.pattern_tab = uitab(obj.main_tabgroup, 'Title', '2-D Radiation Pattern');
+            obj.build_pattern_panel(obj.pattern_tab);
+            obj.sparams_tab = uitab(obj.main_tabgroup, 'Title', 'S-Parameters');
+            obj.build_sparams_panel(obj.sparams_tab);
+            tab_scan = uitab(obj.main_tabgroup, 'Title', 'Scan Parameters');
+            obj.build_scan_panel(tab_scan);
+
+            obj.status_label = uilabel(left_grid, ...
+                'Text',                '', ...
+                'FontSize',            10, ...
+                'HorizontalAlignment', 'left');
+            obj.status_label.Layout.Row    = 2;
+            obj.status_label.Layout.Column = 1;
 
             % Right column: 2-row grid directly in content_grid.
             right_grid = uigridlayout(content_grid, [2, 1]);
@@ -410,12 +471,6 @@ classdef ManualWeightsTuner < handle
 
             tab_metrics = uitab(tabgroup, 'Title', 'Metrics');
             obj.build_metrics_panel(tab_metrics);
-
-            tab_sparams = uitab(tabgroup, 'Title', 'S-Parameters');
-            obj.build_sparams_panel(tab_sparams);
-
-            tab_scan = uitab(tabgroup, 'Title', 'Scan Parameters');
-            obj.build_scan_panel(tab_scan);
         end
 
         % ── BUILD S-PARAMETERS PANEL ──────────────────────────────
@@ -433,20 +488,21 @@ classdef ManualWeightsTuner < handle
                 end
                 g = uigridlayout(parent, [1, 1]);
                 g.Padding = [10 10 10 10];
-                uilabel(g, 'Text', local_word_wrap(message, ManualWeightsTuner.RIGHT_PANEL_WIDTH - 40, 11), ...
+                uilabel(g, 'Text', local_word_wrap(message, ManualWeightsTuner.MAIN_TEXT_WRAP_PX, 11), ...
                     'FontSize', 11, 'VerticalAlignment', 'top');
                 return;
             end
 
-            g = uigridlayout(parent, [4, 1]);
-            g.RowHeight   = {24, '1x', '1x', 34};
+            g = uigridlayout(parent, [5, 1]);
+            g.RowHeight   = {24, '1x', '1x', 30, 34};
             g.ColumnWidth = {'1x'};
             g.Padding     = [4 4 4 4];
             g.RowSpacing  = 2;
 
-            controls = uigridlayout(g, [1, 5]);
+            % ── element | span | lower plot | y-axis limits | pop out ──
+            controls = uigridlayout(g, [1, 11]);
             controls.Layout.Row = 1;
-            controls.ColumnWidth = {50, 74, '1x', 140, 58};
+            controls.ColumnWidth = {50, 74, 130, 150, 50, 92, 56, 16, 56, '1x', 64};
             controls.Padding = [0 0 0 0];
             controls.ColumnSpacing = 4;
             uilabel(controls, 'Text', 'Element:', 'FontSize', 10, 'HorizontalAlignment', 'right');
@@ -463,14 +519,33 @@ classdef ManualWeightsTuner < handle
                 'ValueChangedFcn', @(~,~) obj.refresh_sparams_plots());
             obj.sp_span_dropdown.Layout.Column = 3;
             obj.sp_lower_dropdown = uidropdown(controls, ...
-                'Items', {'Lower: phase', 'Lower: |S(f0)| matrix'}, ...
+                'Items', {'Lower: phase', 'Lower: |S| matrix'}, ...
                 'ItemsData', {'phase', 'matrix'}, 'Value', 'phase', 'FontSize', 10, ...
                 'ValueChangedFcn', @(~,~) obj.refresh_sparams_plots());
             obj.sp_lower_dropdown.Layout.Column = 4;
+            lbl_y = uilabel(controls, 'Text', '|S| axis:', 'FontSize', 10, 'HorizontalAlignment', 'right');
+            lbl_y.Layout.Column = 5;
+            obj.sp_ymode_dropdown = uidropdown(controls, ...
+                'Items', {'auto', 'fixed (dB)'}, 'ItemsData', {'auto', 'fixed'}, 'Value', 'auto', ...
+                'FontSize', 10, 'Tooltip', local_word_wrap(['auto: rescale for each element. ' ...
+                'fixed: keep the dB limits typed here for every element, so ports compare at a ' ...
+                'glance; the limits also set the matrix colour scale.'], 380, 10), ...
+                'ValueChangedFcn', @(~,~) obj.on_sparams_ymode_change());
+            obj.sp_ymode_dropdown.Layout.Column = 6;
+            obj.sp_ymin_field = uieditfield(controls, 'numeric', 'Value', -40, 'FontSize', 10, ...
+                'ValueDisplayFormat', '%.0f', 'Enable', 'off', 'Tooltip', 'Lower |S| limit (dB)', ...
+                'ValueChangedFcn', @(src, event) obj.on_sparams_ylimit_change(src, event));
+            obj.sp_ymin_field.Layout.Column = 7;
+            lbl_to = uilabel(controls, 'Text', 'to', 'FontSize', 10, 'HorizontalAlignment', 'center');
+            lbl_to.Layout.Column = 8;
+            obj.sp_ymax_field = uieditfield(controls, 'numeric', 'Value', 0, 'FontSize', 10, ...
+                'ValueDisplayFormat', '%.0f', 'Enable', 'off', 'Tooltip', 'Upper |S| limit (dB)', ...
+                'ValueChangedFcn', @(src, event) obj.on_sparams_ylimit_change(src, event));
+            obj.sp_ymax_field.Layout.Column = 9;
             btn_pop = uibutton(controls, 'Text', 'Pop out', 'FontSize', 10, ...
-                'Tooltip', 'Open these plots in a larger window', ...
+                'Tooltip', 'Open these plots in a separate window (a snapshot of the current view)', ...
                 'ButtonPushedFcn', @(~,~) obj.on_sparams_pop_out());
-            btn_pop.Layout.Column = 5;
+            btn_pop.Layout.Column = 11;
 
             obj.sp_ax_mag = uiaxes(g);
             obj.sp_ax_mag.Layout.Row = 2;
@@ -479,9 +554,29 @@ classdef ManualWeightsTuner < handle
             obj.sp_ax_lower.Layout.Row = 3;
             obj.sp_ax_lower.FontSize = 9;
 
+            % ── matrix frequency | set to f0 | hover readout ──
+            freq_row = uigridlayout(g, [1, 5]);
+            freq_row.Layout.Row = 4;
+            freq_row.ColumnWidth = {70, '1x', 96, 70, 330};
+            freq_row.Padding = [0 0 0 0];
+            freq_row.ColumnSpacing = 6;
+            uilabel(freq_row, 'Text', 'Matrix at:', 'FontSize', 10, 'HorizontalAlignment', 'right');
+            f0_mhz = obj.sparams.f0_hz / 1e6;
+            obj.sp_matrix_freq_hz = obj.sparams.f0_hz;
+            obj.sp_freq_slider = uislider(freq_row, 'Limits', f0_mhz * [0.9 1.1], 'Value', f0_mhz, ...
+                'MajorTicks', [], 'MinorTicks', [], 'FontSize', 9, ...
+                'Tooltip', 'Frequency of the |S| matrix (snaps to the file samples and to f0)', ...
+                'ValueChangingFcn', @(~, event) obj.set_matrix_frequency(event.Value * 1e6, false), ...
+                'ValueChangedFcn', @(src, ~) obj.set_matrix_frequency(src.Value * 1e6, true));
+            obj.sp_freq_label = uilabel(freq_row, 'Text', '', 'FontSize', 10);
+            obj.sp_f0_btn = uibutton(freq_row, 'Text', 'Set to f0', 'FontSize', 10, ...
+                'Tooltip', sprintf('Back to the pattern frequency f0 = %.6g MHz', f0_mhz), ...
+                'ButtonPushedFcn', @(~,~) obj.set_matrix_frequency(obj.sparams.f0_hz, true));
+            obj.sp_hover_label = uilabel(freq_row, 'Text', '', 'FontSize', 10, 'FontWeight', 'bold');
+
             obj.sp_readout_label = uilabel(g, 'Text', '', 'FontSize', 9, ...
                 'VerticalAlignment', 'top');
-            obj.sp_readout_label.Layout.Row = 4;
+            obj.sp_readout_label.Layout.Row = 5;
 
             obj.refresh_sparams_plots();
         end
@@ -497,7 +592,7 @@ classdef ManualWeightsTuner < handle
                 g.Padding = [10 10 10 10];
                 uilabel(g, 'Text', local_word_wrap(['Scan parameters need the S-parameter file ' ...
                     'of the same model; see the S-Parameters tab.'], ...
-                    ManualWeightsTuner.RIGHT_PANEL_WIDTH - 40, 11), ...
+                    ManualWeightsTuner.MAIN_TEXT_WRAP_PX, 11), ...
                     'FontSize', 11, 'VerticalAlignment', 'top');
                 return;
             end
@@ -569,12 +664,12 @@ classdef ManualWeightsTuner < handle
             btn_export.Layout.Column = 7;
 
             % ── per-element table ──
-            obj.sc_table = uitable(g, 'FontSize', 9, 'RowName', {});
+            obj.sc_table = uitable(g, 'FontSize', 10, 'RowName', {});
             obj.sc_table.Layout.Row = 3;
             % [MATLAB] '|' in uitable ColumnName is a line break: no |x| in headers.
             obj.sc_table.ColumnName = {'Elem', 'Amp', [char(8736) 'w' char(176)], 'Drive%', ...
                 [gam ' dB'], [gam ' mag'], [char(8736) gam char(176)], ['Z (' char(937) ')'], 'VSWR'};
-            obj.sc_table.ColumnWidth = {50, 42, 40, 58, 48, 56, 44, 100, 54};
+            obj.sc_table.ColumnWidth = {72, 72, 72, 84, 84, 84, 72, 160, 84};
             table_tip = local_word_wrap([gam ' = (S w)_n / w_n and Z = Z0 (1+' gam ')/(1' char(8722) gam ...
                 ') with every port driven by the current weights at f0. Red: reaches the flag threshold. ' ...
                 'Grey: below the drive floor. "reverse": |' gam '| > 1, the port delivers power back ' ...
@@ -740,18 +835,12 @@ classdef ManualWeightsTuner < handle
 
         % ── BUILD PATTERN PANEL ───────────────────────────────────
 
-        function build_pattern_panel(obj, parent_grid)
-        % Embed pcolor heatmap + status bar. Panel placed at column 1 of parent_grid
-        % so the uigridlayout manager fills it to its cell.
-            lf = uipanel(parent_grid, 'Title', '2-D Radiation Pattern');
-            lf.Layout.Row    = 1;
-            lf.Layout.Column = 1;
-
-            lf_grid = uigridlayout(lf, [2, 1]);
-            lf_grid.RowHeight   = {'1x', 24};
+        function build_pattern_panel(obj, parent)
+        % Embed the pcolor heatmap in the pattern tab (a 1x1 grid fills the tab).
+            lf_grid = uigridlayout(parent, [1, 1]);
+            lf_grid.RowHeight   = {'1x'};
             lf_grid.ColumnWidth = {'1x'};
             lf_grid.Padding     = [2 2 2 2];
-            lf_grid.RowSpacing  = 2;
 
             obj.ax = uiaxes(lf_grid);
             obj.ax.Layout.Row    = 1;
@@ -795,13 +884,6 @@ classdef ManualWeightsTuner < handle
                 'Visible',             'off');
 
             obj.fig.WindowButtonMotionFcn = @(~,~) obj.on_mouse_move();
-
-            obj.status_label = uilabel(lf_grid, ...
-                'Text',                '', ...
-                'FontSize',            10, ...
-                'HorizontalAlignment', 'left');
-            obj.status_label.Layout.Row    = 2;
-            obj.status_label.Layout.Column = 1;
         end
 
         % ── BUILD WEIGHTS PANEL ───────────────────────────────────
@@ -1726,19 +1808,92 @@ classdef ManualWeightsTuner < handle
         end
 
         function refresh_sparams_plots(obj)
-        % Redraw the S-Parameters tab for the chosen element and lower-plot mode.
+        % Redraw the S-Parameters tab for the chosen element, span, lower-plot mode,
+        % |S| axis limits and matrix frequency.
             if isempty(obj.sparams) || isempty(obj.sp_ax_mag), return; end
-            readout = plot_sparams_element(obj.sp_ax_mag, obj.sp_ax_lower, obj.sparams, ...
+            [readout, info] = plot_sparams_element(obj.sp_ax_mag, obj.sp_ax_lower, obj.sparams, ...
                 obj.sp_elem_dropdown.Value, obj.element_ports, obj.sp_lower_dropdown.Value, ...
-                obj.sp_span_dropdown.Value);
-            obj.sp_readout_label.Text = local_word_wrap(readout, ...
-                ManualWeightsTuner.RIGHT_PANEL_WIDTH - 30, 9);
+                obj.sp_span_dropdown.Value, obj.sparams_plot_options());
+            obj.sp_readout_label.Text = local_word_wrap(readout, ManualWeightsTuner.MAIN_TEXT_WRAP_PX, 9);
+            obj.sp_span_mhz = info.x_limits_mhz;
+            if strcmp(obj.sp_ymode_dropdown.Value, 'auto')
+                % Show what auto chose, so switching to fixed starts from it.
+                obj.sp_ymin_field.Value = info.auto_y_limits_db(1);
+                obj.sp_ymax_field.Value = info.auto_y_limits_db(2);
+            end
+            is_matrix = strcmp(obj.sp_lower_dropdown.Value, 'matrix');
+            obj.sp_freq_slider.Limits = info.x_limits_mhz;
+            if is_matrix
+                obj.sp_matrix_freq_hz = info.matrix_freq_hz;   % falls back to f0 outside the span
+                obj.sp_freq_slider.Value = info.matrix_freq_hz / 1e6;
+                obj.sp_hover_label.Text = 'Hover over the matrix to read a cell';
+            else
+                obj.sp_hover_label.Text = '';
+            end
+            [obj.sp_freq_slider.Enable, obj.sp_f0_btn.Enable] = deal(ManualWeightsTuner.on_off(is_matrix));
+            obj.update_matrix_freq_label();
+        end
+
+        function opts = sparams_plot_options(obj)
+            y_limits = [];
+            if strcmp(obj.sp_ymode_dropdown.Value, 'fixed')
+                y_limits = [obj.sp_ymin_field.Value, obj.sp_ymax_field.Value];
+            end
+            opts = struct('matrix_freq_hz', obj.sp_matrix_freq_hz, 'y_limits_db', y_limits);
+        end
+
+        function on_sparams_ymode_change(obj)
+            is_fixed = strcmp(obj.sp_ymode_dropdown.Value, 'fixed');
+            [obj.sp_ymin_field.Enable, obj.sp_ymax_field.Enable] = deal(ManualWeightsTuner.on_off(is_fixed));
+            obj.refresh_sparams_plots();
+        end
+
+        function on_sparams_ylimit_change(obj, src, event)
+        % Fixed |S| limits: the lower must stay below the upper.
+            if obj.sp_ymin_field.Value >= obj.sp_ymax_field.Value
+                src.Value = event.PreviousValue;
+                uialert(obj.fig, 'The lower |S| limit must be below the upper one.', '|S| axis limits');
+                return;
+            end
+            obj.refresh_sparams_plots();
+        end
+
+        function set_matrix_frequency(obj, freq_hz, is_final)
+        % Show the |S| matrix at the file sample (or f0) nearest to freq_hz.
+        % Called while the slider moves (is_final false) and when it is released
+        % or 'Set to f0' is pressed (is_final true, the slider snaps).
+            if ~strcmp(obj.sp_lower_dropdown.Value, 'matrix'), return; end
+            s = obj.sparams;
+            span_hz = obj.sp_span_mhz * 1e6;
+            candidates = [s.f_hz(s.f_hz >= span_hz(1) & s.f_hz <= span_hz(2)); s.f0_hz];
+            [~, k] = min(abs(candidates - freq_hz));
+            snapped_hz = candidates(k);
+            if snapped_hz ~= obj.sp_matrix_freq_hz
+                obj.sp_matrix_freq_hz = snapped_hz;
+                c_limits = caxis(obj.sp_ax_lower);   % keep the colour scale while sliding
+                plot_sparams_matrix(obj.sp_ax_lower, s, obj.sp_elem_dropdown.Value, ...
+                    obj.element_ports, snapped_hz, c_limits);
+                marker = findobj(obj.sp_ax_mag, 'Tag', 'matrix_freq_marker');
+                marker.Value = snapped_hz / 1e6;
+                marker.Visible = ManualWeightsTuner.on_off(snapped_hz ~= s.f0_hz);
+                obj.update_matrix_freq_label();
+            end
+            if is_final
+                obj.sp_freq_slider.Value = snapped_hz / 1e6;
+            end
+        end
+
+        function update_matrix_freq_label(obj)
+            text = sprintf('%.6g MHz', obj.sp_matrix_freq_hz / 1e6);
+            if obj.sp_matrix_freq_hz == obj.sparams.f0_hz
+                text = [text ' (f0)'];
+            end
+            obj.sp_freq_label.Text = text;
         end
 
         function on_sparams_pop_out(obj)
-        % Same plots in their own resizable window (element and mode as in the tab).
-            element_idx = obj.sp_elem_dropdown.Value;
-            lower_mode  = obj.sp_lower_dropdown.Value;
+        % The current view (element, span, lower plot, limits, matrix frequency)
+        % in its own resizable window; a snapshot, not linked to the tab.
             [~, name, ext] = fileparts(obj.sparams.file);
             pop = uifigure('Name', sprintf('S-parameters %s %s%s', char(8212), name, ext), ...
                 'Position', [120 120 1000 720]);
@@ -1747,8 +1902,9 @@ classdef ManualWeightsTuner < handle
             ax_mag = uiaxes(g);
             ax_lower = uiaxes(g);
             readout_label = uilabel(g, 'Text', '', 'FontSize', 11);
-            readout = plot_sparams_element(ax_mag, ax_lower, obj.sparams, element_idx, ...
-                obj.element_ports, lower_mode, obj.sp_span_dropdown.Value);
+            readout = plot_sparams_element(ax_mag, ax_lower, obj.sparams, obj.sp_elem_dropdown.Value, ...
+                obj.element_ports, obj.sp_lower_dropdown.Value, obj.sp_span_dropdown.Value, ...
+                obj.sparams_plot_options());
             readout_label.Text = readout;
         end
 
@@ -1770,8 +1926,14 @@ classdef ManualWeightsTuner < handle
         end
 
         function on_mouse_move(obj)
-        % Update cursor annotation with angle and pattern value at cursor.
-            if isempty(obj.last_display_grid) || ~isvalid(obj.ax), return; end
+        % Hover readouts: pattern value on the pattern tab, |S| cell on the
+        % S-Parameters tab (matrix view).
+            if ~isvalid(obj.ax), return; end
+            if obj.main_tabgroup.SelectedTab == obj.sparams_tab
+                obj.on_matrix_mouse_move();
+                return;
+            end
+            if isempty(obj.last_display_grid), return; end
             cp           = obj.ax.CurrentPoint;
             phi_cursor   = cp(1, 1);
             theta_cursor = cp(1, 2);
@@ -1782,6 +1944,25 @@ classdef ManualWeightsTuner < handle
                 return;
             end
             obj.show_hover(phi_cursor, theta_cursor);
+        end
+
+        function on_matrix_mouse_move(obj)
+            if isempty(obj.sparams) || ~strcmp(obj.sp_lower_dropdown.Value, 'matrix'), return; end
+            cp = obj.sp_ax_lower.CurrentPoint;
+            m = round(cp(1, 1));
+            n = round(cp(1, 2));
+            if m >= 1 && m <= obj.n_elements && n >= 1 && n <= obj.n_elements
+                obj.show_matrix_hover(n, m);
+            end
+        end
+
+        function show_matrix_hover(obj, n, m)
+        % Readout of matrix cell (row n, column m) at the frequency shown.
+            [S, freq_hz] = sparams_matrix_at(obj.sparams, obj.sp_matrix_freq_hz);
+            value = S(n, m);
+            obj.sp_hover_label.Text = sprintf('|S%d,%d| = %.2f dB   %s %+.1f%s   at %.6g MHz', ...
+                obj.element_ports(n), obj.element_ports(m), 20 * log10(max(abs(value), 1e-12)), ...
+                char(8736), rad2deg(angle(value)), char(176), freq_hz / 1e6);
         end
 
         function show_hover(obj, phi_cursor, theta_cursor)
@@ -2099,7 +2280,7 @@ classdef ManualWeightsTuner < handle
                 rad2deg(angle(m.gamma_total)), char(176), real(m.z_total), ...
                 ManualWeightsTuner.sign_char(imag(m.z_total)), abs(imag(m.z_total)), char(937), ...
                 100 * m.common_port_match, 100 * m.divider_absorbed), ...
-                ManualWeightsTuner.RIGHT_PANEL_WIDTH - 30, 9);
+                ManualWeightsTuner.MAIN_TEXT_WRAP_PX, 9);
         end
 
         function labels = element_labels(obj)
@@ -2279,6 +2460,10 @@ classdef ManualWeightsTuner < handle
 
         function c = sign_char(x)
             if x < 0, c = char(8722); else, c = '+'; end
+        end
+
+        function s = on_off(is_on)
+            if is_on, s = 'on'; else, s = 'off'; end
         end
 
         function s = plural_s(is_single)

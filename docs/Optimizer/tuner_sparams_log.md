@@ -17,6 +17,7 @@ reverted on its own (`git revert <hash>`).
 | 7 | WP8 steering sweep | `096fdf9` | done |
 | 8a | WP10 equations document (md/html/pdf) | `720769f` | done |
 | 8b | WP11 R2020a check, exe rebuild, user docs | `029f3af` | done |
+| 9 | Round 2 (user feedback): tabs beside the pattern, matrix frequency slider, matrix hover, fixed axis limits | (stage 9) | done |
 
 ---
 
@@ -479,3 +480,48 @@ every anti-jam test, since `load_element_patterns` changed under them): **129 / 
   depends on where the unit came from: header → "set the override"; override → "if this file's
   header unit is right, set it to null". Both paths are tested in
   `test_loader_checks_and_errors`.
+
+## Round 2 — user feedback on the first build (2026-12-12)
+
+Seven requests after the first review. Stages 9–11 below.
+
+## Stage 9 — S-parameter views: layout, matrix frequency, hover, axis limits
+
+**What changed**
+- **Layout.** S-Parameters and Scan Parameters are now tabs of the left column, beside
+  "2-D Radiation Pattern". The right column keeps Directives / Optimization / Metrics. The
+  status bar moved out of the pattern tab, so it shows on all three tabs. Each view now gets
+  about 880 × 900 px instead of 530 × 550. The weights panel stays visible, so dragging a
+  slider updates the Scan Parameters table while you watch it.
+- **Matrix frequency.** In the "|S| matrix" view, a slider under the matrix picks the
+  frequency. It snaps to the file samples inside the current span, and to f0. A dotted red
+  line in the |S| plot marks the frequency shown, and a "Set to f0" button returns to f0.
+  - At f0 the matrix is `S0`, the same Re/Im-interpolated matrix every scan computation
+    uses. Anywhere else it is the raw file sample, never an interpolation, so the viewer
+    shows only data that is in the file (`sparams_matrix_at.m`).
+  - The colour scale is fixed over the span, so frames at different frequencies compare.
+    It is set to [min, max] of all |S_nm| in the span, rounded outward to 10 dB. Without
+    that, imagesc would rescale every frame.
+- **Matrix hover.** Hovering a cell shows `|S24,3| = −51.92 dB  ∠ +86.4°  at 2300.7 MHz`
+  in a label beside the slider. It uses a label, not an overlay as in the pattern, because
+  an overlay would cover the cells of an 11 × 11 matrix.
+- **|S| axis.** A dropdown chooses "auto" or "fixed (dB)", next to min and max fields.
+  - In auto mode the fields show what auto chose (disabled), so switching to fixed starts
+    from those values.
+  - Fixed limits hold across element changes. They also set the matrix colour scale.
+  - A lower limit at or above the upper one is refused, and the field reverts.
+- **Pop out** now copies the whole current view: span, limits and matrix frequency.
+- Fix found on the way: after the matrix view, switching back to phase left the
+  port-number tick labels on the frequency axis. The tick modes are now reset.
+
+**Structure.** `plot_sparams_matrix.m` is a new function, called on its own while the
+slider moves, so only the matrix redraws. `plot_sparams_element` takes an `opts` struct
+(`matrix_freq_hz`, `y_limits_db`) and returns an `info` struct (span, auto limits, the
+frequency shown, colour limits).
+
+**Tests** (R2026a): `test_manual_tuner` 27/27 (+3: tab placement; frequency slider + hover
++ Set to f0 against the raw `S_band` sample and `S0`; fixed limits across elements, matrix
+colours, refusal of min ≥ max). `test_sparams` 14/14.
+
+**Checked by eye** (exportapp screenshots): all three tabs at 1440 × 900. In the scan
+table the columns were widened to use the extra width.

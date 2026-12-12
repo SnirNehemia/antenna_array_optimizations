@@ -1,15 +1,17 @@
-function readout = plot_sparams_element(ax_mag, ax_lower, sparams, element_idx, element_ports, lower_mode, span_mode)
+function [readout, info] = plot_sparams_element(ax_mag, ax_lower, sparams, element_idx, element_ports, lower_mode, span_mode, opts)
 % PLOT_SPARAMS_ELEMENT  S-parameters seen from one element: |S_nm| and phase vs
-% frequency, or the whole |S(f0)| coupling matrix.
+% frequency, or the whole |S| coupling matrix at a chosen frequency.
 %
-%   readout = PLOT_SPARAMS_ELEMENT(ax_mag, ax_lower, sparams, element_idx, ...
-%                                  element_ports, lower_mode, span_mode)
+%   [readout, info] = PLOT_SPARAMS_ELEMENT(ax_mag, ax_lower, sparams, element_idx, ...
+%                                          element_ports, lower_mode, span_mode, opts)
 %
 %   Top axes: |S_n m| in dB versus frequency for every m (row n of S); S_nn is
-%   drawn thick, the couplings thin; a vertical line marks the pattern
+%   drawn thick, the couplings thin; a dashed vertical line marks the pattern
 %   frequency f0. Lower axes, by lower_mode:
 %       'phase'  : phase of the same traces (deg)
-%       'matrix' : |S(f0)| for the whole array as a dB image, row n outlined
+%       'matrix' : |S| for the whole array as a dB image at opts.matrix_freq_hz,
+%                  row n outlined; a dotted line in the top axes marks that
+%                  frequency when it is not f0 (tag 'matrix_freq_marker').
 %
 %   Inputs:
 %       ax_mag, ax_lower : axes (uiaxes or axes) to draw into; cleared first.
@@ -18,9 +20,18 @@ function readout = plot_sparams_element(ax_mag, ax_lower, sparams, element_idx, 
 %       element_ports    : (N x 1) CST port numbers, for labels.
 %       lower_mode       : 'phase' | 'matrix'.
 %       span_mode        : 'full' (whole file band) | 'near' (f0 +/- NEAR_SPAN_FRAC).
+%       opts             : struct with fields
+%           matrix_freq_hz : frequency of the matrix image; a value outside the
+%                            span falls back to f0.
+%           y_limits_db    : [] for automatic |S| limits, or [low high] dB, which
+%                            then also set the matrix colour scale.
 %
 %   Outputs:
 %       readout : one-line text with the f0 values for element n.
+%       info    : struct with x_limits_mhz (span), y_limits_db (applied to the
+%                 top axes), auto_y_limits_db (what automatic limits would be),
+%                 matrix_freq_hz (shown, or f0 in phase mode) and c_limits_db
+%                 (matrix colour scale).
 %
 %   Part of: Antenna Array Pattern Optimization Tool (tuner S-parameter work, WP6).
 
@@ -56,10 +67,18 @@ for m = 1:n_ports
     names{m} = sprintf('S%d,%d', port_n, element_ports(m));
 end
 xline(ax_mag, f0_mhz, '--', 'Color', [0.3 0.3 0.3]);
+marker = xline(ax_mag, f0_mhz, ':', 'Color', [0.85 0.1 0.1], 'LineWidth', 1.5, ...
+    'Tag', 'matrix_freq_marker', 'Visible', 'off');
 hold(ax_mag, 'off');
 ax_mag.XLim = x_limits;
 visible_db = 20 * log10(max(abs(row(in_span, :)), LOG_FLOOR));
-ax_mag.YLim = [floor(min(visible_db(:)) / 10) * 10, max(ceil(max(visible_db(:)) / 10) * 10, 0)];
+auto_y_limits = local_auto_limits(visible_db);
+if isempty(opts.y_limits_db)
+    y_limits = auto_y_limits;
+else
+    y_limits = opts.y_limits_db;
+end
+ax_mag.YLim = y_limits;
 ax_mag.XLabel.String = 'Frequency (MHz)';
 grid(ax_mag, 'on');
 ax_mag.YLabel.String = '|S| (dB)';
@@ -71,6 +90,8 @@ legend(ax_mag, handles, names, 'Location', 'eastoutside', 'FontSize', 7, 'Box', 
 cla(ax_lower);
 legend(ax_lower, 'off');
 colorbar(ax_lower, 'off');
+matrix_freq_hz = sparams.f0_hz;
+c_limits = [];
 switch lower_mode
     case 'phase'
         hold(ax_lower, 'on');
@@ -85,29 +106,31 @@ switch lower_mode
         ax_lower.XLim = x_limits;
         ax_lower.YLim = [-180 180];
         ax_lower.YTick = -180:90:180;
+        ax_lower.YTickLabelMode = 'auto';   % the matrix view leaves port-number labels
+        ax_lower.XTickMode = 'auto';
+        ax_lower.XTickLabelMode = 'auto';
         ax_lower.XLabel.String = 'Frequency (MHz)';
         ax_lower.YLabel.String = 'Phase (deg)';
         ax_lower.Title.String = '';
         ax_lower.YDir = 'normal';
         grid(ax_lower, 'on');
     case 'matrix'
-        magnitude_db = 20 * log10(max(abs(sparams.S0), LOG_FLOOR));
-        imagesc(ax_lower, magnitude_db);
-        ax_lower.YDir = 'reverse';
-        axis(ax_lower, 'tight');
-        labels = arrayfun(@num2str, element_ports(:).', 'UniformOutput', false);
-        ax_lower.XTick = 1:n_ports;  ax_lower.XTickLabel = labels;
-        ax_lower.YTick = 1:n_ports;  ax_lower.YTickLabel = labels;
-        ax_lower.XLabel.String = 'port m';
-        ax_lower.YLabel.String = 'port n';
-        ax_lower.Title.String = sprintf('|S_{nm}| at %.6g MHz (dB)', f0_mhz);
-        cb = colorbar(ax_lower);
-        cb.Label.String = 'dB';
-        hold(ax_lower, 'on');
-        rectangle(ax_lower, 'Position', [0.5, element_idx - 0.5, n_ports, 1], ...
-            'EdgeColor', [1 1 1], 'LineWidth', 1.5);
-        hold(ax_lower, 'off');
-        grid(ax_lower, 'off');
+        matrix_freq_hz = opts.matrix_freq_hz;
+        if matrix_freq_hz / 1e6 < x_limits(1) || matrix_freq_hz / 1e6 > x_limits(2)
+            matrix_freq_hz = sparams.f0_hz;
+        end
+        if isempty(opts.y_limits_db)
+            band_db = 20 * log10(max(abs(sparams.S_band(:, :, in_span)), LOG_FLOOR));
+            c_limits = local_auto_limits(band_db);
+        else
+            c_limits = opts.y_limits_db;
+        end
+        matrix_freq_hz = plot_sparams_matrix(ax_lower, sparams, element_idx, element_ports, ...
+            matrix_freq_hz, c_limits);
+        if matrix_freq_hz ~= sparams.f0_hz
+            marker.Value = matrix_freq_hz / 1e6;
+            marker.Visible = 'on';
+        end
     otherwise
         error('plot_sparams_element:Mode', 'Unknown lower_mode ''%s''.', lower_mode);
 end
@@ -124,4 +147,13 @@ readout = sprintf('Port %d at %.6g MHz: |S%d,%d| = %.2f dB (VSWR %.2f, element a
 if ~isnan(sparams.consistency_db(element_idx))
     readout = sprintf('%s; .ffs vs S: %+.3f dB', readout, sparams.consistency_db(element_idx));
 end
+info = struct('x_limits_mhz', x_limits, 'y_limits_db', y_limits, ...
+    'auto_y_limits_db', auto_y_limits, 'matrix_freq_hz', matrix_freq_hz, 'c_limits_db', c_limits);
+end
+
+
+function limits = local_auto_limits(values_db)
+% Round outward to 10 dB; the top never below 0 dB.
+limits = [floor(min(values_db(:)) / 10) * 10, max(ceil(max(values_db(:)) / 10) * 10, 0)];
+if limits(1) >= limits(2), limits(1) = limits(2) - 10; end
 end
