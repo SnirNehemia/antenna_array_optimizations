@@ -205,6 +205,2576 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-02 — [C5] Onset re-run with the chosen rule (c = ε per array)
+
+- `loading_onset_shard.m`: L_rule = ε·N·SNR with ε² at 1× per array (irr4 −23.5, patchs −29.6 dB;
+  error for an unknown array); L_top = ε·N·(SNR + 10 dB), i.e. the cell at the bottom of a 10 dB
+  range quoted at its top (with no offset, "top" at the cell's own SNR would equal L_rule).
+  Old results (−12.5 / −17.5 dB) kept in `results/onset_c_fit/`. 4 shards ≈ 25 min in parallel.
+- L_rule 54 / 20: onset within ~2 dB of L30; at 1× settles 2.8–4.2 dB short on irr4 (L30 5.6–6.1),
+  2.2–3.0 on patchs (L30 1.3–2.8).
+- L_top 535 / 199: against J20 the null stays shallow, 13 dB short for the whole segment, both
+  arrays and hardware; J40 settles in 12–21 packets, 1.6–2.1 dB short. Option B′'s worst cell.
+- Report §8.5 (data, legend, bullets) and options table B′ updated; plan E3 gets an update block.
+
+### 2026-11-27 — [C5] D5 top-of-range offset checked for c = ε: −5 dB is not supported
+
+- Setting: the client quotes the TOP of a 10 dB SNR range; actual = top − 0/5/10 dB. Rule
+  L = (ε + m)·N·SNR_top, m scanned (`loading_window/probes/range_probe.m`, `range_where.m`,
+  `range_bound.m`). Median / worst regret, max over arrays, 1×.
+- Complete ranges only (all three actual SNRs on the grid):
+  E1 m = −5: 1.3 / 11.3, m = −3: 1.0 / 8.0, m = 0: 0.4 / 12.3; E2 m = −5: 0.6 / 9.3, m = −3:
+  0.4 / 6.1, m = 0: 0.3 / 3.8. Floor (best single L per quoted SNR, oracle): E1 5.3–6.6, E2 3.0–3.3.
+- m = 0 wins on both studies up to a quoted 20 dB (E1 ≤ 5.8, E2 ≤ 3.8). E1's m = 0 worst comes
+  from quoted 25–30 dB (actual 15–20 dB loaded for 30 dB: depth lost against weak jammers);
+  E2's grid stops at 20 dB. That also explains part of the E1/E2 margin disagreement.
+- The old −5 dB (c_top = −17.5 vs c_nom = −12.5 in analyze_loading_rules) was pulled down by
+  grid-edge cells: quoted 35/40 dB where only actual 30 dB exists, so only over-loading is seen.
+- Explainable reading of m = 0: the rule sits on the window's lower edge for the top SNR, which
+  is inside the window (never self-cancelling) for every lower SNR in the range; the cost is
+  depth, growing with SNR.
+- **User chose m = 0** (plain ε at the top of the range). Report updated: §8 bottom line, options
+  table B′, 8.4 note (the −17.5 dB fit is labelled as the original); plan D5 row and the old
+  recommendation marked superseded. 8.5's onset run still uses the old top-of-range L.
+
+### 2026-11-27 — [C5] D5 decided: L = ε · N · SNR, ε per array
+
+- User chose c = ε per array (over the fitted −12.5 dB). Plan §6 D5 marked confirmed.
+- Point-1 report updated to the chosen rule: header, §8 bottom line, 8.1 picture (the rule now
+  follows the calibration knob), 8.3 table (options "rule (c = ε)" and "fit (c = −12.5 dB)";
+  ε² = −23.5 / −29.6 dB for irr4 / patchs), options table B, 8.7 client advice. 8.4's regret
+  chart still shows the original one-constant fits, labelled as such.
+- Untested assumption: the top-of-range offset (ε − 5 dB per 10 dB of range) was fitted with
+  c = −12.5 dB and is carried over to c = ε unchanged.
+
+### 2026-11-26 — [C5] Why the rule sits low on irregular_array_4: c = ε per array
+
+- Correction of the previous entry: irregular_array_4 does NOT leak more than predicted.
+  Measured ε² at 1× over E1's pairs and builds (`loading_window/probes/leak_probe.m`):
+  irr4 −23.5 dB (model −23.9), patchs −29.6, the other 5 arrays −24.6 to −25.1.
+  patchs leaks less because its elements are very unequal toward the signal
+  (s = N·Σ|e|⁴/(Σ|e|²)² = 4.9 of 6): ε² = (1 − s/N)(phase² + gain² + σ²).
+- The per-array c fitted on E1 tracks ε (irr4 −11.0 vs −11.8; patchs −14.5 vs −14.8; others
+  −9.5 to −13.5 vs −12.3 to −12.6). The delivered −12.5 dB is irr4's own ε, so on irr4 the rule
+  sits on the 3 dB edge; patchs gets 2.3 dB of margin for free. E2 prefers ≈ +3 dB above the edge.
+- `probes/rule_probe.m`: c = ε (per array and calibration class, no fit) vs −12.5 dB, median /
+  worst regret on the worst array: E1 ½× 1.4/3.5 vs 0.5/6.7; 1× 1.6/4.2 both; 2× 1.7/3.9 vs
+  4.1/7.8; E2 1.0/3.2 vs 1.3/3.9. ε + 3 dB: E2 0.2/1.3 but E1 worst 7.2–7.7 (open: why E1 and E2
+  disagree on the margin). Report §8.3 corrected; D5 recommendation updated in the plan.
+
+### 2026-11-26 — [C5] Section 8.3 "What one loading gives in every cell"; why the rule sits low
+
+- New §8.3 in the point-1 report (old 8.3–8.6 renumbered to 8.4–8.7): pick a loading (grid or
+  the rule), array and hardware; an SNR × JNR heatmap of E2 loss or regret against the best L,
+  with the rule's L per cell and ↑/↓ against the best. Rule losses are interpolated in log L.
+- The rule sitting below the best L (user's observation) is checked on E2: with calibration
+  error it is below in 23/24 cells on irregular_array_4 (regret median 1.3, worst 3.9 dB;
+  c = −7.5 to −10 dB would fit better) but centred on patchs_with_monopoles (13 below, 1 above;
+  0.1 / 0.7 dB). Reason: the rule is the window's lower edge, 1 + L = N·SNR·ε, c = ε = −12 dB
+  from the calibration model; the best L sits inside the window and moves up with JNR, which
+  the rule cannot see. Kept as is (user prefers an explainable rule); the explainable refinement
+  is to measure ε per unit and array, not to refit c on one array. Open: why irr4 leaks more
+  than the per-element ε predicts.
+
+### 2026-11-26 — [C5] Section 8.1: calibration-error knob, ΔMER estimate, edge corrected to N·SNR·ε
+
+- Point-1 report §8.1: the hardware selector is now a calibration-error knob (clean / ½× / 1× /
+  2× of the combined point 1° / 0.5 dB / −30 dB, l = 20°), with the model spelled out under the
+  picture. The picture shows the signal N·SNR, its leak N·SNR·ε², and the window's lower edge.
+- New chart under it: estimated ΔMER against L, split into self-cancellation and residual
+  jammer: 10 log10[(1 + ε²(2y + y²) + JNR((1+L)/(1+L+N·JNR))²)/(1 − ε²)], y = N·SNR/(1+L),
+  with the jammer in an average sidelobe (1/N). It is a schematic, not a per-array prediction.
+- Correction: the lower edge is N·SNR·ε, not N·SNR·ε². The old picture put the leak at ε² =
+  −12.5 dB, the rule's constant, so at the rule's L it claimed the signal was being cancelled.
+  With ε² = −24 dB from the error model, c = ε = −12 dB matches the fit (−12.5) and the E1 shift
+  of 3 dB per doubling. Plan §1 now carries the correction.
+
+### 2026-11-26 — [C5] Loading study written up as section 8 of the point-1 report
+
+The user asked for the pros and cons of each D5 option again, and for a new section in
+`weak_signal_weak_jammer.html` with visual aids, the bottom line and how to treat the findings.
+- **Section 8** ("Follow-up: how to set max SINR's loading") is added to
+  `weak_signal_report_template.html` and rebuilt with `build_cw_report`. Sections 1–7 are unchanged,
+  apart from a pointer in the header box and in section 7.
+- **Figures:**
+  - 8.1: an interactive threshold picture (SNR / JNR / L / hardware) and the toy-ULA loss-vs-L panels;
+  - 8.2: E2's best-L map with closed cells hatched, plus a per-cell loss vs L / τ chart;
+  - 8.3: rule regret (median → worst) under SNR error and calibration class;
+  - 8.4: per-packet onset traces with a summary table;
+  - 8.5: the options table; 8.6: what is solid and what is bounded.
+- **Data:** bundled once into the template as `const LOAD` (about 54 kB) from `loading_ofdm.mat`,
+  `loading_rules.mat`, `loading_onset.mat` and the onset shards. The per-packet traces are the
+  median over 24 runs, same latency. Re-bundle by hand if E2/E3 are re-run.
+- **New colours:** `--sel1` / `--sel2` for the two selective-null settings, validated light and dark.
+- **Checked** in the browser: no console errors, no label collisions in any selector state, no page
+  overflow at phone width, dark theme.
+- **Observation:** with calibration error, detect & null is 15–17 dB short against a 40 dB jammer
+  (E2 and onset runs). It complements max SINR, which fails against weak jammers instead. That is now
+  in the report's bottom line.
+- D5 is still open.
+
+### 2026-11-26 — [C2] "At a glance" section in the point-2 report
+
+The user asked for a new report section with visual aids for the findings, the bottom line, and how to
+treat them. It is added after the header of `pattern_noise.html`, unnumbered, so sections 1–8 keep
+their numbers.
+- **Three-step bottom line:** deploy max SINR; set its loading once from the nominal port SNR; treat
+  detect & null and fix 1 as clean-hardware methods.
+- **A. Interactive toy:**
+  - 8-element line array, computed live in the page: the model null (LCMV) and max SINR at loading 30
+    and 300, with sliders for phase error, signal strength and JSR.
+  - It reproduces the study's mechanisms without tuning. At strong signal and 1°, max SINR at 30 is
+    5.6 dB short, at 300 0.2 dB; the model null's shortfall grows exactly 20 dB from JSR +20 to +40;
+    max SINR's doesn't move.
+  - Cross-checked against numpy.
+- **B.** Phase tolerance dot plot from the JSON.
+- **C.** Loading curves with the rule's band, plus the rule-against-best check on all seven arrays.
+- **D.** MER grid at the combined point.
+- **E.** Solid / indicative / open cards.
+- Checked in the browser: dark, light and phone widths, no console errors.
+
+The user said "Yes, investigate" to the ManyDipoles failure, then chose to fix it in antijam_clear
+itself (AskUserQuestion: "antijam_clear", recommended) rather than in the OFDM layer.
+
+**Root cause.**
+- `estimate_jammer_angle` masks a guard sector around the signal, but not around its mirror.
+- On ManyDipoles, e(θ) = e(180−θ), so the signal is also a MUSIC peak at its mirror, as tall as the
+  signal's own peak. Real OFDM packets, 30→75: MUSIC 49.4 dB at 30 and 150, 45.0 at the jammer.
+- The CW tone sits 10.5 subcarriers off f0, slightly off the f0 manifold MUSIC scans, so its peak
+  loses even though it is 20 dB stronger at the ports. A narrowband covariance from the true
+  patterns finds the jammer, which is why antijam_clear never showed this.
+- `classify_jammer_motion`'s mirror fold then mapped 150 to 30: the null sat on the signal.
+
+**Fix.** On mirror-ambiguous arrays, also mask the directions whose unit steering vector matches the
+signal's above 0.99 (the same threshold as `array_profile`). In practice that is the mirror point.
+- **A guard-wide mirror sector was tried first and rejected.** On antijam_clear's narrowband loop it
+  hid jammers 5–10° from the mirror that MUSIC resolves (signal 40, jammer 130: 13.5 → −11.1 dB;
+  mean −1.21 dB over 112 cases). The shard launched with it was stopped before it finished.
+- **Narrowband regression on ManyDipoles** (112 steady cases, old vs new):
+  - 103 cases are bit-identical, and max SINR is identical everywhere.
+  - 4 changed cases have the jammer on the mirror, where the oracle is −20 dB.
+  - 5 have pole jammers (θ 170–180°, in the Theta null): −1.0 to −2.9 dB in four, +2.3 in one.
+  - The mean change is −0.05 dB.
+- Arrays that are not mirror-ambiguous are untouched. Among the studied arrays only ManyDipoles is
+  ambiguous; Monopoles is ambiguous at target 0 only, which is not studied.
+- The rewrite brief's ManyDipoles numbers come from antijam_utils, so they are unaffected.
+
+**Rerun** (ManyDipoles, other_arrays, 312 cases):
+- Clean: detect & null −2.9 → 15.7 and fix 1 1.9 → 16.0 dB MER (oracle 16.0). Detector error
+  66° → 1°.
+- Combined point: losses of 2.0 / 2.8 dB; 3 dB at 4.3 / 4.6° phase RMS.
+- Max SINR is bit-identical.
+- Report section 6, `antijam_clear/README.md` and the estimator's header (note 3) record this.
+  No other published OFDM study runs the detector on ManyDipoles.
+
+### 2026-11-26 — [C2] Pattern noise on the five arrays without a CST sweep
+
+The user asked whether to run point 2 on the other arrays. I proposed a reduced run; the user approved
+it ("Yes, reduced run"). The loading rule across arrays is mapped by E1/E2 ([C5]), so this run checks
+the robustness findings and gives a tolerance per array.
+
+**Built.**
+- `pattern_noise_design(guard_deg, 'other_arrays')`:
+  - arrays: irregular_array_3, spacing0.6, spacing0.6_disturbed3, Monopoles, ManyDipoles;
+  - SNR 20 / JSR +20, the phase family and the combined point;
+  - pairs: the published pairs where in scope, then 10 statistics random pairs.
+- `pattern_noise_shard(..., [100 300], 'other_arrays')`: linear-phase band on both sides. It fits and
+  caches phase centres where none were cached (spacing0.6_disturbed3, Monopoles, ManyDipoles).
+- `analyze_pattern_noise` is now a function. `('other_arrays')` writes `pattern_noise_other.*`, and
+  the default run attaches it as `.other`. The swept entries are re-checked `isequaln` to before.
+- New report section 6.
+- 1,560 cases; three chains after the fork's E2 finished.
+
+**Findings.**
+- **Strong signal at the ports** (irr3, spacing0.6, spacing0.6_disturbed3; oracle 34–39 dB): the same
+  picture as irr4.
+  - Fix 1 loses 3 dB at 0.2–1.2° phase RMS; max SINR at loading 30 at 0.3–0.9°.
+  - At the combined point, max SINR at loading 300 keeps 33–34 dB MER (gap 1.8–4.1 dB); the other
+    methods are at 14–21 dB.
+- **Weak signal** (Monopoles, ManyDipoles; oracle 11–16 dB): hardware error costs every method under
+  1.5 dB. Heavier loading only hurts (Monopoles: gap 6.5 dB at 100, 11 dB at 300).
+- **The loading rule holds.** "≈ 11 dB below N·SNR_port" predicts about 500 / 500 / 220 / 1–3 / 1–3.
+  The best of 30 / 100 / 300 is 300 / 300 / 300 / 30 / 30. Element count and aperture (1.8–10.8 λ)
+  do not set the tolerance; port SNR does.
+- **ManyDipoles detector failure, independent of hardware error.**
+  - Clean d&n −2.9 and fix 1 1.9 dB MER, against an oracle of 16.0.
+  - The array is exactly θ-mirror degenerate (e(θ) = e(180−θ), 2026-09 note). `detect_jammer` reports
+    150° (the signal's mirror) on every packet for 30→75, so the null sits on the signal; fix 1's
+    refinement follows it to 30°.
+  - Max SINR is unaffected (gap 0.3 dB).
+  - Not fixed: it is in antijam_clear's detector, which this folder calls unmodified.
+
+**Caveats.**
+- Linear-phase band on both sides.
+- spacing0.6_disturbed3's phase-centre fit coherence is 0.38.
+- One cell, 12 pairs per array.
+
+**Run note.** My first wait-for-E2 loop counted its own PowerShell query (its command line contains the
+search string), so it would never have seen zero. Fixed by matching MATLAB processes only.
+
+### 2026-11-26 — [C5] Loading window E3: the deployment rule, SNR misconfiguration, onset cost
+
+**Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:
+- `analyze_loading_rules`, analysis only. It fits the candidate rules on E1 at 1× over all 7
+  arrays (least worst regret):
+  - L = 30;
+  - the best constant L;
+  - `L = c·N·SNR` with one c, a ±10 dB-robust c, a per-array c, and a c for "SNR = top of a
+    10 dB range";
+  - the selective null at a constant τ and with a τ rule.
+
+  It scores them on E1 at every calibration class and on E2, with the SNR off by −10 / 0 /
+  +10 dB.
+- L between grid points is interpolated in log L. τ is snapped to the grid, because the
+  selective null is a switch, and interpolating across its cliff would invent a loss.
+- `loading_onset_shard` + `analyze_loading_onset`: C3's onset run unchanged (SNR 20, J20 / J40,
+  8 pairs, both latencies), on clean (3 seeds) and combined hardware (3 builds).
+  - The settings are read from `loading_rules.mat`: L_rule 45 / 34, L_top 14 / 11,
+    τ = 300, τ_rule 40 / 30 (irr4 / patchs).
+  - 192 runs at about 12 s each, 4 batch MATLABs, about 10 min. `run_onset_chain.sh`.
+
+**Findings** (tables in the plan, E3 status).
+- **Fitted values:**
+  - one c, SNR known: −12.5 dB, worst regret 4.2 dB at 1× over 7 arrays;
+  - per-array c: −9.5 to −14.5 dB, worst 3.5 dB;
+  - best constant L: 237, worst 13 dB;
+  - L = 30: worst 29 dB, at SNR 25–30.
+- **No loading rule survives a 10 dB SNR error.** The worst regret is 15–20 dB, and the cost is
+  asymmetric:
+  - SNR configured too low: median 8–15 dB (signal cancellation);
+  - too high: median 0.1–1.1 dB.
+  - So configure the top of the range: c = −17.5 dB for a 10 dB range.
+- **The calibration class matters as much.** A rule tuned at 1× loses up to 17.5 dB on perfect
+  hardware and has a median of 4 dB at 2×.
+- **The selective null at a constant τ = 300 is the robust steady-state choice.** Its median
+  regret is ≈ 0 for every SNR error and calibration class. Its worst cells (12–17 dB) are weak
+  jammers it leaves un-nulled.
+- **Onset favours a moderate τ.** τ_rule nulls on the first jammed packet:
+  - first-10-packet cost 0.2–0.4 dB on clean hardware (L30: 4.9–9.6), 5.6–5.8 dB on the
+    combined point (L30: 7.6–8.3);
+  - steady state 0.6 dB, against 2.8–6.1 dB for L30.
+- **τ = 300 is slow at J20**, at 17–22 dB for the first 10 packets, because the jammer sits under
+  the threshold until the memory fills. At J40 everything is instant.
+- **The rule's L (34–45 at SNR 20) leaves C3's onset delays as they were.** A lighter L is
+  faster but cancels the signal on the combined point.
+- **No false nulls before onset** for either threshold. C3's low-biased noise floor does not
+  reach τ ≥ 30.
+- **Release after switch-off:** τ_rule 24–27 packets (J20) and 68–71 (J40), against d&n's
+  104–108 and 75–148.
+- **Causal weights lose the first jammed packet for every method alike.**
+
+**Recommendation (D5, not yet confirmed by the user).**
+- Max SINR: `L = −12.5 dB · N · SNR_top,port`, or −17.5 dB when the SNR is uncertain by 10 dB.
+- Selective null: τ ≈ 300 constant for robustness, or the τ rule for onset speed when the SNR
+  is known.
+
+**Note.** `estimate_jammer_angle` (antijam_clear, another session, commit 76ecac0) was edited at
+10:20, before the onset shards started at about 10:48. All runs used the same detector. Only
+the d&n column depends on it, and the mirror mask is inactive on irr4 and patchs.
+
+**Not done.** The `loading_window.html` report (plan §5); D5 with the user.
+
+### 2026-11-25 — [C5] Loading window E2: Wi-Fi packets on both swept arrays confirm E1
+
+**Built** in `MATLAB/anti-jammer-OFDM/loading_window/`:
+- `loading_ofdm_design`: plan D1–D4. The 2 swept arrays; port SNR {0, 5, 10, 20} × JNR
+  {−5, 0, 5, 10, 20, 40}; L and τ on 1…1000; clean hardware (3 noise seeds) and the C2
+  combined point (3 builds, E1's seeds); `pattern_noise_design`'s 12 pairs.
+- `loading_ofdm_shard`: C2's loop (`run_ofdm_closed_loop`, clean array for the algorithms,
+  truth array for the packets), CW tone at +3.28 MHz, forgetting 0.9. One packet set serves
+  all 16 approaches (quiescent, d&n, 7 L, 7 τ). Each case also stores E1's analytic loss for
+  the *same* case, so E1-vs-E2 is paired. It also stores the selective null's direction count
+  and toggle rate per packet.
+- `analyze_loading_ofdm`, `run_ofdm_chain.sh`.
+- Scale: 3,456 cases at about 4 s, 8 shards on 4 batch MATLABs, about 1 h.
+
+**Findings** (median over 36 cases per cell):
+- **E1's map holds on packets.** The packet best L is within one grid step of the analytic
+  best in 93 of 96 cells. The paired |packet − analytic| loss has a median of 0.2–0.5 dB and
+  a p90 of about 1 dB. On clean hardware the packets prefer L = 3–10 at JNR 40, against 1
+  analytically (estimation noise), but the regret of L = 1 there is ≤ 0.1 dB.
+- **The rule transfers, with c shifted up.**
+  - E1's c scored on E2 has a worst regret of 2.6 dB (irr4, −11 dB) and 1.8 dB
+    (patchs, −14 dB).
+  - Refitted on E2, c is −8 / −13 dB with a worst regret of 1.0 / 0.8 dB.
+  - The best single fixed L has a worst regret of 5.4–5.5 dB; the delivered L = 30 has
+    5.4 / 6.4 dB.
+- **The closed band is real on packets.** At SNR 20, JNR 5–10, the best loss is 5–7 dB for
+  every L, and the selective null does not fix it (4.2–7.9 dB).
+- **Selective null on packets** (combined hardware):
+  - It beats the best L by more than 1 dB in 4 cells per array and loses 1 (patchs, SNR 20 /
+    JNR 5: 7.9 against 5.6 dB).
+  - Closed cells: 2 against 3 (irr4), 3 against 4 (patchs).
+  - Best single fixed τ (10): worst regret 3.0 / 3.7 dB, against 5.4 / 5.5 dB for the best
+    fixed L.
+  - Rate ≥ 16 dB (24 Mb/s), mean over cells, patchs: 0.40 for the best τ, against 0.34 for
+    the best L and 0.45 for the oracle.
+- **The toggling fear did not materialise.** The direction count changed between scored
+  packets in at most 6 % of a cell's cases, and in none at τ ≥ 100. With forgetting 0.9 and
+  about 19 k effective samples, the eigenvalues barely move.
+- **The cliff is still there.** A fixed τ = 1 has a worst regret of 39 dB (irr4) because it
+  picks the signal leak, so τ must not be set below about 10 on calibrated-but-imperfect
+  hardware.
+
+**Not done.**
+- E3: rule choice, ±10 dB SNR misconfiguration, onset cost.
+- The report.
+- The steady scenario does not test the selective null's onset or the C3 noise-floor bias
+  under on/off jammers.
+
+### 2026-11-25 — [C5] Loading window E1: analytic map on 7 arrays, plus a selective full-depth null
+
+Plan: `docs/anti-jammer-OFDM/loading_study_plan.md` (drafted this session). The user asked
+whether loading is a threshold that also gives "deeper nulls for larger jammers". The answer:
+- it is a threshold;
+- but depth ≈ −20·log10(1 + N·JNR/(1+L)), so more loading gives a shallower null on every
+  jammer;
+- the benefit of heavy loading is protection from the signal leak N·SNR·ε².
+
+D1–D4 were confirmed as recommended:
+- mismatch 0 / ½ / 1 / 2 × the C2 combined point;
+- all 7 multi-element arrays;
+- L on decades of 1–3000;
+- the user's "weighted/selective null" idea in E1 first.
+
+**Built**, in a self-contained subfolder `MATLAB/anti-jammer-OFDM/loading_window/` (own README
+and results; parent folder and antijam_clear untouched):
+- `loading_window_design`, `loading_window_shard` (exact narrowband covariance, truth array
+  from `perturb_array_patterns`, oracle-bounded loss asserted), `analyze_loading_window`;
+- `selective_null_weights`: pick directions from P R P above τ·σ², rebuild the full jammer
+  vectors in span{e_s, picked} with the signal removed by its Capon power, then null them
+  exactly;
+- `test_loading_window`: 5/5 PASS.
+- Arrays: irr4, patchs, irr3, spacing0.6, spacing0.6_disturbed3, Monopoles (Theta),
+  ManyDipoles (Theta). Pairs: the 100 random pairs of `sweep_statistics_design` per array.
+- About 1.1 M cases; 4–7 min per array, 4 batch MATLABs.
+
+**Trap hit.** The first selective null nulled the *projected* jammer P·a_j. That leaves the
+jammer's on-look part at the quiescent sidelobe: 32 dB lost in test 3. Fixed by rebuilding the
+full vector (above).
+
+**Findings** (median over pairs × builds per cell; full text in the plan, E1 status):
+- Clean: L = 1 is best everywhere.
+- With mismatch:
+  - The best L rises with SNR and with JNR.
+  - A band at SNR ≥ 15, JNR 0–20 is closed for every L.
+  - The rule L = c·N·SNR_port fits all 7 arrays: c ≈ −10 to −14 dB at 1× (C2's −11 dB
+    confirmed), worst regret 1.5–3.6 dB, against 9–29 dB for any fixed L. c shifts with
+    calibration quality (−12 to −17 at ½×, −7 to −12 at 2×).
+- Selective null:
+  - Near the oracle inside its window (0.01–0.09 dB against 0.12–0.65 for the best L).
+  - Its 1 dB window is about 3 decades wide; loading's is 1.
+  - With one value per nominal SNR it keeps more cells within 3 dB at SNR ≥ 15.
+  - It has cliffs on both sides: τ too low cancels the signal (49 dB), τ too high is the
+    quiescent beam.
+
+**Not done.** E2 (OFDM packets, estimated covariance), which must measure the selective
+null's toggling and the low-biased noise floor; E3 (rule choice and onset cost); the report.
+
+### 2026-11-24 — [C3] Reaction time: samples vs packets vs memory, onset/switch-off, duty cycles
+
+Point 3 of the client plan. Decisions confirmed with the user on 2026-11-23 (plan, point 3):
+- 20 MHz Wi-Fi with one update per 88 µs packet, plus 40/80 MHz scaling columns. Both latencies are
+  scored: "same" (buffered, weights from packet t applied to t) and "next" (causal, from t−1).
+- Pulses: d ∈ {1, 0.5, 0.1, 0.01}. Long pulses are 4 packets on, period 4/d. Short pulses are
+  100 samples (5 µs), period 100/d.
+- The delivered algorithms run unmodified. E3.1 adds a known-noise max-SINR what-if.
+- 8 pairs (2 published + 6 random), 3 seeds (E3.1/E3.2), 2 pulse seeds (E3.3), loadings 30 and 300.
+
+**Built** (OFDM folder; `antijam_clear` untouched).
+- `simulate_ofdm_packet` takes an optional `scenario.jammer_gate`, a sample-clock gate for CW only,
+  via `jammer_gate_mask`. With no gate, packets are bit-identical to HEAD.
+- `predict_gated_cw_mer_db`: the MER of a gated tone, from its leakage in each FFT window. It agrees
+  with demodulated packets to 0.02 dB.
+- `make_pulsed_scenario` (onset / packet_pulse / sample_pulse; run lengths derived),
+  `reaction_time_design`, `load_measured_band_array`, `known_noise_max_sinr`.
+- `block_settling_shard` (E3.1), `reaction_shard` (E3.2+E3.3, resumable),
+  `analyze_reaction_time`, the report template, and `docs/anti-jammer-OFDM/reaction_time.html`.
+- `test_reaction_time`: 7/7 PASS.
+- Scale: 100,800 single blocks and 1,088 closed-loop runs. 4 parallel batch MATLABs is the memory
+  limit on this machine.
+
+**Findings.**
+- **Samples are not the bottleneck.**
+  - D&n and fix 1 are within 3 dB of the oracle from K = 2–6 samples.
+  - Max SINR (L30) needs 384–768 samples at SNR 20. The cause is signal self-cancellation (MPDR),
+    not the jammer. Known-noise loading does not change this beyond K ≈ 16–64.
+  - The delivered stack is undefined below K ≈ N (rank-deficient noise floor).
+- **The detector is conservative only because of its memory.** With a single block and no jammer
+  it false-alarms 100 % up to K ≈ 16, and 65 % (irr4) / 35 % (patchs) at K = 1760. The MP edge sits
+  on a noise floor that is biased low. This matters for point 4's "flush".
+- **Onset.**
+  - D&n and fix 1 recover in 0 packets (same) or 1 packet (next). The classifier does not delay
+    the first null.
+  - Max SINR (L30): 0/1 packets at J40, 5.5/6.5 (irr4) and 44 (patchs) at J20, never at J5.
+  - Causal hardware loses the whole first packet.
+- **Switch-off.**
+  - The d&n null is held 73–155 packets (6–14 ms). That is about 17 packets beyond the
+    decay-plus-window prediction (the same low-biased floor).
+  - Censored in 4–21 % of runs, so the p90 is a lower bound.
+  - Holding costs 0.3–0.6 dB (irr4) and 1.7 dB (patchs).
+  - Cold-start phantom: 83 % (irr4) / 29–33 % (patchs), held 30 packets.
+- **Duty cycle.**
+  - The null is held across gaps shorter than the hold. Long pulses at d ≥ 0.1 and all 5 µs
+    pulses are protected from the first sample.
+  - At d = 0.01 (35 ms period) causal weights lose each pulse's first packet: 2.7/14.6/34.5 dB
+    averaged over the pulse (irr4).
+  - Fix 1 with causal weights at J40 loses 3–7 dB at d = 0.5. It re-tunes the frequency on silent
+    packets.
+  - Max SINR is diluted by duty: at J20 d = 0.1 it is 7–12 dB short (same), 14–17 dB (next).
+  - 5 µs pulses at d = 0.01 / J40: L30 3–9 dB short, L300 16–23 dB.
+
+**Traps hit.**
+- Packet 1's cold-start phantom is held 30 packets, exactly the old 30-packet pre-segment. Onset
+  pre-steps were set to 60, and the false-rate window starts at step 31.
+- For short pulses jammer_on is true on every packet, so the silent-packet reference is taken from
+  the quiescent column in the analysis. The shards were not edited while running (trap 3).
+- The E3.1 oracle MER display was a median over all cells; it is now per cell (display only).
+
+**Next.** Point 4 should report both latencies. It should pair any memory flush with a stricter
+threshold, and test a jammer that returns at a new angle while the old null is held.
+
+### 2026-11-03 — [C2] Hardware pattern noise: 4,032 cases, clean calibration vs perturbed hardware
+
+Point 2 of the client plan. Decisions confirmed with the user (plan, point 2):
+- multiplicative error;
+- frozen per build;
+- the same draw at every sweep frequency;
+- ℓ = 20°;
+- loading 30/10/3 as an axis;
+- a method's loss is measured against its own clean MER;
+- one knob at a time, 5 builds, 1 noise seed.
+
+**Built.**
+- `perturb_array_patterns`: the per-element gain/phase bias times (1 + σ z). z is a sum of Gaussian
+  bumps on a Fibonacci sphere, so it is isotropic and single-valued at the poles. One multiplier
+  covers the carrier and all sweep nodes. A seed draws the same normals at every knob value.
+  `test_perturb_array_patterns`: 6/6 PASS (drawn RMS 0.99 dB / 2.01° vs 1 / 2; σ −20.11 dB vs −20;
+  correlation at 20° 0.62 vs 0.61).
+- `run_ofdm_closed_loop` takes an optional 8th argument `truth_array`. Packets, scorers, oracles and
+  the true channel use the truth; the algorithms use the clean array.
+  - Rescoring afterwards is not enough, because max SINR learns from the data.
+  - Default and zero-knob runs give `isequaln`-identical results to HEAD's loop.
+- `pattern_noise_design` / `_shard` (resumable) / `analyze_pattern_noise`, the report template, and
+  `docs/anti-jammer-OFDM/pattern_noise.html`.
+  - The zero baseline reproduces point 1's published 5/5 rows exactly (oracle and four methods,
+    difference 0).
+
+**Findings.**
+- **Model-based nulls are capped by calibration.**
+  - Detect & null and fix 1 lose 3 dB at 0.06–1.8° phase RMS and 0.02–0.20 dB gain RMS. The
+    tightest are irr4 and JSR +40, where fix 1 needs 0.06° (irr4) / 0.16° (patchs).
+  - Their loss grows with JSR.
+  - At the combined point (1°, 0.5 dB, −30 dB) and JSR +40, both are below 0 dB MER.
+- **Max SINR's loss is independent of JSR.** It is self-cancellation through the model's e_s.
+  - It scales with the signal at the ports: irr4 (~9 dB stronger) loses 3 dB at 0.67°, while
+    patchs passes > 5° / > 1 dB.
+  - Combined point: irr4 18.1 dB MER (best of four by 4–24 dB); patchs 25.1 dB (54 Mb/s kept).
+- **Loading: lighter is worse at SNR 20.** With errors, loading 30 beats 10 by 4–9 dB and 3 by
+  11–18 dB (gap to the oracle on the truth, combined point). At 5/5, loading 3 is better by
+  1.8 / 4.7 dB, but errors barely matter there.
+- **Follow-up, heavier loading (user asked; 2,688 more cases).** Loadings 100 / 300 / 1000, both
+  arrays, at SNR 20 / JSR +20 and at 5/5. The shared columns are checked equal to the main run.
+  - irr4, SNR 20, combined point: gap 18.1 / 8.7 / 3.1 / 2.5 dB at 30 / 100 / 300 / 1000. The clean
+    cost at 300 is 1.0 dB, and loading 300 tolerates > 5° phase / 0.88 dB gain.
+  - patchs, SNR 20: best at 100 (1.1 dB), then 30 (1.4 dB). Loading 300 / 1000 costs 4 / 12 dB even
+    on clean hardware.
+  - 5/5: heavier loading costs more (irr4 2.6 → 5.1 dB at 300).
+  - Worst of the two cells: irr4 is best at 300 (5.1 dB, against 18.1 at 30); patchs at 10–30.
+  - **The best loading tracks the signal at the ports.** It sits about 11 dB below N·SNR_port
+    (36 / 26 dB from the clean oracle). Set it per deployment, not adaptively: the
+    adaptive-loading question stays closed.
+- **At 5/5, hardware error barely matters:** ≤ 0.2 dB at loading 30 at the combined point, ≤ 1.7 dB
+  at the largest knobs.
+- **Detection holds:** 100 % of scored packets under every error; the angle error grows to 2–5° at
+  the largest knobs.
+
+**Run notes.**
+- The first launch got doubled: a process check (`tasklist | head`) hid the running shards and I
+  relaunched them. Twelve MATLABs on 16 GB ran out of memory, and two hit MathWorks error 5001 at
+  start-up.
+- Fixed by killing them all by command line, adding resume, and running three chains of two with
+  staggered starts.
+- About 45 min per shard with 3 in parallel; 4,032 cases in about 1.6 h of wall time.
+
+**Not done / open.**
+- The loading rule (≈ 11 dB below N·SNR_port) is fitted on 2 arrays × 2 signal levels; check it
+  on the other arrays before adopting it.
+- Robust model-based nulls (derivative constraints / widened null): new algorithm work, not
+  tuning.
+
+### 2026-11-03 — [C1] Fix-1 refinement: project the look direction out; grid re-run
+
+The user approved fixing finding 2 of the entry below.
+
+**Approach chosen by test.** Three variants of `refine_jammer_direction` were run on the worst case
+(irr4 26°→13°, SNR 20, JNR 10/20/30):
+- largest eigenvector (old): null at 15/15/14°;
+- eigenvector most aligned with the detector's steering: no help (15° at JNR 20 and 30, 11° at
+  JNR 10). At similar powers, both eigenvectors of a correlated pair are mixtures;
+- **projection**: P = I − e_s e_s'/‖e_s‖², with e_s the look direction at f0. The signature is the
+  largest eigenvector of P R P, and the candidates are scored as P e(θ). Null at 13° every time;
+  fix-1 MER 28.11 = oracle.
+
+The look direction is the receiver's own knowledge, so the truth boundary holds.
+
+**Applied** to `refine_jammer_direction.m`, which fix 1 and fix 2 share.
+
+**Regression.** 236 sweep_statistics cases (both arrays, JSR +20/+40, seed 20260912; every grid pair
+plus the closest and most-endfire random pairs) gave the same refined angle and MER (0.000 dB) for
+fix 1 and band null. Published irr4 30/75 still reproduces at 36.396.
+
+**Grid re-run** (8 shards). The first launch hit out-of-memory in 4 shards: 8 batch MATLABs plus an
+interactive session holding both swept arrays. Those 4 were rerun two at a time. The old shards are
+kept in `results/weak_signal_largest_eigenvector/`. No other method changed.
+
+Fix-1 gap, old → new:
+- 5/5: 0.36 → 0.02 (irr4) and 0.47 → 0.07 (patchs). Cell medians are now 0.0 / 0.1, equal to d&n.
+- SNR 20 / JNR 20: median 4.37 → 0.00, worst 14.65 → 0.01 (irr4); median 3.85 → 0.00, worst
+  8.25 → 1.70 (patchs). The 1.70 was already there at SNR 0, so it is not a refinement error.
+- The ~2 dB worst case left at JNR −5 is the known band-edge tone mis-peak.
+
+Report and plan updated.
+
+### 2026-11-02 — [C1] Weak signal, weak jammer: 2,640 cases on both swept arrays
+
+The client asked about 5 dB SNR / 5 dB JNR (plan point 1). Decided with the user:
+- Powers are at the element **port**. The elements see a 75–90° jammer at −10 to −18 dBi, so an
+  isotropic 5 dB jammer would sit below the noise.
+- The grid is SNR {0, 5, 10, 20} × JNR {−5, 0, 5, 10, 20}.
+- Angle pairs: the 2 published pairs plus the first 20 random pairs of the statistics design.
+- 3 seeds, 64-QAM, MER as the readout.
+
+Measured band only, CW tone at +3.28 MHz, delivered tuning (λ 0.9, loading 30).
+
+**Built**:
+- `weak_signal_design` and `weak_signal_shard` (one shard per array × SNR, finite-score assert).
+- `analyze_weak_signal`, which writes `results/weak_signal.json`.
+- `weak_signal_report_template.html`, which produces `docs/anti-jammer-OFDM/weak_signal_weak_jammer.html`.
+
+The shard's code path reproduced the published 30/75 irr4 case to 1e-13 dB. The run took 3.2 s per
+case, 2.3 core-hours in all, as 8 parallel shards of about 55 min each.
+
+**Results at 5/5** (median gap to oracle, irr4 / patchs):
+- Oracle MER is 14.4 / 12.0 dB.
+- No nulling 6.6 / 8.0, d&n 0.0 / 0.1, fix 1 0.3 / 0.5, max SINR **3.3 / 5.5** dB.
+- 6 Mb/s holds in 100 % of cases for d&n and fix 1, and in 91 / 94 % for max SINR.
+- Detection was 100 % in every case down to −5 dB JNR, with angle error ≤ 1°.
+
+**Finding 1, H1.1 confirmed: max SINR's loss is the loading.**
+- The gap is identical at every SNR. It peaks at JNR 5–10 (worst pair 8.9 dB) and drops to
+  0.8 / 2.6 dB at JNR 20.
+- A one-seed loading sweep at 30/75, 5/5 closes it: 30 → 10 → 3 → 1 gives gaps of 2.80 → 1.02 →
+  0.19 → 0.04 dB (irr4) and 5.41 → 2.94 → 0.79 → 0.17 dB (patchs).
+- Not changed. Lower loading costs robustness to mismatch, so the value should be set in [C2] with
+  both risks measured. Adaptive loading stays closed.
+
+**Finding 2: a new fix-1 defect.**
+- `refine_jammer_direction` matches against the covariance's *largest* eigenvector.
+- When the signal eigenvalue is comparable to the jammer's, the refinement re-aims the null toward
+  the signal. On irr4 at 26°→13°, MUSIC reads 13° but the null goes to 15° (JNR 10, 20) and to
+  14° even at JNR 30.
+- Fix-1 gap at SNR 20 / JNR 20: 4.4 dB median (irr4), 14.7 max.
+- The published studies ran at JNR ≫ SNR, so they could not see it.
+- Proposed fix: match against the eigenvector closest to the detector's steering vector, or
+  project out e_s. Not applied; it needs a re-run of this grid and the published smoke case.
+- Separately, harmless: at JNR ≤ 0 and SNR ≥ 10, fix 1's FFT peak sometimes picks a signal
+  band-edge bin (9.8 MHz off). It costs ≤ 2.8 dB because the jammer is that weak.
+
+H1.3 is moot (no self-cancellation on the measured band). H1.4 is rare: d&n and fix 1 lose to no
+nulling in 1 of 22 pairs, only at −5 dB JNR. Report checked in the browser pane: no console errors.
+
+### 2026-11-02 — [C0] Client meeting: plan for four follow-up points
+
+The client raised four points: (1) weak signal and weak jammer (5 dB SNR / 5 dB JNR, CW, both
+swept arrays); (2) complex Gaussian noise on the element patterns at inference time, against clean
+calibration, with bias and variance knobs; (3) how fast the covariance settles when the jammer has
+a low duty cycle, in samples and in time; (4) a scheduler that re-tests the jammer angle when the
+jammer moves or reappears at a new angle. Nothing was run or built. The plan is
+`docs/anti-jammer-OFDM/client_meeting_2026-11-02_plan.md`. For each point it gives hypotheses,
+the build, the experiments, what done looks like, and the decisions to confirm first. The IDs are
+`[C1]`–`[C4]`.
+
+Points worth carrying into the sessions:
+- **Push back on 5/5.** At 5 dB SNR, 64-QAM is out of reach even with no jammer. A 5 dB CW tone is
+  about +23 dB in its own subcarrier. The plan therefore proposes an SNR × JNR grid, with 5/5 as
+  the headline cell.
+- **Loading vs a weak jammer.** `LOADING_FACTOR = 30` (about 15 dB) may be at the jammer's
+  eigenvalue at JNR 5 dB, so max SINR may barely null it (H1.1).
+- **Settling.** By the sample count (RMB, about 2N), settling takes under 1 µs. The likely limits
+  are the once-per-packet update (88 µs), the λ = 0.9 memory and the 30-packet classifier window.
+- **The scheduler's value.** It saves compute (MUSIC costs 42–126× the reactive path) and can
+  flush stale memory after a hop. It is re-acquisition, not release, which stays closed.
+
+Sessions: A = point 1, B = point 2 (truth array beside model array), C = points 3 + 4 merged.
+Order A → B → C.
+
+### 2026-11-02 — [OFDM] Measured-band study at population scale: 3,070 cases with bootstrap CIs
+
+The user asked for the four-case measured-band comparison to be retested with more seeds and more
+signal and jammer angles, in a statistically sound report. Choices made: both grid and random
+pairs; 100 random pairs × 5 seeds; directions kept on the 1° CST grid.
+
+**Design** (`sweep_statistics_design`): the grid pairs are signal 0:15:60 × jammer 0:5:90. The
+random pairs are 100 per array, signal U[0,60] and jammer U[0,90] in whole degrees, from their own
+seeded stream. Each array's pairs are restricted to its own scope (|sep| > guard and ≥ 10°). That
+leaves irr4 70 + 100 pairs and patchs 37 + 100, because the patchs guard is 27–38°. Seeds
+{20260912, 7, 101, 1009, 4242}, JSR +20/+40 dB, 3,070 cases in all. The linear and measured runs get
+fresh, identical streams, so the comparison is paired. The smoke test reproduced the published
+30/75 case. The run was 8 headless shards (`sweep_statistics_shard`): 2.1 h wall clock,
+14.5 core-hours.
+
+**Statistics** (`analyze_sweep_statistics`): the unit is the angle pair, reduced to its seed median.
+Intervals are 95 % cluster-bootstrap CIs over pairs (2000 resamples); base MATLAB only.
+
+**Results** (random pairs, measured/measured, median gap to the oracle, dB [CI]):
+- irr4 +20 / +40 dB:
+  - d&n 7.2 [6.0, 8.2] / 26.3 [24.6, 27.5];
+  - max SINR 0.37 / 0.37;
+  - fix 1 0.00 / 0.00;
+  - band null 2.1 / 3.6.
+- patchs +20 / +40 dB: d&n 3.9 / 21.6; max SINR 0.09 / 0.05; fix 1 0.00 / 0.00; band null 2.1 / 4.3.
+- Worst pair: max SINR 0.73 dB, fix 1 0.93 dB.
+- Fix 1 is never worse than max SINR except in 1 pair (patchs +40).
+- 54 Mb/s success at +40 dB: d&n 3 % on irr4 and 0 % on patchs. The oracle allows it in 96 % / 68 %.
+- The seed spread is ≈ 0 for everything except max SINR (≤ 0.23 dB). The detector was exact in
+  100 % of cases.
+- D&n is worst at wide separation (> 60°, near endfire): 30.4 / 25.8 dB at +40 dB.
+- Model-built weights (mm − lm), median at +20 / +40 dB:
+  - fix 1: irr4 0.7 / **12.9**, patchs 4.1 / 22.1;
+  - band null: irr4 2.4 / 11.6, patchs 3.0 / 17.6.
+  The model predicts MER fairly on irr4 (d&n +1.2 / +2.4 dB optimistic), but it is too coarse to
+  build a 50 dB null. This corrects the 11-01 report's "irr4 barely affected", which held for the
+  prediction only.
+
+**New failure: band null rank 0.** 45 cases, all at +40 dB, in 10 pairs (irr4 at signal 52–60°,
+jammer 68–85°; patchs 0→90 and 6→69), on some seeds only. At a JNR of 70–80 dB the rank rule asks
+for n_el − 2 columns. That span contains more than 99 % of the signal vector, so
+`null_constraint_weights` refuses the solve, and `band_null` falls back to quiescent (MER ≈ −38 dB)
+instead of stepping the rank down. Not fixed, to keep the results matching the published code;
+proposed as a follow-up.
+
+**Report**: `docs/anti-jammer-OFDM/measured_band_statistics.html`. Sections: the design scatter,
+gap boxes plus CI table, rate bars, head-to-head vs max SINR, grid heatmaps plus gap vs separation,
+model error, and diagnostics. Checked in the browser pane: no console errors, no overflow at 375 px.
+
+### 2026-11-01 — [OFDM] Both swept arrays: Oracle, approaches 1/2 and fixes 1/2 on the measured band
+
+The user added `data/patchs_with_monopoles_sweep` (6 el, CST `.txt`, 2390–2410 MHz in 5 MHz steps)
+next to `Sparse_sweep` (irregular_array_4). They asked for: the Oracle, approach 1 (detect & null)
+and approach 2 (max SINR), plus fixes 1 and 2, under a CW jammer on the Wi-Fi signal. Then a
+comparison with the one-frequency linear-phase extrapolation, reported in MER.
+
+**Built**: `load_ffs_sweep` also reads `.txt` sweeps. The frequency comes from the name; there is
+no header, so the input power is the assumed 0.5 W, the same at every frequency. `run_sweep_ab_study`
+now loops over both arrays (irr4 Copol, patchs Cross).
+
+**Parser check**: cube 5x6x181x360. The 2400 files are byte-identical to `data/patchs_with_monopoles`,
+and the slice equals `load_array` exactly. Peak gain drifts smoothly (patches 9.44→9.51 dBi). Phase
+moves about −7°/5 MHz on every element.
+
+**Results** (MER dB, closed form, tone +3.28 MHz, SNR 20, signal 30°; jammer 75/+20, 75/+40, 90/+20,
+90/+40). irr4 reproduces the earlier run exactly. Patchs linear/linear reproduces the 2026-10-30
+numbers.
+- Patchs, measured/measured: oracle 26.7/26.7/25.8/25.8. Max SINR 26.6/26.7/25.7/25.8. Fix 1 = oracle.
+  D&n 21.6/**3.2**/25.3/14.6; the linear model had predicted 26.3/17.0/25.8/24.1. Band null
+  23.9/17.4/23.8/21.4.
+- Patchs, linear-model weights on the measured band: fix 1 22.6/**4.8**/25.5/16.3, band null
+  3.1–24.9.
+- Why: the linear model predicts almost none of patchs' band variation. Leak through a carrier null
+  at the tone (75°) is −41.9 dB measured. The model predicts −51.8; its own residual is −42.0, so it
+  explains essentially nothing. The monopoles' and coupling's phase is not a delay (coherence 0.79).
+- Band null on measured patchs picks rank 4 (75°) / 3 (90°) of 6, because the measured band response
+  is less low-rank (ρ3 −76 vs −99 dB). That spends the DOFs on a tone it could null with 1.
+
+Conclusion: on the measured band the ranking is the same on both arrays: fix 1 = oracle ≥ max SINR
+(≤0.3 dB) > band null > d&n. The extrapolation was optimistic for d&n and band null, and invalid for
+building model-based nulls on patchs. Fix 1 needs the multi-frequency calibration. Max SINR needs no
+model. Output: `results/sweep_ab_study.json/.mat/.log`.
+
+**Report** (same day): `docs/anti-jammer-OFDM/measured_band_comparison.html`, from
+`measured_band_report_template.html` via `build_cw_report`. It has a MER-per-case chart and table, a
+predicted / measured / model-built dumbbell chart, and null-leak-vs-frequency curves. For the curves,
+the study now also stores 41-point leak curves per array and angle (`leak` field). Checked in the
+browser pane: no console errors, no overflow at 1200 or 375 px. Committed with all pending work.
+
+### 2026-11-01 — [OFDM] CST frequency sweep: the linear-phase band model measured against CST
+
+The user ran CST at 5 frequencies (2390–2410 MHz, 5 MHz steps, `data/Sparse_sweep`, 8 elements,
+`.ffs`) to replace the one-frequency linear-phase approximation. The sweep is `irregular_array_4`:
+its 2400 files are byte-identical to that folder's. The earlier chat answer guessed a 3° element
+residual (null cap about −26 dB); the measurement below is better on this array.
+
+**Built** (`MATLAB/anti-jammer-OFDM/`, antijam_clear unchanged):
+- `load_ffs_sweep.m`: one component at every frequency, `(n_freq x n_el x n_theta x n_phi)`, in
+  sqrt(realized gain) via `load_array` itself (files of one frequency are copied to a temp folder,
+  since `load_array` reads a whole folder). Checks: header frequency = file name; same elements and
+  grid at every frequency; the CST `Position` phase reference identical in all 40 files.
+- `run_sweep_validation.m`: predicts the held-out frequencies four ways and scores each against CST.
+
+**Parser check** (done before anything else, CLAUDE.md rule 3): cube 5x8x181x360, reference
+(0.1775, 0.1775, 0.003) m in every file, peak 9.1–10.2 dB per element drifting smoothly with
+frequency, and the 2400 slice equals `load_array(irregular_array_4)` exactly (difference 0).
+
+**Metric**: per direction, 20 log10 of the sine of the angle between predicted and CST steering
+vectors. It is the deepest null the model permits (dB below one element), a floor on the model
+alone. Scored over the 24954 of 32760 upper-hemisphere directions within 15 dB of the peak.
+
+**Results (dB; median / worst over directions; at jammer 75°)**:
+- narrowband (2400 pattern unchanged): −38.7 / −30.5 at the band edges; −29.7 at jammer 75°.
+- linear phase (current model): −48.7 / −33.9 at 2390 and 2410; −33.4 at jammer 75°, −43.5 at 90°.
+  Halfway to the edge (2395/2405): −54.7 / −39.7.
+- de-embedded quadratic from 2390/2400/2410, tested at 2395/2405: −102.7 / −79.3.
+- raw quadratic, same data, no delay model: −99.4 / −79.2.
+So the linear-phase model is good for most directions but limits a null to about −33 dB at the
+band edge toward the 75° jammer, within the range of the oracle's 38 dB MER. Interpolating CST
+removes the error (to −80 dB at worst). Element amplitude drift over the band is only 0.01–0.03 dB;
+the model's error is element phase that is not a pure delay, plus coupling. Phase-centre coherence
+on this array is 0.99+, the arrays with poor fits (patchs_with_monopoles, 0.79–1.00) are untested.
+
+Jammer phi taken as 0 in the named directions (the studies state only theta).
+Output: `results/sweep_validation.json`, `.mat`.
+
+**Wired in (same day, user go-ahead)**: `add_sweep_patterns.m` attaches the sweep to an array;
+`wideband_steering` then reads the element vector at the look direction at every swept frequency
+and interpolates with the polynomial through all of them (Lagrange, 5 points here). No delay model
+or phase centres are used; offsets outside the swept range raise `OutsideSweep` (never
+extrapolated). All 16 callers go through `wideband_steering`, so none changed. Without a sweep the
+linear-phase path is untouched (`rmfield` of the two sweep fields restores it).
+`test_sweep_steering.m` passes: offset 0 = `steering_vector` exactly, every node returns CST's own
+vector, fitted on 2390/2400/2410 it predicts 2395/2405 to −93..−100 dB (linear phase −39..−56 dB;
+at least 43 dB better), six guards fire.
+
+**End-to-end** (`run_sweep_ab_study.m`, irregular_array_4, CW tone +3.28 MHz, SNR 20, jammer 75°/90°,
+~40 s; MER dB, closed form). Oracle 36.4 / 36.2 under both models, so the ceiling does not move.
+- JSR +20: all approaches within 0.3 dB between models, except band null (35.1 → 33.7 at 75°).
+- JSR +40, algorithms and truth both on the measured band: detect & null 10.8 / 10.2, max SINR 36.1 /
+  35.9, frequency-aware null 36.4 / 36.2 (oracle), band null 32.9 / 34.5 (linear model: 30.4 / 30.9).
+- JSR +40, weights built on the linear model, scored on the measured band: max SINR 27.6 / 25.7,
+  frequency-aware null 27.9 / 25.3, band null 0.6 / 14.1.
+The report's conclusions hold on the measured band (frequency-aware null reaches the oracle, detect &
+null does not, band null is within about 3.5 dB). The last row is the cost of trusting the linear
+model: its simulated world is easier than the hardware at deep nulls. Read it with care: max SINR
+adapts to whatever data it gets, so on real hardware it would see the measured covariance, not the
+simulated one; the null-from-model methods (frequency-aware, band null) are the ones that really lose
+that accuracy. Not re-run: the published studies on other arrays (no sweep for them), so their
+numbers stand as linear-phase results.
+
+### 2026-10-30 — [OFDM] Fixes 1 and 2 built: frequency-aware null and band null
+
+The user asked to implement proposals 1 and 2 of the comparison report, run the tests and report the
+improvement. Everything is in `MATLAB/anti-jammer-OFDM/`; antijam_clear is unchanged.
+
+**Implemented.**
+- `frequency_aware_null.m` (fix 1): a beam on the detected direction, then a 16×-zero-padded FFT;
+  the peak gives f̂_t. It nulls e_j(θ̂', f̂_t).
+- `band_null.m` (fix 2): the SVD of e_j(θ̂', f) at 33 frequencies across ±10 MHz. It nulls the
+  first r singular vectors, with the smallest r such that ρ_r·(λmax/σ̂² − 1) ≤ 0.1 (leftover jammer
+  10 dB under the noise at the worst frequency), capped at n−2.
+- `refine_jammer_direction.m`: re-aims within ±2 grid steps by matching the covariance's top
+  eigenvector to the steering at f̂_t (fix 1) or over the band (fix 2).
+- `null_constraint_weights.m`: the d&n solve for m columns, with the same 0.99 refusal.
+- `run_ofdm_closed_loop.m`: optional `extra_approaches` (default behaviour unchanged).
+- The study adds a barrage jammer (same total power) per case, scored by pattern-level
+  per-subcarrier SINR for every contestant.
+
+**Results (Wi-Fi tone, MER dB; d&n → fix 1 / fix 2; oracle).** Rerun of the original contestants
+reproduced the earlier numbers exactly.
+- **irr3:** 23.9→37.9/37.5; 4.0→37.9/37.5; 26.9→37.8/37.5; 7.3→37.8/37.5. Oracle 38.0/38.0/37.9/37.9.
+- **patchs:** 26.3→26.7/25.8; 17.0→26.7/25.8; 25.8→25.8/25.0; 24.1→25.8/25.0. Oracle 26.7/26.7/25.8/25.8.
+- Fix 1 is within 0.15 dB of the oracle and 0.1–0.3 dB above max SINR.
+- Fix 2 is within 0.84 dB of the oracle (r=2 on patchs, r=3 on irr3).
+- f̂_t = 3.281 MHz in every case.
+
+**Barrage.**
+- **Fix 2:** within 0.74 dB of the oracle in all 8 cases. It beats max SINR by 0.8–1.3 dB (irr3)
+  and 1.2–2.3 dB (patchs at +40), and is 0.2–0.7 dB below it on patchs at +20.
+- **Fix 1:** 0.0–3.8 dB *worse* than d&n, because the peak of a flat spectrum is random.
+
+**Re-aiming was load-bearing.** Before it existed, the detector's 91° at 90° on irr3 left fix 1 at
+30.0/10.8 dB and fix 2 at 25.8/6.1 dB. The squinted direction has sin > 1 there, so the f0 scan
+lands one grid step off. With re-aiming, both report 90°.
+
+**Report.** Section 6 "Fixes 1 and 2, built and measured" was added to
+`docs/anti-jammer-OFDM/cw_vs_ofdm_comparison.html`. It has the equations, tone and barrage tables,
+and two new curves on the null chart. KaTeX renders 54 equations with 0 errors; no overflow at
+1200 or 375 px.
+
+**Caveats.**
+- Jammers sit on the 1° pattern grid, as do the direction searches. An off-grid jammer would cost
+  every angle-based null, which this study does not measure.
+- One seed; linear-phase model.
+
+**Open.** A tone-vs-wideband test to switch between fix 1 and fix 2 (spectral peak fraction) was
+not built. Nothing committed.
+
+### 2026-10-30 — [OFDM] Narrowband vs Wi-Fi: max SINR holds, detect & null misses by beam squint
+
+The user asked for both approaches plus the oracle on a small array (patchs_with_monopoles, 6 el,
+Cross) and a larger one (irregular_array_3, 11 el, Copol), scored by one metric (MER). Each array was
+evaluated twice, narrowband ("CW evaluation") and as Wi-Fi OFDM, with an explained HTML report,
+improvement proposals and LaTeX equations. The user chose: the same CW jammer in both evaluations;
+signal 30°, jammer 75°/90°; SNR 20; port JSR +20/+40.
+
+**Interpretation, stated in the report.** The narrowband tone must sit on the signal's frequency (off
+it, a narrowband receiver filters it out). The Wi-Fi tone stays at +3.28 MHz, because on the carrier
+it hits the empty DC subcarrier. Both evaluations use 1760 samples per weight update, so bandwidth is
+the only difference. Narrowband MER = pattern SINR; OFDM MER = ideal-channel constellation MER.
+
+**Implemented**: `estimate_phase_centres` now chains through the best-overlapping fitted element
+when an element shares too few strong directions with element 1 (patchs: element 2 is a
+down-facing patch). irregular_array_3's fit reproduces exactly. Patchs coherence is 0.79–1.00:
+its monopoles are not pure delays. Also `run_cw_vs_ofdm_study.m` (R2020a, exit 0) and
+`cw_vs_ofdm_report_template.html` → `docs/anti-jammer-OFDM/cw_vs_ofdm_comparison.html` (KaTeX from
+jsdelivr; 36 equations render; checked at 1200 and 375 px).
+
+**Results (MER dB, narrowband / OFDM)**: no jammer: patchs 27.5/28.4, irr3 37.3/38.0. No nulling −5 to
+−37. Narrowband: d&n = oracle to 0.1 dB, max SINR −0.1..−0.6. OFDM: max SINR within 0.5 dB of the
+oracle in all 8 cases. **D&n on irr3: 23.9/4.0 (75°, +20/+40), 26.9/7.3 (90°)** vs oracle 38; on
+patchs it is fine except 75°/+40 (17.0 vs 26.7). D&n equals the "oracle at carrier" (true angle, null
+at f0) in 6/8 cases. At 90° on irr3 the detector's 91° grid answer recovers 3.7–4 dB by chance.
+
+**Mechanism**: beam squint. At f_t the jammer looks like sinθ' = sinθ·f_t/f0 (75° → 75.3°), and
+the leakage through a carrier null grows as (aperture × Δf)². The large array's narrow null misses;
+the small array's broad one barely notices. Max SINR's covariance contains the tone at its real
+frequency.
+
+**Proposals in the report, not implemented**: (1) frequency-aware detect & null, nulling e_j(θ̂, f̂_t)
+with f̂_t from the FFT peak (up to 34 dB here); (2) multi-frequency/derivative null constraints for
+wideband jammers (costs DOFs); (3) max SINR as the OFDM default, with eigenvalue-based loading;
+(4) per-subband beamforming (0 dB for CW, ≤5 dB for wideband per the earlier tests); (5) a
+jammer-only covariance from LTF subtraction or the empty subcarriers (MVDR, not MPDR); (6) update
+weights between packets and erase the subcarriers next to the tone.
+
+**Open questions / known issues**: one seed; one azimuth plane; linear phase (patchs fit only
+0.79–1.00). Proposal 1 is the obvious next build, pending user approval. Nothing committed.
+
+### 2026-10-08 — [ROOM-R1/R2] Room beamforming, stage 1 (narrowband) built and run
+
+Built in `Room-optimization/matlab/` (R2020a, base MATLAB; reuses antijam_clear's loaders
+unmodified):
+- a CDL-A/D room channel at the device, with the customer's K/DS scaling ported exactly;
+- the arrays spacing0.6 (Cross) and irregular_array_4 (Copol), face-up and upright;
+- a snapshot boundary;
+- five receivers, from a single element to the true-channel oracle.
+
+Gates G1–G6 pass, including parity with the customer's Python to round-off.
+
+Results: in LOS, steering ≈ eigen-beam ≈ ceiling. In NLOS the blind eigen-beam beats steering by
+about 4 dB (spacing0.6) and gives 26 dB over a single element at the 1% point. At low SNR the blind
+estimate has a √(N/K) threshold, matching spiked-covariance theory.
+
+Details are in `Room-optimization/stage1_narrowband_findings.md` and `Room-optimization/notes.md`.
+
+### 2026-10-08 — [OFDM] CW jammer EVM/MER study for the customer; HTML report
+
+The customer (by phone, via the user) wants to understand how jammer-avoiding beamforming affects an
+OFDM signal: a CW jammer 20 dB above the signal, scored by EVM/MER in the IQ plane rather than BER.
+The user chose SNR 20 dB (so JNR 40 dB); a tone between subcarriers (+3.28125 MHz = subcarrier 10.5);
+signal at 30°, jammer at +15/+30/+60° (45/60/90°); JSR referenced **both** at the element ports and
+isotropically. Arrays: spacing0.6 (Cross), irregular_array_2 and the new irregular_array_3 (Copol).
+
+**Parser first, irregular_array_3**: 11 .ffs files ([1]–[4], [24]–[30]), same grid, 93% copol, shared
+Position header. Fitted phase centres match `Array_img.png`: a 4-element 0.8λ line plus 7 scattered
+elements over 10.8 × 5.2λ (coherence ≥0.99).
+
+**Implemented** (`MATLAB/anti-jammer-OFDM/`): `predict_cw_mer_db.m`, a closed form from the pattern
+plus Dirichlet FFT leakage; an ideal-channel mode in `ofdm_demodulate`; IQ points, weights and
+ideal-channel error stored by `run_ofdm_closed_loop`; `run_cw_evm_study.m` (27 runs, R2020a, exit 0);
+`build_cw_report.m` and a template that write `docs/anti-jammer-OFDM/cw_jammer_evm.html`
+(self-contained, interactive, light/dark, checked in the browser pane at 1200 and 375 px).
+
+**Results** (ideal-channel MER; port-referenced JSR 20 dB): no jammer 38.0–40.6 dB; **no nulling
+−17.3 to +4.0** (below the 6 Mb/s limit in 9/9 cases); **max SINR 35.7–40.2**, within 0.4–3.2 dB of
+the clean link, jammer 49–54 dB below the signal after the beam, 54 Mb/s with ≥10 dB margin;
+**detect & null 23.2–32.3** (48–54 Mb/s). Isotropic: elements attenuate the 90° jammer to ~0 dB
+port JSR, so the unprotected link keeps 12.5–23 dB. The prediction equals the ideal-channel simulation
+to within 0.16 dB in all 54 jammed conditions. The LTF receiver costs 1.7–3.0 dB when nulling is on.
+
+**Findings**:
+- Detect & null's shortfall is the **tone's frequency offset**, not the angle. It detects the true
+  angle (45.000° exactly) and its null at the carrier is −320 dB, but at +3.28 MHz the same null is
+  only 48–74 dB below the beam peak. Max SINR's covariance contains the tone at its real frequency.
+  This is the same mechanism as the wideband finding above.
+- **The receiver-measured MER is non-monotonic without nulling**: the jammed LTF gives near-zero
+  channel estimates on the subcarriers next to the tone, which then dominate the RMS
+  (irregular_array_3 at 90°: −4.0 dB measured at port JSR 0 dB vs −2.5 dB at +20 dB; ideal 12.5 vs
+  −7.5). The report therefore headlines the ideal-channel MER and shows the receiver figure as a
+  second view, with this explained.
+- Unprotected damage tracks the conventional beam's sidelobe: only 3 dB of discrimination for the
+  45° jammer on spacing0.6, up to 24 dB elsewhere.
+
+**Decisions made**: ideal-channel MER as the headline (monotonic, equals the closed form); 64-QAM for
+the constellations (EVM against known symbols does not depend on it); 802.11a/g transmitter EVM
+limits used only as a rate yardstick, labelled as such.
+
+**Open questions / known issues**: one seed; one azimuth cut; linear-phase approximation; a tone ON a
+subcarrier was not run (it would hit one subcarrier only). Not committed.
+
+### 2026-10-08 — [ROOM-R0] New sub-project: beam-steering in a multipath room (analysis only)
+
+A new customer request: optimal array steering in a 4 × 4 m room with multipath and no jammer.
+The customer supplied a TR 38.901 TDL-D room model, its Python code, and the TR. All material
+lives in `Room-optimization/`; its README and `notes.md` hold the details.
+
+Key finding: the supplied TDL has no directions (TDL = CDL through isotropic antennas, §7.7.4),
+so the proposal moves to CDL-D. CDL-D has the same taps plus angles, so the customer's numbers
+become the validation gate.
+
+Later the same day the user decided: the array is on the user's device, 2.4 GHz, the device sees
+only its own samples (no channel, no position, no assumed direction), and the work is in MATLAB.
+The method is therefore a blind eigen-beam (dominant eigenvector of the sample covariance, i.e.
+MRC). The customer proposal is `Room-optimization/room_optimization_proposal.html`, published
+privately as an artifact. Nothing is implemented. The open points are with the customer; the main
+one is the operating point, since the per-element SNR in this room is already 43–67 dB.
+
+### 2026-10-08 — [OFDM] antijam_clear approaches on 20 MHz Wi-Fi: the single-frequency null fills in
+
+The customer asked for OFDM testing, with no toolboxes. The user chose Wi-Fi 20 MHz at 2.4 GHz and
+the linear-phase approximation, with the code in a new folder `MATLAB/anti-jammer-OFDM/`
+(README there). The antijam_clear algorithms are called unmodified, via addpath. Base MATLAB only;
+the full demo runs on R2020a (exit 0, ~10 min).
+
+**Implemented**: phase-centre fit from the pattern phase (positions are not in the exports); the
+wideband steering vector `e(f0)·exp(j2π Δf/f0 · d·u)`; the 802.11a/g frame (64-FFT, CP 16, 52/48/4,
+L-LTF); Gray QAM map/demap; a per-element frequency-domain packet simulator; a per-subcarrier SINR
+scorer; two truth ceilings (best single weight vs best weight per subcarrier); a closed loop, a
+summary and a band plot. Experiments E0–E3 in `run_ofdm_demo.m`.
+
+**Checks**: the phase-centre fit recovers the known geometry (spacing0.6 4×4 at 0.59λ; irregular_1
+0.79λ block + 1.2λ line; coherence ≥0.97, 0.85 for array 2's y-polarised elements). At zero
+bandwidth every subcarrier equals centre + 0.90 dB (64/52), tilt 0. Measured (demodulated) SINR sits
+1.76 dB below pattern SINR, which is exactly the 2-symbol LTF estimation penalty.
+
+**Findings** (signal at (30, 0), jammer at 55°, SNR 0, steady barrage unless stated; band =
+capacity-equivalent SINR):
+- **Detect-and-null (Approach 1) is structurally narrowband.** It equals the narrowband oracle
+  exactly and collapses as JNR rises. spacing0.6: band 17.8 / 11.8 / −2.3 dB at JNR 20/40/60, worst
+  subcarrier −13 dB at 60. irregular_1: band 14.8 / −0.2 at JNR 40/60. CW: worst subcarrier
+  −3 / −0.3 dB. Approach 1's lead in the narrowband studies does NOT carry over to wideband jammers.
+- **Max-SINR (Approach 2) adapts** because the sample covariance contains the jammer's
+  rank spread. On irregular_1 it is within 0.2–0.7 dB of the single-weight ceiling at every JNR and
+  jammer type (BER ≤1.2e-4 at JNR 60).
+- **On spacing0.6 at JNR 40 the diagonal loading blocks it.** The jammer covariance eigenvalues are
+  +52, +10, −41 dB over noise; the second, frequency-derivative eigenvalue lies under the 30× (14.8 dB)
+  loading. Loading 30 / 3 / 1 gives band 12.2 / 13.5 / 13.7 dB and worst subcarrier
+  6.9 / 9.8 / 11.3 dB. The loading tuned for narrowband self-cancellation is too high for a wideband
+  jammer on a small array.
+- **The algorithm-change question:** the per-subcarrier ceiling minus the single-weight ceiling is
+  0.1–0.6 dB on irregular_1 (no change needed) but **4.4 dB at JNR 40 and 5.1 dB at JNR 60 on
+  spacing0.6**, and 1.8 dB band / 6 dB worst-subcarrier for a partial-band jammer. So a frequency-
+  domain (per-subband) beamformer would only pay off on the small array against strong jammers.
+- **Stale equaliser is a non-issue:** the worst weight-jump EVM between packets is ≤ −81 dB, even
+  on/off (λ = 0.9 changes the weights slowly).
+- antijam_clear's centre-frequency SINR misreports off-centre jammers (CW: max-SINR centre 12.2 dB
+  vs band 18.0 dB). Use the per-subcarrier metrics for OFDM.
+
+**Decisions made**: the band metric is capacity-equivalent, not a linear mean. A first run used the
+linear mean, and a partial-band jammer then made the quiescent beam look as good as max-SINR (its
+log is kept as `results/run_v1_linear_band.log`). Stale EVM is reported as the worst case, not the
+median. K (`snapshots_per_step`) is set to the packet length so the detector threshold matches the
+covariance. Powers are per sample over 20 MHz.
+
+**Open questions / known issues**: linear-phase only, so element frequency response is ignored
+(multi-frequency CST exports would fix it). One geometry (jammer at 55° in elevation, φ = 0); the
+irregular array's long axis lies along this cut. Single seed. Loading for wideband is not swept
+beyond the 3-point check, and it is not decided whether to change it (it trades against
+self-cancellation at high SNR). Nothing committed.
+
+### 2026-10-08 — [CLEAR] Explainer page for the leading approach
+
+User asked what the leading approach is, and for an HTML page explaining the latest tests, their
+performance, and how the best approach works, at three levels of simplification. Wrote
+`docs/antijam_clear/leading_approach.html`: Level 1 (no maths), Level 2 (the loop and why it beats
+max-SINR), Level 3 (equations, including the −10·log10(1 − ρ²) held-null law), then tests,
+performance tables and limits. Numbers come from the completed runs logged 2026-09-14 to 09-25. The
+pattern illustration is an idealised 16-element ULA computed with the two-point formula and is
+labelled as such. A MATLAB batch was rewriting the result CSVs at the time (Cross polarization /
+isotropic-level re-run), so the page carries a banner saying its dB values may move. Docs only; no
+code changed, nothing committed.
+
+### 2026-10-08 — [CLEAR] Docs rewritten from the re-runs; three of my numbers corrected
+
+User asked for analysis.html, deck.html, walkthrough.html and README rewritten from the
+realized-gain / own-polarization runs, clearer and more concise, with the important equations and
+figures displayed, then a commit.
+
+**Docs.** `analysis.html` rewritten (9 sections, from 10 + long tables): units and polarization
+first (the realized-gain equations, a polarization figure, the five-array profile, the irregular
+layout), Matrix A as a figure, Matrix B compact, the held-null law as equation + measured-vs-predicted
+figure + release-worth figure + two contrasting frames, the pole, memory, Approach 2, limits.
+`deck.html` 20 → 14 slides, one equation or figure each. `walkthrough.html` edited in place
+(method doc): units/polarization in §1, recomputed tables (e at (55°,0°) in Cross: 5.4 dB amplitude
+spread, 12.8° RMS phase departure — was 11.3 dB / 68.5° in Copol; guard table for nine arrays;
+ManyDipoles mirror LCMV now −117.2 dB vs −20.1 quiescent), presence lateness 27.5 dB / ≈60 steps,
+results tables for five arrays. Decisions not re-measured (MUSIC vs power scan, δ = 30 loading
+sweep, drift) are labelled "measured before the change, not re-run". README: new "Units and
+polarization" section, updated release table and law statistics. All three HTML files gained
+`<meta charset="utf-8">` (they rendered as mojibake when served) and a doctype.
+
+**Figures** (`docs/antijam_clear/assets/`, made by a scratch matplotlib script from the results
+CSVs; palette checked with a Python port of the dataviz validator — node is not installed):
+`fig_polarization`, `fig_matrixA`, `fig_law`, `fig_release`, `fig_lambda`; frames re-copied from
+the re-runs, A–D extracted from the new MP4s. New video **R9** (spacing0.6, θ 45°, jammer 1.5
+guards, ρ 0.82, 4.81 dB per silent step) added to `analysis_release_16el` 'original' specs and
+rendered alone. R5 no longer illustrates "costs almost nothing" (it is now a weak-jammer cell); R4
+(ρ 0.04) does.
+
+**Corrections found while checking every claim against the CSVs.**
+- Upper-hemisphere component shares were wrong in my 2026-09-25 and 2026-10-08 reports and the
+  first entry above (corrected in place): 8/16/34% for CST `Copol`, 93/78% for the irregular arrays.
+- The law: 298 of 308 cells within **0.014 dB** (not 0.005); ten hollow cells, all θ_s 45°, J 10.
+- Gap = release bound within 0.01 dB holds for J 30; a 10 dB jammer on the 16-element arrays adds
+  0.02–0.16 dB while it transmits.
+- λ plateau: Approach 1 within **0.14 dB** from λ 0.8 to 0.95 (was quoted 0.04 dB).
+
+### 2026-10-08 — [CLEAR] Realized-gain units, the patches' own polarization, everything re-run
+
+Resolves the two open questions of the 2026-09-25 entry. User decisions: (1) patterns in **realized
+gain**, normalized by the stimulated power (option A); (2) the `.txt` patch arrays switch to
+**`Cross`**, their dominant polarization.
+
+**Units.** `load_array` multiplies each element by sqrt(2π/(η0·P_in)), so |e|² is realized gain and
+an isotropic matched element has |e| = 1. S/J labels now mean SNR/JNR *as an isotropic antenna would
+receive it*. `.ffs`: P_in = the file's stimulated power (`load_ffs_array` now returns it). `.txt`: P_in
+assumed 0.5 W (CST's default) with a `load_array:AssumedInputPower` warning pointing to `.ffs`.
+Checked before deciding: both formats were already E at 1 m for 0.5 W — integrated radiated power of
+the `.ffs` elements equals the header (0.4908 W) — so the 21 dB gap was **entirely the component**,
+not the units. After conversion: efficiency 0.98–0.99 (irregular), 0.83–0.93 (spacing0.6); peak
+element gains 7–10 dBi.
+
+**Component.** `COMPONENT` / `ARRAY_COMPONENTS` per array set in the four analyses; `analysis_video`,
+`run_demo` (incl. patch_back2back, Cross share 0.72 of the full sphere) on `Cross`; irregular arrays stay on x-ref
+`Copol`; Dipole stays `Theta`.
+
+**Profiles moved** (Cross vs old Copol): spacing0.6 @30 18.3 dBi (was 3.8), guard 11.5 (12.6);
+disturbed3 @30 guard **18.1** (11.0 — its Cross beam is 36° wide in θ); patchs @(60,45) guard **40.8**
+(30.4). patchs' nominal separation 40 → **55** (same 1.3 guards; 40 was now inside the guard) in
+sweep, on/off and video. The φ = 0 "symmetry plane, coherence 1.000" for patchs held only in the old
+component (Cross: 0.59–0.78); φ = 45 kept for comparability, comment corrected.
+
+**Re-run** (R2020a, smoke-tested through the loops first): all four studies × both array sets,
+`analysis_video` (A–D), `run_demo`. Old CSVs kept in scratch for comparison only.
+
+**Results.**
+- **Approach 1** tracks 100 in every Matrix A/B cell on all five arrays; at the pole 44/44 on spacing0.6 and on each
+  irregular array; disturbed3 32 in scope (12 inside its 18–21° guard), 28 at 100. Held-null law exact wherever a null is held on a detectable jammer
+  (miss ≤ 0.005 dB). Irregular arrays: gap ≤ 0.31 (pole), ≤ 0.83 (release), ≤ 0.61 (sweep).
+- **New on the 16-element arrays: track 50% in high-ρ geometries**, law exact — e.g. spacing0.6 θ45 at
+  1.5 guards (ρ 0.82, 4.81 dB per silent step) and disturbed3 signal 20° / jammer on the pole (ρ 0.83,
+  4.30 dB). Held cost > the 3 dB tolerance, so every silent step is off track. Release would recover
+  all of it (gap − bound ≤ 0.001 in those cells): the strongest case for releasing yet.
+- **Law misses (+0.73 / −4.75 dB) only with a weak jammer where the patches barely receive**:
+  spacing0.6 jammer at 65° (element gain −5.3 dBi → MUSIC aim 59–66°, null slightly off) and
+  disturbed3 jammer at 91° (−14.8 dBi → mostly undetected, no null held; track 94 regardless). Visible
+  only now that J is quoted against an isotropic antenna.
+- **Release worth**: 16 el 0.00–2.80 dB (median 0.62 / 0.45); irregular 0.01–0.83 (median 0.06 /
+  0.12). Dearest held null: disturbed3 θ45 2.5 guards, ρ 0.84, 5.42 dB per silent step. Farther still
+  not cheaper (disturbed3 θ45: 28° 2.39, 46° 5.42, 74° 0.06 dB).
+- **Approach 2**: weak signal fine on the irregular arrays (gap 0.35–0.59, track 98–100) and on Matrix
+  B (93–100); strong signal (now really strong: 40 dB oracle) self-cancels on every array, 4–9 dB.
+  Weak jammer (J 10) on spacing0.6 now hides under the loading more (track 58, was 86).
+- **patchs_with_monopoles** oracle only 4.4 dB at S 0 (target (60,45) is 4.9 dB below its best
+  direction in Cross); A1 gap 0.50–0.52 (was 1.40).
+- **Memory**: λ = 0 → 100% false detections on both families; flat from λ 0.8 up. **The on/off
+  classifier now labels the demo's on/off jammer "steady"**: with realistic levels its covariance
+  residue (0.9¹⁰ ≈ −4.6 dB) stays above threshold through a 10-step silence. Label only — both
+  branches hold the same null — but a release rule cannot be built on this presence verdict.
+
+**Not yet done:** analysis.html, deck.html, walkthrough.html and README carry the old (weak-Copol)
+numbers throughout and need rewriting against these runs. Nothing committed.
+
+### 2026-09-25 — [CLEAR] Two irregular 23-element arrays: Approach 1 transfers intact; the labels do not
+
+User added `data/irregular_array_1` and `irregular_array_2` and asked for the four studies (pole,
+release grid, core sweep, on/off memory) on them.
+
+**New format, parser first.** CST far-field source files (`.ffs`): one shared `Position` header for
+all 23 elements (a common phase reference, which cancels), E_θ/E_φ only, φ 0..360 inclusive. New
+`load_ffs_array.m` forms Ludwig-3 Copol/Cross referenced to x and drops the φ = 360 copy (checked
+bit-identical); `load_array` dispatches on the extension. Checked: same grid as the `.txt` arrays,
+Copol = E_θ on φ = 0 exactly, pole consistent to 1e-8. Geometry from phase slopes: array 1 = 4×4
+block at 0.8λ + a 7-element line at 1.2λ (aperture 10.8λ × 2.4λ); array 2 = three clusters over
+10.8λ × 10.6λ, **elements 9–12 rotated 90° (y-polarized)**. User chose x-copol (asked).
+
+**Defect in my own 2026-09-23 guard fix.** At θ = 0 exactly the ring width is 0 by construction, so
+only the θ cut set the guard — right for the square 16-element arrays, wrong for array 1 (narrow in x,
+wide in y: guard 2.3° from the narrow side). Now, at the pole only, the across-width is the θ cut at
+φ + 90 (a great circle through the pole). Pole guards 8.0 / 3.6°; all committed guards unchanged.
+
+**Scripts.** A visible `ARRAY_SET = 'original' | 'irregular'` in the four analyses picks folders,
+videos and output names (`*_irregular.csv`, videos PI1–4, RI1–4, EI). Smoke-tested through the loops
+on R2020a, then full runs (R2020a, parallel, ~2 h).
+
+**Results.**
+- **Approach 1: track 100 in every cell of every study** (pole 88/88, release 72/72, sweep 26/26,
+  on/off at λ ≥ 0.5). Gap ≤ 0.31 dB at the pole, ≤ 0.83 in the release grid, ≤ 0.61 in the sweep.
+  Aim error 0.0° in all pole cells. Held-null law exact (max miss 0.000 dB), strength-independent,
+  signal/jammer swap symmetric to 0.001 dB.
+- **Held null cheaper than on 16 elements**: release worth median 0.06 / 0.12 dB (vs 0.26), max
+  0.83 (vs 1.19). Dearest: array 1, θ 45, 1.5 guards, ρ 0.56 → 1.65 dB per silent step. Farther
+  still not cheaper (array 2 θ 30: 4 guards costs 0.47, 2.5 guards 0.23; pole: jammer at 60° costs
+  0.48 / 0.61, at 15–45° ≤ 0.10).
+- **Approach 2 at the raw labels**: gap 4–6 dB at S 0 and 11–21 dB at S 20, track 0–79%, worse
+  than no adaptation in 28 of 88 pole cells.
+
+**Why the labels mislead — a pre-existing convention, exposed here.** `signal_to_noise_db` multiplies
+a steering vector in raw export units with noise = 1, so the per-element SNR is the label +
+10·log10(mean |e_n|²) at the target. That offset is +0.3 dB on spacing0.6 but +21.8 / +20.9 dB here,
+so "S 0" on these arrays is effectively a strong signal (self-cancellation regime). Root cause: CST's
+`Copol` column in the `.txt` exports is the **weak** polarization of those patches — share of
+upper-hemisphere power 8% (spacing0.6), 16% (disturbed3), 34% (patchs); the irregular arrays' x-copol
+is 93% / 78%. [Corrected 2026-10-08: first written as 2/8/19% and 99/82%, from a computation that
+broadcast a row against a column and so dropped the sin θ area weight.] So every committed study ran
+signal and jammer in the patches' cross-pol.
+**Matched-level check** (scratch, not committed): Matrix A with labels shifted by −21.5 / −20.5 dB
+→ Approach 2 gap 0.06–0.16 dB at S 0 and 2.1–3.9 at S 20, i.e. as on spacing0.6 (0.34–1.23 /
+2.5–3.5); the spacing0.6 control reproduced the committed rows exactly. Approach 2's losses on the
+irregular arrays are the level, not the array.
+
+**Memory (λ):** same shape as before: λ = 0 → 100% false detections, A1 track 50–80%; flat from
+λ = 0.5 up (A1 gap ≤ 0.11). Approach 2's loss is in the jammed steps (8–9 dB at δ 30), barely at onset
+(+0.9 dB), and rises with lighter loading.
+
+**Open, for the user:** (1) whether the committed 16-element studies should move to the dominant
+polarization (`Cross` in those exports), which changes every committed number; (2) whether S/J
+labels should be referenced per element (normalize by the target's mean |e_n|²) so they mean the same
+on every export. Docs (analysis.html, deck) not yet updated — waiting on (1)–(2). Nothing committed.
+
+### 2026-09-23 — [CLEAR] The pole: a guard defect, then nothing — Approach 1 tracks 88/88
+
+User asked for harder scenarios: beam at θ = 0 with the jammer at several θ, and the jammer at
+θ = 0 with several target angles.
+
+**Two blockers found before any run.**
+1. **Guard defect (`array_profile`).** The φ beamwidth was measured in *degrees of azimuth* around a
+   ring of constant elevation, which overstates the true width by ~1/sin θ. At the pole the ring is a
+   point, no −3 dB crossing exists, the width fell back to 360° and the guard to 180°: every jammer
+   refused. Fixed to the exact great-circle width `2·asin(sin θ · sin(Δφ/2))` (Δφ capped at 180°).
+   User chose "fix everywhere and re-run". Guards that moved: spacing0.6 @0 180 → 11.5, @15 20.1 →
+   13.6; disturbed3 @0 180 → 8.9, @15 21.0 → 11.4, @30 12.2 → 11.0; at θ 30 Monopoles 27.0 → 16.1,
+   ManyDipoles 24.7 → 12.1, Dipole 180 → 64.7, patch_back2back 90 → 30.0. θ-dominated targets
+   unchanged (spacing0.6 @30 12.6, patchs @(60,45) 30.4).
+2. **`make_scenario` could not place a jammer nearer the pole than the signal** (separation had to be
+   positive). Now either sign; the guard test uses |separation|; θ range check unchanged.
+
+Also checked, and fine: CST steering vectors agree at θ = 0 for every φ (coherence 1.000000 on all
+three arrays); the MUSIC mask already used great-circle distance. `run_closed_loop` now records the
+aim's azimuth (`jammer_phi_deg`) so aim error can be scored as a great-circle angle.
+
+**Pole study** (`analysis_pole.m`, new → `results/pole.csv`, videos P1–P6): both 16-element arrays;
+signal on pole × jammer 15/20/30/45/60/90, jammer on pole × signal 15/20/30/45/60; 4 strength
+corners; 50% duty; 3 seeds — 88 cells, none out of scope.
+- **Approach 1: track 100 in all 88**, gap 0.01–0.70 dB, unprotected 0%, aim error median 0.00°,
+  worst single step 1.3°. Held-null law −10·log10(1 − ρ²) exact (max miss 0.0000 dB). **Swapping
+  signal and jammer gives identical cost** (ρ symmetric): 10/10 geometry pairs equal to 0.001 dB.
+- **Approach 2** track down to 50%, gap up to 6.6 dB — not pole-specific (Part 3): a 10 dB jammer
+  sits under δ = 30 (5.27 dB lost per burst at 1.3 guards; δ = 3 → 0.45); strong signal
+  self-cancels 11.1 dB per burst at the pole vs 10.7 at θ 30, and lighter loading worsens it. In
+  5/88 cells (all S 20 / J 10, jammer in a low sidelobe) Approach 2 averages worse than no
+  adaptation — first time seen; the θ-30 sweep had none.
+
+**Re-runs under the corrected guard** (old CSVs diffed): `analysis_sweep` — only the 27 Matrix B
+rows for disturbed3 (separations now 16/27/44° not 18/30/49°); Approach 1 still 100 everywhere, max
+gap 1.80. `onoff_memory_sweep` — one row (disturbed3 λ 0, 2.44 → 2.28). `release_16el` — 36 rows
+(θ 15 both arrays, disturbed3 θ 30): release worth now **0.01–1.19 dB** (median 0.26), law still
+0.006 dB. Videos A–D unaffected (unchanged targets); R1–R8 and E re-rendered — `plot_release_video`
+now also draws Approach 2, and its gap axis grows (to ≤ 10 dB) if Approach 1 ever loses more.
+
+**Docs.** analysis.html: new §8 (pole, generated table), §1/§4/§7/§9 numbers; Matrix B prose
+corrected — "worst column is consistently 1.5 × guard" was false for disturbed3 even before the fix
+(it is 4 ×); the order follows ρ. deck.html: new slide 15 (pole), now 20. walkthrough.html: profile
+table recomputed with true-angle φ widths + a note on the fix. Found on the way: summary tables said
+patchs Approach 2 track "36–100"; the data max is 97 — corrected.
+
+**Process slip.** First pole-grid launch crashed after a minute (accumulator sized 13 for an
+11-element score vector); the smoke test had called the functions directly and missed the loop.
+Fixed, then a three-cell run *through the grid loop* before relaunching.
+
+### 2026-09-23 — [CLEAR] The held null's price is geometry: −10·log10(1 − ρ²) per silent step
+
+User asked for videos backing "releasing the null is worth 0.15–0.54 dB on 16 elements". Tested
+it wider before rendering, and **it was wrong** — read off four cells, all with the signal at 30°
+and the jammer 25° or 45° away.
+
+**Grid** (`analysis_release_16el.m`, new → `results/release_16el.csv`): both 16-element arrays,
+signal at θ 15/30/45, signal 0/20 dB × jammer 10/30 dB (Matrix A levels), jammer at 1.5/2.5/4
+guard sectors (Matrix B), 50% duty, 3 seeds — 72 cells. Release worth **0.01–1.16 dB** (median
+0.25); Approach 1's gap minus the bound ≤ 0.031 dB; track score 100 everywhere.
+
+**The law.** Two-point LCMV: ‖w‖² = 1/(‖e_s‖²(1 − ρ²)), ρ = |e_sᴴe_j|/(‖e_s‖‖e_j‖); plain beam
+1/‖e_s‖². With no jammer only ‖w‖² is left, so the held null costs exactly −10·log10(1 − ρ²) dB
+per silent step. Measured vs predicted over 72 cells: **max 0.006 dB**. Strength-independent (the
+four strength corners of each geometry agree to 0.003 dB). Not monotone in separation: worst cell
+is `disturbed3` with the jammer 49° out (ρ 0.64, 2.3 dB/silent step); `spacing0.6` at 45° with the
+jammer 40° out costs 0.03 dB (ρ 0.08, jammer where the plain beam is already near a null). The
+6-element array fits too: ρ 0.671 → 2.601 dB predicted vs 2.60 measured (checked independently,
+not back-solved). Also retires "the price is set by degrees of freedom" — DoF only shift how often ρ
+is large.
+
+**Videos.** New `plot_release_video.m` (extracted from `analysis_onoff.m`, which now calls it):
+pattern | SINR vs oracle | **zoomed gap-to-oracle panel** with the running release worth as its
+title — tenths of a dB are invisible on the SINR axis. Eight videos R1–R8
+(`results/video_R*.mp4`); single-seed worth R1 0.85, R2 0.50, R3 0.85, R4 0.45, R5 0.02, R6 0.09,
+R7 0.30, R8 0.04 dB. Video E re-rendered in the new layout.
+
+**Corrected** in analysis.html (§4, §6, §7 new subsection "What sets the price" with an 18-geometry
+table generated from the CSV, §8), deck.html (slides 9, 13, 17, 18; new slide 14 on the law; deck
+now 19), walkthrough.html (§4, §6 new note deriving the cost, §10, §11), README.md,
+`classify_jammer_motion.m` comment.
+
+**Verification.** Grid run on R2020a in three processes (one per signal angle), merged; the
+script's new coherence/prediction code checked on one cell against the grid row (identical).
+Process slip: the split video run numbered its second batch R1–R4; renamed to R5–R8 by their
+configuration names (a single-process run numbers them correctly). Code Analyzer clean.
+
+**Lesson, again:** a range quoted from a handful of cells is a statement about those cells.
+Sweep the geometry before quoting a number for "the array".
+
+### 2026-09-23 — [CLEAR] Holding the null is not free; the memory averages, it does not delay
+
+User questions from watching the videos, each answered by measurement (`analysis_onoff.m`,
+new, reporting only → `results/onoff_memory_sweep.csv`, `results/video_E_null_release.mp4`).
+
+**1. "The grey beam is higher at the target — why isn't its SINR higher with the jammer off?"**
+It is, by exactly that margin. On `patchs_with_monopoles` the plain beam's directivity at the
+target is 7.23 dBi against 4.63 for both adapted beams, and its SINR on silent steps is 18.62
+against 16.02 — the same 2.60 dB. All three beams have unit gain on the signal; the null costs
+‖w‖² (0.0137 → 0.0250). The gap was invisible because grey also collapses 34 dB during bursts,
+so the SINR axis is 40 dB tall.
+
+**2. "Approach 1's SINR is flat but its pattern moves."** The weights are the *same vector* on
+all 160 steps in three of the four videos (2 distinct in the fourth). The two-point LCMV uses no
+covariance, the aim is a window median on a 1° grid, and the null is exact (jammer residue 281 dB
+below noise), so SINR cannot move. What moves on the left panel is Approach 2 (blue).
+
+**3. Release bound — the finding of the session.** Re-scored every on/off run with the plain
+beam swapped in on exactly the silent steps (truth-timed, so a ceiling). At delivered settings
+the bound equals Approach 1's remaining gap to within 0.07 dB on every array: **86–100% of the
+gap is the held null.** 0.15–0.54 dB on the 16-element arrays, **1.30–1.95 dB on the 6-element
+one** — the whole distance to the oracle there. It is held because presence reads 100%: Approach
+1 released on 0% of silent steps at every λ ≥ 0.7. This prices the deferred fast presence
+covariance for the first time. Not the rejected graded release: that bounded *how* to release
+(+0.9 score points over binary), assuming a working detector.
+
+**4. "Is the sharp drop at jammer onset the λ delay?" — No.** The deep drop (10–34 dB) is the
+grey line, which has no null at all. Approach 1 drops 0.00 dB at every return, including step 1
+with one step of data. The oracle drops 0.3–2.6 dB (price of the null). Approach 2's onset dip is
+real (2–8 dB) but mostly set by **diagonal loading**: onset excess 0.04–0.26 dB at δ = 1–3,
+0.65 at δ = 30, 1.5–2.1 at δ = 100. Mechanism: the EMA holds a returning jammer at 0.333 of its
+power (−4.8 dB, closed form at 50% duty, λ = 0.9) and loading floors how deep a null a
+weak-looking jammer gets. δ = 30 stays (self-cancellation at strong signal).
+
+**5. "Is λ still needed for on/off only?" — Yes, as averaging.** λ swept 0–0.95 with scenario
+timing held fixed. λ = 0: Approach 1 gap 2.4–9.4 dB, worst steps to 45 dB. Cause measured on a
+run with **no jammer**: noise-floor estimate 0.42 of truth, detector reports a jammer on **100%**
+of steps (6.2% at λ = 0.5, 0% from 0.7). From λ ≥ 0.8 Approach 1 varies by ≤ 0.037 dB; λ = 0.7
+drops track to 98.8 on the weak jammer. λ stays 0.90. Approach 2 is split (wants more memory at
+strong signal, less for weak/sparse jammers on the small array); 0.90 is within 0.53 dB of its
+best inside λ ∈ [0.8, 0.95].
+
+**Corrected claims** ("holding the null costs almost nothing") in analysis.html, deck.html
+(slides 9, 12, 16, 17 + two new slides 13–14; deck now 18), walkthrough.html (§3, §4, §10, §11,
+§12), README.md, and comments in `classify_jammer_motion.m` and `detect_jammer.m`. Also fixed two
+stale deck items found on the way: "+0.9 dB" for the graded-release bound (it is score points),
+and the drift lead still listed among the constants on the last slide.
+
+**Verification.** `analysis_onoff.m` run end-to-end on R2020a; 51 rows cross-checked against an
+independent probe (max difference 0.0000); loading table and false-detection count re-run from
+the script's own code; video E reproduced (held 16.02 / released 17.97 / oracle 17.97). Code
+Analyzer clean. One diagnostic of mine was wrong and replaced: on a silent step of an on/off run
+the "second eigenvalue" at λ = 0.9 was the real jammer's residue, not a phantom — only a
+jammer-free run separates the two.
+
+**Open:** what a real release rule costs at the next onset if its detector sees the returning
+jammer late (weak jammer puts a tenth of its power into the covariance on its first step back).
+The bound assumes zero. Noise-floor reference for a fast presence covariance: taking it from the
+slow covariance is an untested option.
+
+### 2026-09-14 — [CLEAR] Drift shelved; MUSIC now aims the null; performance analysis
+
+Customer meeting decided: **focus on the on/off case, park drift**. Acted on that, and the
+scope cut turned out to be a performance improvement twice over.
+
+**1. Deleted the drift branch — it was actively harmful to the case we kept.** During a
+long silence the angle estimate wanders (measured ranging 41–145 deg while the jammer sat
+at 55) because there is no jammer in the covariance to lock onto. The line fit read that
+wandering as motion, called it `drifting`, and AMPLIFIED it by the lead; when the jammer
+switched back on the null was aimed 12 deg wrong — **18.5 dB below the oracle during
+precisely the steps that mattered**. Gap to oracle on the worst on/off cell **6.5 → 0.7 dB**,
+never materially worse on any of 4 arrays x 4 duty/period cells. `classify_jammer_motion`
+now has two verdicts (`steady`/`onoff`) that take the SAME action — null the window median
+— plus `absent`. Removed `estimate_lag_steps` from four files.
+**Design lesson:** a predictor that extrapolates is only safe while its input is
+trustworthy, and estimator noise is exactly what a silent jammer produces.
+
+**2. Fixed the lambda coupling bug I introduced.** `make_scenario` hardcoded
+`COVARIANCE_HORIZON_STEPS = 10` and `ESTIMATE_LAG_STEPS = 9` while its comment claimed they
+were derived — exactly the failure the brief's §2.2 design rule warns about. It now takes
+`forgetting_lambda` as a required argument and derives both.
+
+**3. MUSIC now aims the null, and this was a real defect, not a preference.** The analysis
+sweep showed Approach 1 collapsing at strong signal (track score 0–5, gap 12–23 dB). Four
+hypotheses eliminated by measurement: wasted DoF (‖w‖² inflation only 1.2x), guard too
+narrow (widening to 1.0 and 1.5 x HPBW changed nothing), elevation wrong (18.0 → 18.7 dB
+only). The cause was **the AZIMUTH estimate**: 18.7 → **31.5 dB** against an oracle of 32.0
+when given the true azimuth too. The power scan's largest peak outside the guard sat at
+**azimuth 302 deg** when the jammer was at 0 — **6.87 dB above** the true direction, and a
+sidelobe of our own signal. A power scan measures TOTAL power per direction and cannot
+separate a weak jammer from a strong signal's sidelobes; MUSIC uses the subspace and got
+(75.0, 0.0) exactly in all four strength cells.
+
+Switching the null to MUSIC: **better or equal in all 12 cells, track score 100 in every
+one, up to +21 dB** (patchs_with_monopoles Sstrong/Jweak 14.8 → 36.0 against 37.4
+achievable). Both spectra are still computed and compared; only which one aims changed.
+**Conditional on drift staying shelved** — the power scan's only advantage is the smeared
+moving source — and that condition is written into `estimate_jammer_angle`'s header,
+README and `shelved_drift.md`.
+
+**PROCESS FAILURE WORTH RECORDING.** This was invisible for a long time because every
+earlier check compared only the ELEVATION estimate against truth. `compare_approaches`
+printed elevation error and nothing else; the azimuth was never validated, and at weak
+signal it happened to be right. A confident, well-formed, sharply-peaked spectrum pointing
+302 deg away from the jammer produces no error and no warning. **Check estimators against
+ground truth on every coordinate, not the convenient one.** Same family as the unit-norm
+trap (77 deg error, also silent, also only caught by checking against truth).
+
+**4. Performance analysis delivered** (`docs/antijam_clear/analysis.html`, +
+`analysis_sweep.m`, `analysis_metrics.m`, `analysis_video.m`): 3 arrays x 30 cells across
+signal/jammer strength and duty/arrival angle, 6 metrics, 3 seeds; plus 4 MP4 videos
+showing the pattern and the SINR trace against the oracle. Headline: **Approach 1 holds a
+track score of 100 in all 30 cells with a gap of 0.0–1.8 dB.** Approach 2 runs 0.2–8.1 dB,
+worst at strong signal (one fixed diagonal loading).
+
+Two metric notes. **Availability read 100% in all 30 cells** — total saturation, exactly as
+the brief warned; reported because it was asked for, never used to rank. **Null depth is
+floored at −60 dB**: `detect_and_null` solves an exact algebraic zero, so unfloored it
+reported 280+ dB, which is arithmetic rather than antenna engineering (calibration holds a
+real array near −30 dB). Added `jammer_residual_db` (jammer vs noise AT THE OUTPUT) as the
+decision-relevant version, since below 0 dB the jammer has stopped mattering.
+
+**5. Feasibility result.** `patchs_with_monopoles` at phi = 0 is a symmetry plane: steering
+coherence is **1.000 everywhere outside its 82.8 deg guard**, so no jammer can be nulled
+there at all and its oracle reads −18.5 dB. Its profile predicts this before any run. The
+analysis uses (60, 45) instead, where it is a perfectly good test.
+
+**Lambda stays at 0.90.** The case for 0.80 (≥ 0.90 on all 8 matched cells, doubles the
+drift envelope) was entirely a drift argument; on/off gained +0.0 dB. Recorded in
+`shelved_drift.md` as the starting point if drift returns.
+
+23 files, 0 Code Analyzer messages, R2020a. `run_demo` runs steady + onoff only.
+
+### 2026-09-13 — [CLEAR] Clear reimplementation in MATLAB/antijam_clear
+
+Built the readable reimplementation the rewrite brief §7 and `next_session_prompt.md`
+call for: 20 files in `MATLAB/antijam_clear/`, depending on `matlab_utils/` and on
+nothing in `antijam_utils/`. Results in `MATLAB/antijam_clear/results/`, kept out of the
+repository-level `results/`. Docs at `docs/antijam_clear/` (walkthrough + 15-slide deck).
+All files Code Analyzer clean, R2020a.
+
+**Two approaches, kept structurally separate.** `detect_and_null` is the two-point LCMV
+`w = C(CᴴC)⁻¹g` with `C = [e_s, e_j]` — no covariance in it at all, which is what makes
+it independent of `max_sinr_weights` rather than a variant. `max_sinr_weights` is the
+loaded MPDR solve. Both closed form.
+
+**Three constants only**: `FORGETTING_LAMBDA = 0.90`, its derived `COVARIANCE_HORIZON_STEPS
+= 10`, `LOADING_FACTOR = 30`. Everything else derived — `K = 2N` (Reed–Mallett–Brennan),
+guard from the array's own HPBW, source threshold from the Marchenko–Pastur edge
+`(1+√(N/K))²`, run lengths from the estimators' convergence requirements, the drift lead
+from λ, the lead cap from the guard.
+
+**Results** (spacing0.6, SNR 0 dB, JNR 20 dB, jammer 25° off): steady 12.1 dB / score 100
+against an achievable 12.1; on/off 12.1 / 100 against 12.2; drift 0.5°/step 10.8 / 98
+against 11.5. Approach 1 is essentially optimal wherever the angle is right.
+
+**Findings that changed the implementation, in the order they bit:**
+
+1. *Unit-norm steering vectors are mandatory in any angle scan.* A raw-vector beamscan put
+   the jammer at 132° instead of 55° — it reports where the array hears best, not where the
+   source is. Cost one run to catch only because it was checked against truth.
+2. *MUSIC is the wrong estimator for a moving source here.* A jammer smeared across the
+   10-step memory is not a point source (`n_sources` reads 3 on 91 of 120 drift steps), so
+   MUSIC's noise subspace goes orthogonal to the whole *track*, its spectrum is near-singular
+   along a broad arc, and the argmax inside it is arbitrary — it sticks 16 steps, then jumps
+   (max error 13.5° vs beamscan's 6.0°; identical 0.00° on a steady jammer). Switching the
+   null to the beamscan took drift from 7.2 dB / score 65 → **10.8 dB / score 98**. Both are
+   still computed and reported; there is deliberately no selector.
+3. *Presence detection is late by far more than one horizon.* The threshold sits just above
+   the noise floor but the jammer eigenvalue starts 23.7 dB above it and the EMA decays it
+   0.46 dB/step ⇒ ~52 steps to disappear. A jammer toggling every 10 steps never appears to
+   switch off, at any JNR from 3 to 20 dB. Lateness is set by *jammer strength*, not by the
+   toggle period. Costs nothing here — `steady` and `onoff` take the same action.
+4. *The drift lead amplifies slope error 10×.* Helps below ~1°/step (aim error 4.34° → 0.92°
+   at 0.5), hurts above (8.35° → 9.30° at 1.5). Capped at `guard_deg` — half a beamwidth,
+   no new constant — which is inert below 1.26°/step and rescues 2°/step from −14.1 → −4.7 dB.
+5. *Target visibility is a distinct feasibility axis from the guard.* `patch_back2back` at
+   (30,0) is 113 dB below its own best direction — a genuine co-pol null, so the pair is not
+   a test. Added `target_visibility_db` / `is_target_illuminated`, threshold −40 dB sitting
+   inside the ~97 dB gap between real geometries (7.6–15.7 dB down) and that one.
+
+**Envelope, stated rather than hidden:** qualified to ≈0.5°/s drift, broken by 1.5°/s,
+against the CV-Kalman stack's ≈10°/s — a 20× narrower envelope, which is the honest price of
+omitting the filter. `results/drift_envelope.csv`.
+
+**Deliberate omissions register** is `MATLAB/antijam_clear/README.md`, each with the
+measurement it costs and the recipe to restore it. The fast presence covariance is flagged
+there at the user's request for a later delivery version. Graded release and adaptive
+loading recorded as not-to-be-reintroduced per brief §3.1.
+
+**Measured the scan cost; the search dominates and Approach 2 avoids it.** Per step
+(MATLAB, one core, double, 16 el, 181x360 grid): full step 31.7 ms, of which
+`estimate_jammer_angle` is **30.4 ms = 95.9%** (beamscan 15.0, MUSIC 10.9, manifold
+re-normalisation 5.2, eig 0.045). `max_sinr_weights` is **0.057 ms** and `detect_and_null`
+0.065. A full 2-D scan is ~133 MFLOP streaming 16.7 MB of manifold; the entire max-SINR
+solution is one 16x16 solve, ~33 kFLOP -- **the search is ~4,000x the arithmetic of the
+solve**. Three reductions are free and NOT yet applied: precompute the unit manifold (it is
+a constant of the array, rebuilt every step, 16%); drop MUSIC from the hot path
+(reported-only, 34%); coarse-to-fine 5 deg then +-5 deg at 1 deg, which is **69x cheaper and
+exact** -- identical peak on all 180 steps of steady+drift, 0 deg difference. Rates: as
+shipped 32 Hz, beamscan-only precomputed 68 Hz, coarse-to-fine 2,170 Hz, 1-D theta cut
+13,300 Hz, Approach 2 16,200 Hz. **Structural conclusion for any real-time target: Approach
+2 needs no grid and no search at all, so its 3.4 dB drift deficit buys a 500x compute
+saving.**
+
+**Clarified the 77 deg wording.** It read as though a 77 deg direction error were
+tolerable. It is not: nulling at 132 deg when the jammer is at 55 gives **-8.3 dB, worse
+than not adapting (-3.6)** and 20.4 dB below the correct null. The point of the anecdote is
+that the failure is SILENT -- well-formed spectrum, sharp peak, confident answer, nothing
+non-finite -- which is the argument for keeping the oracle: to catch estimators that are
+confidently wrong, not to flatter results.
+
+**Corrected the lead to use the covariance's MEAN AGE, not its window length.** The
+EMA weights a block k steps old by (1-lambda)*lambda^k, and that weighting has two
+one-number summaries which differ by exactly 1: `1/(1-lambda) = 10` (effective window
+length) and `lambda/(1-lambda) = 9` (mean age of the data). Memory is governed by the
+first; **lag is governed by the second**, because the beamscan reports where the jammer
+was ON AVERAGE. The code used 10 for the lead, over-shooting by one step's motion every
+step. Measured decisively: dividing the observed lag by the drift rate gives **9.00 steps
+exactly** at 0.10 and 0.20 deg/step (it scatters 8-10 above 0.25, within the 1 deg grid
+quantisation and the smear saturation). Fix: `run_demo` now derives BOTH from lambda and
+they are threaded separately through `run_closed_loop` -> `detect_jammer` ->
+`classify_jammer_motion`, which uses the window for its motion window and the mean age for
+the lead. Demo drift: **10.8 dB / score 98 -> 11.1 / 99**, mean |aim error| **3.96 -> 0.75
+deg**, median aim error **+1.53 -> -0.37 deg**. Steady and on/off bit-identical (the lead
+only applies when drifting). Envelope at 0.25 deg/step: 10.0 -> 11.1 dB, score 82 -> 98.
+The predictor bound moves with it: a perfect rate estimator is now worth **<= 1.5 dB**
+(was 1.1 against the mis-specified lead) and **zero** at 0.25 deg/step, so the conclusion
+that the Kalman filter is not on the path is unchanged and slightly firmer. This was a
+correctness fix, not a tuning change -- the lead has no free coefficient either way.
+Found by a reader's question about what "horizon" meant.
+
+**Bounded the CV-Kalman question instead of building it.** The aim is
+`angle + rate x horizon`; a filter can only improve the *rate*, so feeding the loop the
+TRUE rate upper-bounds any rate estimator that could exist (same move as the
+best-of-{none,binary} bound that closed graded release). Result: **a perfect rate
+estimator is worth <= 1.1 dB**, and above 1 deg/step it is *worse* than the line fit,
+because past ~a beamwidth of travel per horizon the `rate x horizon` lag model stops
+holding and the correction overshoots. Feeding the true ANGLE instead reaches 11.1 dB
+against an oracle of 11.1 at 1 deg/step. **~10 dB is in the angle, ~1 dB in the rate** —
+and given the right angle the two-point null already matches the oracle to 0.1-0.3 dB, so
+nothing is wrong with the beamformer. `results/predictor_bound.csv`.
+
+**The lever is lambda, and it is gated on the deferred presence detector.** Shortening the
+memory is worth **+8.3 dB at 1 deg/step** (0.90 -> 0.70; 5 seeds, spread +-0.1-0.4 dB) and
++9.5 at 1.5. But it **breaks on/off**, 12.1 -> 4.4 dB, by a mechanism worth recording: a
+short memory loses the jammer while it is switched off, the beamscan peak wanders onto
+noise (estimates out to 143 deg), presence detection is too late to suppress it (trap 3
+above), those angles enter the history, and `classify_jammer_motion` reads stationary noise
+as drift and then AMPLIFIES it by the lead — -17 dB on individual steps. So the fast
+presence covariance is not merely a nice-to-have: it is what makes a short memory safe.
+**Order of work for the delivery version: fast presence detector, then shorter memory. The
+CV-Kalman filter is not on the path at all.** Nothing implemented — measurement only.
+
+**Diagonal loading set by measurement, not preference** — swept against steering *mismatch*
+per the brief, never null depth. δ = 30×noise floor is the best worst case over 0–3° mismatch
+and 0–20 dB SNR, costing ≤1.6 dB vs per-condition tuning. The sweep also demonstrates
+self-cancellation in one row: at δ = 0.1 and 1° of mismatch, +20 dB of signal takes SINR
+9.7 → −0.7 dB. `results/loading_sweep.csv`.
+
+### 2026-09-12 — [O2] Rewrite brief; session summary merged into it
+
+Wrote `docs/antijam_rewrite_brief.md` as the single entry point for a structural
+rewrite of the milestone, and **deleted `docs/antijam_session_summary.md`**, folding
+its unique content in (the mirror-ambiguity DoA-KPI consequence, score-and-potential
+reporting, MUSIC's 42–126× compute cost, the retractions). Two overlapping
+"read this first" documents is exactly the sprawl a rewrite is meant to escape.
+CLAUDE.md repointed in both places it mattered — the reference list and the milestone
+section.
+
+The brief is organised as: the irreducible problem · what earned its place · what did
+not (closed questions, dead weight) · structural problems to design out · what is
+genuinely open, ranked by value · traps · things believed and later found wrong ·
+what it means for the clear rewrite · reference numbers.
+
+**Reconciled with `docs/next_session_prompt.md`**, which already existed and which
+pointed at the summary I had just merged away. That prompt's goal is *explainability*,
+not capability — a readable reimplementation in `MATLAB/antijam_clear/` for a customer
+meeting, where a simpler algorithm that is understood beats a better one that is not.
+The brief was re-aimed accordingly: §7 now says which facts bind the rewrite (loading is
+physics, the derived guard, graceful degradation, score-with-potential, the θ-ambiguity),
+which may be dropped with the cost named (the CV predictor, the whole on/off path), and
+which must never come back (graded release, adaptive loading). §8 was demoted from
+"ground truth to reproduce" to "reference numbers" — the rewrite is *expected* to be
+worse, it just has to know by how much.
+
+Sizing that motivated it: 7,665 lines in `antijam_utils/`, of which `adapt_*` is 2,186,
+`plot_*` + `save_*` is 2,950 (38%), and `adapt_predict_update.m` alone is 485. The
+target shape in the brief is ~800 algorithm lines and ~400 figure lines with no measured
+capability dropped.
+
+Also killed every leftover MATLAB process (batch renders had already exited; two stale
+MCP desktop sessions from 09-07 and 09-08, their mpa helpers, and six orphaned
+`matlab-mcp-core-server` bridges remained). Free memory 0.37 GB → 4.12 GB. The MATLAB
+MCP server needs a restart before its tools work again.
+
+### 2026-09-12 — [O2] Report and deck brought up to date; PPTX now reproducible
+
+**Deliverables updated** with the 8-cycle video scores and the amplitude finding:
+- `docs/antijam_phaseO/onoff_report.html` — new verdict 05 (the residual gap is a
+  calibration problem, not a nulling problem); the Videos section rewritten with the
+  8-cycle score table and the amplitude-regime table; new finding **O-F6**; a new
+  **first** recommendation (attack the steering mismatch) that displaces the guard
+  sector; and the stale "both repairs ship disabled" paragraph corrected — `onoff`
+  has shipped enabled since the O2 reversal and the text still said otherwise.
+- `docs/antijam_p12b/modec_deck.html` — new slide 21 (the amplitude sweep), final
+  slide's open/closed lists updated.
+
+**PPTX rebuilt and made reproducible.** The briefing deck was 15 slides dated
+2026-09-07 — it predated Phase O entirely, so it still recommended against the
+on/off repair. There was no generator kept for it, so one now exists:
+`docs/antijam_p12b/build_deck_pptx.py`, with the three chart PNGs extracted from the
+old file into `docs/antijam_p12b/deck_assets/`. Rebuilt at 18 slides. Verified by
+exporting every slide to PNG through PowerPoint COM and reading them back — which
+caught a title/subtitle collision and two stat-box overflows on the title slide that
+were invisible from the XML.
+
+**Honesty note on the amplitude finding.** The loss is *not* uniform: of the 20 dB the
+oracle gains when σ_s goes 0 → 20 dB, the algorithm captures 11.9 dB on spacing0.6 but
+19.7 / 19.8 on ManyDipoles / Monopoles. The worst case being the highest-directivity
+array fits the mismatch story (a narrow beam pays more for the same angular error), but
+four arrays at one geometry each is an observation, not a controlled sweep. Both
+documents now say so explicitly rather than quoting the 9.7 dB worst case alone.
+
+**Caveat that belongs on every earlier number**: the whole campaign ran at σ_s = 0 dB,
+so every score in both documents is a weak-signal score.
+
+### 2026-09-10 — [O2] Videos re-rendered at 8 cycles; amplitude-regime figure
+
+**Renderers**:
+- `save_comparison_video` — light-mode colour scheme forced explicitly (axes/legend/
+  colorbar text black on white; MATLAB's session theme was leaking grey-on-white
+  legends). The number after each pattern title is now labelled `output SINR`
+  rather than sitting bare in parentheses, and a subtitle line states the signal
+  and jammer amplitudes and the noise floor they are referenced to.
+- `save_amplitude_grid_video` (new) — one algorithm across four regimes,
+  (weak/strong desired signal) x (weak/strong jammer), each pattern above its own
+  output-SINR trace. **Two shared scales are the whole point**: one colour scale
+  across the four patterns and one SINR y-range across the four traces. Per-panel
+  autoscaling would make every regime look equally healthy, which is exactly the
+  impression the figure exists to prevent.
+- Rendered for spacing0.6, patchs_with_monopoles, ManyDipoles, Monopoles.
+
+**Finding — the shortfall is a strong-signal effect, not a strong-jammer effect.**
+Mean SINR achieved of achievable, weak-jammer / strong-jammer columns:
+
+| array | sigma_s=0 | sigma_s=20 |
+|---|---|---|
+| spacing0.6 | 23.7 of 25.3 / 23.3 of 25.2 | 35.6 of 45.3 / 36.1 of 45.2 |
+| patchs_with_monopoles | 15.0 of 15.8 / 14.9 of 15.7 | 32.3 of 35.8 / 32.1 of 35.7 |
+| ManyDipoles | 9.4 of 10.5 / 7.4 of 10.4 | 29.1 of 30.5 / 27.0 of 30.4 |
+| Monopoles | 10.9 of 12.9 / 11.2 of 12.8 | 30.7 of 32.9 / 30.2 of 32.8 |
+
+Raising the jammer 20 dB costs almost nothing; raising the *desired signal* 20 dB
+opens a gap of up to 9.7 dB (spacing0.6). That is the MPDR signature: the desired
+signal is inside the estimated covariance, so under any steering mismatch the
+solution partially cancels it, and the stronger it is the more there is to cancel.
+The oracle rises with sigma_s because it knows the true steering vector. **This is
+a calibration-sensitivity result, not a nulling result** — it points at the
+mismatch/steering-error work, not at the on/off predictor.
+
+**Gotchas hit** (worth not repeating):
+- `text(ax, 'Units','normalized', 'Position', [...])` without positional `x,y`
+  arguments does not bind where you expect — the label landed in the figure header
+  on the top row and inside the pattern on the bottom row. Used an axes `title` and
+  deleted the colliding `xlabel` instead.
+- Eight `pcolor` panels of a 181x360 grid is ~500k patches per frame and `getframe`
+  ran out of memory building the offscreen framebuffer. Decimated the grid for
+  DISPLAY ONLY (directivity is still computed on the full grid, so nothing
+  quantitative changes) and shrank the canvas.
+- Sequential `matlab -batch` renders OOM'd even though each fits alone: Windows had
+  not reclaimed the previous process's pages when the next started. A pause between
+  renders fixed it. Worth a `sleep` in any future batch-render loop.
+
+### 2026-09-09 — [O2] Graded release built and rejected; Phase O recommendation reversed
+
+**Implemented**:
+- **Graded release** in `adapt_predict_update`: the null is relaxed continuously via
+  diagonal loading instead of dropped outright, and once the period is learned the
+  ramp sizes itself to complete inside a fraction of the predicted OFF window
+  (`release_min_horizons` / `release_ramp_horizons` / `release_off_frac`, all
+  default 0 = un-graded). Loading was chosen over weight blending because two MVDR
+  solutions are defined only up to a phase and can cancel.
+- `config.yaml` now **enables `adapt.predict.onoff` by default**; the graded block
+  ships commented out beside it.
+- Campaign re-run at **8 cycles** (was 4) with a third arm: 90 cases × 3 seeds ×
+  3 algorithms × 3 arms, 2,430 runs, 0 failed case-seeds.
+
+**Decisions made**:
+- **Reject the graded release.** 76.1 mean against the binary policy's 80.6, worse
+  on 45 of 90 cells, losing at every toggle period. Kept as a documented knob for
+  fast toggling on a coarse-grid array, where it is decisively better.
+- **Enable the binary on/off repair by default** — reversing Phase O.
+- Do not pursue release policy further: the oracle-pick bound is +0.9.
+
+**Findings**:
+- **The question is closed.** Best-of-{base, binary} per cell scores 81.5 / 32
+  passing against binary's 80.6 / 32, so any switching or hybrid release rule is
+  bounded at **+0.9 mean and zero extra passing cells**.
+- **RETRACTION:** Phase O's ManyDipoles regression (83.0 → 79.7) was a run-length
+  artifact. At 8 cycles it is 73.6 → 77.8, and the repair improves or ties on every
+  array. O-F4 predicted this.
+- Graded does rescue binary's tail (11 cells: binary −7.06, graded +0.18; worst
+  −25.5 → +0.2) — it just costs more on the 79 cells that were fine.
+- **Tuning-set bias, recorded as a method lesson.** The ramp was tuned on a 5-cell
+  probe that was 60% regression cells against a population that is 11/79. Weight a
+  tuning set by the population's incidence before trusting it.
+- **A silent-garbage bug**: with the onoff block absent, release fields are NaN and
+  `NaN <= 0` is false, so the loading went NaN and the solve turned singular while
+  the run still completed (a cell read 12.8 vs 88.2). Gated now.
+
+**Open questions / known issues**:
+- Release policy is closed; the remaining levers are detection quality, MUSIC's
+  hardcoded `n_sig = 2*n_comp`, and calibration tolerance.
+- The 8-cycle grid is 3 targets × 2 separations (trimmed to pay for run length), so
+  it is narrower than Phase O's 5 × 3 — the two campaigns are not comparable
+  cell-for-cell, only in aggregate.
+- Videos were rendered from the 4-cycle configuration and have not been re-made at
+  8 cycles with the default now enabled.
+
+### 2026-09-08 — [O] On/off jammer on every array: the predictor was never firing
+
+**Implemented**:
+- `kpi_array_profile.m` — per-(array, target) quiescent directivity, HPBW, DERIVED
+  guard sector, mirror coherence and MUSIC feasibility. This is the self-configuration
+  core: the shipped `guard_deg = 5` is wrong on every array (derived range 16–72.5°).
+- Opt-in `adapt.predict.onoff` block: a **second short-memory covariance used only for
+  presence**, an analysis window sized from `max_period_s`, and a lead scaled to the
+  detected period and capped at a few covariance horizons. Absent → byte-identical to
+  before.
+- **Graceful degradation** (always on): the P9 loading precondition and
+  `adapt_music_doa` now warn and fall back instead of throwing. `Dipole` (1 el) and
+  `patch_back2back` (2 el, dual-pol) previously crashed BOTH `lcmv` and `predict`.
+- `save_comparison_video.m` + `run_onoff_videos_script.m` — multi-algorithm
+  side-by-side MP4s on a shared colour scale.
+- `run_onoff_campaign_script.m` — 7 arrays × 5 targets × 3 separations × 3 periods,
+  with a feasibility preflight that refuses non-tests.
+- `tests/test_antijam_onoff.m` — 6 gates. Anti-jam suite **59/59**.
+
+**Decisions made**:
+- **Separation is expressed as a multiple of each array's derived guard**, so the same
+  numbers mean the same physical difficulty on a 6- and a 20-element array.
+- **A cell is only a test if the array has gain toward the target AND some direction
+  lies outside its main beam.** 11 of 35 (array, target) pairs refused with a reason;
+  all five `Dipole` targets among them.
+- **The on/off repair ships opt-in and is NOT recommended as a default yet** — it wins
+  on three arrays and regresses ManyDipoles by 3.3 (20 → 17 passing cells).
+- A causal release gate was implemented, measured, and **defaulted off**: it removes
+  every regression (worst ManyDipoles cell 66.4 → 93.5) but costs the wins (a 10 s cell
+  59.8 → 39.8). One fixed threshold cannot serve short and long OFF windows.
+
+**Findings**:
+- **The anticipatory branch fired on ≤ 1.3% of steps** and never outside a 10–15 s
+  band. Cause A: `buffer_len` 1024 steps ÷ `min_periods` 3 ⇒ periods above ~17 s are
+  undetectable by arithmetic. Cause B: presence saturates at 100% below ~5 s because
+  **the presence signal is low-pass filtered by the beamformer's own λ**. One
+  forgetting factor was serving two jobs with opposite requirements.
+- Repaired presence error vs the true duty: 0.455/0.321/0.138 → **0.127/0.060/0.033**
+  at T = 4/10/25 s.
+- **A high closeness score does not mean good absolute performance.**
+  `patch_back2back` scores 87.2 with 2 elements while `spacing0.6` scores 56.9 with
+  16 — because their potentials are 8.1 dB and 31.3 dB. Always report both.
+- `Dipole` scores **100.0** (5.92 dB = oracle 5.92 dB): with one element the quiescent
+  beam is the optimum, and the metric correctly says the array reached its potential.
+- The T=4 s regression is a **release-policy** finding, not a tuning miss. Two
+  hypotheses were falsified by the score being *invariant* to the knob swept (exactly
+  80.1 under both `fast_lambda` and `lead_frac` sweeps), which is what pointed at the
+  release branch instead.
+
+**Open questions / known issues**:
+- Runs are 4 toggle cycles and learning needs 3, so ~75% of each run is unlearned —
+  these numbers understate the anticipatory benefit. Re-run longer.
+- Graded (confidence-weighted) release instead of binary hold/release is the top
+  follow-up; it is what would make the repair safe to enable by default.
+- MUSIC's `n_sig = 2*n_comp` is an assumption, not a measurement; a rank-aware model
+  order would remove a class of array-specific failures.
+- Process: algorithm modules were edited while a campaign was in flight. MATLAB
+  reloads changed functions, so this could have split an arm; neutralised by
+  defaulting the new gate inert and verifying the code reproduces the pre-edit numbers
+  exactly. Standing rule: do not edit modules mid-campaign.
+
+### 2026-09-07 — [P12b] Mode C campaign: drift diagnosed, CV-Kalman implemented, calibration exposed
+
+**Implemented**:
+- `adapt_cv_init.m` / `adapt_cv_update.m` — constant-velocity Kalman on
+  [θ, θ̇, φ, φ̇] (degrees), fed by the MUSIC DoA `adapt_predict_update` already
+  computes. Wired into `adapt_predict_update` as an **opt-in** `adapt.predict.cv`
+  block: absent → the path is byte-identical to pre-P12b, so every P1–P11 gate
+  stands. `config.yaml` ships the block commented out.
+- `tests/test_antijam_cv.m` — 6 new gates (required-key contract, CV recovery +
+  lead correctness, static guard, outlier gate + track drop, mirror fold,
+  azimuth wrap). All pass; anti-jam suite now 53/53.
+- Opt-in `assumed` argument on `closed_loop_run` — the engine propagates the TRUE
+  element patterns while the algorithm is handed assumed ones. This makes
+  steering-vector mismatch measurable for the first time (the plan listed it as
+  "structurally untestable today"). **No `sim_` module was modified**; the
+  assumed steering column is built in `closed_loop_run` with the same
+  nearest-grid rule `sim_engine_init` uses. Self-consistency verified: assumed
+  == true reproduces the no-assumed run to max |ΔSINR| = 0.00e+00.
+- `GRID_OVERRIDE` hook on `run_acceptance_grid_script` (whitelisted, hard-errors
+  on an unknown field) + `run_mode_c_campaign_script` driving it once per arm
+  over {adaptload, fixedload, cv_adaptload, cv_fixedload}.
+
+**Decisions made**:
+- **The DRIFT gap is angle LAG, measured not assumed.** A truth-steered null
+  delayed 10 steps reproduces `lcmv` (49.8% / 3.88 dB vs 44.8% / 4.00 dB), and
+  10 = 1/(1−λ) at λ = 0.90. Steering at the true CURRENT angle gives 94.8%.
+  That ~95% is the ceiling (grid quantization + finite null depth +
+  `weight_smoothing_mu`), so the realistic target is 90–95%, not 100%.
+- **`lead_steps = 14` is derived, not fitted: 10 + 4.** The raw MUSIC angle
+  itself best matches truth delayed exactly 10 steps — MUSIC is computed from
+  the same forgotten `R̂` and inherits its horizon — plus the 1-step application
+  delay and the mu = 0.25 first-order lag. Design rule: re-tune if λ moves.
+  The optimum is genuinely drift-rate dependent (10 at 1°/s, 16–18 at 4°/s), so
+  a single fixed value is a compromise; 14 has the best mean over 1/2/4°/s and
+  is never worse than `lcmv` at any rate tested.
+- **Engage the CV branch only above `min_speed_deg_s`.** Consequence measured:
+  STATIC and WINDOW runs are BIT-IDENTICAL with cv on vs off
+  (max |ΔSINR| < 1e-12). Regression safety is structural, not incidental.
+- Kept `weight_smoothing_mu` at 0.25. It is itself a drift cost (`lcmv` alone
+  goes 44.8 → 55.4 → 59.1% as mu goes 0.25 → 0.5 → 1.0, and CV+mu=1.0 reaches
+  93.0%), but it was tuned for other scenarios — changing a global default is
+  out of scope for a targeted fix. Recorded as a follow-up lever.
+
+**Findings**:
+- **`data/ManyDipoles` is EXACTLY θ-mirror degenerate**: e(θ,φ) ≡ e(180−θ,φ),
+  steering coherence 1.0000, whole-stack relative difference 2.8e-6. This is NOT
+  the antipodal pair (180−θ, φ+180) whose low coherence the 2026-09-06 note used
+  to retract the front/back diagnosis — **that retraction measured the wrong
+  pair**. It is the textbook up/down ambiguity of a planar array in z=0 with a
+  common phase centre and no geometric phase re-added; the other two arrays have
+  ground planes that break it (mirror coherence 0.85→0.08, 0.87→0.53 over
+  θ = 110→170). Benign for NULLING (identical steering vectors ⇒ a null at the
+  mirror IS the null at truth) but fatal for TRACKING (the MUSIC peak hops
+  branches). `adapt_cv_init` measures the array's own mirror coherence once and
+  folds measurements to the nearer branch when degenerate.
+  **Any DoA-error KPI on ManyDipoles is meaningless unless computed modulo the
+  fold** — its raw DRIFT DoA RMSE is 68°, median 60°.
+- **Calibration mismatch is the dominant deliverability risk.** With a
+  per-element error g_n = exp(jε_n), the usable region is below ~1° RMS phase:
+  median oracle-tracking score falls 90.3 → 85.4 (1°) → 45.2 (2°) → 6.8 (3°)
+  for predict+CV and 44.8 → 37.4 → 10.5 → 1.8 for `lcmv`. The classic MPDR
+  signal-cancellation sensitivity. predict+CV keeps its 2–4× advantage at every
+  error level, so the worry that a HARD null at an ASSUMED steering column would
+  be MORE fragile is not supported. Spread is large (p10–p90 at 2° is 1.1–76.8),
+  so any calibration statement needs a distribution, not a point.
+- `predict` cost is 42× / 126× / 4.6× `lcmv` at `doa_stride = 1` on the three
+  arrays — the MUSIC eigendecomposition over the full far-field grid.
+- `data/spacing0.6_disturbed3` vs `data/spacing0.6` is a file-for-file pair but
+  the arrays differ grossly (steering coherence median 0.40, min 0.15) — a
+  "wrong array" test, not a "mis-calibrated array" test.
+
+**Campaign results** (two arms complete, 45 cases each, 0 failed case-seeds):
+
+| scenario | lcmv | predict | predict + CV | passing (lcmv → CV) |
+|---|---|---|---|---|
+| STATIC | 98.3 | 98.3 | 98.3 | 15/15 → 15/15 |
+| DRIFT | 55.2 | 55.0 | **90.3** | **2/15 → 11/15** |
+| WINDOW | 99.2 | 99.2 | 99.2 | 15/15 → 15/15 |
+
+- `predict` ≡ `lcmv` at full scale (55.0 vs 55.2) — the P12 degeneracy confirmed
+  across the whole grid.
+- DRIFT secondary metrics: oracle gap 3.19 → 0.70 dB, steady-state SINR 22.22 →
+  24.71 dB, beam integrity −1.03 → −1.15 dB. **Availability moves +0.05 pp
+  (98.18 → 98.23) for a 35-point tracking gain** — the strongest evidence yet that
+  availability cannot be the headline KPI.
+- Seed spread median 0.07 pp — 3 seeds ample.
+- **P9 settled:** all four arms complete (180 cases, 1,620 runs, 0 failures).
+  Adaptive − fixed loading is +0.00 pp on all 90 no-CV cells AND all 90 with-CV cells
+  — identically zero both times. The CV gain is identical under both loading modes,
+  so the fix is independent of the loading question. Whole-grid pass 64/90 → 73/90.
+  At this operating point `loading_factor_db: 0` is a no-op.
+- The 4 remaining DRIFT failures are grid-limited: 3 on the 5°-grid array, and
+  `spacing0.6/sep45_th` (84.4%) has perfect DoA against a truth-steered ceiling of
+  98.3%. Sub-grid MUSIC interpolation is the indicated fix.
+
+**Tier B stress axes, CV enabled** (46 cases, 414 runs, 0 failures): the predictor is
+**never worse on any cell** (0 regress > 0.5 pp); mean 87.3 → 91.3, passing 34 → 35.
+Fast drift bounds the envelope — at 10°/s 1.9 → 62.7 / 44.8 → 87.6 / 89.2 → 90.5, at
+20°/s 0.8 → 38.9 / 32.3 → 74.4 / 80.1 → 81.2 across the three arrays; the predictor
+recovers most of a collapse but does not reach the pass mark, so the system is qualified
+at 2°/s, degraded near 10°/s, not qualified at 20°/s. Static/endfire/low-signal/
+grating-lobe all move 0.0 pp (speed gate). `near_guard` on ManyDipoles is 0.1% for BOTH
+algorithms at coherence 0.9948 — confirms `guard_deg = 5` is ~2× too optimistic there and
+should be re-derived per array.
+
+Deliverables in `results/antijam/p12b_modec_campaign/` (report, deck, PPTX, findings).
+
+**Open questions / known issues**:
+- `lead_steps` is a single compromise across drift rates; scheduling it on the
+  estimated speed is the obvious refinement and was not tried.
+- Calibration tolerance is unmeasured on the other two arrays and at other
+  amplitudes; only `patchs_with_monopoles` / DRIFT 2°/s was swept.
+- Tier B stress axes and the amplitude sweep were NOT re-run with CV on.
+- The pre-existing `test_metrics/test_evaluate_metrics_matches_python` failure
+  (phi-wrap null windows in `matlab_utils/`) is unrelated and still open.
+
+### 2026-09-06 — [P12, P8] Forgetting-factor sweep: lambda is a real lever but not the drift fix
+
+Swept `adapt.forgetting_lambda` over {0.70, 0.80, 0.90, 0.95} on the DRIFT
+column (15 cases x 3 seeds, oracle reused across lambda since it is analytic —
+225 runs, 61 s). Artifacts in `results/lambda_sweep/2026-09-06_233956/`.
+
+**Cross-check first:** the lambda = 0.90 column reproduces the acceptance grid
+cell-for-cell (20.2 / 48.6 / 21.4 / 82.8 / 49.9 on patchs_with_monopoles, etc.),
+so the experiment is wired to the same geometry and drift-sign choice.
+
+**Mean oracle-tracking score over all 15 cells:**
+
+| lambda | 0.95 | 0.90 (current) | 0.80 | 0.70 |
+|---|---|---|---|---|
+| mean score | 45.7 | **55.2** | **68.0** | 71.2 |
+| cells >= 90% (of 15) | 2 | 2 | 2 | 2 |
+
+**Lambda is a genuine lever — and it does not fix anything.** Dropping from 0.90
+to 0.70 buys +16 points of mean score (worst cell
+`patchs_with_monopoles/sep20_th` goes 20.2 -> 68.8), but the PASS COUNT does not
+move: 2 of 15 at every value. No failing cell crosses 90%, and at 0.70 one
+previously-passing cell (`spacing0.6/sep45_ph`, 95.5 -> 88.8) drops below it.
+Tuning the tracker's memory moves the whole curve up without changing the
+verdict anywhere.
+
+**Two regimes, crossing near lambda ~ 0.83.** The theta-cut / high-coherence
+cells are LAG-limited and improve monotonically as lambda falls (at 2 deg/s and
+dt_s = 0.05, lambda = 0.90 is a ~10-step / 0.5 s window, so the null is aimed
+where the jammer was). The already-passing low-coherence cells are
+VARIANCE-limited and get worse as lambda falls
+(`spacing0.6/sep45_ph`: 88.8 / 93.0 / 95.5 / 96.1 rising with lambda). A single
+fixed forgetting factor cannot serve both — that is structural, not a tuning
+miss.
+
+**ManyDipoles is nearly lambda-insensitive** (`sep20_th` 50.0 -> 37.8 across the
+whole range, against patchs_with_monopoles' 68.8 -> 2.6). Its drift failure has
+a different mechanism, plausibly its 5 deg export grid turning smooth drift into
+a sequence of 5 deg steps that no forgetting factor handles well.
+
+**The real conclusion: this blind spot IS the unimplemented half of P8.** The
+plan already says so — P8 Status: "on/off-first path IMPLEMENTED + demo; gates
+pass. **Drift/CV-Kalman follow-up not started**", and "Not validated yet: the
+drift / CV-Kalman predictor (S2/S3)". The on/off branch was deliberately
+sequenced first. The acceptance grid is simply the first thing that MEASURED
+the cost of the missing half, and it is large: 13 of 15 DRIFT cells fail on a
+covariance tracker that has no motion model at all. A constant-velocity DoA
+predictor is the fix; a forgetting factor is not.
+
+**Candidate default change, NOT applied.** lambda = 0.80 dominates 0.90 on this
+evidence: same pass count, +12.8 mean points, and it keeps both passing cells
+(`spacing0.6/sep45_ph` = 93.0). It is also safer on the constraint that drove
+the 0.98 -> 0.90 re-sweep (a 5 s OFF gap must decay enough for
+`adapt_predict`'s presence detector to reset — lower lambda decays faster).
+Not applied because this sweep measured DRIFT only, and 0.90 was calibrated on
+static/steady-state behaviour: lower lambda means a noisier covariance, which
+this experiment cannot see. Before changing the default, run profile A's
+STATIC/WINDOW columns and the amplitude sweep at 0.80 vs 0.90. Note the gate
+suites are self-contained (own hardcoded `acfg` = 0.90, per config.yaml's note)
+so they would NOT catch a regression from a config.yaml change —
+`test_antijam_tracking` reports 0.85-0.98 all pass, and 0.80 sits outside that
+tested band.
+
+**Experiment script** lives in the session scratchpad
+(`run_lambda_sweep.m`), not in `MATLAB/scripts/` — it is a one-off measurement,
+not committed infrastructure. Promote it if the lambda question comes back.
+
+---
+
+### 2026-09-06 — [P12, P8] The ManyDipoles collapse was a polarization-config bug, not a MUSIC defect
+
+**Retraction first.** The 2026-09-01 entry claimed `adapt_music_doa` locks onto
+the antipode on `ManyDipoles` — a front/back ambiguity. **That was wrong, and
+the measurement behind it was my own artifact.** `angular_separation_deg`
+clamped with `min(max(cos_sep,-1),1)`, and MATLAB's `min`/`max` IGNORE NaN, so
+`max(NaN,-1)` = -1 and any NaN input came back as exactly `acos(-1)` = 180 deg.
+I averaged that over steps where the DoA estimate is NaN by design (jammer not
+detected) and read the result as a systematic antipodal lock.
+
+Measured properly, there is no ambiguity and the estimator is accurate:
+
+| | patchs_with_monopoles | ManyDipoles |
+|---|---|---|
+| antipodal coherence at the jammer | 0.318 | **0.013** |
+| median over 30 directions | 0.211 (max 0.878) | **0.092** |
+| MUSIC pspec at the true direction | 45.1 dB | **50.1 dB = global max** |
+| pspec at the antipode | 4.0 dB | 0.7 dB |
+| DoA error when presence fires | — | **median 3.3 deg; 88/92 within 5 deg** |
+
+`ManyDipoles` has the LOWEST antipodal ambiguity of the three arrays.
+
+**Actual root cause: a degenerate polarization pairing, and it was my config
+choice.** `ManyDipoles` is an ideal-dipole export with no E_phi — total power
+5.70e-07 against Theta's 2.90e+04, i.e. **-107 dB**, CST numerical residue
+rather than a field. I ran it as `polarization: 'total'` in the acceptance grid
+for cross-array comparability. That sets `n_comp` = 2 while each source is
+physically rank-1, and `adapt_music_doa:69` hardcodes `n_sig = 2*n_comp`, so
+presence is read off `lam(n_comp+1)` = `lam(3)` — a pure-noise eigenvalue:
+
+- patchs_with_monopoles spectrum [dB re noise floor]: `36.7 31.7 19.7 10.4 0.4 -0.4`
+  — genuinely rank-4, `lam(3)` gap = **19.75 dB**, presence fires.
+- ManyDipoles under 'total': `28.9 20.8 0.7 0.6 0.5 0.4 ...`
+  — rank-2, `lam(3)` IS noise, gap = **0.72 dB** against a 6 dB threshold.
+
+Presence therefore failed on 84.7% of steps, and `adapt_predict_update:137`
+falls back to `R = eye` (the quiescent beam) on non-detection, discarding the
+converged covariance. That is the whole mechanism.
+
+Confirmed by switching that array to `polarization: 'Theta'` (n_comp = 1):
+presence detection goes from 10-32% to **82-100%**, and `predict` stops
+regressing — it returns to matching `lcmv` (41.4/41.4, 68.2/67.7, 77.9/77.9,
+94.8/94.8), consistent with the structural finding that the two are the same
+algorithm on a continuously-on jammer.
+
+**Component-power audit of every array in `data/` [dB, weaker vs stronger]:**
+`Dipole -211.3`, `ManyDipoles -107.1` | `Monopoles -15.6`, `spacing0.6 -12.0`,
+`spacing0.6_disturbed3 -6.8`, `patch_back2back -4.4`,
+`patchs_with_monopoles -2.4`. Two clean groups with a **91 dB gap** between
+them, so the guard threshold is not a judgement call.
+
+**Fixes landed (all three verified, full 23-file test suite passes):**
+1. `select_polarization_stacks` now hard-errors on `'total'` when one component
+   is more than 60 dB down, naming the component and the fix (CLAUDE.md rule 4:
+   no silent defaults). Nothing in the repo tripped it —
+   `MATLAB/scripts/matlab_config.yaml` already pairs `data/Dipole/` with
+   `'Theta'`.
+2. `run_acceptance_grid_script` runs `ManyDipoles` as `'Theta'`.
+3. `angular_separation_deg` returns NaN for NaN input instead of 180 deg.
+   All 11 call sites pass real angles, so nothing depended on the old
+   behaviour.
+4. `plot_scorecard` wraps long super-titles instead of clipping them.
+
+**The re-baseline makes the drift finding WORSE, not better.** The old
+ManyDipoles row was flattered by the broken model. Profile A DRIFT, `lcmv`,
+3 seeds — before (degenerate 'total') -> after ('Theta'):
+
+| position | before | after |
+|---|---|---|
+| sep20_th | 78.3 | **41.5** |
+| sep45_th | 95.2 | **69.3** |
+| sep90_th | 85.8 | **57.4** |
+| sep135_ph | 96.4 | **77.1** |
+| sep45_ph | 99.8 | **95.0** |
+
+**13 of 15 DRIFT cells now fail** (was 11). All three arrays fail the drift
+column at four of five positions. The earlier reading — that the 20-element
+array was largely immune to drift and that DoF or grid quantization explained
+it — is withdrawn: most of that advantage was the phantom second component.
+Drift is a systemic weakness of the `lcmv` covariance tracker, not something
+any array here escapes.
+
+**Caveat that cannot be designed away:** the ManyDipoles row is now a
+single-polarization problem (n_comp = 1) while the other two rows are
+dual-polarization. Those are different signal models with different SINR
+normalisations, so ABSOLUTE scores are not comparable ACROSS rows. Comparisons
+WITHIN a row — algorithm vs algorithm, position vs position — remain valid.
+This is documented in the script's `array_specs` block.
+
+**Deferred by decision:** making the presence statistic rank-aware (deriving
+the desired signal's rank from `e_s`'s singular values, or projecting `e_s` out
+of `R_hat` and testing the residual). It is the right answer for a
+weak-but-REAL second component, but no array in `data/` occupies that grey zone
+— the 91 dB gap means every case is unambiguous — and it would change the P8
+"model order hardcoded to 2" contract, which needs a plan entry first. Also
+deferred: dropout hysteresis in `adapt_predict_update` so a single missed
+detection cannot discard a converged covariance.
+
+**Next:** the lambda sweep on the DRIFT column (forgetting factor 0.90 against
+a 2 deg/s jammer), now against a trustworthy baseline.
+
+---
+
+### 2026-09-01 — [P12, P8] `predict` on the acceptance grid: not the drift fix, and MUSIC is broken on ManyDipoles
+
+Snir: add `predict` to the acceptance grid and rerun profile A. Done — the grid
+now takes an `algorithms` list (oracle is always run and is never in it, since
+it defines the reference rather than competing), scorecards render one panel
+per algorithm on a shared scale, and there is one difficulty scatter per
+algorithm. A new `scenario_filter` knob subsets a profile's scenarios.
+
+**Scope call.** A full two-algorithm profile A costs ~2.1 h, because `predict`
+runs a full-grid MUSIC eigendecomposition every step — measured at 63x `lcmv`
+on `patchs_with_monopoles` and 147x on `spacing0.6` (181x360 grids) against 8x
+on `ManyDipoles` (37x72) — and WINDOW runs are 180 s against DRIFT's 30 s. Of
+that, ~8/9 would be spent re-confirming that both algorithms score 95-100% on
+the static scenarios. Ran the DRIFT column only: 135 runs, 859 s.
+
+**Answer: `predict` is not the drift fix, and it cannot be, by construction.**
+
+| array | sep20 | sep45_th | sep90 | sep135_ph | sep45_ph |
+|---|---|---|---|---|---|
+| patchs_with_monopoles | 20.2 / **20.2** | 48.6 / **48.6** | 21.4 / **21.4** | 82.8 / **82.8** | 49.9 / **49.9** |
+| spacing0.6 | 27.7 / **27.7** | 32.1 / **32.1** | 32.2 / **32.2** | 77.7 / **77.7** | 95.5 / **95.5** |
+| ManyDipoles | 78.3 / **21.4** | 95.2 / **57.0** | 85.8 / **35.5** | 96.4 / **34.6** | 99.8 / **59.3** |
+
+(lcmv / **predict**, oracle-tracking score %.)
+
+On the two 1 deg arrays `predict` is not merely similar to `lcmv`, it is
+**bit-identical**: `max|W_predict - W_lcmv| = 0.000e+00` over the whole run.
+The reason is in `adapt_predict_update.m:127-137` — when the jammer is detected
+present, the update is `adapt_lcmv_null(R_hat, e_s, [], loading)`, i.e. exactly
+the `lcmv` update. `predict` only ever deviates around an on/off transition,
+and a constant-power drifting jammer has none. Its pre-null also needs
+`min_periods` = 3 observed on/off cycles before it will trust a period, which a
+constant jammer never supplies. So the drift gap was never in its scope.
+
+**The real find is the ManyDipoles regression, and it is a P8 defect.**
+Instrumenting a DRIFT run:
+
+| array | presence detected | median DoA error |
+|---|---|---|
+| patchs_with_monopoles | 100.0% of steps | 1.00 deg (one grid cell) |
+| spacing0.6 | 100.0% of steps | 1.00 deg |
+| ManyDipoles | **15.3% of steps** | **180.00 deg** |
+
+MUSIC locks onto the exact ANTIPODE on `ManyDipoles` — a front/back ambiguity,
+which is physically what a dipole array without a ground plane should have, and
+the median error is exactly 180.00 deg rather than scattered. The presence
+detector then fails on 84.7% of steps (eigengap below `presence_gap_db` = 6),
+and `adapt_predict_update`'s non-detection branch falls back to `R = eye(n_el)`
+— the QUIESCENT beam — discarding the accumulated covariance entirely. That is
+what turns 78-99% into 21-59%.
+
+**Why no gate caught this:** `test_antijam_predict` validates
+`adapt_music_doa` on a *toy analytic ULA*, not on any CST export. The P8 gates
+have never run MUSIC against a real element-pattern array, so an ambiguity that
+only exists in real patterns could not have been caught. This is precisely the
+class of blind spot the multi-array grid was built to expose, and it was found
+on the first run that included a second array.
+
+**Follow-ups opened (none actioned this session):**
+1. `adapt_music_doa` needs a front/back disambiguation, or `predict` needs to be
+   declared unsupported on arrays with a symmetric pattern ambiguity.
+2. `adapt_predict_update`'s fallback to `R = I` on non-detection is harsh: a
+   missed detection throws away a converged covariance rather than holding it.
+   Holding the previous `R_hat` through a dropout would bound the damage.
+3. A P8 gate on a real CST array, not only the toy ULA.
+
+**Still open — the drift gap itself.** Unchanged and unexplained: it is a
+property of the `lcmv` covariance tracker, not something `predict` addresses.
+Next suspect is the forgetting factor (`lambda` = 0.90) against a 2 deg/s
+jammer; a lambda sweep on the DRIFT column is the cheap next experiment
+(~2 min per value at `algorithms = {'lcmv'}`).
+
+---
+
+### 2026-09-01 — [P12] Test coverage: arrays, jammer angles, and a tiered suite
+
+Snir's framing: the amplitude sweep is the only thing being run, and it never
+varies the array or the jammer position; are several on/off cycles and 5 seeds
+actually needed; and give me one metric and one picture I can compare
+algorithms and scenarios with. All three turned out to be the same problem.
+
+**The coverage gap, quantified.** The 2026-08-30 campaign spent 19,200
+closed-loop runs on a 16x16 (sigma_s, J/N) plane, every one of them on
+`patchs_with_monopoles` with the jammer nailed at (90, 200). Array geometry and
+jammer angle had never been varied at all — and P11 had already found the
+amplitude plane's structure to be essentially horizontal, so most of that
+resolution was re-measuring a known trend.
+
+**New headline metric — oracle-tracking score** (plan Section 5, KPI 6):
+`track_score_pct = 100 * mean((oracle_sinr_db - sinr_db) <= 3)`. It is
+normalized against the best achievable, so cells at different amplitudes,
+angles and arrays are comparable; availability is not, because it saturates at
+100% on every easy cell and cannot rank algorithms there. The oracle scores
+exactly 100.0000 in all 147 oracle rows of the new sweep and all 91 of the
+acceptance grid — a free per-run sanity anchor. Beam integrity rides along:
+P11 measured `dir_loss_db_ss` at r = 0.94-0.996 against `oracle_gap_ss_db`.
+
+**New:** `kpi_sweep_metrics` / `kpi_sweep_metric_names` /
+`kpi_quiescent_directivity` (all three extracted from
+`run_amplitude_sweep_script`'s local functions so two drivers share one metric
+definition), `kpi_steering_coherence`, `plot_scorecard`,
+`plot_difficulty_scatter`, `run_acceptance_grid_script` (profiles A and B).
+No `sim_`/`adapt_`/`agent_` module touched; all 33 anti-jam gates pass, and a
+STATIC / sigma_s 10 / J/N 20 cell re-run through the extracted metric code
+reproduces `results/amplitude_sweep/2026-08-31_205119` to every printed digit.
+
+**Bug the multi-array work forced out.** `dir_ref_dbi` was cached from a
+campaign's first oracle run. It is a property of the ARRAY: 5.13 dBi
+(patchs_with_monopoles), 4.61 (spacing0.6), 17.16 (ManyDipoles). Correct while
+one array was in play; a 12 dB error the moment a second one is.
+
+**Answer — on/off cycles: mostly no.** Repeated cycles were serving two
+conflated purposes. Averaging recovery over several turn-on events is better
+bought with seeds. Checking the tracker does not accumulate state across cycles
+genuinely needs >= 3 cycles, but only in one scenario, and it must be read PER
+CYCLE — averaging is exactly what would hide a drift. So WINDOW (one clean
+turn-on, one clean turn-off) is now the recovery measurement everywhere; ONOFF3
+survives as a single profile-B case; FASTONOFF is retired, since P11 had
+already killed the hypothesis it existed to test. Measured: ONOFF3 scores
+96.3 / 96.6 / 98.0% on the three arrays — cycle stability is not a problem.
+
+**Answer — 5 seeds: yes, too many, and now measured rather than guessed.** The
+spread had never been measurable because `mean_over_seeds` averaged inline and
+kept nothing. Both drivers now emit a `<metric>_std` column beside every mean.
+Median seed-to-seed std of the headline score is **0.13-0.18 pp** on the
+acceptance grid and **0.72 pp** on the sweep (p90 1.4-4.2, max 8.6). Against
+differences of interest that run 20% vs 98%, three seeds is ample. Both drivers
+set to 3.
+
+**Amplitude sweep pruned.** 0:5:30 (49 cells), STATIC/DRIFT/WINDOW, 3 seeds:
+1,323 runs in **707 s**, against 19,200 in 8,982 s. The 16x16 / 5-seed form is
+kept as `profile = 'fine'`.
+
+**Finding 1 — the blind spot is angular tracking speed, and availability was
+hiding it.** Every static case passes: STATIC and WINDOW score 95.8-100% across
+all three arrays and all five positions. Every failure in profile A is a DRIFT
+case (11 of 15). `patchs_with_monopoles / sep20_th / DRIFT` scores 20% while
+its availability reads 98.8% — the tracker sits ~4 dB below the achievable
+optimum for four-fifths of the run and the old headline metric called it a
+pass. Profile B sharpens it: at 10 and 20 deg/s the scores are 1.9 / 0.8%
+(patchs_with_monopoles), 44.8 / 32.3% (spacing0.6), 99.2 / 97.8% (ManyDipoles).
+
+**Caveat on that array ordering, do not over-read it.** ManyDipoles exports on
+a 5 deg grid against the others' 1 deg, so with `dt_s` = 0.05 its jammer dwells
+in one grid cell 5x longer (50 steps at 2 deg/s, vs 10). Part of its apparent
+tracking advantage is that it is being handed a piecewise-constant jammer. DoF
+and grid resolution are confounded here and this suite cannot separate them.
+
+**Finding 2 — no grating lobe on spacing0.6.** The 4x4 at 0.6 lambda was the
+prime grating-lobe suspect. Sweeping separation 10:5:70 deg, coherence falls
+monotonically 0.88 -> 0.31 at 55 deg, then rises only to 0.365 at 65 deg, and
+every score stays in 98.4-99.0%. Hypothesis tested and rejected.
+
+**Finding 3 — `guard_deg` = 5 is too small for ManyDipoles.**
+`ManyDipoles / near_guard / STATIC` (10 deg separation) scores **0.1%**, with
+steering coherence 0.9948 — at 10 deg that array cannot distinguish jammer from
+target. The other two score 81-89% there. config.yaml derives the 5 deg guard
+from "the measured 15 deg HPBW of the ManyDipoles cut"; the acceptance grid says
+that is optimistic by roughly a factor of two.
+
+**Finding 4 — low signal is a non-event in these terms.** sigma_s = 0 dB at
+45 deg separation scores 98.8-99.8% on all three arrays. P11's low-sigma_s
+concern was an availability/recovery effect, not a tracking-quality one.
+
+**Two scenario-construction bugs this caught in my own case list, worth
+recording because they are easy to repeat.** A theta-drifting jammer launched
+90 deg from the target walks straight THROUGH the main beam, and
+`sim_scenario`'s `guard_clamp` does not complain — it silently pins the
+offending samples to the guard boundary, so the run completes and reports an
+availability collapse that is really "the jammer sat on the target for 10% of
+the run". Same for fast drift: 10-20 deg/s over 60 s folds through the target
+repeatedly. Both now impossible to ship: the preflight builds every trajectory
+before simulating, picks the drift sign that stays furthest from the target,
+and hard-errors if the minimum separation reaches the guard. DRIFT is 30 s
+(60 deg of travel) and the fast-drift block runs on a phi-cut position where
+theta drift keeps separation bounded in [45, 90] deg.
+
+**Still not covered, by decision:** steering-vector / calibration mismatch — the
+largest untested failure mode, and structurally untestable while
+`sim_engine_step` computes `p_sig` from the same `e_s` it hands the algorithm.
+`data/spacing0.6_disturbed3` is a file-for-file counterpart to
+`data/spacing0.6` and is a ready-made physical mismatch pair when this is picked
+up. Also: multiple jammers (out of milestone scope), polarization mismatch, and
+a target-direction sweep.
+
+**Next:** decide whether the drift finding is a tuning problem (the covariance
+forgetting factor lambda = 0.90 against a 2 deg/s jammer) or an algorithm
+problem that P8's `predict` is supposed to solve — the acceptance grid runs
+`lcmv` only, and adding `predict` to it is a one-line change that would answer
+this directly.
+
+---
+
+### 2026-08-31 — [P9, P11] Adaptive loading: the estimator was reading the jammer
+
+Snir pushed back on the P11 write-up: isn't SINR the metric that matters? If
+directivity loss is large but SINR stays above threshold the link works, and if
+it doesn't, it doesn't. **He was right, and the P11 conclusion was overstated.**
+
+**Correction 1 — directivity loss is largely redundant with a SINR metric I
+already had.** Correlation between `oracle_gap_ss_db` (pure SINR) and
+`-dir_loss_db_ss` across all 256 cells, fixed loading: r = 0.943 (STATIC),
+0.996 (ONOFF), 0.985 (FASTONOFF), 0.976 (DRIFT), 0.995 (WINDOW), with means
+within ~1 dB of each other. The claim that the operational panel "catches a
+failure invisible in every other metric" was wrong — the oracle-gap panel had
+been showing it in dB of SINR since 2026-08-03. Directivity loss adds
+INTERPRETATION (why the SINR is short), not DETECTION. Every cell painted
+"beam fail" has 100% availability and ~28 dB SINR: a working link. Calling
+that panel "operational status" was miscalibrated language.
+
+**Correction 2 — the mechanism was mis-stated.** "MPDR self-nulling on the
+desired signal, full stop" cannot be right: `p_sig = sigma_s^2 |w' e_s|^2`
+([sim_engine_step.m:109](MATLAB/antijam_utils/sim_engine_step.m:109)), so
+actual cancellation would collapse SINR, and it doesn't. What grows is
+`||w||^2` and total radiated power (`p_noise = sigma_n^2 ||w||^2`) — white-noise
+gain degradation.
+
+**Correction 3 — the simulator cannot test the one argument that would rescue
+the directivity metric.** The textbook reason to care is robustness to
+steering-vector mismatch, but `p_sig` uses `sim_state.e_s`, the IDENTICAL
+vector handed to `adapt_lcmv`. There is exactly zero mismatch, so the failure
+that would make directivity loss operationally real is structurally absent.
+**Scored on SINR alone the two loading modes are close** (fixed wins
+availability everywhere and mean oracle gap in STATIC/DRIFT; adaptive wins it
+in ONOFF/WINDOW; FASTONOFF ties), so the P11 reversal of the P9 verdict was not
+justified by that data. Adding a pointing-error knob to `sim_engine_*` would
+settle it in SINR terms — noted as a follow-up, not done.
+
+**The real defect, found by instrumenting instead of theorising.** The proposed
+"loading floor" fix was implemented, verified, and found to be a **no-op** —
+availability at the failing cells stayed at 0.0%. Measuring `state.loading` and
+`state.sig_power_hat` directly showed why: at `sigma_s_db = 0` (true desired
+power 1) the estimate read **374 at J/N = 10 and 3359 at J/N = 20** — it rose
+9x with JAMMER power, one-for-one, while the desired signal never moved. The
+loading was therefore too HIGH (17.7 dB), not too low, against a jammer
+eigenvalue of only ~27.8 dB (J/N + 10log10(N_el)) — precisely the over-loading
+`config.yaml`'s own P2 note warns starves the null. A floor can only raise the
+loading, so it could never bind.
+
+Root cause: `sig_power_hat = trace(e_s' R_hat e_s)/trace(e_s' e_s)` is a
+**Bartlett** (conventional-beamformer) estimator. It applies the QUIESCENT beam
+and reads whatever that beam collects, jammer sidelobes included. It was never
+a desired-signal estimate once a jammer was present.
+
+**Fix (approved in-session per Hard Rule #1): replace Bartlett with CAPON.**
+`p = trace(inv(e_s' inv(R_hat) e_s)) / n_comp` — the MVDR output power at e_s,
+which nulls every source off e_s before reading. New local
+`capon_power_estimate` duplicated into `adapt_tracking_update.m` and
+`adapt_predict_update.m` (P9 decision #1: duplicate inline, don't share), with
+an ill-conditioning fallback to the previous estimate so an overnight campaign
+degrades rather than aborts. Measured at `sigma_s_db = 0`, J/N = 10/20/30:
+Bartlett +42.5/+52.0/+61.9 dB, **Capon 1.09/1.13/1.14** — invariant to the
+jammer, which is the entire requirement.
+
+Result on the previously-failing cells (STATIC availability): **0.0% -> 92.6%**
+(J/N 10), **0.0% -> 98.6%** (J/N 20), **0.0% -> 98.3%** (J/N 30); sigma_s = 4 /
+J/N = 20 goes 30.6% -> 98.9%. All 33 anti-jam gate tests still pass, including
+the five P9 gates.
+
+**The floor turned out to be load-bearing after all, for the opposite reason to
+the one I gave.** Post-Capon, at low sigma_s the data-driven value lands BELOW
+the tuned fixed 10 dB, so the floor binds and adaptive lands exactly on fixed;
+at sigma_s = 30 the Capon value rises to ~13.5 dB and the adaptive path takes
+over (oracle gap 12.40 vs fixed 13.54 dB STATIC, 10.87 vs 12.19 dB WINDOW).
+`loading = max(fixed, factor*sqrt(capon*noise))` makes the adaptive mode a
+strict refinement of the hand-tuned fixed one. Kept and documented as such.
+
+**RE-SWEEP RESULTS** (`results/amplitude_sweep/2026-08-31_205119/`, 19,200
+runs in 8,898 s — 1.4% FASTER than the pre-Capon run, so the extra matrix solve
+per step costs nothing measurable — 0 failed cell-seeds).
+
+Adaptive loading, per scenario, 256 cells each. "old" = Bartlett (the buggy
+estimator), "new" = Capon + floor, "fixed" = the P2 hand-tuned baseline:
+
+| scenario | cells <90% avail: old -> new (fixed) | mean gap dB: old -> new (fixed) | gap dB @ sigma_s>=24: old -> new (fixed) |
+| --- | --- | --- | --- |
+| STATIC | 32 -> **3** (3) | 7.86 -> **4.39** (4.52) | 11.73 -> **10.69** (11.20) |
+| ONOFF | 32 -> **5** (5) | 3.84 -> 4.19 (4.40) | **5.61** -> 9.87 (10.71) |
+| DRIFT | 31 -> **15** (15) | 7.00 -> **5.55** (5.99) | 11.58 -> 11.73 (13.28) |
+| FASTONOFF | 61 -> **38** (38) | 5.70 -> **5.34** (5.58) | **7.63** -> 10.45 (11.39) |
+| WINDOW | 30 -> **2** (2) | 2.86 -> 3.59 (3.78) | **4.55** -> 9.66 (10.46) |
+| **TOTAL** | **186 -> 63** | | |
+
+**What can be claimed: Capon + floor is strictly better than FIXED loading in
+all five scenarios** — lower mean oracle gap in every one, identical
+availability, and the 63 remaining sub-90% cells are precisely fixed loading's
+own. That is the "strict refinement" property P9 should have had from the
+start, and it now has it. Broken cells across the campaign: 186 -> 63.
+
+**What can NOT be claimed: that it beats the old estimator.** In the three
+INTERMITTENT scenarios the Bartlett version was better at high sigma_s by
+**4.3 dB (ONOFF), 2.8 dB (FASTONOFF), 5.1 dB (WINDOW)**; the two continuous
+scenarios (STATIC, DRIFT) are a wash. The pattern is too consistent to be
+noise — the excess loading genuinely helped when the jammer switches on and
+off. So this is a TRADE, not a win: 123 fewer broken cells against 3-5 dB of
+high-sigma_s quality in intermittent scenarios. Worth taking (a link that does
+not work beats one running 4 dB below optimum), but it should be recorded as a
+trade.
+
+**P9 is now a narrow high-SNR refinement.** Every difference panel in
+`sweep_*_lcmv_loading.png` is white across the lower two-thirds of the plane —
+adaptive is numerically identical to fixed wherever the floor binds — with a
+red band only above sigma_s ~ 24 dB. The difference color scales collapsed from
++-7 dB / +-98% (pre-fix) to **+-1.5 dB / +-0.3% / +-2.3 dB**. That is safe and
+defensible, but far less than P9's original claim that one untuned formula
+covers both power regimes.
+
+**Third retraction from the 2026-08-30 write-up.** "Adaptive eliminates beam
+failure entirely in three of five scenarios" was itself an ARTIFACT OF THE BUG:
+heavy loading suppresses the white-noise-gain growth the directivity metric
+measures. With the estimator corrected, adaptive's directivity advantage over
+fixed shrinks from ~10 dB to ~2 dB. Both of that night's headline claims for
+adaptive loading traced back to the same defect.
+
+**Open follow-up (NOT run — needs Snir's call).** The high-sigma_s regression
+tracks loading MAGNITUDE: Capon yields ~13.5 dB of loading at sigma_s = 30
+where Bartlett yielded ~23 dB. Setting `adapt.loading_factor_db: 10` (currently
+0) should reproduce Bartlett's high-sigma_s loading without its jammer
+contamination, while at low sigma_s landing on the 10 dB floor and so
+preserving the collapse fix. One config key, one sweep to confirm.
+
+**Also open (from the SINR discussion above):** add a steering-vector mismatch
+knob to `sim_engine_init`. Without it the sim cannot test the one property that
+would make directivity loss operationally meaningful, and the
+fixed-vs-adaptive question stays unresolved in SINR terms.
+
+### 2026-08-30 — [P11] Sweep instrumentation overhaul + 5-scenario / 5-seed campaign
+
+Snir reviewed `results/amplitude_sweep/2026-08-03_140246/` and asked for the
+figure set to be fixed and extended, for the jammer scenarios themselves to be
+plotted (they never had been — the folder held heatmaps only, so "ONOFF" was a
+label rather than a picture), and for a finer overnight re-run.
+
+**Three new library functions** (no `sim_`/`adapt_`/`agent_` module touched;
+this is all composition + rendering, so nothing gated by P1–P10 is affected):
+
+- `plot_scenario_overview.m` — ground-truth jammer timeline: theta_j(t),
+  phi_j(t) (NaN-broken at the 0/360 wrap), J/N with OFF phases masked and
+  shaded, and angular separation from the target against the `guard_deg` floor.
+  Events ticked and typed. Consumes only `sim_scenario` output, so it is drawn
+  BEFORE the sweep starts and survives an aborted run. **This is the answer to
+  "did I plot the jammer features?" — no, and now yes.**
+- `plot_js_curves.m` — every cell replotted at x = J/S, colored by its
+  `sigma_s` row, line-styled by series. Settles empirically whether a metric
+  needs the 2-D plane: rows that collapse onto one curve are J/S-governed.
+  First result (smoke grid): availability and dead time very nearly collapse;
+  **oracle gap and directivity loss fan out hard**, so the 2-D plane is
+  load-bearing for exactly the two metrics that measure adaptation quality.
+- `plot_cell_traces.m` — full time histories (SINR / directivity vs the
+  quiescent reference / instantaneous oracle gap) for four deliberately chosen
+  cells per scenario: signal-limited, jammer-limited, on the availability
+  cliff (picked from the DATA, argmin |availability − 50%|), and the high-SNR
+  corner. The sweep collapses each run to scalars; this is the escape hatch.
+
+**`plot_amplitude_heatmaps.m` changes:** new optional `clim_floor` (minimum
+color span) and a `categorical` style. `clim_floor` fixes a real
+misreading in the 2026-08-03 figures — the oracle's dead-time panel held
+0.0–0.1 s out of a 60 s run, auto-scaled to [0, 0.05], and rendered as
+saturated yellow across the whole plane, i.e. near-perfect behaviour drawn as
+total failure. Same for oracle recovery time (0/1 steps). Ticks now thin
+themselves once the grid exceeds 9 values per axis.
+
+**Two new metrics, both prompted by the 2026-08-03 reading:**
+- `dir_loss_db_ss` — steady-state directivity toward the target minus the
+  QUIESCENT beam's (LCMV at R = I, computed once: **5.13 dBi** on
+  `patchs_with_monopoles`/total-pol). The 2026-08-03 sweep showed ONOFF
+  directivity going to −7.8 dBi at `sigma_s_db` ≥ 25 while SINR read 30+ dB —
+  MPDR desired-signal cancellation — and no metric in the set reported it.
+- `operational_status` — a 4-level categorical mask (availability ≥ 90% AND
+  directivity loss ≤ 3 dB) whose code 2, "beam fail", is precisely the
+  SINR-passes-beam-destroyed corner. On the smoke grid it lights up the entire
+  `sigma_s ≥ 20` band of ONOFF/fixed-loading, invisible in every other panel.
+
+**Two new scenarios**, both chosen from the 2026-08-03 findings rather than for
+coverage's sake:
+- `FASTONOFF` — ONOFF geometry, toggle period 5 s instead of 20 s. The
+  cancellation appeared in ONOFF and NOT in STATIC/DRIFT, which points at the
+  covariance transient around a toggle rather than at the power level. 4x the
+  event rate discriminates the two, and makes recovery time informative
+  (~20 events/run vs ~5).
+- `WINDOW` — 60 s silent → 60 s jamming → 60 s silent, 180 s total. The only
+  scenario emitting a `turn_off` event, so the only one that can show whether
+  the beam RECOVERS after the threat stops. **Its smoke trace already answered
+  a question:** at `sigma_s` = 30 dB the fixed-loading beam sits ~10 dB below
+  the quiescent directivity even while the jammer is OFF, so the damage is not
+  jammer-driven at all — it is self-nulling from the desired signal in the
+  snapshots, which the ONOFF-only framing had obscured.
+
+**Overnight campaign launched** (`results/amplitude_sweep/<ts>/`, log in
+`results/amplitude_sweep/_logs/night_run_2026-08-30.log`): grid refined to
+0:2:30 dB on both axes (16x16 = 256 cells, up from 7x7 — the availability
+cliff was 1–2 cells wide, i.e. the most interesting feature was the most
+under-sampled), 5 scenarios, **5 seeds** (was 1; availability and dead time are
+the noisiest metrics and the P9 loading verdict rests on them), oracle + lcmv x
+{adaptive, fixed}. 19,200 closed-loop runs, ~2.5 h estimated.
+
+**Robustness for an unattended run:** the CSV is opened up front and streamed
+row-by-row, the `.mat` is checkpointed after every scenario, each cell-seed is
+individually try/caught (a failure leaves NaN and warns loudly, and the count
+lands in `sweep_params.txt`), and every figure call is wrapped so a graphics
+hiccup at hour three cannot take the rest down.
+
+**RESULTS (campaign finished 2026-08-31, 19,200 runs in 8,982 s, 0 failed
+cell-seeds — `results/amplitude_sweep/2026-08-30_231708/`, 47 figures).** Three
+findings, two of which overturn what the 2026-08-03 single-seed sweep appeared
+to say.
+
+**1. The desired-signal cancellation is purely sigma_s-driven. It is not a
+toggle transient, and the hypothesis FASTONOFF was built to test is dead.**
+Cells with directivity loss worse than -6 dB, fixed loading: STATIC 64,
+ONOFF 64, FASTONOFF 64, DRIFT 64, WINDOW 64 — identical in all five, and in
+every case exactly the four rows sigma_s in {24, 26, 28, 30} times all 16 J/N
+columns. Mean loss at sigma_s = 30 is -12.0 to -13.0 dB in every scenario.
+STATIC is the WORST case (203 cells past -3 dB), not ONOFF. The ONOFF-only
+appearance on 2026-08-03 was an artifact of looking for *negative dBi* rather
+than *loss vs quiescent*: ONOFF simply happened to be the scenario whose
+absolute directivity crossed zero. The `js_*.png` curves make the mechanism
+unambiguous — fixed-loading directivity loss is nearly FLAT in J/S and
+stratified purely by sigma_s, i.e. it does not depend on jammer power at all,
+including at J/N = 0 where there is no jammer to null. That is MPDR
+self-nulling on the desired signal in the snapshots, full stop.
+
+**2. The P9 verdict INVERTS once beam integrity is scored.** Operational-status
+cells (of 256), pass / beam-fail:
+| scenario | fixed | adaptive |
+| --- | --- | --- |
+| STATIC | 50 / 203 | 143 / 81 |
+| ONOFF | 151 / 100 | 224 / **0** |
+| FASTONOFF | 68 / 150 | 179 / 16 |
+| DRIFT | 145 / 96 | 225 / **0** |
+| WINDOW | 158 / 96 | 226 / **0** |
+
+Adaptive passes 1.3-2.9x more cells in every scenario and eliminates beam
+failure entirely in three of five. Worst directivity loss: fixed -12.4 to
+-14.1 dB, adaptive -1.4 to -3.6 dB. **The 2026-08-03 recommendation ("make
+`fixed` the default") was wrong, and it was wrong because the metric set could
+not see the failure mode that dominates fixed loading's map.** P9 does what it
+was designed to do. Do NOT change a default on the old reading.
+
+**3. Adaptive's real cost is narrow, specific, and probably fixable.** The
+availability loss is confined to sigma_s <= 4 dB (mean availability gain
+-10.8% STATIC / -5.0% ONOFF / -3.8% DRIFT, but the worst cells are all
+sigma_s = 2-4: -98.8% STATIC, -46% ONOFF, -53% DRIFT). WINDOW recovery time
+makes it concrete: at sigma_s = 0 adaptive needs **486 steps** to re-cross
+threshold vs fixed's 12.8, while at sigma_s >= 10 they are equal or adaptive
+wins (0.6 vs 1.6 steps at sigma_s = 30, oracle 0.2). The estimator scales as
+`loading_factor * sqrt(sig_power_hat * noise_floor_hat)`, and sigma_s <= 4 dB
+is exactly where `sig_power_hat` stops being separable from the noise floor.
+**Proposed follow-up: floor the data-driven loading at the fixed
+`diagonal_loading_db` value** (i.e. `loading = max(adaptive, fixed)`), which
+would keep every win above and remove the signal-limited collapse. Not
+implemented — needs Snir's call, and a re-sweep to verify.
+
+**Also corrected:** the script header's own justification for sweeping the 2-D
+plane ("J/S falls out as 45-degree lines, which separates signal-limited from
+jammer-limited failure") does not survive its own curve figures. The contours
+are geometrically true but do not organize the physics — essentially nothing
+collapses onto a J/S curve, and the real structure is HORIZONTAL. The 2-D
+sweep is still the right choice, for the opposite reason: sigma_s is the
+dominant variable. Header comment updated in place.
+
+**Cosmetic, not fixed:** STATIC and DRIFT define no jammer events, so their
+`js_*.png` recovery panel renders as a correctly-empty axis rather than being
+omitted (2 of 5 figures carry one blank panel).
+
+### 2026-08-03 — [P6, P9] Signal-vs-jammer amplitude sweep + 2-D performance heatmaps
+
+Snir asked for a performance research sweep over signal and jammer amplitudes,
+with 2-D heatmaps of availability / dead time / peak gain to the target. Added
+`MATLAB/scripts/run_amplitude_sweep_script.m` (campaign driver + sweep config)
+and `MATLAB/antijam_utils/plot_amplitude_heatmaps.m` (generic panelled heatmap
+renderer). **No `sim_`/`adapt_`/`agent_` module was touched** — the script only
+composes `sim_scenario` / `closed_loop_run` / `compute_directivity_trace`, so
+nothing gated by P1–P10 is affected.
+
+**Why this plane and not J/S alone:** `antijam.sigma_s_db` and scenario
+`jn_ratio_db` are both referenced to the engine's fixed `sigma_n^2 = 1` floor,
+so J/S falls out as 45-degree contours (overlaid on every panel). Sweeping the
+2-D plane separates the *signal-limited* failure (bottom edge, jammer
+irrelevant) from the *jammer-limited* failure (bottom-right), which collapsing
+to a single J/S axis hides.
+
+**Headline result — the P9 data-driven loading is strongly regime-dependent on
+`patchs_with_monopoles`/total-pol, in both directions.** 7x7 grid (0:5:30 dB on
+both axes), 3 scenarios, oracle + lcmv, adaptive vs fixed loading, 441 runs in
+188 s (`results/amplitude_sweep/2026-08-03_140246/`):
+- **Where P9 was designed to help, it clearly does.** ONOFF scenario,
+  `sigma_s_db` 25-30: adaptive beats fixed by **+3.5 to +7.5 dB** oracle gap.
+  This is the regime that motivated P9 and it reproduces at full grid density.
+- **It is mildly worse through the mid-range.** `sigma_s_db` 5-15 with a strong
+  jammer: **-2 to -7.8 dB** (STATIC) / -1 to -2.7 dB (ONOFF). Note
+  `config.yaml`'s current `sigma_s_db: 20` sits almost exactly on the crossover
+  (+-0.5 dB either way).
+- **It fails outright at `sigma_s_db <= 5` with a jammer present.** STATIC
+  availability collapses 92-98% (fixed) -> **0%** (adaptive) for `jn >= 10`; on
+  ONOFF it pins to exactly **50.0%**, i.e. the duty cycle — the link is dead
+  for precisely the jammer-ON half. The geometric-mean formula
+  `loading = factor * sqrt(sig_power_hat * noise_floor_hat)` drives loading
+  toward the noise floor when `sig_power_hat` is small, under-regularizing the
+  MPDR self-nulling guard exactly where it is needed most.
+
+The P9 gate test (`test_antijam_adaptive_loading.m` gate 4) asserts adaptive is
+never >0.3 dB worse across a `sigma_s_db` sweep — but on a **toy 8-element ULA
+with K=16**, which the plan already flags as behaving very differently from the
+real 6-element dual-pol array (DOF surplus, near-perfect nulls). The gate is not
+wrong; it just does not cover this array. **Not fixed here** — reporting the
+measurement, not changing P9's tuning or gates.
+
+**Cost finding:** `kpi_evaluate` costs ~4.6 s/run on this grid, ~95% of it the
+null-pointing KPI scanning 181x360 for local minima at every one of 1201 steps.
+The sweep computes its metrics inline instead (definitions mirrored verbatim
+from `kpi_evaluate` / `plot_mode_c_comparison`, `full_kpi` toggle to route
+through the authoritative path), which is what makes 441 runs take 188 s rather
+than ~40 min.
+
+**Two R2020a/graphics gotchas hit while building the renderer:** (1) `clabel`
+returns no text handles when given a contour handle with automatic placement, so
+contour labels cannot be restyled after the fact — labels are now placed by hand
+in the axis margin, which also stops them landing on top of the per-cell value
+text; (2) this machine's MATLAB lost hardware graphics acceleration mid-batch
+and *both* `exportgraphics` and `print` then failed on even a trivial
+`plot(1:10)` — figures now force the `painters` renderer and `exportgraphics`
+falls back to `print`. A session restart is the actual cure; the sweep writes
+`.mat`/`.csv` before plotting so a graphics failure never costs the simulation.
+
+### 2026-08-03 — [P10] Jammer carrier-frequency estimation + RF notch modeling
+
+Customer asked whether the jammer's exact frequency can be identified inside a
+~1% band around 2.4 GHz, so an RF notch can add attenuation on top of the
+spatial nulls. Scoped and implemented as a new phase — see
+`antijam_milestone_plan.md` P10 for the full design, decisions and numbers.
+
+**The blocker** was that the simulator had no time or frequency axis:
+`sim_engine_step` drew i.i.d. Gaussian snapshot columns, spectrally white by
+construction, so there was nothing to estimate. Added an **opt-in** temporal
+layer (`sim.fs_hz`) making the jammer a CW tone. The invariant that made this
+safe: a random-phase tone has the same SPATIAL second-order statistics as
+Gaussian noise, and every Mode C algorithm consumes only `(X*X')/K` — so **no
+spatial algorithm changed**, and with `fs_hz` absent the generator is
+byte-identical to before (gate G1 checks this against an inline reimplementation
+of the old formula, not a recorded fixture).
+
+**Three findings worth remembering:**
+1. **The Hann window was wrong here.** Tapering is the reflex, but a window
+   suppresses leakage from strong *narrowband* components, and under the
+   single-jammer scope the only narrowband component IS the jammer. The desired
+   signal is white — no sidelobes to smear — so Hann only cost variance.
+   Measured: rectangular beats Hann 242 vs 344 Hz RMSE at `sigma_s_db=3`, 614 vs
+   1247 Hz at 20. Switched to rectangular.
+2. **`presence_snr_db: 10` sat inside the noise distribution.** A white
+   periodogram's own max/median over 512 bins is ~9.5 dB with nothing
+   transmitting, so the threshold false-alarmed on 19% of jammer-OFF steps and
+   the tracker chased noise peaks instead of holding. Caught by *looking at the
+   waterfall figure*, not by a test. Retuned to 15.0 dB (measured gap: OFF max
+   12.6, ON min 18.7) and added gate G10 so it cannot regress.
+3. **A notch's benefit is capped by the jammer-to-noise ratio at the beamformer
+   output** — it removes only what the jammer still contributes. So the notch
+   and the null are **complementary coverage, not additive gain**, and the
+   payoff scales with how little spatial DOF the array has to spare. The toy
+   8-element single-pol ULA in the gate suite (DOF-rich, near-perfect null)
+   shows +0.02 dB; the real 6-element dual-pol array (rank-2 desired + rank-2
+   jammer out of 6) shows +9.4 dB on the same off-beam geometry. Both are
+   correct; the gates bound the mechanism, the demo measures the payoff.
+
+**Measured on the real array** (`results/freq_notch_demo/`): carrier RMSE ~2 kHz
+(1% of the 200 kHz notch). SINR null-only -> null+notch: off-beam 23.6 -> 33.0 dB;
+**main-beam jammer -0.0 -> 27.9 dB, availability 0% -> 99.9%** (the case
+`guard_deg` declares out of scope for spatial nulling — the notch is orthogonal
+to angle and rescues it); hopping carrier + on/off 28.4 -> 34.0 dB, 96.8% ->
+99.6%.
+
+**Verified**: 10 new gates in `tests/test_antijam_freq.m` pass, and all 9
+pre-P10 suites (37 tests) pass unchanged. `sim.fs_hz` and the `notch` section
+ship inert, so `run_antijam` behaves exactly as before — the campaign has NOT
+been re-run with the waveform layer on.
+
 ### 2026-08-01 — [P8] Fast trace-only PNG glimpse alongside mode_c_demo videos
 
 User flagged that video rendering is by far the slowest part of
@@ -1638,3 +4208,88 @@ restore, and switched its `save_png` from `print` to `exportgraphics` with
 Color property. Gotchas: `defaultFigureColor` is honoured but `print` ignored
 it (theme), and `defaultAxesTitleColor` is NOT a valid property in this MATLAB
 version (crashes) — used `defaultTextColor` for the title instead.
+
+### 2026-12-11 — [Tuner] Customer feedback round 1: plan drafted (no code)
+
+Plan for the customer's ManualWeightsTuner feedback (amplitude normalization buttons,
+dB/linear toggle, `.sNp` S-parameter panel, scan Γ/Z/η/blindness viewer, effective-gain
+toggle) is in `docs/Optimizer/tuner_sparams_plan.md`, with decisions D1–D8 taken with the
+user. Findings: the sample `irregular_array_4/s_paramters.snp` is 2-port (8 elements) and
+labelled GHz while it is really in MHz, so it will be rejected until the customer re-exports.
+The customer guide's §E (Γ_total) needs Wᴴ in the denominator, and its η_scan form drops
+power coupled into unexcited ports. Embedded patterns already carry coupling in the pattern
+shape, so the effective-gain toggle is a scalar level shift. Estimate ≈ 12–15 dev-days.
+Follow-up the same day: `data/irregular_4_on_beast/` (11 `.ffs` + 11-port `.s11p`, same CST
+model) becomes the reference set, and the plan is updated. Its ports are 1–4 and 24–30, so the
+mapping comes from the CST `Ports:` comment. It is again labelled GHz while the values are MHz
+(systematic). Pacc/Pstim matches 1−|Snn|² exactly for ports 24–30, with ports 1–4 0.025–0.05 dB
+off. Worst-case η_scan over any weights is −0.16 dB (σ_max 0.19), so VSWR 3 cannot trip at 2.4 GHz.
+Plan finalized for approval: D3 (keep the frequency override) re-confirmed, D9 (mismatch-flag
+policy) proposed, and Appendix B added: errata E1–E8 to the customer guide with sources and
+beast-data numbers. Headline: the guide's §E denominator is zero for its own worked example,
+and the §D VSWR rule returns a negative VSWR (no flag) when |Γ_active| > 1.
+
+### 2026-12-12 — [Tuner] Customer feedback round 1 implemented (WP1–WP11)
+
+The approved plan (`docs/Optimizer/tuner_sparams_plan.md`) is implemented on branch
+`tuner-sparams`, one commit per stage (`f8f0527` … `720769f`, plus WP11). Every change, test
+and finding is recorded in `docs/Optimizer/tuner_sparams_log.md`. Customer-facing
+equations: `docs/Optimizer/scan_parameters_equations.md` (+ `.html`/`.pdf`).
+
+New functions in `matlab_utils`:
+- `max_normalize_weights`, `parse_ffs_file`, `read_touchstone`, `load_array_sparams`;
+- `scan_active_reflection`, `scan_metrics`, `scan_sweep`;
+- `plot_sparams_element`, `plot_scan_sweep`.
+
+`load_element_patterns` now dispatches between `.txt` and `.ffs`; this is noted in
+`antijam_milestone_plan.md` §3. The tuner gained:
+- rescale buttons and a dB/linear amplitude toggle;
+- S-Parameters and Scan Parameters tabs (live Γ/Z/VSWR/η_scan/η_rad, D9 flag, corrected
+  corporate-feed view, CSV report, steering sweep);
+- a "Show: Directivity ⇄ Effective gain" toggle.
+
+The optimizer is untouched.
+
+Key result: on `irregular_4_on_beast`, D·η_scan·η_rad agrees with an independent realized-gain
+route computed only from the `.ffs` fields to within 0.022 dB, which confirms that the
+S-matrix and the patterns describe the same physics. The steering sweep finds no
+scan-blindness risk at 2.4 GHz (worst VSWR 1.585 over the 0–60° cone).
+
+Judgement calls flagged for review in the log:
+- `.ffs` patterns expose Theta/Phi only, not Ludwig-3;
+- the steering phase for "total" polarization comes from the dominant component;
+- the sweep plots open in their own window.
+
+Tests: `test_sparams` (14) and `test_manual_tuner` (24) on R2026a; the R2020a result is in
+log stage 8b. The exe was rebuilt and smoke-started.
+
+### 2026-12-12 — [Tuner] Feedback round 2 (layout, matrix slider/hover, axis limits, LaTeX, exe default)
+
+Stages 9–11 on `tuner-sparams` (`1ab6366`, `9b52402`, + stage 11), recorded in
+`docs/Optimizer/tuner_sparams_log.md`:
+- S-Parameters and Scan Parameters moved into the left-column tab group beside the pattern;
+- the |S| matrix got a frequency slider (raw file samples, or S0 at f0), "Set to f0" and a
+  hover readout;
+- the |S| plot got auto/fixed dB limits, which also set the matrix colour scale;
+- the equations document is in LaTeX; the html/pdf are rendered by the new dependency-free
+  `docs/Optimizer/tools/` (KaTeX install was refused by the permission check);
+- `data/irregular_4_on_beast` is the default data folder in `matlab_config.yaml` and is
+  bundled in the exe (27 MB, up from 1.5 MB).
+
+R2020a: 132/133 (the known `test_metrics` gain_dbi failure only).
+
+### 2026-12-12 — [Tuner] Feedback round 3 (compact layout, colorbar label, phase width, second array in exe)
+
+Stages 12–13 on `tuner-sparams` (`d3c6c53`, `34cdc33`), recorded in
+`docs/Optimizer/tuner_sparams_log.md`:
+- the S-Parameters control row has compact fixed widths and scrolls sideways when it does not
+  fit; the scan table is narrower;
+- the colorbar `Label` was clipped because a uiaxes reserves no room for it (R2020a and
+  R2026a). The unit now sits above the bar and the meaning is in the plot title; the matrix
+  colorbar got the same fix;
+- the phase plot is as wide as the |S| plot: it carries a hidden copy of the |S| legend.
+  Measuring positions failed in a shown R2020a window, where layout is asynchronous;
+- `data/WiFi_array_2_on_beast` (23 elements, `.s23p`) is bundled in the exe, which is now
+  85 MB (GitHub's limit is 100 MB per file); the data folder itself is not committed.
+
+R2020a: 133/134 (the known `test_metrics` gain_dbi failure only).

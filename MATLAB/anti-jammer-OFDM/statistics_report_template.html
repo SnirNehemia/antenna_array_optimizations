@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured-Band Statistics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab; --band:rgba(42,120,214,.07);
+  /* methods, fixed order: 1 max SINR, 2 no nulling, 3 detect & null; oracle in neutral ink */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#4a5466;
+  /* improvements: 4 frequency-aware null, 5 band null */
+  --s4:#7c5cd6; --s5:#b07d0a;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec; --band:rgba(57,135,229,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec; --band:rgba(57,135,229,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.kpi,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.sw.ring{background:transparent;border:2px solid var(--ink2);}
+.sw.solid{background:var(--ink2);}
+.sw.line{width:18px;height:0;border-radius:0;border-top:2px solid;}
+.sw.dash{width:18px;height:0;border-radius:0;border-top:2px dashed;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+svg .thr{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 4;opacity:.8;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:760px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.eq{overflow-x:auto;margin:0 0 1em;}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;}
+.who .card{margin:0;}
+.who .card h4{font-family:var(--sans);font-size:.92rem;margin:0 0 4px;display:flex;align-items:center;gap:8px;}
+.who .card p{font-size:.92rem;margin:0;}
+ol.props{padding-left:1.2em;} ol.props>li{margin-bottom:1.4em;}
+ol.props h4{font-family:var(--sans);font-size:1rem;margin:0 0 .3em;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+
+.heat td{padding:0;border:none;}
+.selrow{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 12px;}
+.stat{font-family:var(--sans);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0;}
+.stat .card{margin:0;padding:12px 14px;}
+.stat .v{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;color:var(--ink);}
+.stat .k{font-size:.78rem;color:var(--ink3);line-height:1.35;}
+.seq0{--q0:#eef4fb;} 
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps &middot; statistics</p>
+  <h1>Over many geometries and seeds: how reliably each anti-jam method protects a Wi-Fi link on the measured band</h1>
+  <p class="lede col">The previous report tested four hand-picked cases (signal at 30&deg;, jammer at 75&deg; or 90&deg;). This one tests every method over <span data-n="cases"></span> cases: hundreds of signal and jammer directions, five noise seeds each, two jammer strengths and both arrays with CST frequency sweeps. Every result comes with its spread and a 95&nbsp;% confidence interval.</p>
+  <div class="answer col" id="headline"><p><b>The four-case ranking holds across the whole population.</b> The study covers 307 angle pairs &times; 5 seeds at each jammer strength. The frequency-aware null (fix&nbsp;1) has a median gap of <b>0.00&nbsp;dB</b> to the oracle for every array and jammer strength, and its worst pair is 0.9&nbsp;dB short. Max SINR (approach&nbsp;2) has a median gap of 0.37&nbsp;dB [95&nbsp;% CI 0.30&ndash;0.47] on irregular_array_4 and 0.05&ndash;0.09&nbsp;dB on patchs_with_monopoles, and is never more than 0.73&nbsp;dB short. Both keep 54&nbsp;Mb/s wherever the oracle can.</p>
+<p><b>Detect &amp; null (approach&nbsp;1) is not a Wi-Fi solution.</b> Against a jammer 40&nbsp;dB up its median gap is 26.3&nbsp;dB [24.6&ndash;27.5] on irregular_array_4 and 21.6&nbsp;dB [20.6&ndash;22.0] on patchs. It keeps 54&nbsp;Mb/s in 3&nbsp;% and 0&nbsp;% of geometries, and even 6&nbsp;Mb/s fails in 14&nbsp;% and 39&nbsp;% of them.</p>
+<p><b>The band null (fix&nbsp;2) sits in between, and has a failure the four cases missed.</b> Its median gap is 2.1&ndash;4.3&nbsp;dB. But in 45 of the 1,535 cases at +40&nbsp;dB (10 pairs, some seeds only) it places no null at all, and the MER drops to about &minus;38&nbsp;dB (section&nbsp;7).</p></div>
+</header>
+
+<section>
+  <h2>1. The experiment</h2>
+  <div class="col">
+    <p>Everything except the geometry and the random seed is as in the four-case report. A 64-QAM Wi-Fi packet comes from the signal direction. A CW tone at +3.28&nbsp;MHz comes from the jammer direction, 20 or 40&nbsp;dB above the signal at the element ports. The SNR is 20&nbsp;dB, and all directions lie in the &phi;&nbsp;=&nbsp;0 cut. Each case runs every method twice: on the measured band (CST at five frequencies) and on the one-frequency model.</p>
+    <h3>Which directions</h3>
+    <ul class="tight">
+      <li><b>Random pairs (population):</b> 100 per array. Signal uniform on 0&ndash;60&deg;, jammer uniform on 0&ndash;90&deg;, whole degrees. These give the headline statistics.</li>
+      <li><b>Grid pairs (maps):</b> signal at 0, 15, 30, 45, 60&deg;; jammer every 5&deg; from 0 to 90&deg;. These feed the heatmaps in section&nbsp;5.</li>
+      <li><b>Out of scope:</b> a jammer inside the main beam cannot be nulled without nulling the signal too. The simulator refuses any jammer closer to the signal than half the array's 3&nbsp;dB beamwidth (its <i>guard sector</i>). That is 10&ndash;15&deg; for irregular_array_4, but 27&ndash;38&deg; for the broad-beamed patchs_with_monopoles. Random pairs are drawn from each array's own in-scope region, so both arrays still get 100. The grid just loses its out-of-scope cells.</li>
+    </ul>
+    <h3>How the statistics are computed</h3>
+    <ul class="tight">
+      <li><b>The unit is the angle pair, not the case.</b> The five seeds of one pair share its geometry, so they are not independent. Each pair is first reduced to its seed median (for success rates, to the share of its seeds that pass).</li>
+      <li><b>Intervals</b> are 95&nbsp;% cluster-bootstrap intervals: <span data-n="boot"></span> resamples of whole pairs.</li>
+      <li><b>Seeds</b> change the noise, the data bits and the tone's start phase, and therefore the covariance every adaptive method sees.</li>
+    </ul>
+  </div>
+  <div class="ctlrow"><div class="ctl" id="selDesign"><span class="lab">Array</span></div></div>
+  <div class="card"><div id="chartDesign"></div></div>
+  <p class="note col">Each point is one angle pair: a ring is a grid pair, a dot a random pair. The shaded band is the guard sector, where the jammer is inside the main beam and the case is out of scope.</p>
+</section>
+
+<section>
+  <h2>2. How far below the oracle each method lands</h2>
+  <div class="col"><p>The <b>gap</b> is the oracle's MER minus the method's MER, on the measured band, for the same pair. 0&nbsp;dB means the method found the best single weight set. Each box spans the middle half of the 100 random pairs (25th&ndash;75th percentile), the whiskers span 5&ndash;95&nbsp;%, and the tick is the median. The dot is the mean, with its 95&nbsp;% interval.</p></div>
+  <div class="legend" id="legendMethods"></div>
+  <div class="multiples" id="chartGap"></div>
+  <div class="tablewrap"><table id="tableGap"></table></div>
+  <p class="note col">Random pairs only. Median gap [95&nbsp;% CI] in dB, and the 5th&ndash;95th percentile range below it.</p>
+</section>
+
+<section>
+  <h2>3. How often the link survives</h2>
+  <div class="col"><p>The share of cases in which each method delivers enough MER for a given Wi-Fi rate: 54&nbsp;Mb/s (25&nbsp;dB), 24&nbsp;Mb/s (16&nbsp;dB), 6&nbsp;Mb/s (5&nbsp;dB). The oracle row shows how often the geometry allows the rate at all. Neither array always reaches 25&nbsp;dB even with perfect weights; patchs reaches it in about 70&nbsp;% of pairs, so read each method against the oracle, not against 100&nbsp;%.</p></div>
+  <div class="ctlrow"><div class="ctl" id="selRateLevel"><span class="lab">Rate</span></div></div>
+  <div class="multiples" id="chartRate"></div>
+  <p class="note col">Random pairs. Bars are the share of cases; whiskers are 95&nbsp;% intervals. The outlined bar is the oracle.</p>
+</section>
+
+<section>
+  <h2>4. Head to head against max SINR</h2>
+  <div class="col"><p>Max SINR needs no band model, so it is the natural default. The chart shows each other method's MER minus max SINR's, for the same pair (paired comparison). Right of zero means the method beats max SINR.</p></div>
+  <div class="multiples" id="chartHead"></div>
+  <div class="col" id="headText"><p><b>Fix&nbsp;1 beats max SINR in every pair but one</b>, by a median 0.39&nbsp;dB [0.35&ndash;0.43] on irregular_array_4 and 0.05&ndash;0.09&nbsp;dB on patchs. The margin is small because max SINR is already close to the ceiling. What fix&nbsp;1 adds is reaching the ceiling itself.</p>
+<p><b>The band null loses to max SINR almost everywhere.</b> Its median deficit is 1.6 and 2.8&nbsp;dB on irregular_array_4 (+20 / +40&nbsp;dB), and 2.0 and 4.1&nbsp;dB on patchs. At +20&nbsp;dB it is at least as good in only 15&nbsp;% and 5&nbsp;% of pairs; at +40&nbsp;dB, in none. Against a tone it spends degrees of freedom covering 20&nbsp;MHz it does not need to cover.</p>
+<p><b>Detect &amp; null trails max SINR by 6.2 / 25.2&nbsp;dB on irregular_array_4 and 3.8 / 21.6&nbsp;dB on patchs.</b> Raising the jammer by 20&nbsp;dB raises the deficit by almost exactly 20&nbsp;dB. The depth of its null is set by the band, not by the jammer, so the leak grows with the jammer's power.</p></div>
+</section>
+
+<section>
+  <h2>5. Where each method fails</h2>
+  <div class="col"><p>The heatmaps show the gap to the oracle over the grid pairs: signal direction across, jammer direction down. Each cell is the median over its five seeds. Hatched cells are out of scope (inside the guard sector). The scatter beside each map adds the random pairs, plotted against the angle between jammer and signal.</p></div>
+  <div class="selrow">
+    <div class="ctl" id="selHeatArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selHeatJsr"><span class="lab">Jammer</span></div>
+    <div class="ctl" id="selHeatMethod"><span class="lab">Method</span></div>
+  </div>
+  <div class="multiples">
+    <div><h4 id="heatTitle"></h4><p class="sub">gap to oracle, dB (darker is worse)</p><div id="chartHeat"></div></div>
+    <div><h4>Gap vs angular separation</h4><p class="sub">every pair, grid (ring) and random (dot)</p><div id="chartScatter"></div></div>
+  </div>
+  <div class="col" id="whereText"><p><b>Detect &amp; null fails worst when the jammer is far from the signal.</b> With more than 60&deg; between them, its median gap at +20 / +40&nbsp;dB is 10.8 / 30.4&nbsp;dB on irregular_array_4 and 6.8 / 25.8&nbsp;dB on patchs. At 30&ndash;45&deg; it is 4.3 / 22.3 and 3.0 / 19.9&nbsp;dB. The far case puts the jammer near endfire, where the phase across the array changes fastest with frequency. A null built at the carrier is therefore most off target at +3.28&nbsp;MHz.</p>
+<p><b>Where the band null is weakest depends on the array.</b> On irregular_array_4 it is worst close to the guard sector: 5.4 / 8.0&nbsp;dB below 20&deg; of separation, against 0.6&ndash;2.2&nbsp;dB beyond 45&deg;. There its several null columns also cut into the main beam. The patchs guard sector already excludes close jammers, and there the band null is worst at wide separation: 2.8 / 6.4&nbsp;dB beyond 60&deg;.</p>
+<p><b>Max SINR's small gap also grows with separation</b> on irregular_array_4, from 0.3&nbsp;dB to 0.7&nbsp;dB beyond 60&deg;. Nowhere does it exceed 0.73&nbsp;dB.</p></div>
+</section>
+
+<section>
+  <h2>6. How wrong the one-frequency model was</h2>
+  <div class="col">
+    <p>Two questions, both on the 100 random pairs per array:</p>
+    <ul class="tight">
+      <li><b>Prediction error</b> = what the model predicted minus what the measured band gives, for the same method. Positive means the model was optimistic.</li>
+      <li><b>Cost of a model-built null</b> = measured-band MER minus the MER of weights computed on the model and run on the real band. It is what fielding a model-based method without multi-frequency data costs. Max SINR has none, because it adapts to what it receives.</li>
+    </ul>
+  </div>
+  <div class="multiples" id="chartModel"></div>
+  <div class="col" id="modelText"><p><b>The model's MER predictions are fair on irregular_array_4 and optimistic on patchs.</b> For detect &amp; null it over-predicts MER by a mean 1.2 / 2.4&nbsp;dB on irregular_array_4 (+20 / +40&nbsp;dB), and by 3.3 / 10.5&nbsp;dB [9.8&ndash;11.2] on patchs. For max SINR and fix&nbsp;1 the prediction error is 0.0&nbsp;dB, because both reach the oracle on either band.</p>
+<p><b>Weights built from the model fail on both arrays once the jammer is strong.</b> Fix&nbsp;1 built on the model and run on the real band loses a median 0.7&nbsp;dB on irregular_array_4 at +20&nbsp;dB, but <b>12.9&nbsp;dB at +40&nbsp;dB</b>, and more than 10&nbsp;dB in 62&nbsp;% of pairs. On patchs it loses 4.1 / 22.1&nbsp;dB. The band null loses 2.4 / 11.6&nbsp;dB on irregular_array_4 and 3.0 / 17.6&nbsp;dB on patchs. A +40&nbsp;dB jammer needs a null about 50&nbsp;dB deep. A model can predict MER well and still be far too coarse to place a null that deep.</p>
+<p>This corrects the four-case report, which called irregular_array_4 "barely affected". That was true of the model's predictions, not of weights built from it. In those same cases, fix&nbsp;1 built on the model lost 8.5 and 10.9&nbsp;dB. <b>Every null-based method needs measured multi-frequency patterns. Max SINR does not.</b></p></div>
+</section>
+
+<section>
+  <h2>7. Seeds, detection and the band null's choices</h2>
+  <div class="col"><p>How much of the spread comes from the seed rather than the geometry, and how often each method's own estimates were right. All cases included.</p></div>
+  <div class="tablewrap"><table id="tableDiag"></table></div>
+  <div class="col" id="diagText"><p><b>The seed barely matters.</b> For every method except max SINR, the median spread across the five seeds is 0.00&nbsp;dB; for max SINR it is 0.02&ndash;0.13&nbsp;dB. The detector found the jammer's exact grid direction in all 3,070 cases. Fix&nbsp;1 always chose the right angle, and its tone frequency was never more than 0.015&nbsp;kHz off. Almost all the spread in this report is therefore geometry, which is why the unit of analysis is the angle pair rather than the case.</p>
+<p><b>The band null needs more null columns on the measured band than on the model.</b> At +20&nbsp;dB it mostly uses rank 2&ndash;3 against the model's 1&ndash;2; at +40&nbsp;dB, rank 3&ndash;4 against 2&ndash;3.</p>
+<p><b>The band null's rank-0 failures: 45 cases, all at +40&nbsp;dB.</b> At a measured jammer-to-noise ratio of 70&ndash;80&nbsp;dB, the rank rule asks for the most null columns the array allows. That span then contains more than 99&nbsp;% of the signal vector, so <code>null_constraint_weights</code> refuses the solve. <code>band_null</code> does not retry with one column fewer: it falls back to the quiescent beam, which nulls nothing, and the MER drops to about &minus;38&nbsp;dB. The affected geometries are irregular_array_4 with the signal at 52&ndash;60&deg; and the jammer at 68&ndash;85&deg;, and patchs at 0&rarr;90&deg; and 6&rarr;69&deg;. Only some seeds trigger it, because the estimated jammer-to-noise ratio sets the rank. Stepping down the rank when the solve is refused would fix it. The code was left unchanged so these results match the published version.</p></div>
+</section>
+
+<section>
+  <h2>8. Verdict</h2>
+  <div class="who" id="verdict"><div class="card"><h4><span class="sw" style="background:var(--s4)"></span>Fix 1: frequency-aware null</h4><p><span class="pill">best</span>Median gap 0.00&nbsp;dB in all four array &times; jammer groups, worst pair 0.9&nbsp;dB. It beats max SINR in every pair but one. The condition: it must be given measured multi-frequency patterns. Built on the one-frequency model it loses a median 13&ndash;22&nbsp;dB against a +40&nbsp;dB jammer.</p></div>
+<div class="card"><h4><span class="sw" style="background:var(--s1)"></span>Approach 2: max SINR</h4><p><span class="pill">robust default</span>Median gap 0.05&ndash;0.39&nbsp;dB, never more than 0.73&nbsp;dB, and 54&nbsp;Mb/s wherever the oracle has it. It needs no band model, so model error does not affect it. It is the right choice for any array without a frequency sweep.</p></div>
+<div class="card"><h4><span class="sw" style="background:var(--s5)"></span>Fix 2: band null</h4><p><span class="pill">needs a fix</span>Median gap 2.1&ndash;4.3&nbsp;dB, behind max SINR in nearly every pair. At +40&nbsp;dB it fails outright in 3&nbsp;% of cases (no null, about &minus;38&nbsp;dB MER) because of a fallback that can be fixed. Keep it for barrage jammers, but only once that fallback is repaired.</p></div>
+<div class="card"><h4><span class="sw" style="background:var(--s3)"></span>Approach 1: detect &amp; null</h4><p><span class="pill">not for Wi-Fi</span>Median gap 3.9&ndash;7.2&nbsp;dB at +20&nbsp;dB and 21.6&ndash;26.3&nbsp;dB at +40&nbsp;dB. Against a strong jammer it keeps 54&nbsp;Mb/s in at most 3&nbsp;% of geometries. Fix&nbsp;1 replaces it at no cost.</p></div></div>
+</section>
+
+<section>
+  <h2>9. Limits</h2>
+  <ul class="tight col">
+    <li>One azimuth cut (&phi;&nbsp;=&nbsp;0); one tone frequency (+3.28&nbsp;MHz); SNR 20&nbsp;dB only.</li>
+    <li>Every direction is a whole degree, on the CST pattern grid, as are the methods' direction searches. An off-grid jammer would cost every angle-based null something; this study does not measure it.</li>
+    <li>MER is the closed-form prediction (pattern plus FFT leakage). It earlier matched the simulated constellation to within 0.16&nbsp;dB.</li>
+    <li>Two arrays only; the other arrays have no CST frequency sweep.</li>
+    <li>The patchs <code>.txt</code> exports do not record input power; CST's 0.5&nbsp;W is assumed, the same at every frequency.</li>
+  </ul>
+  <p class="note col">Reproduce, in <code>MATLAB/anti-jammer-OFDM</code>: run <code>sweep_statistics_shard(a, j, s, n)</code> for every array <code>a</code>, JSR <code>j</code> and shard <code>s</code> of <code>n</code> (8 headless runs in parallel took about 2.1&nbsp;h, 14.5 core-hours), then <code>run('analyze_sweep_statistics.m')</code> and <code>build_cw_report('results/sweep_statistics.json', 'statistics_report_template.html', '../../docs/anti-jammer-OFDM/measured_band_statistics.html')</code>.</p>
+</section>
+
+<footer>Antenna array pattern optimization &middot; anti-jam OFDM test &middot; generated from <code>results/sweep_statistics.json</code></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+/* ── constants and helpers ───────────────────────────────── */
+const METHODS = [
+  {key:'detect_and_null',      label:'Approach 1: detect & null',   short:'Detect & null', color:'--s3'},
+  {key:'max_sinr',             label:'Approach 2: max SINR',        short:'Max SINR',      color:'--s1'},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null', short:'Fix 1',         color:'--s4'},
+  {key:'band_null',            label:'Fix 2: band null',            short:'Fix 2',         color:'--s5'}
+];
+const MODEL_BASED = ['detect_and_null', 'frequency_aware_null', 'band_null'];
+const GROUPS = [].concat(STUDY.groups);
+const ARRAYS = [...new Set(GROUPS.map(g => g.array))];
+const JSRS = [...new Set(GROUPS.map(g => g.jsr_db))];
+const group = (a, j) => GROUPS.find(g => g.array === a && g.jsr_db === j);
+const arr = v => (v === null || v === undefined) ? [] : [].concat(v);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const pct = (x, d=0) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (100 * x).toFixed(d) + '%';
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+function selector(id, options, onChange, initial=0){
+  const box = document.getElementById(id);
+  options.forEach((o, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = o.label;
+    b.setAttribute('aria-pressed', i === initial ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(o.value); });
+    box.appendChild(b); });
+}
+const arrayOpts = ARRAYS.map(a => ({label:`${a} (${a.startsWith('patchs') ? 6 : 8} el)`, value:a}));
+const jsrOpts = JSRS.map(j => ({label:`+${j} dB`, value:j}));
+const panelTitle = g => `${g.array}, jammer +${g.jsr_db} dB`;
+function mix(c0, c1, t){ // hex colours, t in 0..1
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = p(c0), b = p(c1); t = Math.max(0, Math.min(1, t));
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const isDark = () => css('--ground').toLowerCase() !== '#f7f8fa';
+const seqLo = () => isDark() ? '#1c2633' : '#edf3fb';
+const seqHi = () => isDark() ? '#9cc8ff' : '#12407c';
+
+/* numbers quoted in the prose */
+document.querySelectorAll('[data-n]').forEach(n => {
+  const k = n.dataset.n;
+  if (k === 'cases') n.textContent = STUDY.meta.n_cases.toLocaleString('en-US');
+  if (k === 'boot') n.textContent = STUDY.meta.n_bootstrap.toLocaleString('en-US');
+  if (k === 'hours') n.textContent = STUDY.meta.run_hours ? STUDY.meta.run_hours.toFixed(1) + ' h' : 'a few hours';
+});
+document.getElementById('legendMethods').innerHTML = METHODS.map(m =>
+  `<span><span class="sw" style="background:var(${m.color})"></span>${m.label}</span>`).join('');
+
+/* ── 1. design scatter ───────────────────────────────────── */
+let designArray = ARRAYS[0];
+function drawDesign(){
+  const g = group(designArray, JSRS[0]), P = g.pairs, guard = arr(g.guard_deg);
+  const box = document.getElementById('chartDesign'); box.innerHTML = '';
+  const W = 900, H = 330, m = {l:46, r:16, t:12, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Angle pairs of ${g.array}`}, box);
+  const x = v => m.l + v / 60 * (W - m.l - m.r), y = v => m.t + (90 - v) / 90 * (H - m.t - m.b);
+  for (let v = 0; v <= 90; v += 15){ el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg); txt(svg, m.l - 6, y(v) + 4, v + '°', {'text-anchor':'end'}); }
+  for (let v = 0; v <= 60; v += 15){ txt(svg, x(v), H - m.b + 16, v + '°', {'text-anchor':'middle'}); }
+  txt(svg, (W + m.l) / 2, H - 4, 'signal direction θ', {'text-anchor':'middle', 'font-size':'11'});
+  txt(svg, 12, (H - m.b + m.t) / 2, 'jammer θ', {'text-anchor':'middle', transform:`rotate(-90 12 ${(H - m.b + m.t) / 2})`});
+  // guard band
+  let up = '', lo = '';
+  for (let s = 0; s <= 60; s++){ up += (s ? 'L' : 'M') + x(s) + ' ' + y(Math.min(90, s + guard[s])); }
+  for (let s = 60; s >= 0; s--){ lo += 'L' + x(s) + ' ' + y(Math.max(0, s - guard[s])); }
+  el('path', {d:up + lo + 'Z', fill:css('--s2'), opacity:.12}, svg);
+  el('line', {x1:x(0), y1:y(0), x2:x(60), y2:y(60), stroke:css('--s2'), 'stroke-dasharray':'3 4', opacity:.6}, svg);
+  arr(P.set).forEach((s, i) => {
+    const c = el('circle', {cx:x(P.signal_deg[i]), cy:y(P.jammer_deg[i]), r:s === 1 ? 4.5 : 3.6,
+      fill:s === 1 ? 'none' : css('--accent'), stroke:css(s === 1 ? '--ink2' : '--accent'), 'stroke-width':1.5, opacity:.85}, svg);
+    hover(c, `<b>${s === 1 ? 'grid' : 'random'} pair</b><br>signal ${P.signal_deg[i]}°, jammer ${P.jammer_deg[i]}°<br>oracle MER ${fmt(P.oracle_mm[i])} dB (+${JSRS[0]} dB jammer)`);
+  });
+  txt(svg, W - m.r, m.t + 10, `${g.n_grid_pairs} grid + ${g.n_random_pairs} random pairs`, {'text-anchor':'end', 'font-size':'11', fill:css('--ink2')});
+}
+selector('selDesign', arrayOpts, v => { designArray = v; drawDesign(); });
+
+/* ── generic horizontal box rows ─────────────────────────── */
+function boxPanel(container, title, sub, rows, xMin, xMax, xLabel, zeroLine){
+  const div = document.createElement('div');
+  div.innerHTML = `<h4>${title}</h4><p class="sub">${sub}</p>`; container.appendChild(div);
+  const W = 420, rh = 34, m = {l:96, r:14, t:6, b:30}, H = m.t + m.b + rh * rows.length;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':title}, div);
+  const x = v => m.l + (Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin) * (W - m.l - m.r);
+  const step = (xMax - xMin) > 30 ? 10 : 5;
+  for (let v = Math.ceil(xMin / step) * step; v <= xMax; v += step){
+    el('line', {x1:x(v), x2:x(v), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+    txt(svg, x(v), H - m.b + 14, String(v), {'text-anchor':'middle'}); }
+  if (zeroLine !== undefined) el('line', {x1:x(zeroLine), x2:x(zeroLine), y1:m.t, y2:H - m.b, stroke:css('--ink3'), 'stroke-width':1}, svg);
+  txt(svg, W - m.r, H - 2, xLabel, {'text-anchor':'end', 'font-size':'10'});
+  rows.forEach((r, k) => {
+    const d = r.d, cy = m.t + rh * (k + 0.5), col = css(r.color);
+    txt(svg, m.l - 8, cy + 4, r.label, {'text-anchor':'end', 'font-size':'11', fill:css('--ink2')});
+    if (!d) return;
+    el('line', {x1:x(d.p5), x2:x(d.p95), y1:cy, y2:cy, stroke:col, 'stroke-width':1.5}, svg);
+    [d.p5, d.p95].forEach(v => el('line', {x1:x(v), x2:x(v), y1:cy - 5, y2:cy + 5, stroke:col, 'stroke-width':1.5}, svg));
+    const b = el('rect', {x:x(d.p25), y:cy - 8, width:Math.max(1.5, x(d.p75) - x(d.p25)), height:16, rx:2,
+      fill:col, 'fill-opacity':.25, stroke:col, 'stroke-width':1.5}, svg);
+    el('line', {x1:x(d.p50), x2:x(d.p50), y1:cy - 9, y2:cy + 9, stroke:col, 'stroke-width':3}, svg);
+    if (d.mean_ci) el('line', {x1:x(d.mean_ci[0]), x2:x(d.mean_ci[1]), y1:cy + 13, y2:cy + 13, stroke:css('--ink2'), 'stroke-width':1.5}, svg);
+    el('circle', {cx:x(d.mean), cy:cy + 13, r:2.6, fill:css('--ink2')}, svg);
+    const html = `<b>${r.full || r.label}</b><br>median ${fmt(d.p50)} dB` + (d.median_ci ? ` [${fmt(d.median_ci[0])}, ${fmt(d.median_ci[1])}]` : '') +
+      `<br>middle half ${fmt(d.p25)} to ${fmt(d.p75)} dB<br>5&ndash;95%: ${fmt(d.p5)} to ${fmt(d.p95)} dB<br>mean ${fmt(d.mean)} dB` +
+      (d.mean_ci ? ` [${fmt(d.mean_ci[0])}, ${fmt(d.mean_ci[1])}]` : '') + `<br>worst ${fmt(r.worst !== undefined ? r.worst : d.max)} dB`;
+    hover(b, html);
+  });
+}
+
+/* ── 2. gap distributions ────────────────────────────────── */
+function drawGap(){
+  const box = document.getElementById('chartGap'); box.innerHTML = '';
+  ARRAYS.forEach(a => JSRS.forEach(j => {
+    const g = group(a, j), R = g.random;
+    boxPanel(box, panelTitle(g), `oracle median ${fmt(R.oracle.p50)} dB; ${g.n_random_pairs} random pairs`,
+      METHODS.map(m => ({label:m.short, full:m.label, color:m.color, d:R[m.key].gap})), 0, 40, 'gap to oracle [dB]');
+  }));
+  let h = '<thead><tr><th class="l">method</th>' + GROUPS.map(g => `<th>${g.array}<br>+${g.jsr_db} dB</th>`).join('') + '</tr></thead><tbody>';
+  METHODS.forEach(m => {
+    h += `<tr><td>${m.label}</td>` + GROUPS.map(g => { const d = g.random[m.key].gap;
+      const cls = d.p50 <= 0.5 ? 'good' : (d.p50 > 5 ? 'bad' : '');
+      return `<td><span class="${cls}">${fmt(d.p50)}</span> [${fmt(d.median_ci[0])}, ${fmt(d.median_ci[1])}]<span class="d">5&ndash;95%: ${fmt(d.p5)} &ndash; ${fmt(d.p95)}</span></td>`; }).join('') + '</tr>'; });
+  document.getElementById('tableGap').innerHTML = h + '</tbody>';
+}
+
+/* ── 3. success rates ────────────────────────────────────── */
+let rateLevel = 25;
+function drawRate(){
+  const box = document.getElementById('chartRate'); box.innerHTML = '';
+  const key = 'rate_' + rateLevel;
+  ARRAYS.forEach(a => JSRS.forEach(j => {
+    const g = group(a, j), R = g.random;
+    const div = document.createElement('div');
+    div.innerHTML = `<h4>${panelTitle(g)}</h4><p class="sub">share of cases with MER &ge; ${rateLevel} dB</p>`; box.appendChild(div);
+    const rows = [{label:'Oracle', color:'--ref', r: rateLevel === 25 ? R.oracle.rate_25 : null, oracle:true}]
+      .concat(METHODS.map(m => ({label:m.short, full:m.label, color:m.color, r:R[m.key][key]})));
+    const W = 420, rh = 28, m = {l:96, r:40, t:6, b:26}, H = m.t + m.b + rh * rows.length;
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Success rate, ${panelTitle(g)}`}, div);
+    const x = v => m.l + v * (W - m.l - m.r);
+    [0, .25, .5, .75, 1].forEach(v => { el('line', {x1:x(v), x2:x(v), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+      txt(svg, x(v), H - m.b + 14, (100 * v) + '%', {'text-anchor':'middle'}); });
+    rows.forEach((r, k) => {
+      const cy = m.t + rh * (k + 0.5), col = css(r.color);
+      txt(svg, m.l - 8, cy + 4, r.label, {'text-anchor':'end', 'font-size':'11', fill:css('--ink2')});
+      if (!r.r){ txt(svg, m.l + 4, cy + 4, '(shown for 25 dB only)', {'font-size':'10'}); return; }
+      const v = r.r.value, ci = arr(r.r.ci);
+      const bar = el('rect', {x:m.l, y:cy - 8, width:Math.max(1, x(v) - m.l), height:16, rx:2,
+        fill:r.oracle ? 'none' : col, 'fill-opacity':.85, stroke:col, 'stroke-width':r.oracle ? 1.5 : 0}, svg);
+      el('line', {x1:x(ci[0]), x2:x(ci[1]), y1:cy, y2:cy, stroke:css('--ink'), 'stroke-width':1.3}, svg);
+      [ci[0], ci[1]].forEach(c => el('line', {x1:x(c), x2:x(c), y1:cy - 4, y2:cy + 4, stroke:css('--ink'), 'stroke-width':1.3}, svg));
+      txt(svg, Math.min(W - 4, x(ci[1]) + 6), cy + 4, (100 * v).toFixed(0) + '%', {'font-size':'10.5', fill:css('--ink2')});
+      hover(bar, `<b>${r.full || r.label}</b><br>${pct(v)} of cases at &ge; ${rateLevel} dB<br>95% CI ${pct(ci[0])} &ndash; ${pct(ci[1])}`);
+    });
+  }));
+}
+selector('selRateLevel', [{label:'54 Mb/s (25 dB)', value:25}, {label:'24 Mb/s (16 dB)', value:16}, {label:'6 Mb/s (5 dB)', value:5}],
+  v => { rateLevel = v; drawRate(); });
+
+/* ── 4. head to head ─────────────────────────────────────── */
+function drawHead(){
+  const box = document.getElementById('chartHead'); box.innerHTML = '';
+  ARRAYS.forEach(a => JSRS.forEach(j => {
+    const g = group(a, j), R = g.random;
+    const rows = ['frequency_aware_null', 'band_null', 'detect_and_null'].map(k => {
+      const m = METHODS.find(x => x.key === k);
+      return {label:m.short, full:`${m.label} minus max SINR`, color:m.color, d:R['vs_max_sinr_' + k], worst:R['vs_max_sinr_' + k].min}; });
+    boxPanel(box, panelTitle(g), 'MER difference to max SINR, same pair', rows, -30, 5, 'dB (right of 0: beats max SINR)', 0);
+  }));
+}
+
+/* ── 5. heatmap and scatter ──────────────────────────────── */
+let heatArray = ARRAYS[0], heatJsr = JSRS[JSRS.length - 1], heatMethod = 'detect_and_null';
+function drawHeat(){
+  const g = group(heatArray, heatJsr), H0 = g.heat, P = g.pairs;
+  const mm = METHODS.find(m => m.key === heatMethod);
+  document.getElementById('heatTitle').textContent = `${mm.label}: ${g.array}, +${g.jsr_db} dB`;
+  const signal = arr(H0.signal_deg), jammer = arr(H0.jammer_deg);
+  const Z = arr(H0.gap[heatMethod]).map(r => arr(r));
+  const box = document.getElementById('chartHeat'); box.innerHTML = '';
+  const W = 420, H = 470, m = {l:40, r:8, t:6, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Gap heatmap, ${mm.label}`}, box);
+  const cw = (W - m.l - m.r) / signal.length, ch = (H - m.t - m.b) / jammer.length;
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', {id:'hatch', width:6, height:6, patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)'}, defs);
+  el('line', {x1:0, y1:0, x2:0, y2:6, stroke:css('--rule2'), 'stroke-width':2}, pat);
+  jammer.forEach((jv, r) => {
+    txt(svg, m.l - 6, m.t + ch * (r + 0.5) + 4, jv + '°', {'text-anchor':'end', 'font-size':'9.5'});
+    signal.forEach((sv, c) => {
+      const v = Z[r] ? Z[r][c] : null, has = v !== null && v !== undefined && isFinite(v);
+      const rect = el('rect', {x:m.l + c * cw + 1, y:m.t + r * ch + 1, width:cw - 2, height:ch - 2, rx:2,
+        fill:has ? mix(seqLo(), seqHi(), v / 30) : 'url(#hatch)'}, svg);
+      if (has){
+        txt(svg, m.l + (c + 0.5) * cw, m.t + (r + 0.5) * ch + 4, v.toFixed(v < 9.95 ? 1 : 0),
+          {'text-anchor':'middle', 'font-size':'9.5', style:'fill:' + (v / 30 > 0.5 ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink2'))});
+        hover(rect, `<b>signal ${sv}°, jammer ${jv}°</b><br>gap to oracle ${fmt(v)} dB<br>oracle ${fmt(arr(H0.oracle)[r] ? arr(H0.oracle[r])[c] : null)} dB`);
+      } else hover(rect, `signal ${sv}°, jammer ${jv}°: out of scope (inside the guard sector)`);
+    });
+  });
+  signal.forEach((sv, c) => txt(svg, m.l + (c + 0.5) * cw, H - m.b + 14, sv + '°', {'text-anchor':'middle'}));
+  txt(svg, (W + m.l) / 2, H - 6, 'signal θ (across), jammer θ (down)', {'text-anchor':'middle', 'font-size':'10.5'});
+
+  // scatter: gap vs |separation|
+  const sb = document.getElementById('chartScatter'); sb.innerHTML = '';
+  const W2 = 420, H2 = 470, n = {l:40, r:10, t:6, b:40};
+  const s2 = el('svg', {viewBox:`0 0 ${W2} ${H2}`, role:'img', 'aria-label':`Gap vs separation, ${mm.label}`}, sb);
+  const xs = v => n.l + v / 90 * (W2 - n.l - n.r), ys = v => n.t + (1 - Math.max(0, Math.min(40, v)) / 40) * (H2 - n.t - n.b);
+  for (let v = 0; v <= 40; v += 10){ el('line', {x1:n.l, x2:W2 - n.r, y1:ys(v), y2:ys(v), class:'gridl'}, s2); txt(s2, n.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  for (let v = 0; v <= 90; v += 15) txt(s2, xs(v), H2 - n.b + 14, v + '°', {'text-anchor':'middle'});
+  txt(s2, (W2 + n.l) / 2, H2 - 6, '|jammer − signal|', {'text-anchor':'middle', 'font-size':'10.5'});
+  const col = css(mm.color);
+  arr(P.set).forEach((s, i) => {
+    const gap = P.oracle_mm[i] - P.mm[heatMethod][i], sep = Math.abs(P.jammer_deg[i] - P.signal_deg[i]);
+    const c = el('circle', {cx:xs(sep), cy:ys(gap), r:3.6, fill:s === 1 ? 'none' : col, stroke:col, 'stroke-width':1.4, opacity:.8}, s2);
+    hover(c, `<b>${s === 1 ? 'grid' : 'random'}: signal ${P.signal_deg[i]}°, jammer ${P.jammer_deg[i]}°</b><br>gap ${fmt(gap)} dB<br>method ${fmt(P.mm[heatMethod][i])} dB, oracle ${fmt(P.oracle_mm[i])} dB`);
+  });
+}
+selector('selHeatArray', arrayOpts, v => { heatArray = v; drawHeat(); });
+selector('selHeatJsr', jsrOpts, v => { heatJsr = v; drawHeat(); }, JSRS.length - 1);
+selector('selHeatMethod', METHODS.map(m => ({label:m.short, value:m.key})), v => { heatMethod = v; drawHeat(); });
+
+/* ── 6. model error ──────────────────────────────────────── */
+function drawModel(){
+  const box = document.getElementById('chartModel'); box.innerHTML = '';
+  ARRAYS.forEach(a => JSRS.forEach(j => {
+    const g = group(a, j), R = g.random;
+    const rows = [];
+    METHODS.forEach(m => rows.push({label:m.short + ' pred.', full:`${m.label}: model prediction minus measured`, color:m.color, d:R[m.key].pred_error}));
+    MODEL_BASED.forEach(k => { const m = METHODS.find(x => x.key === k);
+      rows.push({label:m.short + ' built', full:`${m.label}: cost of a model-built null`, color:m.color, d:R[k].built_cost}); });
+    boxPanel(box, panelTitle(g), 'prediction error ("pred.") and model-built cost ("built"), dB', rows, -10, 35, 'dB', 0);
+  }));
+}
+
+/* ── 7. diagnostics ──────────────────────────────────────── */
+function drawDiag(){
+  let h = '<thead><tr><th class="l">quantity</th>' + GROUPS.map(g => `<th>${g.array}<br>+${g.jsr_db} dB</th>`).join('') + '</tr></thead><tbody>';
+  const row = (label, f) => { h += `<tr><td>${label}</td>` + GROUPS.map(g => `<td>${f(g)}</td>`).join('') + '</tr>'; };
+  METHODS.forEach(m => row(`seed spread, ${m.short} (median / 95th pct SD)`, g => `${fmt(g.pooled[m.key].seed_sd.p50, 2)} / ${fmt(g.pooled[m.key].seed_sd.p95, 2)} dB`));
+  METHODS.forEach(m => row(`angle spread, ${m.short} (IQR of gap)`, g => `${fmt(g.random[m.key].gap.p75 - g.random[m.key].gap.p25, 1)} dB`));
+  row('detector exactly on the jammer', g => pct(g.diagnostics.detector_exact, 1));
+  row('detector within 1°', g => pct(g.diagnostics.detector_within_1, 1));
+  row('fix 1: angle exact after re-aiming', g => pct(g.diagnostics.fix1_angle_exact, 1));
+  row('fix 1: worst tone-frequency error', g => `${fmt(g.diagnostics.fix1_tone_error_khz_max, 1)} kHz`);
+  row('fix 2: angle exact after re-aiming', g => pct(g.diagnostics.band_angle_exact, 1));
+  const hist = c => { const a = arr(c), t = a.reduce((s, v) => s + v, 0);
+    return a.map((v, i) => v ? `r${i}: ${(100 * v / t).toFixed(0)}%` : '').filter(Boolean).join(', '); };
+  row('fix 2: null directions used, measured band', g => hist(g.diagnostics.band_rank_measured));
+  row('fix 2: null directions used, one-frequency model', g => hist(g.diagnostics.band_rank_model));
+  document.getElementById('tableDiag').innerHTML = h + '</tbody>';
+}
+
+function drawAll(){ drawDesign(); drawGap(); drawRate(); drawHead(); drawHeat(); drawModel(); drawDiag(); }
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>

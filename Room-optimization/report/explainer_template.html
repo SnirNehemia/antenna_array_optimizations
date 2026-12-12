@@ -1,0 +1,1308 @@
+<title>Room Beamforming Study</title>
+<meta name="description" content="What we built and found for beamforming at a device in a multipath room: a bird's-eye view, then every step in detail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:ital,wght@0,400;0,600;1,400&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column (~68ch) on cool engineering paper; figures, charts and tables
+   break out to a wider measure. Receiver colours are shared by every chart and diagram. */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --fg: #15202a;
+  --muted: #566370;
+  --faint: #8a96a0;
+  --rule: #d6dde2;
+  --grid: #e7ebee;
+  --accent: #0e6a70;
+  --accent-soft: #e1efef;
+  --note: #f2ece0;
+  --los: #b2611c;
+  --wall: #0e6a70;
+  --floor: #4357a6;
+  --s-eigen: #2a78d6;
+  --s-steer: #eb6834;
+  --s-best: #1baf7a;
+  --s-single: #eda100;
+  --s-oracle: #52514e;
+  --font-display: "Spectral", "Georgia", "Times New Roman", serif;
+  --font-body: "Public Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", "Menlo", monospace;
+  --measure: 68ch;
+  --wide: 1060px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151a; --surface: #162029; --fg: #e3e9ed; --muted: #9aa7b2; --faint: #6b7883;
+    --rule: #2a3641; --grid: #222d36; --accent: #5bb9bd; --accent-soft: #16323a; --note: #2a2519;
+    --los: #e39a52; --wall: #5bb9bd; --floor: #8e9de6;
+    --s-eigen: #3987e5; --s-steer: #d95926; --s-best: #199e70; --s-single: #c98500; --s-oracle: #c3c2b7;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151a; --surface: #162029; --fg: #e3e9ed; --muted: #9aa7b2; --faint: #6b7883;
+  --rule: #2a3641; --grid: #222d36; --accent: #5bb9bd; --accent-soft: #16323a; --note: #2a2519;
+  --los: #e39a52; --wall: #5bb9bd; --floor: #8e9de6;
+  --s-eigen: #3987e5; --s-steer: #d95926; --s-best: #199e70; --s-single: #c98500; --s-oracle: #c3c2b7;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.62; }
+.page { max-width: var(--wide); margin-inline: auto; padding-inline: 20px; padding-block: 40px 80px; display: grid; gap: 56px; }
+.prose { max-width: var(--measure); min-width: 0; display: grid; gap: 0.85em; }
+section { display: grid; gap: 20px; min-width: 0; }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(2rem, 4.4vw, 2.8rem); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.65rem; font-weight: 600; }
+h3 { font-size: 1.25rem; font-weight: 600; }
+h4 { font-size: 1.05rem; font-weight: 600; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.3em; }
+li + li { margin-top: 0.35em; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+strong { font-weight: 600; }
+.mono { font-family: var(--font-mono); font-size: 0.88em; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Masthead and navigation */
+.masthead { display: grid; gap: 16px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); }
+.lede { font-size: 1.14rem; max-width: var(--measure); }
+.jump { display: flex; flex-wrap: wrap; gap: 10px; }
+.jump a { font-family: var(--font-mono); font-size: 0.85rem; text-decoration: none; border: 1px solid var(--rule); background: var(--surface); color: var(--fg); padding: 8px 14px; border-radius: 4px; }
+.jump a:hover { border-color: var(--accent); }
+.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; font-size: 0.92rem; max-width: 820px; }
+.toc a { text-decoration: none; color: var(--fg); }
+.toc a span { font-family: var(--font-mono); color: var(--muted); margin-right: 8px; }
+
+/* Parts and sections */
+.part-head { display: grid; gap: 8px; border-top: 3px solid var(--fg); padding-top: 18px; }
+.part-head .eyebrow { color: var(--muted); }
+.part-head h2 { font-size: 2rem; }
+.sec-head { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding-top: 22px; }
+.sec-head .eyebrow { color: var(--muted); }
+.subsec { display: grid; gap: 14px; min-width: 0; }
+
+/* Question / answer */
+.qa { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.qa > div { background: var(--surface); padding: 20px 22px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.qa .eyebrow { color: var(--muted); }
+.qa p { font-size: 1.02rem; }
+
+/* Steps: a real sequence */
+.steps { list-style: none; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.steps li { counter-increment: step; margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: 500; color: var(--accent); }
+.steps strong { font-size: 0.98rem; }
+.steps span { font-size: 0.9rem; color: var(--muted); }
+
+/* Takeaways */
+.takeaways { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.takeaway { border-top: 3px solid var(--accent); background: var(--surface); padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.takeaway p { font-size: 0.93rem; }
+
+/* Figures, charts, tables */
+figure { margin: 0; display: grid; gap: 10px; min-width: 0; }
+figcaption { font-size: 0.88rem; color: var(--muted); max-width: var(--measure); }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; min-width: 0; }
+.scroll-x { overflow-x: auto; }
+.scroll-x > svg { display: block; width: 100%; height: auto; }
+.svg-wide { min-width: 680px; }
+.svg-mid { min-width: 520px; }
+.chart-wrap { position: relative; min-width: 0; }
+.chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.chart-title { font-weight: 600; font-size: 0.98rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--fg); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+.sw-dot { width: 10px; height: 10px; border-radius: 50%; }
+.sw-ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--s-oracle); background: var(--surface); }
+.sw-dash { height: 0; border-top: 3px dashed var(--s-oracle); background: none; }
+.bg-eigen { background: var(--s-eigen); } .bg-steer { background: var(--s-steer); }
+.bg-best { background: var(--s-best); } .bg-single { background: var(--s-single); } .bg-oracle { background: var(--s-oracle); }
+.bg-los { background: var(--los); } .bg-wall { background: var(--wall); } .bg-floor { background: var(--floor); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; }
+.seg-label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); align-self: center; margin-right: 6px; }
+.seg-group { display: inline-flex; align-items: center; }
+.seg button { font: inherit; font-size: 0.84rem; background: var(--surface); color: var(--fg); border: 0; border-right: 1px solid var(--rule); padding: 6px 11px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.seg button:disabled { color: var(--faint); cursor: not-allowed; }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: var(--surface); color: var(--fg); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; font-size: 0.8rem; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,0.12); max-width: 300px; }
+.tip b { font-weight: 600; }
+.tip .row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.tip .row span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.tip .val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; min-width: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-family: var(--font-body); color: var(--fg); }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+th { font-family: var(--font-mono); font-weight: 500; font-size: 0.74rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.86rem; white-space: nowrap; }
+td.pass { color: var(--accent); font-family: var(--font-mono); font-size: 0.86rem; white-space: nowrap; }
+caption { caption-side: bottom; text-align: left; padding: 10px 14px; font-size: 0.85rem; color: var(--muted); }
+
+/* Equations and callouts */
+.eq { background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 16px; overflow-x: auto; max-width: 940px; min-width: 0; }
+.eq-note { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
+.callout { background: var(--accent-soft); border-radius: 6px; padding: 16px 20px; max-width: var(--measure); display: grid; gap: 6px; }
+.note { background: var(--note); border-radius: 6px; padding: 14px 18px; max-width: var(--measure); font-size: 0.95rem; display: grid; gap: 6px; }
+.receivers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.receiver { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.receiver h4 { display: flex; align-items: center; gap: 8px; }
+.receiver .eq { border: 0; border-left: 3px solid var(--rule); padding: 6px 12px; background: var(--bg); }
+.receiver p { font-size: 0.93rem; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+
+/* SVG diagram classes */
+.d-text { fill: var(--fg); font-family: var(--font-body); font-size: 13px; }
+.d-strong { fill: var(--fg); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.d-muted { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.d-mono { fill: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.d-box { fill: var(--surface); stroke: var(--fg); stroke-width: 1.4; }
+.d-box-soft { fill: var(--bg); stroke: var(--rule); stroke-width: 1.2; }
+.d-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.d-line { stroke: var(--fg); stroke-width: 1.5; fill: none; }
+.d-faint { stroke: var(--faint); stroke-width: 1.2; fill: none; }
+.d-dash { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-dasharray: 6 5; }
+.d-room { fill: var(--bg); stroke: var(--fg); stroke-width: 2; }
+.d-shade { fill: var(--accent-soft); stroke: none; }
+.d-los { stroke: var(--los); stroke-width: 2.6; fill: none; }
+.d-wall { stroke: var(--wall); stroke-width: 2.2; fill: none; }
+.d-wall-far { stroke: var(--wall); stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+.d-floor { stroke: var(--floor); stroke-width: 2.2; fill: none; }
+.d-ghost { opacity: 0.25; }
+.t-los { fill: var(--los); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.t-wall { fill: var(--wall); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.t-floor { fill: var(--floor); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.t-accent { fill: var(--accent); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.f-fg { fill: var(--fg); } .f-accent { fill: var(--accent); } .f-surface { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; }
+.f-los { fill: var(--los); } .f-wall { fill: var(--wall); }
+.lobe-steer { fill: var(--s-steer); fill-opacity: 0.35; stroke: var(--s-steer); stroke-width: 1.6; }
+.lobe-eigen { fill: var(--s-eigen); fill-opacity: 0.30; stroke: var(--s-eigen); stroke-width: 1.6; }
+.arrowhead { fill: var(--fg); }
+
+/* Chart classes */
+.ax-line { stroke: var(--muted); stroke-width: 1; }
+.ax-grid { stroke: var(--grid); stroke-width: 1; }
+.ax-label { fill: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.ax-title { fill: var(--fg); font-family: var(--font-body); font-size: 13px; }
+.row-label { fill: var(--fg); font-family: var(--font-body); font-size: 13px; }
+.row-sub { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.ln { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+.ln-eigen { stroke: var(--s-eigen); } .ln-steer { stroke: var(--s-steer); } .ln-best { stroke: var(--s-best); }
+.ln-single { stroke: var(--s-single); } .ln-oracle { stroke: var(--s-oracle); stroke-dasharray: 7 5; }
+.ln-theory { fill: none; stroke: var(--s-oracle); stroke-width: 2; }
+.ln-p95 { stroke: var(--s-eigen); stroke-dasharray: 6 5; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.dot-eigen { fill: var(--s-eigen); } .dot-steer { fill: var(--s-steer); } .dot-best { fill: var(--s-best); }
+.dot-single { fill: var(--s-single); } .dot-oracle { fill: var(--surface); stroke: var(--s-oracle); stroke-width: 2; }
+.dot-open { fill: var(--surface); stroke: var(--s-eigen); stroke-width: 2; }
+.range-rule { stroke: var(--rule); stroke-width: 6; stroke-linecap: round; }
+.hover-band { fill: transparent; }
+.hover-band:hover { fill: var(--accent-soft); fill-opacity: 0.5; }
+.guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.ref-line { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.el-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.el-num { fill: var(--surface); font-family: var(--font-mono); font-size: 10px; }
+.span-line { stroke: var(--los); stroke-width: 1.6; stroke-dasharray: 5 4; }
+
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 18px; display: grid; gap: 6px; max-width: var(--measure); }
+.missing { background: var(--note); padding: 12px 16px; border-radius: 6px; }
+
+@media (max-width: 560px) {
+  .page { padding-block: 28px 60px; gap: 44px; }
+  .part-head h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<main class="page">
+
+<header class="masthead">
+  <div class="eyebrow">Room-optimization · stage 1 · 8 October 2026</div>
+  <h1>Beamforming at a device in a multipath room</h1>
+  <p class="lede">A customer asked how to steer an antenna array optimally in a small room where the signal arrives over a direct path and over reflections, with no jammer present. This page explains what we built to answer that and what we found. Part 1 fits on one screen. Part 2 goes through every step with the equations and the measurements behind each number.</p>
+  <nav class="jump" aria-label="Parts">
+    <a href="#overview">Part 1 · Bird's-eye view</a>
+    <a href="#detail">Part 2 · In detail</a>
+  </nav>
+</header>
+
+<!-- ═══════════════════════════ PART 1 ═══════════════════════════ -->
+
+<section id="overview" aria-labelledby="overview-title">
+  <div class="part-head">
+    <span class="eyebrow">Part 1</span>
+    <h2 id="overview-title">Bird's-eye view</h2>
+  </div>
+
+  <div class="qa">
+    <div>
+      <span class="eyebrow">The question</span>
+      <p>A device holds an antenna array 1 m above the floor of a 4 × 4 × 3 m room. A single-antenna access point (AP) sits on the ceiling. The device knows nothing: not the channel, not its own position, not the AP's direction. How should it weight its elements to receive the AP as well as possible?</p>
+    </div>
+    <div>
+      <span class="eyebrow">The answer</span>
+      <p>Combine every path instead of pointing at one direction. The dominant eigenvector of the covariance of the device's own samples is the best possible weight vector for whatever mix of paths the room produces, and the device can compute it with no other knowledge. In simulation it stays within 0.1–0.4 dB of the true-channel ceiling whenever the signal is strong enough to estimate. Below that point it falls short for a known reason, with a known fix.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="panel scroll-x">
+      <svg class="svg-wide" viewBox="0 0 1000 250" role="img" aria-label="Simulation pipeline: the customer's delay-line model gains directions, is placed in the room and seen through the CST element patterns to give the channel h; across the boundary the receiver sees only samples x and forms weights w; the true h crosses the boundary only to score the result.">
+        <defs>
+          <marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+        </defs>
+        <text class="d-mono" x="10" y="22">TRUTH · THE SIMULATED ROOM</text>
+        <text class="d-mono" x="690" y="22">WHAT THE DEVICE SEES</text>
+        <line class="d-dash" x1="662" y1="8" x2="662" y2="242"/>
+        <text class="d-muted" x="668" y="242">boundary</text>
+        <!-- boxes -->
+        <rect class="d-box-soft" x="10" y="64" width="136" height="72" rx="5"/>
+        <text class="d-strong" x="78" y="94" text-anchor="middle">customer model</text>
+        <text class="d-muted" x="78" y="114" text-anchor="middle">TDL-D: delays, powers</text>
+        <rect class="d-box" x="176" y="64" width="136" height="72" rx="5"/>
+        <text class="d-strong" x="244" y="94" text-anchor="middle">CDL-D / CDL-A</text>
+        <text class="d-muted" x="244" y="114" text-anchor="middle">+ arrival directions</text>
+        <rect class="d-box" x="342" y="64" width="136" height="72" rx="5"/>
+        <text class="d-strong" x="410" y="94" text-anchor="middle">rays at the device</text>
+        <text class="d-muted" x="410" y="114" text-anchor="middle">gain, delay, direction</text>
+        <rect class="d-box" x="508" y="64" width="136" height="72" rx="5"/>
+        <text class="d-strong" x="576" y="94" text-anchor="middle">channel h</text>
+        <text class="d-muted" x="576" y="114" text-anchor="middle">one value per element</text>
+        <rect class="d-box" x="690" y="64" width="130" height="72" rx="5"/>
+        <text class="d-strong" x="755" y="94" text-anchor="middle">samples x</text>
+        <text class="d-muted" x="755" y="114" text-anchor="middle">x = h·s + n</text>
+        <rect class="d-box-accent" x="850" y="64" width="140" height="72" rx="5"/>
+        <text class="d-strong" x="920" y="94" text-anchor="middle">receiver</text>
+        <text class="d-muted" x="920" y="114" text-anchor="middle">forms weights w</text>
+        <rect class="d-box-soft" x="690" y="180" width="300" height="50" rx="5"/>
+        <text class="d-strong" x="840" y="203" text-anchor="middle">score: output SNR</text>
+        <text class="d-mono" x="840" y="221" text-anchor="middle">|wᴴh|² / (σ²‖w‖²)</text>
+        <!-- arrows -->
+        <line class="d-line" x1="146" y1="100" x2="174" y2="100" marker-end="url(#ah1)"/>
+        <line class="d-line" x1="312" y1="100" x2="340" y2="100" marker-end="url(#ah1)"/>
+        <line class="d-line" x1="478" y1="100" x2="506" y2="100" marker-end="url(#ah1)"/>
+        <line class="d-line" x1="644" y1="100" x2="688" y2="100" marker-end="url(#ah1)"/>
+        <line class="d-line" x1="820" y1="100" x2="848" y2="100" marker-end="url(#ah1)"/>
+        <text class="d-mono" x="244" y="54" text-anchor="middle">TR 38.901 §7.7.1</text>
+        <text class="d-mono" x="410" y="54" text-anchor="middle">room geometry</text>
+        <text class="d-mono" x="576" y="54" text-anchor="middle">× CST patterns</text>
+        <text class="d-mono" x="755" y="54" text-anchor="middle">noise, K samples</text>
+        <line class="d-line" x1="920" y1="136" x2="920" y2="178" marker-end="url(#ah1)"/>
+        <text class="d-mono" x="928" y="162">w</text>
+        <polyline class="d-dash" points="576,136 576,205 688,205" marker-end="url(#ah1)"/>
+        <text class="d-muted" x="584" y="198">true h, for scoring only</text>
+      </svg>
+    </div>
+    <figcaption>Everything left of the boundary is the simulated truth. The receivers see only the samples. The true channel crosses the boundary once, to score what the receiver did.</figcaption>
+  </figure>
+
+  <ol class="steps" aria-label="What we did, in order">
+    <li><strong>Reproduce</strong><span>Ran the customer's model and matched every number in their note.</span></li>
+    <li><strong>Add directions</strong><span>Replaced the delay line with its clustered twin, which carries arrival angles.</span></li>
+    <li><strong>Pick arrays</strong><span>Inspected the CST exports and kept two arrays small enough for the room's far field.</span></li>
+    <li><strong>Build and check</strong><span>Wrote the room channel in MATLAB and passed six validation gates.</span></li>
+    <li><strong>Measure</strong><span>Compared five receivers over 4000 device positions per configuration.</span></li>
+  </ol>
+
+  <div class="panel chart-wrap" id="ov-wrap">
+    <div class="chart-head">
+      <span class="chart-title" id="ov-title">Worst-1% output SNR, every configuration, at reference SNR 0 dB</span>
+      <div class="seg" role="group" aria-label="Statistic">
+        <button type="button" id="ov-p1" aria-pressed="true">worst 1%</button>
+        <button type="button" id="ov-median" aria-pressed="false">median</button>
+      </div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw sw-dot bg-single"></i>single element</span>
+      <span><i class="sw sw-dot bg-best"></i>best element</span>
+      <span><i class="sw sw-dot bg-steer"></i>steering</span>
+      <span><i class="sw sw-dot bg-eigen"></i>eigen-beam</span>
+      <span><i class="sw sw-ring"></i>oracle (true channel)</span>
+    </div>
+    <div class="scroll-x"><svg id="ov-chart" class="svg-wide" role="img" aria-label="Dot chart of output SNR per receiver for each of the eight configurations"></svg></div>
+  </div>
+  <p class="eq-note" style="max-width: var(--measure)">Each row summarises 4000 random device positions. Reference SNR is the mean SNR an isotropic antenna would see at the device. Hover a row for its values; the numbers are also in the results table in section 8.</p>
+
+  <div class="takeaways">
+    <div class="takeaway"><strong>With a direct path, steering is enough</strong><p>When the array faces the AP, steering, the eigen-beam and the ceiling agree within 0.2 dB. The array's main value is fade protection: +16.6 dB at the worst 1% for 16 elements.</p></div>
+    <div class="takeaway"><strong>Without it, combine</strong><p>With the direct path blocked, the eigen-beam beats steering by 3.8 dB at the median and 4.6 dB at the worst 1% on the 16-element array. Its worst 1% is 26 dB above a single element's.</p></div>
+    <div class="takeaway"><strong>Weak signals need more samples</strong><p>The blind estimate fails when the true SNR is below √(N/K): −4.5 dB for 16 elements and 128 samples. Theory predicts the loss, and each doubling of the samples lowers the threshold by 1.5 dB.</p></div>
+    <div class="takeaway"><strong>Orientation outweighs the algorithm</strong><p>An upright array with the AP behind it loses about 16 dB of attainable SNR. No receiver recovers power the element patterns never collect.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ PART 2 ═══════════════════════════ -->
+
+<section id="detail" aria-labelledby="detail-title">
+  <div class="part-head">
+    <span class="eyebrow">Part 2</span>
+    <h2 id="detail-title">In detail</h2>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#d1"><span>1</span>The customer's model</a>
+    <a href="#d2"><span>2</span>Why the model needs directions</a>
+    <a href="#d3"><span>3</span>The room seen from the device</a>
+    <a href="#d4"><span>4</span>Choosing the arrays</a>
+    <a href="#d5"><span>5</span>Building the room channel</a>
+    <a href="#d6"><span>6</span>Validation gates</a>
+    <a href="#d7"><span>7</span>The five receivers</a>
+    <a href="#d8"><span>8</span>Results</a>
+    <a href="#d9"><span>9</span>The low-SNR threshold</a>
+    <a href="#d10"><span>10</span>Limitations and next steps</a>
+  </nav>
+</section>
+
+<!-- 1 -->
+<section id="d1" aria-labelledby="d1-title">
+  <div class="sec-head"><span class="eyebrow">Section 1</span><h3 id="d1-title">The request and the customer's model</h3></div>
+  <div class="prose">
+    <p>The customer supplied three things: 3GPP TR 38.901 V19.3.0 (the standard channel model from 0.5 to 100 GHz), a one-page model note, and the Python code that implements it. The note models the room as <strong>InH-Office, line of sight</strong>: AP on the 3 m ceiling, receiver at 1 m, a 4 × 4 m floor. The channel is the tapped delay line <strong>TDL-D</strong>, rescaled to a Ricean K-factor of 7 dB and an RMS delay spread of 10 ns. It is static (no Doppler), so each realization is one fixed channel.</p>
+    <p>A tapped delay line is a list of paths, each with a delay and a random complex gain:</p>
+  </div>
+  <div class="eq">\[ h(\tau) = \sum_{l} g_l\,\delta(\tau-\tau_l), \qquad g_1 = \sqrt{P_{\mathrm{LOS}}}\,e^{j\varphi}, \qquad g_l \sim \mathcal{CN}(0, P_l)\ \ (l \ge 2), \qquad K = \frac{P_{\mathrm{LOS}}}{\sum_{l\ge 2} P_l} \]</div>
+  <div class="prose"><p>The first tap is the direct path, with a fixed amplitude and a random phase. The others are Rayleigh-fading reflections. We ran the customer's script unchanged:</p></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Quantity</th><th class="num">Customer's note</th><th class="num">Their script, re-run</th></tr></thead>
+      <tbody>
+        <tr><td>Ricean K-factor</td><td class="num">7 dB</td><td class="num">7.00 dB</td></tr>
+        <tr><td>RMS delay spread</td><td class="num">10 ns</td><td class="num">10.00 ns</td></tr>
+        <tr><td>Mean channel energy</td><td class="num">1</td><td class="num">1.001</td></tr>
+        <tr><td>Coherence bandwidth of the reflections (50%)</td><td class="num">≈ 22 MHz</td><td class="num">22 MHz</td></tr>
+        <tr><td>Correlation |R(Δf)| of the full channel up to 200 MHz</td><td class="num">≥ 0.87</td><td class="num">≥ 0.87</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose"><p>The direct path dominates, so the channel is nearly flat across a 20 MHz Wi-Fi band. That is why stage 1 works at a single frequency.</p></div>
+</section>
+
+<!-- 2 -->
+<section id="d2" aria-labelledby="d2-title">
+  <div class="sec-head"><span class="eyebrow">Section 2</span><h3 id="d2-title">Why the model needs directions</h3></div>
+  <div class="prose">
+    <p>TR 38.901 §7.7.4 states that the TDL models are derived from the clustered delay line (CDL) models by assuming ideal isotropic antennas at both ends. A TDL keeps each path's delay and power and throws away the direction it arrives from.</p>
+    <p>An antenna array acts only through direction: its gain toward a path depends on the angle the path arrives from. Through a TDL, every set of array weights sees the same channel up to a constant. There is nothing to optimise.</p>
+  </div>
+  <figure>
+    <div class="panel scroll-x">
+      <svg class="svg-wide" viewBox="0 0 1000 290" role="img" aria-label="Left: a TDL is a list of taps that all reach an isotropic antenna with weight one. Right: a CDL has the same taps, each arriving from its own direction, so the array weights each tap by its pattern in that direction.">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+        </defs>
+        <text class="d-strong" x="20" y="26">TDL · the customer's model</text>
+        <text class="d-strong" x="520" y="26">CDL · same taps, plus directions</text>
+        <!-- left: stems -->
+        <line class="d-line" x1="30" y1="220" x2="300" y2="220" marker-end="url(#ah2)"/>
+        <text class="d-mono" x="300" y="240" text-anchor="end">delay τ</text>
+        <line class="d-los" x1="50" y1="220" x2="50" y2="80"/>
+        <line class="d-line" x1="72" y1="220" x2="72" y2="170"/>
+        <line class="d-line" x1="110" y1="220" x2="110" y2="186"/>
+        <line class="d-line" x1="150" y1="220" x2="150" y2="178"/>
+        <line class="d-line" x1="196" y1="220" x2="196" y2="192"/>
+        <line class="d-line" x1="250" y1="220" x2="250" y2="200"/>
+        <text class="t-los" x="58" y="92">direct</text>
+        <text class="d-muted" x="150" y="166" text-anchor="middle">reflections</text>
+        <!-- left: into an isotropic antenna -->
+        <circle class="f-surface" cx="410" cy="150" r="34"/>
+        <text class="d-strong" x="410" y="146" text-anchor="middle">× 1</text>
+        <text class="d-muted" x="410" y="163" text-anchor="middle">for every tap</text>
+        <line class="d-faint" x1="300" y1="150" x2="372" y2="150" marker-end="url(#ah2)"/>
+        <text class="d-muted" x="410" y="212" text-anchor="middle">isotropic antenna</text>
+        <text class="d-muted" x="410" y="230" text-anchor="middle">no direction: any weights</text>
+        <text class="d-muted" x="410" y="246" text-anchor="middle">see the same channel</text>
+        <line class="d-faint" x1="490" y1="40" x2="490" y2="270"/>
+        <!-- right: stems with direction glyphs -->
+        <line class="d-line" x1="530" y1="220" x2="800" y2="220" marker-end="url(#ah2)"/>
+        <text class="d-mono" x="800" y="240" text-anchor="end">delay τ</text>
+        <line class="d-los" x1="550" y1="220" x2="550" y2="80"/>
+        <line class="d-line" x1="572" y1="220" x2="572" y2="170"/>
+        <line class="d-line" x1="610" y1="220" x2="610" y2="186"/>
+        <line class="d-line" x1="650" y1="220" x2="650" y2="178"/>
+        <line class="d-line" x1="696" y1="220" x2="696" y2="192"/>
+        <line class="d-line" x1="750" y1="220" x2="750" y2="200"/>
+        <!-- direction glyphs: short arrows above each stem -->
+        <line class="d-los" x1="534" y1="52" x2="550" y2="74" marker-end="url(#ah2)"/>
+        <line class="d-wall" x1="586" y1="150" x2="574" y2="166" marker-end="url(#ah2)"/>
+        <line class="d-wall" x1="598" y1="168" x2="608" y2="182" marker-end="url(#ah2)"/>
+        <line class="d-floor" x1="650" y1="150" x2="650" y2="174" marker-end="url(#ah2)"/>
+        <line class="d-wall" x1="712" y1="178" x2="698" y2="188" marker-end="url(#ah2)"/>
+        <line class="d-wall" x1="736" y1="182" x2="748" y2="196" marker-end="url(#ah2)"/>
+        <text class="d-muted" x="660" y="146">each tap: (θₙ, φₙ)</text>
+        <!-- right: into an array -->
+        <rect class="d-box-accent" x="862" y="108" width="98" height="84" rx="6"/>
+        <rect class="f-accent" x="880" y="124" width="14" height="14"/><rect class="f-accent" x="904" y="124" width="14" height="14"/><rect class="f-accent" x="928" y="124" width="14" height="14"/>
+        <rect class="f-accent" x="880" y="146" width="14" height="14"/><rect class="f-accent" x="904" y="146" width="14" height="14"/><rect class="f-accent" x="928" y="146" width="14" height="14"/>
+        <text class="d-mono" x="911" y="182" text-anchor="middle">element u</text>
+        <line class="d-faint" x1="800" y1="150" x2="860" y2="150" marker-end="url(#ah2)"/>
+        <text class="d-muted" x="910" y="212" text-anchor="middle">tap n is weighted by</text>
+        <text class="d-mono" x="910" y="230" text-anchor="middle">F_u(θₙ, φₙ)</text>
+        <text class="d-muted" x="910" y="248" text-anchor="middle">where it comes from matters</text>
+      </svg>
+    </div>
+    <figcaption>The TDL and CDL tables share their delays and powers exactly. The CDL also states where each path arrives from, and that is what an array needs.</figcaption>
+  </figure>
+  <div class="prose"><p>TR 38.901 supplies the twin directly. <strong>CDL-D</strong> (Table 7.7.1-4) has the same 14 delays and powers as TDL-D (Table 7.7.2-4), and adds, for every cluster, an azimuth and a zenith of arrival. Each cluster is spread into 20 rays. Seen at element u of the device array, with the AP isotropic, the narrowband channel is TR 38.901 Step 11 in its single-polarization form:</p></div>
+  <div class="eq">\[ h_u = \sqrt{P_{\mathrm{LOS}}}\;F_u(\Omega_{\mathrm{LOS}})\,e^{-j2\pi d_{3D}/\lambda} \;+\; \sum_{n}\sum_{m=1}^{20}\sqrt{\tfrac{P_n}{20}}\;F_u(\Omega_{n,m})\,e^{j\Phi_{n,m}} \]
+    <p class="eq-note">\(F_u(\Omega)\) is element u's complex CST field pattern in the arrival direction \(\Omega=(\theta,\varphi)\), in units of √(realized gain). The element's position phase is already inside it, because all CST exports share one phase origin. \(\Phi_{n,m}\) are independent random phases.</p>
+  </div>
+  <div class="callout">
+    <span class="eyebrow">Acceptance test</span>
+    <p>Set \(F_u \equiv 1\) and the expression above collapses to the customer's narrowband TDL coefficient. A correct implementation fed an isotropic antenna must therefore reproduce their numbers exactly: K = 7.00 dB, DS = 10.00 ns, 22 MHz, ≥ 0.87. We extend their model to an array. We do not replace it.</p>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="d3" aria-labelledby="d3-title">
+  <div class="sec-head"><span class="eyebrow">Section 3</span><h3 id="d3-title">The room seen from the device</h3></div>
+  <div class="prose"><p>In a room this small, the first-order reflections follow from the geometry: mirror the AP in each wall and in the floor and draw straight lines. The array is on the device, so what matters is where each path <em>arrives</em> from.</p></div>
+  <figure>
+    <div class="panel scroll-x">
+      <svg class="svg-mid" viewBox="0 0 720 440" role="img" aria-label="Room cross-section: the direct path reaches the device from above, the near-wall reflection from the side, and the floor reflection from below.">
+        <rect class="d-room" x="80" y="20" width="480" height="360"/>
+        <polyline class="d-wall-far" points="320,20 80,102.8 536,260"/>
+        <polyline class="d-floor" points="320,20 482,380 536,260"/>
+        <polyline class="d-wall" points="320,20 560,238.2 536,260"/>
+        <line class="d-los" x1="320" y1="20" x2="536" y2="260"/>
+        <rect class="d-room" x="80" y="20" width="480" height="360" style="fill:none"/>
+        <circle class="f-surface" cx="80" cy="102.8" r="4"/>
+        <circle class="f-surface" cx="482" cy="380" r="4"/>
+        <circle class="f-surface" cx="560" cy="238.2" r="4"/>
+        <rect class="f-fg" x="306" y="20" width="28" height="9" rx="2"/>
+        <text class="d-strong" x="342" y="14">AP · ceiling, 3 m</text>
+        <rect class="f-accent" x="526" y="255" width="20" height="11" rx="2"/>
+        <text class="d-strong" x="574" y="272">device</text>
+        <text class="d-muted" x="574" y="289">at 1 m</text>
+        <text class="t-los" x="464" y="200" text-anchor="end">direct</text>
+        <text class="t-los" x="464" y="216" text-anchor="end">from above</text>
+        <text class="t-wall" x="574" y="222">near wall</text>
+        <text class="t-wall" x="574" y="238">from the side</text>
+        <text class="t-wall" x="96" y="46">far wall · 11.5 ns</text>
+        <text class="t-floor" x="372" y="372">floor · from below</text>
+        <line class="d-faint" x1="80" y1="404" x2="560" y2="404"/>
+        <text class="d-mono" x="320" y="424" text-anchor="middle">4 m</text>
+        <line class="d-faint" x1="56" y1="20" x2="56" y2="380"/>
+        <text class="d-mono" x="20" y="205">3 m</text>
+      </svg>
+    </div>
+    <figcaption>A cross-section through the AP and a device standing 0.2 m from a wall, at (3.8, 2, 1) m. Drawn to scale. The two side-wall reflections leave this plane and appear in the table only.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Path</th><th class="num">Excess delay</th><th>Arrives from</th><th class="num">Angle from direct path</th><th class="num">Spreading vs direct</th></tr></thead>
+      <tbody>
+        <tr><td><i class="sw bg-los"></i> Direct</td><td class="num">0 ns</td><td>above, 42° from zenith</td><td class="num">—</td><td class="num">0 dB</td></tr>
+        <tr><td><i class="sw bg-wall"></i> Near wall</td><td class="num">0.9 ns</td><td>the side opposite the AP</td><td class="num">90°</td><td class="num">−0.9 dB</td></tr>
+        <tr><td><i class="sw bg-floor"></i> Floor</td><td class="num">5.7 ns</td><td>below, 156° from zenith</td><td class="num">114°</td><td class="num">−4.2 dB</td></tr>
+        <tr><td><i class="sw bg-wall"></i> Side walls (two)</td><td class="num">7.1 ns</td><td>the sides, 66° from zenith</td><td class="num">56°</td><td class="num">−5.1 dB</td></tr>
+        <tr><td><i class="sw bg-wall"></i> Far wall</td><td class="num">11.5 ns</td><td>the AP's side, 71° from zenith</td><td class="num">29°</td><td class="num">−7.2 dB</td></tr>
+      </tbody>
+      <caption>Free-space spreading only; wall and floor losses come on top. Source: checks/room_geometry.py.</caption>
+    </table>
+  </div>
+  <div class="prose">
+    <p>Three facts set up the rest of the study:</p>
+    <ul>
+      <li><strong>Paths cannot be separated in time.</strong> Every reflection arrives within 12 ns of the direct path, a fraction of one sample at Wi-Fi bandwidths.</li>
+      <li><strong>Paths are well separated in angle.</strong> Over the whole room, the direct path arrives 0–54° from zenith (from above), wall reflections 46–72°, and floor reflections 145–180° (from below). An array can tell them apart and add them in phase.</li>
+      <li><strong>The CDL angles must be moved.</strong> CDL-D tabulates the direct path at 81.5° from zenith, almost horizontal, which suits a distant base station and not a ceiling AP. Section 5.3 places the model in the room.</li>
+    </ul>
+    <p>The link budget also matters. With the InH-Office LOS path loss and a 20 MHz noise floor:</p>
+  </div>
+  <div class="eq">\[ \mathrm{PL} = 32.4 + 17.3\log_{10} d_{3D} + 20\log_{10} f_c\,[\mathrm{GHz}] = 45\text{–}49\ \mathrm{dB}, \qquad \mathrm{SNR} = P_{tx} - \mathrm{PL} - \big(-174 + 10\log_{10}B + \mathrm{NF}\big) \]
+    <p class="eq-note">For d = 2.0–3.5 m, 2.4 GHz, B = 20 MHz and NF = 9 dB: 63–67 dB at 20 dBm, 43–47 dB at 0 dBm. A link that strong needs no beamforming. The user chose to study low transmit power, so the reference SNR is swept from −10 to +10 dB.</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="d4" aria-labelledby="d4-title">
+  <div class="sec-head"><span class="eyebrow">Section 4</span><h3 id="d4-title">Choosing the arrays</h3></div>
+  <div class="prose">
+    <p>Every array was loaded through the existing CST loaders and inspected before any modelling. Each loader output was checked against the data: element count, the power in each polarization component, where the array faces, and element positions fitted from the pattern phase. The channel formula uses plane waves, which requires the AP to be in the array's far field. The AP can be as close as 2.0 m, directly overhead, so:</p>
+  </div>
+  <div class="eq">\[ R_{\mathrm{ff}} = \frac{2D^2}{\lambda} \le 2.0\ \mathrm{m} \quad\Longrightarrow\quad D \le \sqrt{\frac{2.0\ \mathrm{m}\cdot\lambda}{2}} = 35\ \mathrm{cm} = 2.83\,\lambda \quad (\lambda = 12.5\ \mathrm{cm}) \]</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Array</th><th class="num">Elements</th><th class="num">Aperture D</th><th class="num">Far field from</th><th>Dominant component</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td><strong>spacing0.6</strong></td><td class="num">16</td><td class="num">31.6 cm</td><td class="num">1.60 m</td><td>"Cross", 89%</td><td class="pass">used</td></tr>
+        <tr><td><strong>irregular_array_4</strong></td><td class="num">8</td><td class="num">35.1 cm</td><td class="num">1.97 m</td><td>"Copol", 92%</td><td class="pass">used</td></tr>
+        <tr><td>irregular_array_3</td><td class="num">11</td><td class="num">135 cm</td><td class="num">29 m</td><td>"Copol", 92%</td><td>near field everywhere in the room</td></tr>
+        <tr><td>irregular_array_1</td><td class="num">23</td><td class="num">138 cm</td><td class="num">30 m</td><td>"Copol", 91%</td><td>too large; its compact part is a regular grid</td></tr>
+        <tr><td>irregular_array_2</td><td class="num">23</td><td class="num">153 cm</td><td class="num">38 m</td><td>"Copol", 78%</td><td>too large; mixed polarizations</td></tr>
+      </tbody>
+      <caption>Source: checks/inspect_arrays.m. Both arrays used face +z, with 97–99% of their power in the upper hemisphere of their own frame.</caption>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="chart-head"><span class="chart-title">Element positions fitted from the pattern phase (in wavelengths at 2.4 GHz)</span></div>
+    <div class="two-col" id="layouts"></div>
+  </div>
+  <div class="prose">
+    <p><strong>Polarization.</strong> The user chose to model the AP as isotropic, radiating in each array's dominant polarization. That is the single-polarization option of TR 38.901 Step 11, using that one component as the pattern. For spacing0.6 it is the column the CST export calls "Cross", because the export's "Copol" is the weak one (11%). The anti-jam work had already found the same. For irregular_array_4 it is Ludwig-3 co-polarization:</p>
+  </div>
+  <div class="eq">\[ E_{\mathrm{co}} = E_\theta\cos\varphi - E_\varphi\sin\varphi, \qquad \text{at the back pole } (\theta = 180^\circ):\ \ E_{\mathrm{co}} = -E_x\cos 2\varphi - E_y\sin 2\varphi \]
+    <p class="eq-note">The Ludwig-3 components are singular at the back pole: one physical direction has values that rotate with 2φ. Rays from directly behind the array therefore receive a scrambled phase. Their phases are random in the model anyway, and these ground-plane-backed arrays put only 1–3% of their power behind them.</p>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="d5" aria-labelledby="d5-title">
+  <div class="sec-head"><span class="eyebrow">Section 5</span><h3 id="d5-title">Building the room channel</h3></div>
+  <div class="prose"><p>Each channel realization is built in four steps. The first two port the customer's procedure exactly. The last two place it in the room and in front of the array.</p></div>
+
+  <div class="subsec">
+    <h4>5.1 Scale the model: K-factor and delay spread</h4>
+    <div class="prose"><p>This is a line-for-line port of the customer's <span class="mono">tdl_profile()</span> into MATLAB (<span class="mono">cdl_profile.m</span>), applied to the CDL table so the angles come along. For the LOS model, the reflected powers are shifted until the K-factor is the one wanted (TR 38.901 §7.7.6):</p></div>
+    <div class="eq">\[ K_{\mathrm{model}} = P_1 - 10\log_{10}\sum_{n\ge2}10^{P_n/10}, \qquad P_{n,\mathrm{scaled}} = P_n - K_{\mathrm{desired}} + K_{\mathrm{model}} \quad (n \ge 2) \]</div>
+    <div class="prose"><p>Changing powers changes the delay spread, so the delays are re-normalised to an RMS spread of 1 and then scaled to the target (§7.7.3). Finally the powers are normalised so an isotropic antenna receives unit mean power.</p></div>
+    <div class="eq">\[ \tau_n = \frac{\tau_{n,\mathrm{model}}}{\mathrm{DS}_{\mathrm{rms}}(\tau_{\mathrm{model}}, P_{\mathrm{scaled}})}\cdot \mathrm{DS}_{\mathrm{desired}}, \qquad \textstyle\sum_n P_n = 1 \]</div>
+  </div>
+
+  <div class="subsec">
+    <h4>5.2 Split clusters into rays</h4>
+    <div class="prose"><p>Every reflected cluster n becomes 20 rays. Their angles spread around the cluster's angle by the fixed offsets of Table 7.5-3, scaled by the per-cluster spreads (CDL-D: 8° in azimuth and 3° in zenith; CDL-A: 11° and 3°). The pairing of azimuth and zenith offsets is a random permutation π (Step 2), and every ray gets an independent phase (Step 10):</p></div>
+    <div class="eq">\[ \varphi_{n,m} = \varphi_n + c_{\mathrm{ASA}}\,\alpha_m, \qquad \theta_{n,m} = \theta_n + c_{\mathrm{ZSA}}\,\alpha_{\pi(m)}, \qquad \alpha_m \in \{\pm0.0447, \pm0.1413, \dots, \pm2.1551\}, \qquad \Phi_{n,m}\sim\mathcal{U}(-\pi,\pi] \]
+      <p class="eq-note">Each ray carries power \(P_n/20\). The direct path is a single ray with power \(P_{\mathrm{LOS}}\) and the geometric phase \(-2\pi d_{3D}/\lambda\).</p>
+    </div>
+  </div>
+
+  <div class="subsec">
+    <h4>5.3 Place the model in the room</h4>
+    <div class="prose"><p>For each realization the device is dropped at a random spot in the room, at 1 m, at least 0.25 m from the walls. Its direct path to the AP is then known from geometry. The CDL directions are carried there by a <strong>rigid rotation</strong>: first the rotation that turns the table's direct-path direction onto the true device-to-AP direction, then a random roll ψ about that axis.</p></div>
+    <figure>
+      <div class="panel scroll-x">
+        <svg class="svg-wide" viewBox="0 0 1000 370" role="img" aria-label="Left: CDL-D as tabulated, with the direct path arriving almost horizontally and clusters around the horizon. Right: after one rigid rotation the direct path points at the ceiling AP and the clusters keep their angles relative to it; a random roll spins them about the direct path.">
+          <defs>
+            <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+          </defs>
+          <text class="d-strong" x="20" y="26">As tabulated (CDL-D, Table 7.7.1-4)</text>
+          <text class="d-strong" x="560" y="26">In the room, one realization</text>
+          <!-- left -->
+          <line class="d-dash" x1="40" y1="210" x2="440" y2="210"/>
+          <text class="d-muted" x="440" y="228" text-anchor="end">horizon</text>
+          <line class="d-los" x1="91.6" y1="187.8" x2="232" y2="208.8" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="339.9" y1="204.6" x2="249" y2="209.5" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="338.3" y1="191.6" x2="249" y2="208.3" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="335.9" y1="181.8" x2="249" y2="207.4" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="145.7" y1="176.8" x2="232" y2="207.2" marker-end="url(#ah3)"/>
+          <circle class="f-accent" cx="240" cy="210" r="7"/>
+          <text class="t-los" x="60" y="166">direct, 81.5° from zenith</text>
+          <text class="t-wall" x="300" y="166">clusters, 70–87°</text>
+          <!-- middle arrow -->
+          <line class="d-line" x1="455" y1="120" x2="545" y2="120" marker-end="url(#ah3)"/>
+          <text class="d-mono" x="500" y="106" text-anchor="middle">rotate</text>
+          <text class="d-mono" x="500" y="142" text-anchor="middle">R = R_roll·R_align</text>
+          <!-- right -->
+          <line class="d-line" x1="565" y1="100" x2="985" y2="100"/>
+          <text class="d-muted" x="985" y="92" text-anchor="end">ceiling</text>
+          <line class="d-line" x1="565" y1="345" x2="985" y2="345"/>
+          <text class="d-muted" x="985" y="362" text-anchor="end">floor</text>
+          <rect class="f-fg" x="611" y="100" width="28" height="8" rx="2"/>
+          <text class="d-strong" x="645" y="122">AP</text>
+          <line class="d-los" x1="625" y1="104" x2="754" y2="243.8" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="840.5" y1="309.4" x2="766" y2="255.4" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="847.5" y1="298.3" x2="767" y2="253.8" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="852" y1="289.2" x2="767.5" y2="252.6" marker-end="url(#ah3)"/>
+          <line class="d-wall" x1="708.3" y1="164.4" x2="755.6" y2="243" marker-end="url(#ah3)"/>
+          <circle class="f-accent" cx="760" cy="250" r="7"/>
+          <text class="d-strong" x="776" y="246">device</text>
+          <ellipse class="d-dash" cx="657" cy="139" rx="26" ry="9" transform="rotate(-42 657 139)"/>
+          <text class="d-mono" x="582" y="168">roll ψ</text>
+          <text class="t-los" x="655" y="80">direct path lands on the AP</text>
+          <text class="t-wall" x="575" y="300">clusters keep their</text>
+          <text class="t-wall" x="575" y="316">angles to the direct path</text>
+        </svg>
+      </div>
+      <figcaption>The rotation moves the whole set of directions rigidly, so every angle between paths, and with it every angular spread, is unchanged. The random roll varies where the clusters fall around the direct path from one realization to the next.</figcaption>
+    </figure>
+    <div class="eq">\[ \mathbf{R} = \mathbf{R}_{\mathrm{roll}}(\psi)\,\mathbf{R}_{\mathrm{align}}, \qquad \mathbf{R}_{\mathrm{align}} = \mathbf{I} + [\mathbf{v}]_\times + [\mathbf{v}]_\times^2\,\frac{1-c}{s^2}, \quad \mathbf{v} = \mathbf{u}_{\mathrm{table}}\times\mathbf{u}_{\mathrm{AP}},\ s = \lVert\mathbf{v}\rVert,\ c = \mathbf{u}_{\mathrm{table}}\cdot\mathbf{u}_{\mathrm{AP}}, \qquad \psi\sim\mathcal{U}(0,2\pi) \]
+      <p class="eq-note">Why a rotation and not angle offsets: adding an offset to zenith angles pushes some of them past 0° or 180°, where they have to be clipped, and that distorts the spreads. A rotation acts on unit vectors and has no poles. CDL-A has no direct path to anchor on, so its tabulated zenith angles are kept and the set is spun about the vertical by a random azimuth.</p>
+    </div>
+  </div>
+
+  <div class="subsec">
+    <h4>5.4 Put the array in the room</h4>
+    <div class="prose"><p>The CST patterns live in the array's own frame, where both arrays face +z. Two fixed orientations were agreed with the user:</p></div>
+    <figure>
+      <div class="panel scroll-x">
+        <svg class="svg-wide" viewBox="0 0 1000 300" role="img" aria-label="Two room side views. Face-up: the array lies flat and the AP is always in front of it. Upright facing +x: devices at x below 2 m have the AP in front, devices beyond 2 m have it behind.">
+          <defs>
+            <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+          </defs>
+          <text class="d-strong" x="60" y="22">face-up</text>
+          <text class="d-strong" x="560" y="22">upright, facing +x</text>
+          <!-- left room -->
+          <rect class="d-room" x="60" y="40" width="320" height="210"/>
+          <rect class="f-fg" x="210" y="40" width="20" height="7" rx="2"/>
+          <line class="d-los" x1="220" y1="44" x2="140" y2="176"/>
+          <line class="d-los" x1="220" y1="44" x2="300" y2="176"/>
+          <rect class="f-accent" x="124" y="178" width="32" height="6"/>
+          <rect class="f-accent" x="284" y="178" width="32" height="6"/>
+          <line class="d-line" x1="140" y1="178" x2="140" y2="146" marker-end="url(#ah4)"/>
+          <line class="d-line" x1="300" y1="178" x2="300" y2="146" marker-end="url(#ah4)"/>
+          <text class="d-muted" x="220" y="274" text-anchor="middle">the AP is always in front, within 54°</text>
+          <!-- right room -->
+          <rect class="d-shade" x="560" y="40" width="160" height="210"/>
+          <rect class="d-room" x="560" y="40" width="320" height="210" style="fill:none"/>
+          <line class="d-dash" x1="720" y1="40" x2="720" y2="250"/>
+          <rect class="f-fg" x="710" y="40" width="20" height="7" rx="2"/>
+          <line class="d-los" x1="720" y1="44" x2="640" y2="166"/>
+          <line class="d-los" x1="720" y1="44" x2="800" y2="166"/>
+          <rect class="f-accent" x="637" y="164" width="6" height="32"/>
+          <rect class="f-accent" x="797" y="164" width="6" height="32"/>
+          <line class="d-line" x1="643" y1="180" x2="676" y2="180" marker-end="url(#ah4)"/>
+          <line class="d-line" x1="803" y1="180" x2="836" y2="180" marker-end="url(#ah4)"/>
+          <text class="t-accent" x="640" y="232" text-anchor="middle">AP in front</text>
+          <text class="d-muted" x="800" y="232" text-anchor="middle">AP behind</text>
+          <text class="d-mono" x="720" y="268" text-anchor="middle">x = 2 m</text>
+          <text class="d-muted" x="720" y="290" text-anchor="middle">about half the room each</text>
+        </svg>
+      </div>
+      <figcaption>Arrows show where each array faces. Upright, the array sees the AP through its weak back side whenever the device is beyond the room's midline.</figcaption>
+    </figure>
+    <div class="prose"><p>Each ray's room direction is turned into the array's frame and looked up in the CST pattern. Rays fall between the 1° grid points, so the pattern is interpolated bilinearly in θ and φ, wrapping at 360°. Snapping to the nearest point would cost up to about 9° of phase at the edge of a 35 cm aperture. The channel at every element is then one sum:</p></div>
+    <div class="eq">\[ \mathbf{u}_{\mathrm{local}} = \mathbf{A}^{\mathsf T}\mathbf{u}_{\mathrm{room}}, \qquad \mathbf{h} = \sum_{r} a_r\,\mathbf{F}\!\left(\mathbf{A}^{\mathsf T}\mathbf{u}_r\right), \qquad a_r = \sqrt{P_r}\,e^{j\Phi_r} \]
+      <p class="eq-note">A holds the array's axes in room coordinates: the identity for face-up, and local z along room +x (local y up) for upright. \(\mathbf{F}(\cdot)\) is the vector of all elements' patterns in a direction. With an isotropic element this is exactly the customer's coefficient.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="d6" aria-labelledby="d6-title">
+  <div class="sec-head"><span class="eyebrow">Section 6</span><h3 id="d6-title">Validation gates</h3></div>
+  <div class="prose"><p>No result was computed until six gates passed (<span class="mono">test_room_channel.m</span>). Each gate tests one claim the results depend on.</p></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Gate</th><th>Claim</th><th>Measured</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td class="num">G1</td><td>The MATLAB port reproduces the customer's own <span class="mono">tdl_profile()</span> output, for 6 cases: CDL-D at K 3/7/11 dB and DS 5/10/15 ns, plus CDL-A</td><td>worst delay error 8.5·10⁻¹⁴ ns, worst power error 2.1·10⁻¹⁵ (relative)</td><td class="pass">pass</td></tr>
+        <tr><td class="num">G2</td><td>Through an isotropic antenna, the room channel has the customer's statistics</td><td>ray-set K 7.0000 dB; mean |h|² 0.9976 over 20 000 draws; moment-estimated K 7.05 dB; 22 MHz; min |R| 0.871</td><td class="pass">pass</td></tr>
+        <tr><td class="num">G3</td><td>Pattern interpolation returns the CST value on grid directions and agrees with the anti-jam code's <span class="mono">steering_vector</span></td><td>worst relative error 2.4·10⁻¹⁴</td><td class="pass">pass</td></tr>
+        <tr><td class="num">G4</td><td>The direct path lands on the AP, and rotations keep every angle between rays</td><td>1 − cos 6.7·10⁻¹⁶; angle changes ≤ 2.1·10⁻¹⁵</td><td class="pass">pass</td></tr>
+        <tr><td class="num">G5</td><td>A single ray yields exactly that direction's steering vector, in both orientations</td><td>worst relative error 7.1·10⁻¹⁶</td><td class="pass">pass</td></tr>
+        <tr><td class="num">G6</td><td>The oracle gives ‖h‖²/σ², and the eigen-beam reaches it at high SNR</td><td>54.6686 dB both, at 40 dB and 2000 samples</td><td class="pass">pass</td></tr>
+      </tbody>
+      <caption>Re-running the gates and the whole experiment on MATLAB R2020a, the project's minimum version, reproduces every number to 10⁻¹³ dB.</caption>
+    </table>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="d7" aria-labelledby="d7-title">
+  <div class="sec-head"><span class="eyebrow">Section 7</span><h3 id="d7-title">The five receivers</h3></div>
+  <div class="prose"><p>As in the anti-jam study, one function forms the boundary between truth and receiver. It turns the true channel into K simultaneous samples per element, and that is all a receiver ever sees:</p></div>
+  <div class="eq">\[ \mathbf{x}_k = \mathbf{h}\,s_k + \mathbf{n}_k,\quad k=1,\dots,K, \qquad s_k\sim\mathcal{CN}(0,1),\quad \mathbf{n}_k\sim\mathcal{CN}(\mathbf{0},\sigma^2\mathbf{I}),\quad \sigma^2 = \frac{1}{\mathrm{SNR}_{\mathrm{ref}}} \]
+    <p class="eq-note">The channel is normalised so an isotropic antenna gets unit mean power. The reference SNR is therefore the mean SNR of an isotropic antenna at the device, i.e. the link budget before any antenna gain. K = 128 samples is about one 6.4 µs Wi-Fi training field at 20 MS/s. The signal is Gaussian because OFDM time samples are close to Gaussian.</p>
+  </div>
+  <div class="prose"><p>Every receiver produces weights w, with output y = wᴴx, and is scored on the <em>true</em> channel. Estimation errors therefore show up as lost SNR:</p></div>
+  <div class="eq">\[ \mathrm{SNR}(\mathbf{w}) = \frac{|\mathbf{w}^{\mathsf H}\mathbf{h}|^2}{\sigma^2\,\lVert\mathbf{w}\rVert^2} \]</div>
+  <div class="receivers">
+    <div class="receiver">
+      <h4><i class="sw sw-dot bg-single"></i>Single element</h4>
+      <div class="eq">\[ \mathbf{w} = \mathbf{e}_1 \]</div>
+      <p>Element 1 alone: a device with no array. It takes the full fading of the room, so this is the reference everything else is compared with.</p>
+    </div>
+    <div class="receiver">
+      <h4><i class="sw sw-dot bg-best"></i>Best element</h4>
+      <div class="eq">\[ n^\star = \arg\max_n \tfrac{1}{K}\textstyle\sum_k |x_{n,k}|^2,\qquad \mathbf{w} = \mathbf{e}_{n^\star} \]</div>
+      <p>Selection diversity: measure each element's power and switch to the strongest. It needs one receive chain and no combining. Elements fade differently, so it avoids the worst single-element fades.</p>
+    </div>
+    <div class="receiver">
+      <h4><i class="sw sw-dot bg-steer"></i>Steering</h4>
+      <div class="eq">\[ \hat{d} = \arg\max_{d}\frac{|\mathbf{e}(d)^{\mathsf H}\hat{\mathbf{u}}|^2}{\lVert\mathbf{e}(d)\rVert^2},\qquad \mathbf{w} = \mathbf{e}(\hat d) \]</div>
+      <p>The literal reading of "beam-steering". It scans beams over the whole sphere on a 2° grid, finds the direction that collects the most power, and points a matched beam there. Here e(d) is the array's CST response in direction d and û is the dominant eigenvector below; for one source in white noise this peaks where the classical beamscan peaks. It knows its own patterns and nothing about the room. Being a single beam, it collects only what arrives inside it.</p>
+    </div>
+    <div class="receiver">
+      <h4><i class="sw sw-dot bg-eigen"></i>Eigen-beam (proposed)</h4>
+      <div class="eq">\[ \hat{\mathbf{R}} = \tfrac{1}{K}\textstyle\sum_k \mathbf{x}_k\mathbf{x}_k^{\mathsf H}, \qquad \mathbf{w} = \hat{\mathbf{u}} = \text{dominant eigenvector of } \hat{\mathbf{R}} \]</div>
+      <p>With one transmitter and no interference the true covariance is \(\mathbf{R} = \mathbf{h}\mathbf{h}^{\mathsf H} + \sigma^2\mathbf{I}\), whose dominant eigenvector is \(\mathbf{h}/\lVert\mathbf{h}\rVert\). By Cauchy–Schwarz, \(|\mathbf{w}^{\mathsf H}\mathbf{h}|^2 \le \lVert\mathbf{w}\rVert^2\lVert\mathbf{h}\rVert^2\), with equality only for \(\mathbf{w}\propto\mathbf{h}\). So the dominant eigenvector is the best weight vector there is: it combines the direct path and every reflection with matched phases. The device estimates it from its own samples, with no channel model, position, orientation or direction.</p>
+    </div>
+    <div class="receiver">
+      <h4><i class="sw sw-ring"></i>Oracle (true channel)</h4>
+      <div class="eq">\[ \mathbf{w} = \mathbf{h} \;\Rightarrow\; \mathrm{SNR} = \frac{\lVert\mathbf{h}\rVert^2}{\sigma^2} \]</div>
+      <p>Maximum-ratio combining with the true channel. No real receiver can do better, so it is the ceiling every other receiver is measured against.</p>
+    </div>
+  </div>
+  <figure>
+    <div class="panel scroll-x">
+      <svg class="svg-wide" viewBox="0 0 1000 300" role="img" aria-label="Left: a steering beam is one lobe toward the strongest direction and misses the reflections. Right: the eigen-beam has lobes toward the direct path and the strong reflections, phased so they add.">
+        <text class="d-strong" x="60" y="24">steering: one direction</text>
+        <text class="d-strong" x="560" y="24">eigen-beam: every path, phased to add</text>
+        <!-- left room: x0=80 -->
+        <rect class="d-room" x="80" y="50" width="240" height="180"/>
+        <line class="d-los" x1="200" y1="50" x2="284" y2="170"/>
+        <g class="d-ghost">
+          <polyline class="d-wall" points="200,50 320,142.3 284,170"/>
+          <polyline class="d-floor" points="200,50 263,230 284,170"/>
+          <polyline class="d-wall-far" points="200,50 80,94.4 284,170"/>
+        </g>
+        <ellipse class="lobe-steer" cx="261" cy="137" rx="40" ry="12" transform="rotate(-125 261 137)"/>
+        <rect class="f-fg" x="190" y="50" width="20" height="7" rx="2"/>
+        <rect class="f-accent" x="276" y="165" width="16" height="9" rx="2"/>
+        <text class="d-muted" x="200" y="256" text-anchor="middle">collects the direct path;</text>
+        <text class="d-muted" x="200" y="274" text-anchor="middle">reflections fall outside the beam</text>
+        <!-- right room: x0=580 -->
+        <rect class="d-room" x="580" y="50" width="240" height="180"/>
+        <line class="d-los" x1="700" y1="50" x2="784" y2="170"/>
+        <polyline class="d-wall" points="700,50 820,142.3 784,170"/>
+        <polyline class="d-floor" points="700,50 763,230 784,170"/>
+        <polyline class="d-wall-far" points="700,50 580,94.4 784,170"/>
+        <ellipse class="lobe-eigen" cx="763" cy="140" rx="36" ry="11" transform="rotate(-125 763 140)"/>
+        <ellipse class="lobe-eigen" cx="808" cy="151.7" rx="30" ry="9" transform="rotate(-37.6 808 151.7)"/>
+        <ellipse class="lobe-eigen" cx="775.4" cy="194.5" rx="26" ry="8" transform="rotate(109.3 775.4 194.5)"/>
+        <ellipse class="lobe-eigen" cx="767.1" cy="163.8" rx="18" ry="6" transform="rotate(-159.7 767.1 163.8)"/>
+        <rect class="f-fg" x="690" y="50" width="20" height="7" rx="2"/>
+        <rect class="f-accent" x="776" y="165" width="16" height="9" rx="2"/>
+        <text class="d-muted" x="700" y="256" text-anchor="middle">a lobe toward each strong path,</text>
+        <text class="d-muted" x="700" y="274" text-anchor="middle">each path arriving in phase</text>
+      </svg>
+    </div>
+    <figcaption>A schematic, not a computed pattern. The eigen-beam's radiation pattern is an output of the weights. Nobody designs it, and in multipath it is generally not a single beam.</figcaption>
+  </figure>
+</section>
+
+<!-- 8 -->
+<section id="d8" aria-labelledby="d8-title">
+  <div class="sec-head"><span class="eyebrow">Section 8</span><h3 id="d8-title">Results</h3></div>
+  <div class="prose">
+    <p>The experiment covers 8 configurations: 2 arrays × 2 orientations × direct path present (CDL-D, K 7 dB) or blocked (CDL-A, the customer's NLOS model). Each has 4000 random device positions, five reference SNRs from −10 to +10 dB, and K = 128 samples. The same channels are reused at every SNR and for every receiver, so differences between receivers are not sampling noise.</p>
+    <p><strong>How to read the chart.</strong> Each curve is a cumulative distribution: the height at x is the fraction of room positions where the output SNR falls below x. The vertical axis is logarithmic so the fade tail, where a link actually fails, stays readable. A curve further right is better, and a steeper curve means a more uniform link.</p>
+  </div>
+  <div class="panel chart-wrap" id="cdf-wrap">
+    <div class="controls" id="cdf-controls"></div>
+    <div class="legend" aria-hidden="true" style="margin-top: 10px">
+      <span><i class="sw bg-single"></i>single element</span>
+      <span><i class="sw bg-best"></i>best element</span>
+      <span><i class="sw bg-steer"></i>steering</span>
+      <span><i class="sw bg-eigen"></i>eigen-beam</span>
+      <span><i class="sw sw-dash"></i>oracle (true channel)</span>
+    </div>
+    <div class="scroll-x"><svg id="cdf-chart" class="svg-wide" role="img" aria-label="Cumulative distribution of output SNR for the selected configuration"></svg></div>
+    <p class="eq-note" id="cdf-caption"></p>
+  </div>
+  <div class="table-wrap" id="results-table"></div>
+  <div class="prose">
+    <p><strong>What the results say</strong></p>
+    <ul>
+      <li><strong>With the direct path, multipath does not break steering.</strong> When the array faces the AP, steering, the eigen-beam and the ceiling agree within 0.2 dB. The array's gain over a single element is 12.4 dB at the median for 16 elements and 9.4 dB for 8. In the fade tail it is 16.6 and 13.1 dB at the worst 1%.</li>
+      <li><strong>Without it, the eigen-beam is the receiver that holds up.</strong> It stays within 0.1–0.4 dB of the ceiling. It beats steering by 3.8 dB at the median and 4.6 dB at the worst 1% on spacing0.6, and by 1.8 and 2.4 dB on irregular_array_4. Its worst 1% is 26 dB above a single element's, so the array turns a Rayleigh channel into a nearly flat one.</li>
+      <li><strong>Orientation matters more than the receiver.</strong> Upright with the AP behind, spacing0.6's median ceiling at 0 dB drops from 17.0 to 1.3 dB. Select "upright" and "AP behind" above to see it.</li>
+      <li><strong>16 regular against 8 irregular elements.</strong> irregular_array_4 sits 2.6–3.1 dB lower, roughly the 3 dB that half the element count explains. Its smaller steering gap with the direct path blocked fits its wider beams, which each collect more of the spread multipath.</li>
+      <li><strong>A model sensitivity.</strong> CDL-A's paths arrive mostly near the horizon, so with the direct path blocked the upright array does better than the face-up one (10.0 against 7.5 dB median ceiling on spacing0.6). That reflects the model's geometry, not a property of real rooms.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 9 -->
+<section id="d9" aria-labelledby="d9-title">
+  <div class="sec-head"><span class="eyebrow">Section 9</span><h3 id="d9-title">The low-SNR threshold</h3></div>
+  <div class="prose">
+    <p>At reference SNR −10 dB the eigen-beam sometimes falls far below the ceiling, worst for an upright array with the AP behind it. The cause is estimation. A sample covariance from K samples of N elements contains the signal's direction only if the signal stands out from the noise eigenvalues. Random-matrix theory (the spiked-covariance model) makes this exact. With the true combined SNR \(\rho = \lVert\mathbf{h}\rVert^2/\sigma^2\) and \(c = N/K\):</p>
+  </div>
+  <div class="eq">\[ \rho > \sqrt{c}:\quad |\hat{\mathbf{u}}^{\mathsf H}\mathbf{v}|^2 \to \frac{1 - c/\rho^2}{1 + c/\rho}, \qquad \text{loss} = -10\log_{10}\frac{1 - c/\rho^2}{1 + c/\rho}\ \mathrm{dB}; \qquad \rho < \sqrt{c}:\quad \hat{\mathbf{u}}\ \text{is a random direction},\ \ \text{loss}\to 10\log_{10}N \]
+    <p class="eq-note">Here \(\mathbf{v} = \mathbf{h}/\lVert\mathbf{h}\rVert\). The eigen-beam's output SNR is \(\rho\,|\hat{\mathbf{u}}^{\mathsf H}\mathbf{v}|^2\), so the squared alignment is the loss. With K = 128 the threshold √(N/K) is −4.5 dB for 16 elements and −6.0 dB for 8.</p>
+  </div>
+  <div class="panel chart-wrap" id="thr-wrap">
+    <div class="chart-head"><span class="chart-title">Eigen-beam loss to the ceiling against the true combined SNR, all configurations pooled</span></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw sw-dot bg-eigen"></i>measured median loss</span>
+      <span><i class="sw bg-oracle"></i>theory</span>
+      <span><i class="sw sw-dash"></i>threshold and random-beam limit</span>
+    </div>
+    <div class="scroll-x"><svg id="thr-chart" class="svg-wide" role="img" aria-label="Measured eigen-beam loss against true SNR with the spiked-covariance theory, for both arrays"></svg></div>
+  </div>
+  <div class="prose"><p>Above the threshold, the measured loss follows the theory: 1.41 against 1.59 dB, 0.68 against 0.77, 0.12 against 0.13. The theory is an asymptotic result and is slightly pessimistic near the threshold for an array this small. Below the threshold the loss climbs to the random-beam limit: 12.3 dB measured against 10·log₁₀16 = 12.0, and 9.55 against 9.0. The threshold scales as \(1/\sqrt{K}\), so more samples move it down by 1.5 dB per doubling:</p></div>
+  <div class="panel chart-wrap" id="sw-wrap">
+    <div class="chart-head"><span class="chart-title">Eigen-beam loss against the number of samples · face-up, direct path, reference SNR −10 dB</span></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw bg-eigen"></i>median</span>
+      <span><i class="sw sw-dash" style="border-top-color: var(--s-eigen)"></i>95th percentile</span>
+    </div>
+    <div class="scroll-x"><svg id="sw-chart" class="svg-wide" role="img" aria-label="Eigen-beam loss against the number of samples for both arrays"></svg></div>
+  </div>
+  <div class="note">
+    <strong>What this means in practice</strong>
+    <p>A Wi-Fi packet carries thousands of samples, and the channel is static. Averaging the covariance over a whole packet, or over several packets, would push the threshold toward −12 dB. Estimating the channel from the known Wi-Fi preamble removes the threshold altogether, but it assumes the device knows the preamble. Both are candidate refinements; neither is built yet.</p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="d10" aria-labelledby="d10-title">
+  <div class="sec-head"><span class="eyebrow">Section 10</span><h3 id="d10-title">Limitations and next steps</h3></div>
+  <div class="two-col">
+    <div class="prose">
+      <h4>Limitations of stage 1</h4>
+      <ul>
+        <li><strong>Single frequency.</strong> Delays are carried but not used yet.</li>
+        <li><strong>Single polarization</strong> (user decision), with the Ludwig-3 back-pole singularity from section 4.</li>
+        <li><strong>No path loss or shadowing.</strong> Like the customer's model, this is small-scale fading only. Path loss across the room spans 4.8 dB.</li>
+        <li><strong>CDL-A keeps its tabulated zenith angles,</strong> which favours the upright orientation when the direct path is blocked.</li>
+        <li><strong>Static channel,</strong> Gaussian signal samples, and perfect timing and frequency synchronization.</li>
+        <li><strong>The single-element baseline is element 1.</strong> spacing0.6 is a .txt export, so its realized gain assumes CST's default 0.5 W, the value the .ffs files state.</li>
+      </ul>
+    </div>
+    <div class="prose">
+      <h4>Next steps</h4>
+      <ul>
+        <li><strong>Stage 2: the 52 Wi-Fi subcarriers.</strong> Apply each ray's delay as \(e^{-j2\pi f\tau}\) and the linear-phase approximation to the patterns. Then test whether one weight vector serves the whole 20 MHz band against per-subcarrier weights. The customer's |R| ≥ 0.87 suggests it will.</li>
+        <li><strong>Low-SNR refinements,</strong> only where stage 1 shows a gap: (a) estimate over a whole packet or several; (b) estimate from the known preamble, if that assumption is acceptable.</li>
+        <li><strong>No pattern optimiser has been needed.</strong> In every configuration so far, the closed-form receiver reaches the ceiling whenever it has enough signal to estimate.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Sources in the repository: <span class="mono">Room-optimization/matlab/</span> (implementation and the gate test), <span class="mono">checks/</span> (geometry, array inspection, the customer-profile fixture), and <span class="mono" id="src-run">results/</span> (summary.csv is the table view of every chart). The customer's documents are in <span class="mono">customer_docs/</span>.</p>
+  <p>Every chart on this page is drawn from the run's data, which is embedded in the page by <span class="mono">build_room_explainer.m</span>.</p>
+</footer>
+
+</main>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" async></script>
+<script>
+(function () {
+  'use strict';
+  const DATA = /*__ROOM_DATA__*/null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const RECEIVERS = [
+    { cls: 'single', label: 'single element' },
+    { cls: 'best', label: 'best element' },
+    { cls: 'steer', label: 'steering' },
+    { cls: 'eigen', label: 'eigen-beam' },
+    { cls: 'oracle', label: 'oracle (true channel)' }
+  ];
+  const ORIENT_LABEL = { face_up: 'face-up', upright_x: 'upright' };
+  const CHANNEL_LABEL = { LOS: 'direct path', NLOS: 'blocked' };
+  const WAVELENGTH_CM = 29979245800 / 2.4e9;
+
+  if (!DATA) {
+    document.querySelectorAll('#ov-chart, #cdf-chart, #thr-chart, #sw-chart').forEach(function (svg) {
+      const note = document.createElement('p');
+      note.className = 'missing';
+      note.textContent = 'No data embedded: build this page with build_room_explainer.m.';
+      svg.parentNode.replaceWith(note);
+    });
+    return;
+  }
+
+  // ── helpers ───────────────────────────────────────────────────
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function text(parent, x, y, content, cls, anchor) {
+    const node = el('text', { x: x, y: y, class: cls || 'ax-label', 'text-anchor': anchor || 'start' }, parent);
+    node.textContent = content;
+    return node;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function db(value) {
+    const rounded = Math.round(value * 10) / 10;
+    return (rounded < 0 ? '−' : '') + Math.abs(rounded).toFixed(1);
+  }
+  function ticks(min, max, step) {
+    const out = [];
+    for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  }
+  function makeTip(wrap) {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.hidden = true;
+    wrap.appendChild(tip);
+    return tip;
+  }
+  function placeTip(tip, wrap, evt, html) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const box = wrap.getBoundingClientRect();
+    let x = evt.clientX - box.left + 14;
+    let y = evt.clientY - box.top + 14;
+    if (x + tip.offsetWidth > box.width - 4) x = evt.clientX - box.left - tip.offsetWidth - 14;
+    if (x < 4) x = 4;
+    if (y + tip.offsetHeight > box.height - 4) y = evt.clientY - box.top - tip.offsetHeight - 14;
+    if (y < 4) y = 4;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function swatch(cls, kind) {
+    if (cls === 'oracle') return '<i class="sw ' + (kind === 'dot' ? 'sw-ring' : 'sw-dash') + '"></i>';
+    return '<i class="sw ' + (kind === 'dot' ? 'sw-dot ' : '') + 'bg-' + cls + '"></i>';
+  }
+  function findSet(array, orientation, channel, subset) {
+    return DATA.sets.find(function (s) {
+      return s.array === array && s.orientation === orientation && s.channel === channel && s.subset === subset;
+    });
+  }
+  function svgPoint(svg, evt) {
+    const pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  const ARRAYS = ['spacing0.6', 'irregular_array_4'];
+  const ORIENTS = ['face_up', 'upright_x'];
+  const CHANNELS = ['LOS', 'NLOS'];
+  const SNR0 = DATA.snr_ref_db.indexOf(0);
+  document.getElementById('src-run').textContent = DATA.results_folder + '/';
+
+  // ── overview dot chart ────────────────────────────────────────
+  (function overview() {
+    const svg = document.getElementById('ov-chart');
+    const wrap = document.getElementById('ov-wrap');
+    const tip = makeTip(wrap);
+    const rows = [];
+    ARRAYS.forEach(function (a) { ORIENTS.forEach(function (o) { CHANNELS.forEach(function (c) {
+      rows.push(findSet(a, o, c, 'all'));
+    }); }); });
+    let metric = 'p1';
+
+    function draw() {
+      clear(svg);
+      const W = 960, rowH = 36, top = 34, left = 250, right = 24;
+      const H = top + rows.length * rowH + 44;
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      let min = Infinity, max = -Infinity;
+      rows.forEach(function (s) { s[metric][SNR0].forEach(function (v) { min = Math.min(min, v); max = Math.max(max, v); }); });
+      min = Math.floor((min - 2) / 5) * 5; max = Math.ceil((max + 2) / 5) * 5;
+      const x = function (v) { return left + (v - min) / (max - min) * (W - left - right); };
+      ticks(min, max, 5).forEach(function (t) {
+        el('line', { x1: x(t), x2: x(t), y1: top - 8, y2: top + rows.length * rowH, class: 'ax-grid' }, svg);
+        text(svg, x(t), top + rows.length * rowH + 18, (t < 0 ? '−' : '') + Math.abs(t), 'ax-label', 'middle');
+      });
+      text(svg, left + (W - left - right) / 2, H - 6, (metric === 'p1' ? 'worst-1% output SNR' : 'median output SNR') + ' [dB]', 'ax-title', 'middle');
+      rows.forEach(function (s, i) {
+        const cy = top + i * rowH + rowH / 2;
+        if (i > 0 && i % 4 === 0) el('line', { x1: 10, x2: W - right, y1: top + i * rowH, y2: top + i * rowH, class: 'ax-line' }, svg);
+        if (i % 4 === 0) text(svg, 10, cy + 4, s.array, 'row-label');
+        text(svg, 150, cy + 4, ORIENT_LABEL[s.orientation] + ' · ' + CHANNEL_LABEL[s.channel], 'row-sub');
+        const values = s[metric][SNR0];
+        el('line', { x1: x(Math.min.apply(null, values)), x2: x(Math.max.apply(null, values)), y1: cy, y2: cy, class: 'range-rule' }, svg);
+        [0, 1, 2, 4, 3].forEach(function (k) {
+          el('circle', { cx: x(values[k]), cy: cy, r: 6.5, class: 'dot dot-' + RECEIVERS[k].cls }, svg);
+        });
+        const band = el('rect', { x: 0, y: top + i * rowH, width: W, height: rowH, class: 'hover-band' }, svg);
+        band.addEventListener('mousemove', function (evt) {
+          let html = '<b>' + s.array + ' · ' + ORIENT_LABEL[s.orientation] + ' · ' + CHANNEL_LABEL[s.channel] + '</b><br>' +
+                     (metric === 'p1' ? 'worst 1%' : 'median') + ' at reference SNR 0 dB, ' + s.n + ' positions';
+          [3, 2, 1, 0, 4].forEach(function (k) {
+            html += '<div class="row"><span>' + swatch(RECEIVERS[k].cls, 'dot') + RECEIVERS[k].label + '</span><span class="val">' + db(values[k]) + ' dB</span></div>';
+          });
+          placeTip(tip, wrap, evt, html);
+        });
+        band.addEventListener('mouseleave', function () { tip.hidden = true; });
+      });
+      document.getElementById('ov-title').textContent =
+        (metric === 'p1' ? 'Worst-1%' : 'Median') + ' output SNR, every configuration, at reference SNR 0 dB';
+    }
+    const p1Button = document.getElementById('ov-p1');
+    const medianButton = document.getElementById('ov-median');
+    p1Button.addEventListener('click', function () { metric = 'p1'; p1Button.setAttribute('aria-pressed', 'true'); medianButton.setAttribute('aria-pressed', 'false'); draw(); });
+    medianButton.addEventListener('click', function () { metric = 'median'; medianButton.setAttribute('aria-pressed', 'true'); p1Button.setAttribute('aria-pressed', 'false'); draw(); });
+    draw();
+  })();
+
+  // ── CDF explorer ──────────────────────────────────────────────
+  (function cdf() {
+    const svg = document.getElementById('cdf-chart');
+    const wrap = document.getElementById('cdf-wrap');
+    const controls = document.getElementById('cdf-controls');
+    const caption = document.getElementById('cdf-caption');
+    const tip = makeTip(wrap);
+    const P = DATA.probabilities;
+    const state = { array: 'spacing0.6', orientation: 'face_up', channel: 'NLOS', subset: 'all', snr: 0 };
+    const groups = [
+      { key: 'array', label: 'array', options: ARRAYS.map(function (a) { return [a, a]; }) },
+      { key: 'orientation', label: 'orientation', options: [['face_up', 'face-up'], ['upright_x', 'upright']] },
+      { key: 'channel', label: 'channel', options: [['LOS', 'direct path'], ['NLOS', 'blocked']] },
+      { key: 'subset', label: 'positions', options: [['all', 'all'], ['AP in front', 'AP in front'], ['AP behind', 'AP behind']] },
+      { key: 'snr', label: 'reference SNR', options: DATA.snr_ref_db.map(function (v) { return [v, (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' dB']; }) }
+    ];
+    const buttons = {};
+    groups.forEach(function (g) {
+      const group = document.createElement('div');
+      group.className = 'seg-group';
+      const label = document.createElement('span');
+      label.className = 'seg-label';
+      label.textContent = g.label;
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', g.label);
+      buttons[g.key] = [];
+      g.options.forEach(function (opt, i) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'cdf-' + g.key + '-' + i;
+        b.textContent = opt[1];
+        b.addEventListener('click', function () {
+          state[g.key] = opt[0];
+          if (g.key === 'orientation' && opt[0] === 'face_up') state.subset = 'all';
+          sync(); draw();
+        });
+        buttons[g.key].push({ button: b, value: opt[0] });
+        seg.appendChild(b);
+      });
+      group.appendChild(label);
+      group.appendChild(seg);
+      controls.appendChild(group);
+    });
+    function sync() {
+      Object.keys(buttons).forEach(function (key) {
+        buttons[key].forEach(function (entry) {
+          entry.button.setAttribute('aria-pressed', String(entry.value === state[key]));
+          if (key === 'subset') entry.button.disabled = state.orientation === 'face_up' && entry.value !== 'all';
+        });
+      });
+    }
+    function valueAt(series, p) {
+      const lp = Math.log10(p);
+      for (let j = 0; j < P.length - 1; j++) {
+        const a = Math.log10(P[j]), b = Math.log10(P[j + 1]);
+        if (lp >= a && lp <= b) return series[j] + (series[j + 1] - series[j]) * (lp - a) / (b - a);
+      }
+      return lp < Math.log10(P[0]) ? series[0] : series[series.length - 1];
+    }
+    function draw() {
+      clear(svg);
+      const set = findSet(state.array, state.orientation, state.channel, state.subset);
+      const si = DATA.snr_ref_db.indexOf(state.snr);
+      const series = set.quantiles[si];
+      const W = 960, H = 430, L = 70, R = 24, T = 14, B = 52;
+      const pw = W - L - R, ph = H - T - B;
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      let min = Infinity, max = -Infinity;
+      series.forEach(function (s) { min = Math.min(min, s[0]); max = Math.max(max, s[s.length - 1]); });
+      min = Math.max(Math.floor((min - 1) / 5) * 5, state.snr - 60);
+      max = Math.ceil((max + 1) / 5) * 5;
+      const step = (max - min) > 45 ? 10 : 5;
+      const x = function (v) { return L + (Math.max(min, Math.min(max, v)) - min) / (max - min) * pw; };
+      const y = function (p) { return T + (-Math.log10(p)) / 3 * ph; };
+      ticks(min, max, step).forEach(function (t) {
+        el('line', { x1: x(t), x2: x(t), y1: T, y2: T + ph, class: 'ax-grid' }, svg);
+        text(svg, x(t), T + ph + 18, (t < 0 ? '−' : '') + Math.abs(t), 'ax-label', 'middle');
+      });
+      [[1e-3, '0.1%'], [1e-2, '1%'], [1e-1, '10%'], [1, '100%']].forEach(function (t) {
+        el('line', { x1: L, x2: L + pw, y1: y(t[0]), y2: y(t[0]), class: 'ax-grid' }, svg);
+        text(svg, L - 8, y(t[0]) + 4, t[1], 'ax-label', 'end');
+      });
+      el('line', { x1: L, x2: L + pw, y1: T + ph, y2: T + ph, class: 'ax-line' }, svg);
+      text(svg, L + pw / 2, H - 10, 'output SNR x [dB]', 'ax-title', 'middle');
+      const yTitle = text(svg, 16, T + ph / 2, 'share of positions below x', 'ax-title', 'middle');
+      yTitle.setAttribute('transform', 'rotate(-90 16 ' + (T + ph / 2) + ')');
+      [0, 1, 2, 4, 3].forEach(function (k) {
+        const pts = series[k].map(function (v, j) { return x(v).toFixed(1) + ',' + y(P[j]).toFixed(1); }).join(' ');
+        el('polyline', { points: pts, class: 'ln ln-' + RECEIVERS[k].cls }, svg);
+      });
+      const guide = el('line', { x1: L, x2: L + pw, y1: 0, y2: 0, class: 'guide', visibility: 'hidden' }, svg);
+      const markers = RECEIVERS.map(function (r) { return el('circle', { r: 5, class: 'dot dot-' + r.cls, visibility: 'hidden' }, svg); });
+      const overlay = el('rect', { x: L, y: T, width: pw, height: ph, fill: 'transparent' }, svg);
+      overlay.addEventListener('mousemove', function (evt) {
+        const pos = svgPoint(svg, evt);
+        const p = Math.min(1, Math.max(1e-3, Math.pow(10, -3 * (pos.y - T) / ph)));
+        guide.setAttribute('y1', y(p)); guide.setAttribute('y2', y(p)); guide.setAttribute('visibility', 'visible');
+        const pct = p * 100;
+        let html = '<b>worst ' + (pct < 1 ? pct.toFixed(2) : pct < 10 ? pct.toFixed(1) : pct.toFixed(0)) + '% of positions are below</b>';
+        [3, 2, 1, 0, 4].forEach(function (k) {
+          const v = valueAt(series[k], p);
+          markers[k].setAttribute('cx', x(v)); markers[k].setAttribute('cy', y(p)); markers[k].setAttribute('visibility', 'visible');
+          html += '<div class="row"><span>' + swatch(RECEIVERS[k].cls, 'line') + RECEIVERS[k].label + '</span><span class="val">' + db(v) + ' dB</span></div>';
+        });
+        placeTip(tip, wrap, evt, html);
+      });
+      overlay.addEventListener('mouseleave', function () {
+        tip.hidden = true; guide.setAttribute('visibility', 'hidden');
+        markers.forEach(function (m) { m.setAttribute('visibility', 'hidden'); });
+      });
+      caption.textContent = set.n + ' device positions · ' + state.array + ' · ' + ORIENT_LABEL[state.orientation] +
+        (state.subset !== 'all' ? ' (' + state.subset + ')' : '') + ' · ' +
+        (state.channel === 'LOS' ? 'direct path present (CDL-D, K 7 dB)' : 'direct path blocked (CDL-A)') +
+        ' · reference SNR ' + db(state.snr) + ' dB · ' + DATA.n_snapshots + ' samples. Hover to read every receiver at one percentile.';
+    }
+    sync(); draw();
+  })();
+
+  // ── results table ─────────────────────────────────────────────
+  (function table() {
+    const holder = document.getElementById('results-table');
+    let html = '<table><thead><tr><th>Configuration (face-up, reference SNR 0 dB)</th>';
+    RECEIVERS.forEach(function (r) { html += '<th class="num">' + r.label + '</th>'; });
+    html += '</tr></thead><tbody>';
+    ARRAYS.forEach(function (a) { CHANNELS.forEach(function (c) {
+      const s = findSet(a, 'face_up', c, 'all');
+      html += '<tr><td>' + a + ' · ' + CHANNEL_LABEL[c] + '</td>';
+      for (let k = 0; k < 5; k++) {
+        const strong = k === 3 ? ['<strong>', '</strong>'] : ['', ''];
+        html += '<td class="num">' + strong[0] + db(s.median[SNR0][k]) + ' / ' + db(s.p1[SNR0][k]) + strong[1] + '</td>';
+      }
+      html += '</tr>';
+    }); });
+    html += '</tbody><caption>Median / worst-1% output SNR in dB over 4000 positions. All configurations and SNRs are in summary.csv.</caption></table>';
+    holder.innerHTML = html;
+  })();
+
+  // ── threshold chart ───────────────────────────────────────────
+  (function threshold() {
+    const svg = document.getElementById('thr-chart');
+    const wrap = document.getElementById('thr-wrap');
+    const tip = makeTip(wrap);
+    const K = DATA.n_snapshots;
+    const W = 960, H = 380, panelW = 440, gap = 60, L = 56, T = 34, B = 50, ph = H - T - B;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const xMin = -16, xMax = 12, yMin = 0, yMax = 14;
+    DATA.threshold.forEach(function (entry, i) {
+      const x0 = L + i * (panelW + gap);
+      const pw = panelW - L + 20;
+      const x = function (v) { return x0 + (v - xMin) / (xMax - xMin) * pw; };
+      const y = function (v) { return T + ph - (v - yMin) / (yMax - yMin) * ph; };
+      const c = entry.n_elements / K;
+      const thresholdDb = 10 * Math.log10(Math.sqrt(c));
+      const randomDb = 10 * Math.log10(entry.n_elements);
+      text(svg, x0, 20, entry.array + ' · N = ' + entry.n_elements + ', K = ' + K, 'ax-title');
+      ticks(xMin, xMax, 4).forEach(function (t) {
+        el('line', { x1: x(t), x2: x(t), y1: T, y2: T + ph, class: 'ax-grid' }, svg);
+        text(svg, x(t), T + ph + 18, (t < 0 ? '−' : '') + Math.abs(t), 'ax-label', 'middle');
+      });
+      ticks(yMin, yMax, 2).forEach(function (t) {
+        el('line', { x1: x0, x2: x0 + pw, y1: y(t), y2: y(t), class: 'ax-grid' }, svg);
+        text(svg, x0 - 8, y(t) + 4, String(t), 'ax-label', 'end');
+      });
+      text(svg, x0 + pw / 2, H - 10, 'true combined SNR ‖h‖²/σ² [dB]', 'ax-title', 'middle');
+      if (i === 0) {
+        const t = text(svg, 16, T + ph / 2, 'loss to ceiling [dB]', 'ax-title', 'middle');
+        t.setAttribute('transform', 'rotate(-90 16 ' + (T + ph / 2) + ')');
+      }
+      el('line', { x1: x(thresholdDb), x2: x(thresholdDb), y1: T, y2: T + ph, class: 'ref-line' }, svg);
+      text(svg, x(thresholdDb) + 6, T + 14, '√(N/K) = ' + db(thresholdDb) + ' dB', 'ax-label');
+      el('line', { x1: x0, x2: x0 + pw, y1: y(randomDb), y2: y(randomDb), class: 'ref-line' }, svg);
+      text(svg, x0 + pw - 4, y(randomDb) - 6, 'random beam: 10·log₁₀N = ' + randomDb.toFixed(1) + ' dB', 'ax-label', 'end');
+      const pts = [];
+      for (let r = thresholdDb + 0.03; r <= xMax; r += 0.05) {
+        const rho = Math.pow(10, r / 10);
+        const loss = -10 * Math.log10((1 - c / (rho * rho)) / (1 + c / rho));
+        if (loss <= yMax) pts.push(x(r).toFixed(1) + ',' + y(loss).toFixed(1));
+      }
+      el('polyline', { points: pts.join(' '), class: 'ln-theory' }, svg);
+      entry.bin_low.forEach(function (low, j) {
+        const centre = low + entry.bin_width / 2;
+        const measured = entry.median_loss[j];
+        el('circle', { cx: x(centre), cy: y(measured), r: 6, class: 'dot dot-eigen' }, svg);
+        const hit = el('circle', { cx: x(centre), cy: y(measured), r: 13, fill: 'transparent' }, svg);
+        hit.addEventListener('mousemove', function (evt) {
+          const rho = Math.pow(10, centre / 10);
+          const theory = rho > Math.sqrt(c) ? db(-10 * Math.log10((1 - c / (rho * rho)) / (1 + c / rho))) + ' dB' : 'below threshold';
+          placeTip(tip, wrap, evt, '<b>' + entry.array + '</b><br>true SNR ' + db(low) + ' to ' + db(low + entry.bin_width) + ' dB, ' +
+            entry.count[j] + ' draws<div class="row"><span>' + swatch('eigen', 'dot') + 'measured median</span><span class="val">' + db(measured) +
+            ' dB</span></div><div class="row"><span>theory</span><span class="val">' + theory + '</span></div>');
+        });
+        hit.addEventListener('mouseleave', function () { tip.hidden = true; });
+      });
+    });
+  })();
+
+  // ── snapshot sweep chart ──────────────────────────────────────
+  (function sweep() {
+    const svg = document.getElementById('sw-chart');
+    const wrap = document.getElementById('sw-wrap');
+    const tip = makeTip(wrap);
+    const W = 960, H = 330, panelW = 440, gap = 60, L = 56, T = 34, B = 50, ph = H - T - B;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    let yMax = 0;
+    DATA.sweep.forEach(function (s) { s.p95.forEach(function (v) { yMax = Math.max(yMax, v); }); });
+    yMax = Math.ceil(yMax + 0.5);
+    DATA.sweep.forEach(function (s, i) {
+      const x0 = L + i * (panelW + gap);
+      const pw = panelW - L + 20;
+      const ks = s.n_snapshots;
+      const lx = function (k) { return x0 + (Math.log2(k) - Math.log2(ks[0])) / (Math.log2(ks[ks.length - 1]) - Math.log2(ks[0])) * pw; };
+      const y = function (v) { return T + ph - v / yMax * ph; };
+      text(svg, x0, 20, s.array + ' · reference SNR ' + db(s.snr_ref_db) + ' dB', 'ax-title');
+      ks.forEach(function (k) {
+        el('line', { x1: lx(k), x2: lx(k), y1: T, y2: T + ph, class: 'ax-grid' }, svg);
+        text(svg, lx(k), T + ph + 18, String(k), 'ax-label', 'middle');
+      });
+      ticks(0, yMax, yMax > 6 ? 2 : 1).forEach(function (t) {
+        el('line', { x1: x0, x2: x0 + pw, y1: y(t), y2: y(t), class: 'ax-grid' }, svg);
+        text(svg, x0 - 8, y(t) + 4, String(t), 'ax-label', 'end');
+      });
+      text(svg, x0 + pw / 2, H - 10, 'samples K (log scale)', 'ax-title', 'middle');
+      if (i === 0) {
+        const t = text(svg, 16, T + ph / 2, 'loss to ceiling [dB]', 'ax-title', 'middle');
+        t.setAttribute('transform', 'rotate(-90 16 ' + (T + ph / 2) + ')');
+      }
+      el('polyline', { points: ks.map(function (k, j) { return lx(k) + ',' + y(s.p95[j]); }).join(' '), class: 'ln ln-p95' }, svg);
+      el('polyline', { points: ks.map(function (k, j) { return lx(k) + ',' + y(s.median[j]); }).join(' '), class: 'ln ln-eigen' }, svg);
+      ks.forEach(function (k, j) {
+        el('circle', { cx: lx(k), cy: y(s.p95[j]), r: 5, class: 'dot-open' }, svg);
+        el('circle', { cx: lx(k), cy: y(s.median[j]), r: 5.5, class: 'dot dot-eigen' }, svg);
+        const hit = el('rect', { x: lx(k) - 16, y: T, width: 32, height: ph, fill: 'transparent' }, svg);
+        hit.addEventListener('mousemove', function (evt) {
+          placeTip(tip, wrap, evt, '<b>' + s.array + ', K = ' + k + '</b><div class="row"><span>' + swatch('eigen', 'line') +
+            'median loss</span><span class="val">' + db(s.median[j]) + ' dB</span></div><div class="row"><span>95th percentile</span><span class="val">' +
+            db(s.p95[j]) + ' dB</span></div>');
+        });
+        hit.addEventListener('mouseleave', function () { tip.hidden = true; });
+      });
+    });
+  })();
+
+  // ── element layouts ───────────────────────────────────────────
+  (function layouts() {
+    const holder = document.getElementById('layouts');
+    DATA.layouts.forEach(function (layout) {
+      const fig = document.createElement('figure');
+      const svg = document.createElementNS(NS, 'svg');
+      const W = 420, H = 360, pad = 46;
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.setAttribute('role', 'img');
+      const xs = layout.x, ys = layout.y;
+      let best = 0, pair = [0, 0];
+      for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
+        const d = Math.hypot(xs[i] - xs[j], ys[i] - ys[j]);
+        if (d > best) { best = d; pair = [i, j]; }
+      }
+      const minX = Math.min.apply(null, xs) - 0.4, maxX = Math.max.apply(null, xs) + 0.4;
+      const minY = Math.min.apply(null, ys) - 0.4, maxY = Math.max.apply(null, ys) + 0.4;
+      const scale = Math.min((W - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
+      const ox = (W - (maxX - minX) * scale) / 2, oy = (H - (maxY - minY) * scale) / 2;
+      const px = function (v) { return ox + (v - minX) * scale; };
+      const py = function (v) { return H - (oy + (v - minY) * scale); };
+      for (let g = Math.ceil(minX * 2) / 2; g <= maxX; g += 0.5) el('line', { x1: px(g), x2: px(g), y1: py(minY), y2: py(maxY), class: 'ax-grid' }, svg);
+      for (let g = Math.ceil(minY * 2) / 2; g <= maxY; g += 0.5) el('line', { x1: px(minX), x2: px(maxX), y1: py(g), y2: py(g), class: 'ax-grid' }, svg);
+      el('line', { x1: px(xs[pair[0]]), y1: py(ys[pair[0]]), x2: px(xs[pair[1]]), y2: py(ys[pair[1]]), class: 'span-line' }, svg);
+      xs.forEach(function (v, i) {
+        el('circle', { cx: px(v), cy: py(ys[i]), r: 9, class: 'el-dot' }, svg);
+        text(svg, px(v), py(ys[i]) + 3.5, String(i + 1), 'el-num', 'middle');
+      });
+      text(svg, W / 2, H - 10, 'x [λ]   ·   grid 0.5 λ', 'ax-label', 'middle');
+      const apertureCm = best * WAVELENGTH_CM;
+      const farField = 2 * best * best * WAVELENGTH_CM / 100;
+      svg.setAttribute('aria-label', layout.array + ' element layout, aperture ' + best.toFixed(2) + ' wavelengths');
+      const scroll = document.createElement('div');
+      scroll.className = 'scroll-x';
+      scroll.appendChild(svg);
+      const cap = document.createElement('figcaption');
+      cap.innerHTML = '<strong>' + layout.array + '</strong>: ' + xs.length + ' elements; widest pair (dashed) ' + best.toFixed(2) +
+        ' λ = ' + apertureCm.toFixed(1) + ' cm; far field from 2D²/λ = ' + farField.toFixed(2) + ' m.';
+      fig.appendChild(scroll);
+      fig.appendChild(cap);
+      holder.appendChild(fig);
+    });
+  })();
+})();
+</script>

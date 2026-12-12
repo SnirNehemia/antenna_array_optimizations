@@ -1,0 +1,776 @@
+<title>On/Off Jammer Across Seven Arrays</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da;
+  --accent:#1c5cab;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#8a8f98;
+  --pass:#008300; --fail:#c0392f;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#7d848f;
+    --pass:#3fa63f; --fail:#e07068;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#7d848f;
+  --pass:#3fa63f; --fail:#e07068;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 96px;}
+.col{max-width:660px;}
+h1,h2,h3,h4,.eyebrow,.lede{font-family:var(--sans);text-wrap:balance;}
+h1{font-size:2.45rem;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:0 0 .35em;}
+h2{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .5em;}
+h3{font-size:1.08rem;font-weight:600;margin:2.1em 0 .5em;}
+h4{font-size:.95rem;font-weight:600;margin:1.6em 0 .4em;}
+p{margin:0 0 1.05em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink3);margin:0 0 .9em;}
+.lede{font-size:1.15rem;line-height:1.55;color:var(--ink2);font-weight:400;}
+code,.mono{font-family:var(--mono);font-size:.87em;}
+code{background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+.num{font-variant-numeric:tabular-nums;}
+header{padding:70px 0 30px;border-bottom:1px solid var(--rule);margin-bottom:44px;}
+.meta{display:flex;flex-wrap:wrap;gap:8px 26px;font-family:var(--sans);font-size:.8rem;
+  color:var(--ink3);margin-top:26px;}
+.meta b{color:var(--ink2);font-weight:500;}
+section{padding:44px 0;border-top:1px solid var(--rule);}
+section:first-of-type{border-top:none;padding-top:0;}
+.verdicts{display:grid;gap:16px;margin:26px 0 8px;}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start;
+  background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--accent);
+  border-radius:4px;padding:20px 22px;}
+.verdict.warn{border-left-color:var(--fail);}
+.verdict .n{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--accent);padding-top:.28em;}
+.verdict.warn .n{color:var(--fail);}
+.verdict h4{margin:0 0 .3em;font-size:1rem;}
+.verdict p{margin:0;font-size:.95rem;color:var(--ink2);}
+.tw{overflow-x:auto;margin:22px 0;}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.87rem;
+  font-variant-numeric:tabular-nums;}
+caption{caption-side:bottom;text-align:left;color:var(--ink3);font-size:.8rem;
+  padding-top:10px;font-family:var(--sans);}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap;}
+th:first-child,td:first-child{text-align:left;}
+thead th{font-weight:600;color:var(--ink3);font-size:.76rem;letter-spacing:.05em;
+  text-transform:uppercase;border-bottom:1px solid var(--rule2);}
+tbody tr:hover{background:var(--sunken);}
+td.lbl{font-family:var(--mono);font-size:.8rem;color:var(--ink2);}
+.pass{color:var(--pass);font-weight:600;}
+.fail{color:var(--fail);font-weight:600;}
+.big{font-weight:600;color:var(--ink);}
+figure{margin:30px 0;}
+.chart{width:100%;height:auto;display:block;background:var(--surface);
+  border:1px solid var(--rule);border-radius:4px;padding:10px;}
+figcaption{font-family:var(--sans);font-size:.82rem;color:var(--ink3);margin-top:10px;max-width:660px;}
+.tick{font-family:var(--sans);font-size:11px;fill:var(--ink3);}
+.axl{font-family:var(--sans);font-size:12px;fill:var(--ink3);}
+.lgd{font-family:var(--sans);font-size:12.5px;fill:var(--ink2);}
+.lgdv{font-family:var(--sans);font-size:11px;fill:var(--ink3);}
+.ann{font-family:var(--sans);font-size:11.5px;fill:var(--ink3);}
+.val{font-family:var(--sans);font-size:11.5px;font-weight:600;fill:var(--ink2);}
+.note{background:var(--sunken);border:1px solid var(--rule);border-radius:4px;
+  padding:16px 20px;margin:22px 0;font-size:.94rem;color:var(--ink2);}
+.note b{color:var(--ink);}
+.finding{border-top:1px solid var(--rule);padding:26px 0 4px;}
+.fid{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--accent);letter-spacing:.04em;}
+.finding h3{margin:.25em 0 .5em;}
+ol.recs{list-style:none;counter-reset:r;padding:0;margin:24px 0 0;}
+ol.recs>li{counter-increment:r;display:grid;grid-template-columns:auto 1fr;gap:18px;
+  padding:20px 0;border-top:1px solid var(--rule);}
+ol.recs>li::before{content:"R" counter(r);font-family:var(--mono);font-size:.78rem;
+  font-weight:600;color:var(--accent);padding-top:.3em;}
+ol.recs h4{margin:0 0 .35em;font-size:1rem;}
+ol.recs p{margin:0;font-size:.94rem;color:var(--ink2);}
+.effort{font-family:var(--sans);font-size:.74rem;color:var(--ink3);
+  text-transform:uppercase;letter-spacing:.07em;margin-top:.5em;}
+ul.tight{padding-left:1.15em;margin:0 0 1.05em;}
+ul.tight li{margin-bottom:.4em;}
+.eq{font-family:var(--mono);font-size:.88rem;background:var(--sunken);
+  border-left:2px solid var(--rule2);padding:10px 14px;margin:14px 0;overflow-x:auto;white-space:nowrap;}
+.vid{display:grid;grid-template-columns:auto 1fr;gap:14px 20px;align-items:baseline;
+  border-top:1px solid var(--rule);padding:14px 0;}
+.vid .k{font-family:var(--mono);font-size:.82rem;color:var(--accent);font-weight:600;}
+.vid p{margin:0;font-size:.93rem;color:var(--ink2);}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media (max-width:640px){
+  h1{font-size:1.9rem;} body{font-size:16px;}
+  .wrap{padding:0 18px 64px;} header{padding-top:44px;}
+  .vid{grid-template-columns:1fr;gap:4px;}
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam milestone · Phase O + O2 · updated 2026-09-12</p>
+  <h1>The on/off jammer, across every array we have</h1>
+  <p class="lede">A stationary jammer that switches on and off, tested on every exported array.
+  The predictive algorithm built for exactly this case turned out never to be firing. This is the
+  diagnosis, the repair, a second campaign that <b>reverses</b> the first campaign's
+  recommendation, and a graded release policy that was built, measured, and rejected.
+  A final sweep over signal and jammer <em>amplitudes</em> then found that the residual gap
+  to the achievable bound is driven by the strength of the <b>wanted</b> signal, not the
+  jammer's — which moves the next work item off this algorithm entirely.</p>
+  <div class="meta">
+    <span><b>Arrays</b> 7 (5 testable, 2 degenerate)</span>
+    <span><b>Runs</b> 1,782 + 2,430 closed-loop, 0 failed</span>
+    <span><b>Gates</b> 59/59</span>
+    <span><b>Status</b> repair now ON by default</span>
+    <span><b>Coherence span</b> 0.06 – 0.98</span>
+  </div>
+</header>
+
+<section>
+  <h2>Verdict</h2>
+  <div class="verdicts">
+    <div class="verdict">
+      <span class="n">01</span>
+      <div>
+        <h4>The on/off algorithm was never actually running</h4>
+        <p>Its anticipatory branch fired on <b>at most 1.3% of steps</b>, and never at all
+        outside a narrow 10–15 s band. Two independent causes, both arithmetic rather than
+        tuning. Repaired, it fires 1.4–4.7% of steps and presence error against the true duty
+        cycle falls from <b>0.46 to 0.13</b>.</p>
+      </div>
+    </div>
+    <div class="verdict">
+      <span class="n">02</span>
+      <div>
+        <h4>Every array now runs; two of them can't be helped, and say so</h4>
+        <p>A 1-element and a 2-element array previously <b>crashed</b> the whole stack. They now
+        run, and the geometry check reports 11 of 35 (array, target) pairs as infeasible with a
+        stated reason — no gain, or a main beam covering the sphere — rather than scoring them
+        as failures.</p>
+      </div>
+    </div>
+    <div class="verdict">
+      <span class="n">03</span>
+      <div>
+        <h4>Enable it — a longer re-run reversed the earlier recommendation</h4>
+        <p>Phase O measured a regression on the coarse-grid array and advised against enabling.
+        That was a <b>run-length artifact</b>: period detection needs 3 cycles, and those runs were
+        only 4 long. Re-run at 8 cycles the repair <b>improves or ties on every array</b> —
+        mean <b>73.5 → 80.6</b>, cells at the pass mark <b>24 → 32</b> of 90.</p>
+      </div>
+    </div>
+    <div class="verdict warn">
+      <span class="n">04</span>
+      <div>
+        <h4>The graded release was built, measured, and rejected — and it closes the question</h4>
+        <p>Relaxing the null continuously instead of dropping it scores <b>76.1 against the
+        binary policy's 80.6</b>, worse on 45 of 90 cells. It does rescue the binary tail, but a
+        <b>perfect</b> per-cell choice between the two is worth only <b>+0.9 and zero extra
+        passing cells</b> — so no release policy is worth further work.</p>
+      </div>
+    </div>
+    <div class="verdict warn">
+      <span class="n">05</span>
+      <div>
+        <h4>What is left on the table is a calibration problem, not a nulling problem</h4>
+        <p>Sweeping the amplitudes independently: raising the <b>jammer</b> by 20 dB costs
+        almost nothing, while raising the <b>wanted signal</b> by 20 dB opens a gap to the
+        achievable bound of up to <b>9.7 dB</b>. That is the MPDR self-cancellation signature
+        under steering mismatch. Every remaining decibel we can name sits here — and none of
+        it is reachable by tuning the on/off logic.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>What was tested, and how difficulty was made comparable</h2>
+    <p>A stationary jammer at a fixed direction, switching on and off at 50% duty. Three axes
+    were swept that no previous campaign had touched.</p>
+
+    <h4>Target direction — never varied before</h4>
+    <p>Every campaign to date fixed the target at (θ 90, φ 260). Measured across the seven
+    arrays, quiescent directivity toward a target swings about <b>18 dB</b> and the −3 dB
+    beamwidth spans <b>24° to 120°</b>. Target direction is a difficulty axis in its own right.
+    On the mirror-degenerate array, (90, 260) is additionally the symmetry plane — that array's
+    single most favourable target.</p>
+
+    <h4>Separation in units of each array's own beam</h4>
+    <p>A jammer 20° from the target is trivial for a 20-element array and inside the main lobe of
+    a 6-element one. Separations are therefore set as multiples of a <b>derived</b> guard sector —
+    half the wider beamwidth toward that target — so the same three numbers mean the same
+    physical difficulty on every array.</p>
+    <div class="note">
+      <b>The shipped <span class="mono">guard_deg = 5</span> is wrong on every array.</b> Derived
+      per (array, target) it ranges <b>16° to 72.5°</b>. The global constant was calibrated once,
+      from one array's 15° beamwidth, and does not survive contact with a 120° beam. This is test
+      infrastructure, applied identically to both arms, so it does not confound the comparison —
+      but it invalidates the geometry of earlier campaigns that used the global value.
+    </div>
+  </div>
+
+  <div class="tw">
+  <table>
+    <caption>Derived guard sector per array, against the shipped global value of 5°.</caption>
+    <thead><tr><th>Array</th><th>elements</th><th>pol</th><th>derived guard (min–max)</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">spacing0.6</td><td class="num">16</td><td class="num">dual</td><td class="num">16.0 – 39.0°</td></tr>
+      <tr><td class="lbl">ManyDipoles</td><td class="num">20</td><td class="num">single</td><td class="num">17.5 – 45.0°</td></tr>
+      <tr><td class="lbl">spacing0.6_disturbed3</td><td class="num">16</td><td class="num">dual</td><td class="num">17.5 – 56.0°</td></tr>
+      <tr><td class="lbl">Monopoles</td><td class="num">14</td><td class="num">dual</td><td class="num">19.5 – 54.5°</td></tr>
+      <tr><td class="lbl">patchs_with_monopoles</td><td class="num">6</td><td class="num">dual</td><td class="num">46.0 – 60.5°</td></tr>
+      <tr><td class="lbl">patch_back2back</td><td class="num">2</td><td class="num">dual</td><td class="num">72.5°</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Result 1 — how close each array gets to its own potential</h2>
+    <p>The score is the fraction of the run spent within 3 dB of a perfect-knowledge beamformer
+    <em>on that array, at that geometry</em>. It asks "did we get what this aperture can give",
+    not "did we hit an absolute number" — which is the right question when a 1-element array and
+    a 20-element array are in the same table.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 860 420" class="chart" role="img"
+  aria-label="Closeness to each array's own achievable performance, with that array's absolute potential in decibels alongside.">
+  <g><line x1="190.0" y1="46" x2="190.0" y2="362" stroke="var(--grid)" stroke-width="1"/><text x="190.0" y="380" text-anchor="middle" class="tick">0</text><line x1="327.5" y1="46" x2="327.5" y2="362" stroke="var(--grid)" stroke-width="1"/><text x="327.5" y="380" text-anchor="middle" class="tick">25</text><line x1="465.0" y1="46" x2="465.0" y2="362" stroke="var(--grid)" stroke-width="1"/><text x="465.0" y="380" text-anchor="middle" class="tick">50</text><line x1="602.5" y1="46" x2="602.5" y2="362" stroke="var(--grid)" stroke-width="1"/><text x="602.5" y="380" text-anchor="middle" class="tick">75</text><line x1="740.0" y1="46" x2="740.0" y2="362" stroke="var(--grid)" stroke-width="1"/><text x="740.0" y="380" text-anchor="middle" class="tick">100</text><line x1="685.0" y1="46" x2="685.0" y2="362" stroke="var(--ref)" stroke-width="1" stroke-dasharray="4 3"/><text x="685.0" y="38" text-anchor="middle" class="ann">pass 90</text></g>
+  <g><rect x="190" y="12" width="14" height="9" rx="3" fill="var(--s1)"/><text x="210" y="20" class="lgd">lcmv</text><rect x="390" y="12" width="14" height="9" rx="3" fill="var(--s2)"/><text x="410" y="20" class="lgd">predict (shipped)</text><rect x="590" y="12" width="14" height="9" rx="3" fill="var(--s3)"/><text x="610" y="20" class="lgd">predict + repair</text></g>
+  <g><text x="178" y="65.6" text-anchor="end" class="lgd">patch_back2back</text><text x="178" y="79.6" text-anchor="end" class="ann">potential 8 dB</text><rect x="190" y="54.6" width="479.5" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="66.6" width="479.5" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="78.6" width="479.5" height="9" rx="3" fill="var(--s3)"/><text x="677.5" y="75.6" class="val">87</text><text x="178" y="110.7" text-anchor="end" class="lgd">Dipole</text><text x="198" y="124.7" class="ann">no feasible test — 1 element, no spatial DoF</text><text x="178" y="155.9" text-anchor="end" class="lgd">patchs_with_monopoles</text><text x="178" y="169.9" text-anchor="end" class="ann">potential 26 dB</text><rect x="190" y="144.9" width="482.8" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="156.9" width="483.5" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="168.9" width="483.1" height="9" rx="3" fill="var(--s3)"/><text x="681.1" y="165.9" class="val">88</text><text x="178" y="201.0" text-anchor="end" class="lgd">Monopoles</text><text x="178" y="215.0" text-anchor="end" class="ann">potential 18 dB</text><rect x="190" y="190.0" width="460.0" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="202.0" width="462.3" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="214.0" width="487.0" height="9" rx="3" fill="var(--s3)"/><text x="685.0" y="211.0" class="val">89</text><text x="178" y="246.1" text-anchor="end" class="lgd">ManyDipoles</text><text x="178" y="260.1" text-anchor="end" class="ann">potential 21 dB</text><rect x="190" y="235.1" width="458.0" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="247.1" width="456.4" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="259.1" width="438.5" height="9" rx="3" fill="var(--s3)"/><text x="636.5" y="256.1" class="val">80</text><text x="178" y="291.3" text-anchor="end" class="lgd">spacing0.6_disturbed3</text><text x="178" y="305.3" text-anchor="end" class="ann">potential 30 dB</text><rect x="190" y="280.3" width="311.2" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="292.3" width="332.3" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="304.3" width="391.7" height="9" rx="3" fill="var(--s3)"/><text x="589.7" y="301.3" class="val">71</text><text x="178" y="336.4" text-anchor="end" class="lgd">spacing0.6</text><text x="178" y="350.4" text-anchor="end" class="ann">potential 31 dB</text><rect x="190" y="325.4" width="313.0" height="9" rx="3" fill="var(--s1)"/><rect x="190" y="337.4" width="333.7" height="9" rx="3" fill="var(--s2)"/><rect x="190" y="349.4" width="386.5" height="9" rx="3" fill="var(--s3)"/><text x="584.5" y="346.4" class="val">70</text></g>
+  <text x="465.0" y="412" text-anchor="middle" class="axl">oracle-tracking score (% of the time within 3 dB of the achievable optimum)</text>
+</svg>
+    <figcaption>Closeness to each array's achievable optimum, with that array's absolute
+    potential shown alongside. The two must be read together: a high score on a weak aperture is
+    not the same achievement as a high score on a strong one.</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="note">
+      <b>The most important caveat in this report.</b> <span class="mono">patch_back2back</span>
+      scores <b>87.2</b> with two elements, while <span class="mono">spacing0.6</span> scores
+      <b>56.9</b> with sixteen. That is not because the small array performs better. Its potential
+      is only <b>8.1 dB</b> of output SINR — a low bar, easily reached. The 16-element array's
+      potential is <b>31.3 dB</b>, and reaching 57% of that is a much harder task left much less
+      finished. <b>A high closeness score does not mean good absolute performance.</b>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Result 2 — the algorithm built for this case was not running</h2>
+    <p>P8 added an anticipatory nuller specifically for on/off jammers: learn the toggle period
+    from a presence indicator, then pre-form the null just before the jammer returns. Measured
+    per toggle period, the branch fired on <b>at most 1.3% of steps</b> and never at all outside
+    10–15 s. Two independent causes, neither of which is a tuning problem:</p>
+    <ul class="tight">
+      <li><b>Slow toggling (≥ 20 s) — the window is too short.</b> The analysis buffer is 1024
+      steps = 51.2 s, and three cycles must fit inside it, so any period above ~17 s can never be
+      trusted. Arithmetic.</li>
+      <li><b>Fast toggling (≤ 5 s) — presence saturates at 100%.</b> The covariance horizon is
+      0.5 s but the OFF phase is 1–2.5 s, so the covariance still carries jammer energy and the
+      eigengap never collapses. <b>The presence signal the periodogram consumes is itself
+      low-pass filtered by the beamformer's own forgetting factor.</b> A constant signal has no
+      spectral line, so no period is ever found.</li>
+    </ul>
+    <p>The second is the more interesting: one forgetting factor was serving two jobs with
+    opposite requirements. The beamformer wants a long memory for low variance; the on/off
+    detector wants a short one to see edges. The repair gives the detector its own covariance.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 760 330" class="chart" role="img"
+  aria-label="Oracle-tracking score against jammer toggle period for the reactive tracker, the shipped predictor and the repaired predictor.">
+  <g><line x1="56" y1="280.0" x2="550" y2="280.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="284.0" text-anchor="end" class="tick">0</text><line x1="56" y1="217.5" x2="550" y2="217.5" stroke="var(--grid)" stroke-width="1"/><text x="47" y="221.5" text-anchor="end" class="tick">25</text><line x1="56" y1="155.0" x2="550" y2="155.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="159.0" text-anchor="end" class="tick">50</text><line x1="56" y1="92.5" x2="550" y2="92.5" stroke="var(--grid)" stroke-width="1"/><text x="47" y="96.5" text-anchor="end" class="tick">75</text><line x1="56" y1="30.0" x2="550" y2="30.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="34.0" text-anchor="end" class="tick">100</text><text x="56.0" y="300" text-anchor="middle" class="tick">4 s</text><text x="303.0" y="300" text-anchor="middle" class="tick">10 s</text><text x="550.0" y="300" text-anchor="middle" class="tick">25 s</text></g>
+  <g><polyline points="56.0,121.4 303.0,96.5 550.0,78.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="121.4" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="303.0" cy="96.5" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="550.0" cy="78.9" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><polyline points="56.0,121.6 303.0,93.8 550.0,68.8" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="121.6" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="303.0" cy="93.8" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="550.0" cy="68.8" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><polyline points="56.0,112.0 303.0,76.9 550.0,61.7" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="112.0" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="303.0" cy="76.9" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="550.0" cy="61.7" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/></g>
+  <g><line x1="568" y1="46" x2="592" y2="46" stroke="var(--s1)" stroke-width="2" stroke-linecap="round"/><text x="600" y="50" class="lgd">lcmv</text><text x="600" y="65" class="lgdv">63 / 73 / 80</text><line x1="568" y1="86" x2="592" y2="86" stroke="var(--s2)" stroke-width="2" stroke-linecap="round"/><text x="600" y="90" class="lgd">predict (shipped)</text><text x="600" y="105" class="lgdv">63 / 74 / 84</text><line x1="568" y1="126" x2="592" y2="126" stroke="var(--s3)" stroke-width="2" stroke-linecap="round"/><text x="600" y="130" class="lgd">predict + repair</text><text x="600" y="145" class="lgdv">67 / 81 / 87</text><text x="568" y="266" class="ann">presence error vs true duty</text><text x="568" y="282" class="lgdv">shipped 0.45 / 0.32 / 0.14</text><text x="568" y="297" class="lgdv">repaired 0.13 / 0.06 / 0.03</text></g>
+  <text x="303.0" y="322" text-anchor="middle" class="axl">jammer toggle period</text>
+  <text x="14" y="155.0" text-anchor="middle" class="axl"
+        transform="rotate(-90 14 155.0)">oracle-tracking score (%)</text>
+</svg>
+    <figcaption>Score against toggle period. The repair's effect tracks the presence-error
+    figures beneath the legend — where detection was worst, the gain is largest.</figcaption>
+  </figure>
+
+  <div class="tw">
+  <table>
+    <caption>Mechanism, measured over 198 cases. Presence error is against the true 50% duty
+    cycle; a value of 0.46 means the indicator is effectively saturated.</caption>
+    <thead><tr><th>Toggle period</th><th>presence error, shipped</th><th>repaired</th>
+      <th>pre-null fires, shipped</th><th>repaired</th></tr></thead>
+    <tbody>
+      <tr><td>4 s</td><td class="num">0.455</td><td class="num pass">0.127</td><td class="num">0.3%</td><td class="num pass">4.6%</td></tr>
+      <tr><td>10 s</td><td class="num">0.321</td><td class="num pass">0.060</td><td class="num">1.0%</td><td class="num pass">3.3%</td></tr>
+      <tr><td>25 s</td><td class="num">0.138</td><td class="num pass">0.033</td><td class="num">0.0%</td><td class="num pass">1.3%</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Result 3 — where the repair helps, and where it hurts</h2>
+  </div>
+  <div class="tw">
+  <table>
+    <caption>Mean score per array. <span class="mono">lcmv</span> is unchanged everywhere — the
+    repair touches only the predictive path.</caption>
+    <thead><tr><th>Array</th><th>potential</th><th>lcmv</th><th>predict (shipped)</th>
+      <th>predict + repair</th><th>Δ</th><th>cells passing</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">spacing0.6_disturbed3</td><td class="num">30.2 dB</td><td class="num">56.6</td><td class="num">60.4</td><td class="num big">71.2</td><td class="num pass">+10.8</td><td class="num pass">1 → 4</td></tr>
+      <tr><td class="lbl">spacing0.6</td><td class="num">31.3 dB</td><td class="num">56.9</td><td class="num">60.7</td><td class="num big">70.3</td><td class="num pass">+9.6</td><td class="num pass">11 → 12</td></tr>
+      <tr><td class="lbl">Monopoles</td><td class="num">18.4 dB</td><td class="num">83.6</td><td class="num">84.0</td><td class="num big">88.5</td><td class="num pass">+4.5</td><td class="num pass">15 → 18</td></tr>
+      <tr><td class="lbl">patchs_with_monopoles</td><td class="num">26.5 dB</td><td class="num">87.8</td><td class="num">87.9</td><td class="num">87.8</td><td class="num">−0.1</td><td class="num">15 → 15</td></tr>
+      <tr><td class="lbl">patch_back2back</td><td class="num">8.1 dB</td><td class="num">87.2</td><td class="num">87.2</td><td class="num">87.2</td><td class="num">0.0</td><td class="num">4 → 4</td></tr>
+      <tr><td class="lbl">ManyDipoles</td><td class="num">20.8 dB</td><td class="num">83.3</td><td class="num">83.0</td><td class="num fail">79.7</td><td class="num fail">−3.3</td><td class="num fail">20 → 17</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="col">
+    <h3>The regression, traced to its actual cause</h3>
+    <p>All 27 regressing cells are at the <b>4 s</b> period. Two plausible explanations were
+    tested and <b>both refuted by measurement</b>:</p>
+    <ul class="tight">
+      <li><em>Mis-timed pre-null?</em> No. Shortening the detector's memory improves presence
+      error 0.30 → 0.15 → 0.09 while the score stays at <b>exactly 80.1</b>.</li>
+      <li><em>Pre-null firing too often?</em> No. Halving the firing rate 4.7% → 2.5% leaves the
+      score at <b>exactly 80.1</b>.</li>
+    </ul>
+    <p>The real cause is a policy that had never executed. With presence saturated, the predictor
+    <b>never reached its "jammer absent" branch</b> — it silently behaved as the reactive
+    tracker. Fixing presence exposed that branch for the first time, and it <b>releases the null
+    and returns to the quiescent beam</b> during OFF. At a 4 s period the OFF window is 2 s and
+    turn-ons are frequent, so re-acquiring the null costs more than the extra gain buys. Recovery
+    time after turn-on confirms it: 5.0 steps → 9.2 steps at that period.</p>
+
+    <h3>A gate was built for it, measured, and left off</h3>
+    <p>Releasing only after the jammer has been absent for several covariance horizons removes
+    every regression cleanly — the worst ManyDipoles cell goes <b>66.4 → 93.5</b>, matching the
+    reactive baseline. But it costs the wins: a hard 10 s cell falls <b>59.8 → 39.8</b>. The
+    reason is structural. During OFF the perfect-knowledge reference sits at full quiescent gain,
+    so every step spent holding the null scores zero — and any fixed threshold holds through the
+    first N steps of <em>every</em> OFF window, including the long ones where releasing is right.</p>
+    <div class="note">
+      <b>One constant cannot serve two regimes.</b> This is the same shape as the forgetting-factor
+      finding from the drift work: short OFF windows want the null held, long ones want it
+      released, and a single threshold cannot do both. The honest resolution is a smooth,
+      confidence-weighted release rather than a binary one — recorded as R2, not attempted here.
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Result 4 — arrays that cannot do the job, and now say so</h2>
+    <p>Two arrays previously <b>crashed the entire Mode C stack</b>, including the reactive
+    tracker that has nothing to do with the predictive path. The cause was an opt-in feature
+    (data-driven loading) whose precondition threw instead of degrading, and MUSIC's hardcoded
+    source count. Both now degrade with a warning.</p>
+  </div>
+  <div class="tw">
+  <table>
+    <caption>Before and after, on the degenerate apertures. "ERROR" means the run aborted.</caption>
+    <thead><tr><th>Array</th><th>elements</th><th>lcmv, before</th><th>after</th>
+      <th>predict, before</th><th>after</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">Dipole</td><td class="num">1</td><td class="fail">ERROR</td><td class="num pass">100.0</td><td class="fail">ERROR</td><td class="num pass">100.0</td></tr>
+      <tr><td class="lbl">patch_back2back</td><td class="num">2</td><td class="fail">ERROR</td><td class="num pass">50.6</td><td class="fail">ERROR</td><td class="num pass">50.6</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="col">
+    <p>The <span class="mono">Dipole</span> result is the one worth pausing on: it scores
+    <b>100.0</b>, with mean SINR 5.92 dB against an oracle of 5.92 dB. With one element there is
+    no spatial degree of freedom, so the quiescent beam <em>is</em> the optimum. The metric
+    correctly reports that the array reached its potential — and its potential is to do nothing.
+    That is exactly the behaviour a general-purpose algorithm should have.</p>
+    <p>Beyond running at all, the geometry preflight now refuses cells that are not real tests:
+    <b>11 of 35</b> (array, target) pairs, each with a stated reason. All five
+    <span class="mono">Dipole</span> targets are refused, because a 1-element beam covers the
+    sphere and no jammer position lies outside the main lobe.</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Videos</h2>
+    <p>Two families, both re-rendered at <b>8 toggle cycles with the repair enabled by
+    default</b>, so what they show is the shipping configuration rather than the superseded one.</p>
+    <h3>Family 1 — methods side by side</h3>
+    <p>Five renders spanning the difficulty range. Each shows one radiation pattern per algorithm
+    on a shared colour scale, above a common output-SINR trace with the jammer-ON windows shaded.
+    The shared scale is the point: per-panel autoscaling would make a beamformer that has thrown
+    away 10 dB of gain look identical to one that has not.</p>
+  </div>
+  <div class="tw">
+  <table>
+    <caption>Oracle-tracking score at 8 cycles, per algorithm. Higher is better; 90 is the pass
+    mark. The third column is the algorithm as it now ships.</caption>
+    <thead><tr><th>Video</th><th>Array / geometry</th><th>lcmv</th><th>predict</th>
+      <th>predict + repair</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">A_easy</td><td style="text-align:left">patchs_with_monopoles, T = 25 s</td>
+        <td>96.8</td><td>96.8</td><td class="pass">97.9</td></tr>
+      <tr><td class="lbl">B_repair_pays</td><td style="text-align:left">spacing0.6 (45,150), T = 10 s</td>
+        <td>26.2</td><td>30.4</td><td class="big">58.3</td></tr>
+      <tr><td class="lbl">C_hard</td><td style="text-align:left">spacing0.6_disturbed3, T = 4 s, close jammer</td>
+        <td>35.4</td><td>35.4</td><td class="big">62.7</td></tr>
+      <tr><td class="lbl">D_mirror</td><td style="text-align:left">ManyDipoles — mirror-degenerate</td>
+        <td>93.1</td><td>93.3</td><td class="pass">96.8</td></tr>
+      <tr><td class="lbl">E_infeasible</td><td style="text-align:left">patch_back2back, 2 elements</td>
+        <td>98.0</td><td>98.0</td><td>98.0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="col">
+    <p><span class="mono">B_repair_pays</span> and <span class="mono">C_hard</span> are the two
+    worth watching: the repair roughly doubles the score on both, and the mechanism is visible —
+    the null is held through the OFF window instead of being torn down and rebuilt.
+    <span class="mono">E_infeasible</span> is a null result on purpose: MUSIC cannot run on two
+    elements, and the point is that the predictor degrades silently to the reactive solution
+    rather than failing. All three columns agree there, which is the correct outcome.</p>
+
+    <h3>Family 2 — one algorithm across four amplitude regimes</h3>
+    <p>A 2×2 grid of (weak/strong wanted signal) × (weak/strong jammer), each pattern above its
+    own output-SINR trace, rendered for four arrays. It holds <b>two</b> scales fixed across all
+    four quadrants: one colour scale for the patterns and one y-range for the SINR traces.
+    Per-panel autoscaling would render every regime equally healthy, which is precisely the
+    impression this figure exists to prevent — and the asymmetry below is what it exposed.</p>
+  </div>
+  <div class="tw">
+  <table>
+    <caption>Mean output SINR achieved, against the achievable (oracle) value, in dB. σ<sub>s</sub>
+    is the wanted-signal power and J/N the jammer-to-noise ratio, both referenced to the
+    per-element noise floor.</caption>
+    <thead><tr><th>Array</th>
+      <th>σs 0 / J/N 10</th><th>σs 0 / J/N 30</th>
+      <th>σs 20 / J/N 10</th><th>σs 20 / J/N 30</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">spacing0.6</td>
+        <td>23.7 of 25.3</td><td>23.3 of 25.2</td>
+        <td class="fail">35.6 of 45.3</td><td class="fail">36.1 of 45.2</td></tr>
+      <tr><td class="lbl">patchs_with_monopoles</td>
+        <td>15.0 of 15.8</td><td>14.9 of 15.7</td>
+        <td>32.3 of 35.8</td><td>32.1 of 35.7</td></tr>
+      <tr><td class="lbl">ManyDipoles</td>
+        <td>9.4 of 10.5</td><td>7.4 of 10.4</td>
+        <td>29.1 of 30.5</td><td>27.0 of 30.4</td></tr>
+      <tr><td class="lbl">Monopoles</td>
+        <td>10.9 of 12.9</td><td>11.2 of 12.8</td>
+        <td>30.7 of 32.9</td><td>30.2 of 32.8</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="col">
+    <p>Read the table across, not down. Moving from the first column to the second raises the
+    jammer by 20 dB and costs at most 2 dB, usually far less — the nulling is doing its job.
+    Moving from the second column to the third raises the <em>wanted</em> signal by 20 dB and
+    opens a gap of <b>9.7 dB on spacing0.6</b> and 3.5 dB on the patch array. The oracle rises
+    with σ<sub>s</sub> because it is handed the true steering vector; the algorithm does not,
+    because it is not.</p>
+    <p>The size of the effect is <b>strongly array-dependent</b>, and that is the part still
+    unexplained. The achievable value rises by exactly 20 dB on all four arrays, as it must. Of
+    that 20 dB the algorithm captures <b>11.9 dB on spacing0.6</b>, 17.3 on the patch array, and
+    19.7 / 19.8 on <span class="mono">ManyDipoles</span> and <span class="mono">Monopoles</span> —
+    essentially all of it. The worst case is the highest-directivity array, which is consistent
+    with mismatch (a narrow beam pays more for the same angular error), but four arrays at one
+    geometry each is an observation, not a controlled sweep. This is finding <b>O-F6</b> below,
+    and it is the reason the top recommendation changed.</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Phase O2 &mdash; the graded release, and a reversal</h2>
+    <p>Phase O ended with two open items: a binary release policy that provably could not serve
+    both fast and slow toggling, and a suspicion that four toggle cycles per run was too short to
+    judge an algorithm needing three cycles to learn a period. One campaign addressed both:
+    <b>90 cases &times; 3 seeds &times; 3 algorithms &times; 3 arms at 8 cycles</b> &mdash; 2,430
+    runs, 0 failed case-seeds.</p>
+
+    <h4>What the graded release does</h4>
+    <p>Instead of dropping the null the instant the jammer is declared absent, it relaxes it
+    <em>continuously</em> through <b>diagonal loading</b> &mdash; the physical knob that trades
+    null depth for main-beam gain. Raising the load toward the scale of the covariance's own
+    energy progressively swamps the jammer eigenvalue and returns the beam to quiescent. That was
+    chosen over blending two beamformer solutions, which are defined only up to a phase and can
+    cancel each other. Once the period is learned the ramp sizes itself to complete inside a
+    fraction of the predicted OFF window, so it is short relative to a long gap and never
+    completes inside a short one.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 740 320" class="chart" role="img"
+  aria-label="Oracle-tracking score against toggle period. The binary release leads at every period.">
+  <g><line x1="56" y1="270.0" x2="534" y2="270.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="274.0" text-anchor="end" class="tick">40</text><line x1="56" y1="209.5" x2="534" y2="209.5" stroke="var(--grid)" stroke-width="1"/><text x="47" y="213.5" text-anchor="end" class="tick">55</text><line x1="56" y1="149.0" x2="534" y2="149.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="153.0" text-anchor="end" class="tick">70</text><line x1="56" y1="88.5" x2="534" y2="88.5" stroke="var(--grid)" stroke-width="1"/><text x="47" y="92.5" text-anchor="end" class="tick">85</text><line x1="56" y1="28.0" x2="534" y2="28.0" stroke="var(--grid)" stroke-width="1"/><text x="47" y="32.0" text-anchor="end" class="tick">100</text><text x="56.0" y="290" text-anchor="middle" class="tick">4 s</text><text x="295.0" y="290" text-anchor="middle" class="tick">10 s</text><text x="534.0" y="290" text-anchor="middle" class="tick">25 s</text></g><g><polyline points="56.0,189.7 295.0,139.6 534.0,98.1" fill="none" stroke="var(--ref)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="189.7" r="5" fill="var(--ref)" stroke="var(--surface)" stroke-width="2"/><circle cx="295.0" cy="139.6" r="5" fill="var(--ref)" stroke="var(--surface)" stroke-width="2"/><circle cx="534.0" cy="98.1" r="5" fill="var(--ref)" stroke="var(--surface)" stroke-width="2"/><polyline points="56.0,187.5 295.0,132.2 534.0,84.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="187.5" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="295.0" cy="132.2" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="534.0" cy="84.9" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><polyline points="56.0,178.5 295.0,116.3 534.0,77.9" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="178.5" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="295.0" cy="116.3" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="534.0" cy="77.9" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><polyline points="56.0,153.2 295.0,96.1 534.0,69.3" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56.0" cy="153.2" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="295.0" cy="96.1" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="534.0" cy="69.3" r="5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/></g><g><line x1="552" y1="42" x2="576" y2="42" stroke="var(--ref)" stroke-width="2" stroke-linecap="round"/><text x="584" y="46" class="lgd">lcmv</text><text x="584" y="60" class="lgdv">60 / 72 / 83</text><line x1="552" y1="78" x2="576" y2="78" stroke="var(--s1)" stroke-width="2" stroke-linecap="round"/><text x="584" y="82" class="lgd">no repair</text><text x="584" y="96" class="lgdv">60 / 74 / 86</text><line x1="552" y1="114" x2="576" y2="114" stroke="var(--s2)" stroke-width="2" stroke-linecap="round"/><text x="584" y="118" class="lgd">graded release</text><text x="584" y="132" class="lgdv">63 / 78 / 88</text><line x1="552" y1="150" x2="576" y2="150" stroke="var(--s3)" stroke-width="2" stroke-linecap="round"/><text x="584" y="154" class="lgd">binary release</text><text x="584" y="168" class="lgdv">69 / 83 / 90</text></g>
+  <text x="295.0" y="312" text-anchor="middle" class="axl">jammer toggle period</text>
+  <text x="14" y="149.0" text-anchor="middle" class="axl" transform="rotate(-90 14 149.0)">oracle-tracking score (%)</text>
+</svg>
+    <figcaption>Score against toggle period, 8-cycle runs. The binary release leads at every
+    period; the graded policy sits consistently between it and the unrepaired path.</figcaption>
+  </figure>
+
+  <div class="tw">
+  <table>
+    <caption>Phase O2 headline, 90 cells. Paired deltas are against the same scenario and seed, so
+    a difference is a difference between policies.</caption>
+    <thead><tr><th>Policy (predict)</th><th>mean score</th><th>cells &ge; 90</th>
+      <th>paired vs base</th><th>improved</th><th>worse</th></tr></thead>
+    <tbody>
+      <tr><td>no repair</td><td class="num">73.5</td><td class="num">24 / 90</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr>
+      <tr><td>+ graded release</td><td class="num">76.1</td><td class="num">29 / 90</td><td class="num">+2.63</td><td class="num">66</td><td class="num">10</td></tr>
+      <tr><td><b>+ binary release</b></td><td class="num big">80.6</td><td class="num pass">32 / 90</td><td class="num pass">+7.10</td><td class="num pass">69</td><td class="num">11</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="col">
+    <h4>The graded release is worse, and that is the result</h4>
+    <p>Paired against the binary policy it is <b>&minus;4.46 mean, worse on 45 of 90 cells</b>, and
+    it loses at every toggle period. It does exactly what it was designed to do &mdash; on the 11
+    cells where the binary policy regresses, binary averages <b>&minus;7.06</b> and graded
+    <b>+0.18</b>, turning a &minus;25.5 worst case into +0.2 &mdash; but it pays far more for that
+    on the 79 cells that were never the problem.</p>
+    <div class="note">
+      <b>Why the tuning misled me.</b> The ramp was tuned on a five-cell probe hand-picked as
+      conflict cells: three fast-toggle regressions against two long-period wins. That is a 60/40
+      split of a population that is really <b>11/79</b>. The graded policy's cost falls on the
+      majority and its benefit on the minority, so a curated conflict set over-weighted precisely
+      the cells that motivated the change. The cheap guard, not applied: weight a tuning set by
+      the population's own incidence before trusting it.
+    </div>
+
+    <h4>And the question is now closed</h4>
+    <p>Taking the better of {no repair, binary} <em>per cell</em> &mdash; an oracle no real
+    switching rule could beat &mdash; scores <b>81.5 mean / 32 passing</b> against the binary
+    policy's <b>80.6 / 32</b>. The entire family of switching, hybrid and confidence-weighted
+    release policies is therefore bounded at <b>+0.9 mean and zero additional passing cells</b>.
+    The graded release was worth building to establish that bound; the bound says stop. Remaining
+    effort belongs in detection quality, MUSIC's model order, and calibration &mdash; not in
+    deciding when to drop the null.</p>
+
+    <h3>The reversal</h3>
+    <p>Phase O reported the repair regressing the coarse-grid array 83.0 &rarr; 79.7 and advised
+    against enabling it. At 8 cycles that becomes <b>73.6 &rarr; 77.8</b>, and the repair improves
+    or ties on <b>every</b> array. The earlier finding was a run-length artifact, exactly as O-F4
+    predicted: with period detection needing 3 cycles, a 4-cycle run spends most of itself before
+    a period exists. <b>The recommendation is reversed and the repair is now enabled by
+    default.</b> Recovery after turn-on improves too &mdash; 14.7 &rarr; 9.7 steps at a 10 s
+    period, 25.1 &rarr; 16.5 at 25 s.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 880 400" class="chart" role="img"
+  aria-label="Per-array closeness to achievable performance for the reactive tracker, the unrepaired predictor, and the predictor with graded and binary release policies.">
+  <g><line x1="196.0" y1="50" x2="196.0" y2="346" stroke="var(--grid)" stroke-width="1"/><text x="196.0" y="364" text-anchor="middle" class="tick">0</text><line x1="338.0" y1="50" x2="338.0" y2="346" stroke="var(--grid)" stroke-width="1"/><text x="338.0" y="364" text-anchor="middle" class="tick">25</text><line x1="480.0" y1="50" x2="480.0" y2="346" stroke="var(--grid)" stroke-width="1"/><text x="480.0" y="364" text-anchor="middle" class="tick">50</text><line x1="622.0" y1="50" x2="622.0" y2="346" stroke="var(--grid)" stroke-width="1"/><text x="622.0" y="364" text-anchor="middle" class="tick">75</text><line x1="764.0" y1="50" x2="764.0" y2="346" stroke="var(--grid)" stroke-width="1"/><text x="764.0" y="364" text-anchor="middle" class="tick">100</text><line x1="707.2" y1="50" x2="707.2" y2="346" stroke="var(--ref)" stroke-width="1" stroke-dasharray="4 3"/><text x="707.2" y="42" text-anchor="middle" class="ann">pass 90</text></g><g><rect x="196" y="14" width="13" height="8" rx="2.5" fill="var(--ref)"/><text x="215" y="22" class="lgd">lcmv</text><rect x="364" y="14" width="13" height="8" rx="2.5" fill="var(--s1)"/><text x="383" y="22" class="lgd">predict, no repair</text><rect x="532" y="14" width="13" height="8" rx="2.5" fill="var(--s2)"/><text x="551" y="22" class="lgd">+ graded release</text><rect x="700" y="14" width="13" height="8" rx="2.5" fill="var(--s3)"/><text x="719" y="22" class="lgd">+ binary release</text></g><g><text x="184" y="72.7" text-anchor="end" class="lgd">patch_back2back</text><text x="184" y="86.7" text-anchor="end" class="ann">potential 11 dB</text><rect x="196" y="60.2" width="561.6" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="69.2" width="561.6" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="78.2" width="561.6" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="87.2" width="561.6" height="7" rx="2.5" fill="var(--s3)"/><text x="765.6" y="79.7" class="val">99</text><text x="184" y="122.0" text-anchor="end" class="lgd">patchs_with_monopoles</text><text x="184" y="136.0" text-anchor="end" class="ann">potential 26 dB</text><rect x="196" y="109.5" width="513.5" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="118.5" width="515.9" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="127.5" width="522.5" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="136.5" width="522.5" height="7" rx="2.5" fill="var(--s3)"/><text x="726.5" y="129.0" class="val">92</text><text x="184" y="171.3" text-anchor="end" class="lgd">ManyDipoles</text><text x="184" y="185.3" text-anchor="end" class="ann">potential 22 dB</text><rect x="196" y="158.8" width="418.0" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="167.8" width="418.2" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="176.8" width="447.0" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="185.8" width="442.0" height="7" rx="2.5" fill="var(--s3)"/><text x="646.0" y="178.3" class="val">78</text><text x="184" y="220.7" text-anchor="end" class="lgd">Monopoles</text><text x="184" y="234.7" text-anchor="end" class="ann">potential 20 dB</text><rect x="196" y="208.2" width="440.0" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="217.2" width="451.6" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="226.2" width="443.9" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="235.2" width="479.8" height="7" rx="2.5" fill="var(--s3)"/><text x="683.8" y="227.7" class="val">84</text><text x="184" y="270.0" text-anchor="end" class="lgd">spacing0.6_disturbed3</text><text x="184" y="284.0" text-anchor="end" class="ann">potential 29 dB</text><rect x="196" y="257.5" width="322.1" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="266.5" width="344.7" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="275.5" width="370.0" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="284.5" width="428.8" height="7" rx="2.5" fill="var(--s3)"/><text x="632.8" y="277.0" class="val">75</text><text x="184" y="319.3" text-anchor="end" class="lgd">spacing0.6</text><text x="184" y="333.3" text-anchor="end" class="ann">potential 31 dB</text><rect x="196" y="306.8" width="332.2" height="7" rx="2.5" fill="var(--ref)"/><rect x="196" y="315.8" width="349.7" height="7" rx="2.5" fill="var(--s1)"/><rect x="196" y="324.8" width="372.5" height="7" rx="2.5" fill="var(--s2)"/><rect x="196" y="333.8" width="409.6" height="7" rx="2.5" fill="var(--s3)"/><text x="613.6" y="326.3" class="val">72</text></g>
+  <text x="480.0" y="392" text-anchor="middle" class="axl">oracle-tracking score (% of run within 3 dB of the achievable optimum)</text>
+</svg>
+    <figcaption>Per-array, 8-cycle runs. The binary release leads on four arrays, ties on the
+    two-element aperture, and trails the graded policy only on ManyDipoles, by 0.9.</figcaption>
+  </figure>
+
+  <div class="col">
+  <div class="note">
+    <b>Where the graded policy is still the right choice.</b> On the coarse-grid array at a 4 s
+    toggle period it is decisively better &mdash; the binary policy costs &minus;25.5 there and
+    graded costs +0.2. It ships as a documented, defaulted-off option for a deployment known to
+    face fast toggling on such an array.
+  </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Findings</h2>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F1</span>
+    <h3>Two defects made the stack unusable on small apertures</h3>
+    <div class="col"><p>An opt-in loading feature threw rather than degrading, taking the
+    reactive tracker down with it; and MUSIC's hardcoded source count
+    (<span class="mono">2·n_comp</span>) threw on any array with too few elements. The first is
+    pure downside — an earlier campaign measured that feature at <b>+0.00 pp on all 90 cells</b>,
+    so it bought nothing anywhere and cost two arrays entirely.</p></div>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F2</span>
+    <h3>The global guard sector is wrong on every array</h3>
+    <div class="col"><p>Derived per (array, target) it spans 16°–72.5° against a shipped constant
+    of 5°. Any earlier result whose jammer sat between the true and the assumed guard was
+    measuring a jammer inside the main beam — out of scope by the milestone's own definition.</p></div>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F3</span>
+    <h3>Detection quality and outcome are not the same thing</h3>
+    <div class="col"><p>The repair improves presence error by 3–4× at every period, yet the score
+    moves in opposite directions on different arrays. Two candidate explanations for the
+    regression were falsified by finding the score <em>invariant</em> to the knob being swept —
+    which is what pointed at the release policy instead. Worth keeping as a method: when a
+    metric refuses to move, the cause is elsewhere.</p></div>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F4</span>
+    <h3>A campaign-length limit on what the predictor can show</h3>
+    <div class="col"><p>Period learning needs three cycles, and runs here are four cycles long —
+    so roughly 75% of each run is spent before a period exists. A fielded system sees many more
+    cycles, so these numbers understate the anticipatory benefit and overstate the learning cost.
+    Longer runs are the cheapest way to sharpen this.</p></div>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F5</span>
+    <h3>Process: algorithm modules were edited while a campaign was in flight</h3>
+    <div class="col"><p>MATLAB reloads changed functions on the next call, so an edit made at
+    ~case 137 could have split the arm in two. Neutralised by defaulting the new gate to inert
+    and verifying the new code reproduces the pre-edit numbers exactly on five probe cells. The
+    arm is homogeneous — but the right rule is simply not to edit modules mid-campaign.</p></div>
+  </div>
+
+  <div class="finding">
+    <span class="fid">O-F6</span>
+    <h3>The residual gap is a strong-<em>signal</em> effect, and it is the largest number left</h3>
+    <div class="col"><p>Raising the jammer 20 dB costs almost nothing; raising the wanted signal
+    20 dB opens up to <b>9.7 dB</b> against the achievable bound. The mechanism is not in doubt:
+    this solver is MPDR, so the wanted signal is inside the estimated covariance, and under any
+    steering mismatch the solution spends degrees of freedom cancelling it — the stronger it is,
+    the more there is to cancel. The oracle does not suffer, because it is handed the true
+    steering vector. Two consequences. First, <b>every campaign number in this report is a
+    weak-signal number</b> (σ<sub>s</sub> = 0 dB) and therefore flatters the stack relative to a
+    strong-signal deployment. Second, the gap is invisible to any amount of on/off tuning, which
+    is why it displaces the guard sector at the top of the recommendations. What is <em>not</em>
+    established is why the loss ranges from 8.1 dB to 0.2 dB across four arrays; the highest-gain
+    array is worst, which fits the mismatch story, but confirming it needs a mismatch × σ<sub>s</sub>
+    sweep rather than the four single-geometry probes run here.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Recommendations</h2>
+  </div>
+  <ol class="recs">
+    <li><div>
+      <h4>Attack the steering mismatch — it is where the remaining decibels are</h4>
+      <p>Up to <b>9.7 dB</b> against the achievable bound in the strong-signal regime (O-F6),
+      against the <b>+0.9 dB</b> a perfect release policy was worth. The standard remedies are
+      well understood and cheap to try in this order: diagonal loading swept against mismatch
+      rather than against null depth; a derivative (point-and-null) constraint widening the
+      protected region around θ<sub>s</sub>; and, if those fall short, robust Capon with an
+      explicit uncertainty ellipsoid. <b>Measure it with the amplitude grid</b>, not the existing
+      campaign — the campaign runs at σ<sub>s</sub> = 0 dB and structurally cannot see this
+      effect.</p>
+      <p class="effort">Moderate · highest value · do first</p>
+    </div></li>
+    <li><div>
+      <h4>Derive the guard sector per (array, target); retire the global constant</h4>
+      <p>It is wrong on every array measured, by factors of 3 to 14. This is a one-line
+      configuration change backed by <span class="mono">kpi_array_profile</span>, and it also
+      supplies the feasibility check that lets an infeasible cell be reported rather than scored.</p>
+      <p class="effort">Cheap · do alongside</p>
+    </div></li>
+    <li><div>
+      <h4><s>Replace the binary release policy with a graded one</s> &mdash; done, and rejected</h4>
+      <p>Built and measured at scale: <b>76.1 against the binary policy's 80.6</b>, worse on 45 of
+      90 cells. It rescues the binary tail but costs more elsewhere, and a perfect per-cell choice
+      between the two is worth only <b>+0.9</b>. <b>No release policy is worth further work</b>
+      &mdash; that bound is the useful output of having built it.</p>
+      <p class="effort">Closed &middot; negative result</p>
+    </div></li>
+    <li><div>
+      <h4><s>Do not enable the on/off repair by default yet</s> &mdash; done, and reversed</h4>
+      <p>Superseded by Phase O2. Re-run at 8 cycles the repair improves or ties on every array
+      (mean 73.5 &rarr; 80.6, passing 24 &rarr; 32), so it is <b>now enabled by default</b> in
+      <span class="mono">config.yaml</span>.</p>
+      <p class="effort">Closed</p>
+    </div></li>
+    <li><div>
+      <h4>Remove the data-driven loading feature, or make it earn its place</h4>
+      <p>Measured at +0.00 pp on all 90 cells of an earlier campaign, and it was the direct cause
+      of two arrays being unable to run at all. It now degrades instead of throwing, but a
+      feature with no measured benefit is carrying risk for nothing.</p>
+      <p class="effort">Cheap</p>
+    </div></li>
+    <li><div>
+      <h4>Re-run with longer scenarios before judging the anticipatory path</h4>
+      <p>Four cycles per run means most of each run is spent learning. Ten-plus cycles would show
+      what the predictor does once converged, which is the regime a fielded system actually
+      occupies.</p>
+      <p class="effort">Compute only</p>
+    </div></li>
+    <li><div>
+      <h4>Give MUSIC a rank-aware source count</h4>
+      <p><span class="mono">n_sig = 2·n_comp</span> is an assumption, not a measurement. It
+      makes MUSIC impossible on small dual-polarization apertures and mis-reads presence on
+      arrays whose second component is weak but real. Estimating the model order from the
+      eigenvalue profile would remove a whole class of array-specific failure.</p>
+      <p class="effort">Moderate</p>
+    </div></li>
+  </ol>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Reproducing this</h2>
+    <p>Shipping state, as of this revision: the <span class="mono">adapt.predict.onoff</span>
+    block is <b>enabled</b> in <span class="mono">config.yaml</span> (verdict 03 reversed Phase O),
+    and the graded-release block ships beside it <b>commented out</b> (verdict 04). Remove the
+    <span class="mono">onoff</span> block and the code path is byte-identical to the pre-Phase-O
+    behaviour — that is the contract the opt-in gates enforce. The graceful-degradation fixes
+    (O-F1) are always on; they only replace a crash with a warning.</p>
+  </div>
+  <div class="tw">
+  <table>
+    <caption>Code added or changed this phase. No <span class="mono">sim_</span> or
+    <span class="mono">agent_</span> module was modified.</caption>
+    <thead><tr><th>File</th><th style="text-align:left">Change</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">antijam_utils/kpi_array_profile.m</td><td style="text-align:left">New — per-(array,target) gain, beamwidth, derived guard, mirror coherence, MUSIC feasibility</td></tr>
+      <tr><td class="lbl">antijam_utils/save_comparison_video.m</td><td style="text-align:left">New — multi-algorithm side-by-side renderer; light-mode colours forced, SINR labelled, amplitudes stated</td></tr>
+      <tr><td class="lbl">antijam_utils/adapt_predict_init.m</td><td style="text-align:left">Opt-in <span class="mono">onoff</span> block; loading degrades instead of throwing</td></tr>
+      <tr><td class="lbl">antijam_utils/adapt_predict_update.m</td><td style="text-align:left">Fast presence covariance, period-scaled lead, release gate (off), MUSIC fallback</td></tr>
+      <tr><td class="lbl">antijam_utils/adapt_music_doa.m</td><td style="text-align:left">Reports infeasibility instead of throwing</td></tr>
+      <tr><td class="lbl">antijam_utils/adapt_tracking_init.m</td><td style="text-align:left">Loading degrades instead of throwing</td></tr>
+      <tr><td class="lbl">scripts/run_onoff_campaign_script.m</td><td style="text-align:left">New — the campaign, with the feasibility preflight</td></tr>
+      <tr><td class="lbl">antijam_utils/save_amplitude_grid_video.m</td><td style="text-align:left">New — 2×2 amplitude-regime renderer with shared colour and SINR scales</td></tr>
+      <tr><td class="lbl">scripts/run_onoff_videos_script.m</td><td style="text-align:left">New — both video families, with a per-cell entry point</td></tr>
+      <tr><td class="lbl">tests/test_antijam_onoff.m</td><td style="text-align:left">New — 6 gates including the degradation contract</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="col">
+  <p>Anti-jam gates stand at <b>59 of 59</b>. Seed-to-seed spread of the score was median
+  <b>0.65 pp</b> (p90 4.27, max 10.46) across 198 cases, so three seeds is adequate for
+  differences of the size discussed here. One unrelated repository test
+  (<span class="mono">test_metrics</span>) fails on a pre-existing MATLAB-versus-Python
+  discrepancy and was failing before this work began.</p>
+  </div>
+</section>
+
+</div>

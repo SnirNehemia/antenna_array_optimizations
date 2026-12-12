@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CW Jammer vs Wi-Fi EVM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab;
+  /* series, fixed order: 1 max SINR, 2 no nulling, 3 detect & null; reference in neutral ink */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#6b7688;
+  --ideal:#10151c;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#8a94a4;
+    --ideal:#eef2f7;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#8a94a4;
+  --ideal:#eef2f7;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:740px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.kpi{font-family:var(--sans);}
+h1{font-size:2.1rem;line-height:1.14;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px 0 0;}
+.kpi{background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:14px 16px;}
+.kpi .v{font-size:1.75rem;font-weight:600;letter-spacing:-.01em;line-height:1.1;}
+.kpi .l{font-size:.82rem;color:var(--ink2);margin-top:4px;line-height:1.35;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.sw.ring{background:transparent;border:2px solid var(--ref);}
+.sw.line{width:18px;height:0;border-radius:0;border-top:2px solid;}
+.sw.dash{width:18px;height:0;border-radius:0;border-top:2px dashed;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+.iqgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+@media (max-width:820px){.iqgrid{grid-template-columns:repeat(2,1fr);}}
+.iqcell h4{font-family:var(--sans);font-size:.82rem;font-weight:600;margin:0;}
+.iqcell .m{font-family:var(--sans);font-size:.78rem;color:var(--ink2);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+svg .thr{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 4;opacity:.75;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:720px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .rate{display:block;font-size:.72rem;color:var(--ink3);}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:280px;}
+.tip b{font-weight:600;}
+.formula{font-family:var(--mono);font-size:.9rem;background:var(--sunken);border-radius:4px;padding:10px 14px;
+  margin:0 0 1em;overflow-x:auto;white-space:pre;}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; OFDM &middot; CW jammer</p>
+  <h1>A CW jammer 20&nbsp;dB above a Wi-Fi signal: what it does to the constellation, and what adaptive nulling gives back</h1>
+  <p class="lede col">A single continuous tone, 20&nbsp;dB stronger than the wanted signal, lands inside a 20&nbsp;MHz 802.11g channel. We measured the error vector magnitude (EVM) of the received constellation for three arrays and three jammer directions, without nulling and with both of our adaptive approaches.</p>
+  <div class="answer col" id="answer">
+    <p><b>Without nulling, the link does not survive.</b> With the tone 20&nbsp;dB above the signal at the antenna ports, MER falls from about 39&nbsp;dB to between &minus;17 and +4&nbsp;dB in all nine array/direction cases. That is below the 5&nbsp;dB that even the slowest Wi-Fi rate (6&nbsp;Mb/s) needs. The tone falls between subcarriers, so the FFT spreads it across the whole band.</p>
+    <p><b>Max SINR (our Approach 2) recovers almost everything:</b> MER 35.7&ndash;40.2&nbsp;dB in every case, within 0.4&ndash;3.2&nbsp;dB of the jammer-free link. The jammer leaves the beamformer 49&ndash;54&nbsp;dB below the signal, and 64-QAM at 54&nbsp;Mb/s keeps at least 10&nbsp;dB of margin (8.8&nbsp;dB as a real receiver measures it). <b>Detect &amp; null (Approach 1)</b> reaches 23&ndash;32&nbsp;dB, enough for 48&ndash;54&nbsp;Mb/s but 7&ndash;15&nbsp;dB short of max SINR. It aims its null with the carrier-frequency response, and the tone is 3.28&nbsp;MHz away.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<section>
+  <h2>What was measured, and why EVM is enough</h2>
+  <div class="col">
+    <p>After the receiver's FFT, every OFDM subcarrier carries one constellation point per symbol. Plot each received point in the <b>IQ plane</b> (in-phase horizontally, quadrature vertically) next to the point that was sent. The distance between the two is the <b>error vector</b>. Its RMS over all data subcarriers and symbols, relative to the constellation's average power, is the EVM. MER is the same number expressed in dB:</p>
+    <div class="formula">EVM = sqrt( mean|received - sent|^2 / mean|sent|^2 )
+MER = -20 log10(EVM)   [dB]      e.g. EVM 5.6 %  =  MER 25 dB</div>
+    <p>No decoding and no bit error rate are needed, because the constellation already shows everything the jammer did. Noise, jammer residue and the tone's leakage across subcarriers all appear as spread around the ideal points. For context, the 802.11a/g standard allows a transmitter at most &minus;25&nbsp;dB EVM at 54&nbsp;Mb/s (64-QAM 3/4) and &minus;5&nbsp;dB at 6&nbsp;Mb/s (BPSK 1/2). We use that table as a yardstick: each MER below is labelled with the highest rate whose limit it still meets.</p>
+    <p>Each condition is measured three ways:</p>
+    <ul class="tight">
+      <li><b>MER, beamformer effect (the headline):</b> the simulated constellation equalised with the true channel. It shows exactly what the beamforming lets through (noise, jammer residue, tone leakage), with nothing added by the receiver.</li>
+      <li><b>MER, predicted:</b> a closed form computed from the beam pattern alone, with no simulation (formula below). It matches the headline number <span id="predagree"></span>. As the customer expected, EVM under a CW jammer can be calculated directly.</li>
+      <li><b>MER as a Wi-Fi receiver measures it:</b> equalised with the channel estimated from the packet's two training symbols, as a real receiver and an 802.11 EVM test do. With nulling active this costs a steady 1.7&ndash;3.0&nbsp;dB, the known price of a two-symbol estimate. Without nulling the training symbols are jammed too, and this number becomes erratic (explained below).</li>
+    </ul>
+  </div>
+  <div class="tablewrap col"><table id="ratetable"></table></div>
+</section>
+
+<section>
+  <h2>Setup</h2>
+  <div class="col">
+    <ul class="tight">
+      <li><b>Signal:</b> 802.11g, 20&nbsp;MHz (64-point FFT, 52 used subcarriers, 48 data), 64-QAM, at elevation &theta;&nbsp;=&nbsp;30&deg;. SNR is <span class="v-snr"></span>&nbsp;dB per element, referenced to an isotropic antenna.</li>
+      <li><b>Jammer:</b> a CW tone at <span class="v-tone"></span>&nbsp;MHz from the carrier, exactly between subcarriers 10 and 11. This is the worst position, because the FFT spreads its residue across every subcarrier. It sits 15&deg; / 30&deg; / 60&deg; further out in elevation than the signal: <b>close</b> (45&deg;), <b>medium</b> (60&deg;) and <b>far</b> (90&deg;, the horizon).</li>
+      <li><b>"20&nbsp;dB above the signal", defined two ways:</b>
+        <ul class="tight">
+          <li><b>At the element ports:</b> the jammer is scaled so that each antenna port receives it 20&nbsp;dB above the signal, in every geometry. Every case then puts equal stress on the receiver.</li>
+          <li><b>Isotropic:</b> the jammer's power density at the array is 20&nbsp;dB above the signal's. These patch elements radiate weakly toward the horizon, so the element pattern already attenuates a low jammer before any beamforming. At 90&deg; the jammer reaches the ports at only about 0&nbsp;dB JSR.</li>
+        </ul></li>
+      <li><b>Arrays:</b> real CST element patterns at 2.4&nbsp;GHz (<span id="arraylist"></span>). Each element's response is extended across the 20&nbsp;MHz band with the linear-phase (true time delay) approximation, using element positions fitted from the patterns.</li>
+      <li><b>Conditions compared:</b> <b>no jammer</b> (the link's own ceiling); <b>no nulling</b> (conventional beam steered at the signal, i.e. without our solution); and our two adaptive approaches, <b>detect &amp; null</b> (locate the jammer, place a null on it) and <b>max SINR</b> (closed-form beamformer from the measured covariance, never locates the jammer). Both run unmodified, one weight set per element, updated once per packet; scores use the last <span class="v-settled"></span> packets after convergence.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Results at a glance</h2>
+  <div class="ctlrow">
+    <div class="ctl" role="group" aria-label="JSR reference"><span class="lab">JSR referenced</span>
+      <button data-ref="port" aria-pressed="true">at the element ports</button>
+      <button data-ref="isotropic" aria-pressed="false">isotropic</button></div>
+    <div class="ctl" role="group" aria-label="MER basis"><span class="lab">MER</span>
+      <button data-basis="mer_ideal_db" aria-pressed="true">beamformer effect</button>
+      <button data-basis="mer_db" aria-pressed="false">as the Wi-Fi receiver measures it</button></div>
+  </div>
+  <div class="legend">
+    <span><i class="sw ring"></i>no jammer</span>
+    <span><i class="sw" style="background:var(--s2)"></i>no nulling (without our solution)</span>
+    <span><i class="sw" style="background:var(--s3)"></i>detect &amp; null</span>
+    <span><i class="sw" style="background:var(--s1)"></i>max SINR</span>
+  </div>
+  <div class="multiples" id="overview"></div>
+  <p class="note">Dashed lines mark the 802.11a/g transmitter EVM limits for 54, 24 and 6&nbsp;Mb/s. The vertical bar in each column shows how much MER our best approach recovers from the unprotected link. Hover a point for details.</p>
+  <div class="col" id="overview-text">
+    <h3>Reading the chart</h3>
+    <ul class="tight">
+      <li><b>Unprotected, the damage depends on where the jammer falls in the conventional beam's sidelobes.</b> The close jammer (45&deg;) sits near the main lobe and is worst: &minus;17&nbsp;dB on spacing0.6. The sparse irregular arrays have high sidelobes, so even a horizon jammer still hurts (&minus;7.5&nbsp;dB on irregular_array_3 at 90&deg;).</li>
+      <li><b>With the isotropic definition, the elements themselves protect against a low jammer.</b> At 90&deg; it reaches the ports at about 0&nbsp;dB JSR, so the unprotected link keeps 12.5&ndash;23&nbsp;dB MER: still short of 54&nbsp;Mb/s. Nulling restores 37&ndash;40&nbsp;dB.</li>
+      <li><b>Max SINR is almost independent of geometry and of the JSR definition.</b> Its null is deep enough to push the residue below the receiver noise, so what remains is the noise-limited MER minus a small array-gain cost.</li>
+      <li><b>Detect &amp; null varies by geometry.</b> Its null is exact at the carrier and shallower 3.28&nbsp;MHz away, where the tone actually is (see <i>Why it behaves this way</i>).</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Inside one case: the constellation and the band</h2>
+  <div class="ctlrow">
+    <div class="ctl" role="group" aria-label="Array" id="ex-array"><span class="lab">Array</span></div>
+    <div class="ctl" role="group" aria-label="Jammer direction" id="ex-geom"><span class="lab">Jammer</span></div>
+    <div class="ctl" role="group" aria-label="JSR reference" id="ex-ref"><span class="lab">JSR</span></div>
+  </div>
+  <p class="note" id="ex-caption"></p>
+  <div class="iqgrid" id="iq"></div>
+  <p class="note"><span id="iq-n"></span> received 64-QAM points per panel (a random sample of the scored packets), after the receiver's equalisation; crosses mark the ideal points. Points beyond the frame are counted, not drawn.</p>
+  <h3>MER on every data subcarrier</h3>
+  <div class="legend">
+    <span><i class="sw line" style="border-color:var(--ref)"></i>no jammer</span>
+    <span><i class="sw line" style="border-color:var(--s2)"></i>no nulling</span>
+    <span><i class="sw line" style="border-color:var(--s3)"></i>detect &amp; null</span>
+    <span><i class="sw line" style="border-color:var(--s1)"></i>max SINR</span>
+    <span><i class="sw dash" style="border-color:var(--ink3)"></i>analytic prediction (ideal channel)</span>
+  </div>
+  <div class="card" style="padding:10px 12px 4px"><div id="band"></div></div>
+  <p class="note">The tone sits at subcarrier 10.5. Its FFT leakage falls off as 1/(&pi;&middot;distance)&sup2;, which gives the V-shaped notch. Nulling lowers the whole notch: it suppresses the tone before the FFT, so less is left to leak. The gap between solid and dashed lines is the receiver's own channel-estimation error.</p>
+</section>
+
+<section>
+  <h2>All cases</h2>
+  <div class="ctlrow">
+    <div class="ctl" role="group" aria-label="Number shown" id="tb-metric"><span class="lab">Show</span>
+      <button data-m="ideal" aria-pressed="true">MER, beamformer effect [dB]</button>
+      <button data-m="mer" aria-pressed="false">MER, as the receiver measures it [dB]</button>
+      <button data-m="evm" aria-pressed="false">EVM [%]</button>
+      <button data-m="jsr" aria-pressed="false">jammer after the beam [dB vs signal]</button></div>
+  </div>
+  <div class="tablewrap"><table id="alltable"></table></div>
+  <p class="note" id="tb-note"></p>
+</section>
+
+<section>
+  <h2>Why it behaves this way</h2>
+  <div class="col" id="why">
+    <h3>Why a CW tone hurts OFDM so much</h3>
+    <p>The signal's power is spread over 52 subcarriers, while the tone's is all in one place. Between two subcarriers, the FFT puts 40&nbsp;% of the tone's power on each of its two nearest subcarriers, 5&nbsp;% on the next pair, and still about 0.1&nbsp;% ten subcarriers away. At a JSR of +20&nbsp;dB, the nearest subcarriers therefore see the tone about 33&nbsp;dB above their share of the signal before any beamforming. A conventional beam only discriminates by its sidelobe level: 3&ndash;24&nbsp;dB of relative suppression in these nine geometries, which is not enough.</p>
+    <h3>Why nulling fixes it</h3>
+    <p>The beamformer acts before the FFT, so it suppresses the tone itself, and the leakage scales down with it on every subcarrier at once. In the subcarrier plot the whole V-shaped notch drops together. The jammer is not dodged in frequency; it is removed in space.</p>
+    <h3>Why max SINR beats detect &amp; null against this jammer</h3>
+    <p>Detect &amp; null finds the jammer's direction correctly (45, 60 and 90&deg; to within 1&deg; in every case) and builds its null from the array's response at the <i>carrier</i> frequency. The null there is essentially perfect. But the tone is 3.28&nbsp;MHz away, where the array's response to that direction has rotated slightly, and the same null is only 48&ndash;74&nbsp;dB deep relative to the beam's peak. That leaves the jammer 24&ndash;34&nbsp;dB below the signal after the beam. Max SINR never locates the jammer. Its weights come from the measured covariance, which contains the tone's response at its true frequency, so its null lands on the tone itself: 49&ndash;54&nbsp;dB below the signal. The same mechanism made detect &amp; null the weaker approach against wideband jammers in the earlier OFDM tests.</p>
+    <h3>Why the receiver-measured MER is erratic without nulling</h3>
+    <p>A Wi-Fi receiver learns the channel from two training symbols at the start of each packet. When the jammer is not suppressed, those symbols are jammed too. On the subcarriers next to the tone the signal and the interference are then comparable, and the channel estimate can come out near zero. Dividing by it inflates the error, so a couple of subcarriers dominate the RMS. In consequence, the receiver-measured MER can be <i>worse</i> with a weaker jammer: on irregular_array_3 with the jammer at 90&deg; it reads &minus;4.0&nbsp;dB at a port JSR of 0&nbsp;dB, against &minus;2.5&nbsp;dB at +20&nbsp;dB, while the beamformer-effect MER is a sensible 12.5 vs &minus;7.5&nbsp;dB. With nulling active none of this happens, and the receiver tracks the headline number 1.7&ndash;3.0&nbsp;dB below it.</p>
+  </div>
+  <h3>The closed form</h3>
+  <div class="col">
+    <p>For a CW jammer the ideal-channel MER on data subcarrier <i>k</i> follows directly from the beam pattern:</p>
+    <div class="formula">MER_k = (64/52) S |g_k|^2 / ( N ||w||^2 + J |c|^2 |D(10.5 - k)|^2 / 64 )
+
+g_k  = w' e_s(f_k)        beam gain toward the signal on subcarrier k
+c    = w' e_j(f_tone)     beam gain toward the jammer at its frequency
+D(x) = sin(pi x) / sin(pi x / 64)     64-point FFT response to a tone x subcarriers away</div>
+    <p>The beamformer controls <code>|c|</code>, the null depth at the tone's frequency. The FFT controls <code>|D|</code>, how much of what remains leaks onto each subcarrier. A tone exactly on a subcarrier would have <code>D = 0</code> everywhere else, destroying one subcarrier and sparing the rest. Between subcarriers it reaches all of them. This prediction agrees with the simulated ideal-channel MER <span class="predagree2"></span> in every case. So the effect of a CW jammer on EVM can be computed from the beam pattern alone, which confirms the customer's expectation.</p>
+  </div>
+  <div class="tablewrap"><table id="checktable"></table></div>
+</section>
+
+<section>
+  <h2>Assumptions and limits</h2>
+  <div class="col"><ul class="tight">
+    <li>Element patterns are the 2.4&nbsp;GHz CST exports. Across the 20&nbsp;MHz band only the geometric delay changes (linear phase); element match and pattern drift with frequency are not modelled.</li>
+    <li>Pattern-level simulation: far field, no multipath, no mutual-coupling change, ideal receiver front end (no ADC clipping or phase noise). Timing and frequency synchronisation are perfect.</li>
+    <li>One weight set per element, updated once per packet from a covariance that remembers about 10 packets. The jammer is steady, and all packets are scored after convergence.</li>
+    <li>The 802.11a/g EVM limits are transmitter requirements, used here only as a familiar scale. A real receiver needs some margin above them.</li>
+    <li>One random seed and one azimuth cut (&phi;&nbsp;=&nbsp;0, jammer offset in elevation). Results for a jammer offset in azimuth may differ.</li>
+  </ul></div>
+</section>
+
+<footer><span id="foot"></span></footer>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+/* ── constants ────────────────────────────────────────────── */
+const COND = [
+  {key:'no_jammer',       name:'no jammer',       col:'--ref', ring:true},
+  {key:'no_nulling',      name:'no nulling',      col:'--s2'},
+  {key:'detect_and_null', name:'detect & null',   col:'--s3'},
+  {key:'max_sinr',        name:'max SINR',        col:'--s1'}];
+// 802.11a/g allowed relative constellation error (transmitter), by rate.
+const RATES = [
+  {mbps:54, mod:'64-QAM 3/4', evm:-25}, {mbps:48, mod:'64-QAM 2/3', evm:-22},
+  {mbps:36, mod:'16-QAM 3/4', evm:-19}, {mbps:24, mod:'16-QAM 1/2', evm:-16},
+  {mbps:18, mod:'QPSK 3/4',   evm:-13}, {mbps:12, mod:'QPSK 1/2',   evm:-10},
+  {mbps:9,  mod:'BPSK 3/4',   evm:-8},  {mbps:6,  mod:'BPSK 1/2',   evm:-5}];
+const GEOMS = ['close','medium','far'];
+const ARRAYS = [...new Set(STUDY.cases.map(c => c.array))];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const rateFor = mer => { const r = RATES.find(r => mer >= -r.evm); return r ? r.mbps + ' Mb/s' : 'none'; };
+const findCase = (a, g, r) => STUDY.cases.find(c => c.array === a && c.geometry === g && c.jsr_reference === r);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+
+/* ── tooltip ─────────────────────────────────────────────── */
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+
+/* ── static fills ────────────────────────────────────────── */
+document.querySelectorAll('.v-snr').forEach(e => e.textContent = STUDY.snr_db);
+document.querySelectorAll('.v-tone').forEach(e => e.textContent = '+' + STUDY.tone_mhz.toFixed(2));
+document.querySelectorAll('.v-settled').forEach(e => e.textContent = STUDY.settled_packets);
+document.getElementById('arraylist').textContent = ARRAYS.map(a => {
+  const c = STUDY.cases.find(c => c.array === a);
+  return `${a}: ${c.n_elements} elements, ${c.aperture_wl[0]} × ${c.aperture_wl[1]} wavelengths`; }).join('; ');
+let maxDiff = 0, ltfMin = Infinity, ltfMax = -Infinity;
+STUDY.cases.forEach(c => COND.slice(1).forEach(k => { const v = c[k.key];
+  maxDiff = Math.max(maxDiff, Math.abs(v.mer_predicted_db - v.mer_ideal_db));
+  if (v.mer_ideal_db > 15) { const d = v.mer_ideal_db - v.mer_db; ltfMin = Math.min(ltfMin, d); ltfMax = Math.max(ltfMax, d); } }));
+document.getElementById('predagree').textContent = `to within ${maxDiff.toFixed(2)} dB in all ${STUDY.cases.length * 3} jammed conditions`;
+document.querySelectorAll('.predagree2').forEach(e => e.textContent = `(largest difference ${maxDiff.toFixed(2)} dB)`);
+document.getElementById('foot').textContent =
+  `Generated ${STUDY.created} from MATLAB/anti-jammer-OFDM/run_cw_evm_study.m (base MATLAB, R2020a). ` +
+  `${STUDY.modulation_order}-QAM, ${STUDY.n_data_symbols} data symbols per packet, ${STUDY.settled_packets} scored packets per condition. ` +
+  `Algorithms from MATLAB/antijam_clear, unmodified (diagonal loading ${STUDY.loading_factor}× noise floor).`;
+
+(function rateTable(){
+  const t = document.getElementById('ratetable');
+  t.innerHTML = '<thead><tr><th class="l">802.11a/g rate</th>' + RATES.map(r => `<th>${r.mbps}</th>`).join('') +
+    '</tr></thead><tbody><tr><td class="l">modulation, code rate</td>' + RATES.map(r => `<td>${r.mod}</td>`).join('') +
+    '</tr><tr><td class="l">EVM limit [dB]</td>' + RATES.map(r => `<td>${fmt(r.evm,0)}</td>`).join('') +
+    '</tr><tr><td class="l">MER needed [dB]</td>' + RATES.map(r => `<td>${-r.evm}</td>`).join('') +
+    '</tr><tr><td class="l">EVM limit [%]</td>' + RATES.map(r => `<td>${(100*Math.pow(10, r.evm/20)).toFixed(1)}</td>`).join('') + '</tr></tbody>';
+})();
+
+/* ── KPI tiles ───────────────────────────────────────────── */
+(function kpis(){
+  const port = STUDY.cases.filter(c => c.jsr_reference === 'port');
+  const mean = (arr, f) => arr.reduce((s, c) => s + f(c), 0) / arr.length;
+  const tiles = [
+    [fmt(mean(port, c => c.no_jammer.mer_ideal_db)) + ' dB', 'mean MER with no jammer: the link\'s own ceiling'],
+    [fmt(mean(port, c => c.no_nulling.mer_ideal_db)) + ' dB', 'mean MER with the jammer and no nulling (JSR +20 dB at the ports)'],
+    [fmt(mean(port, c => c.max_sinr.mer_ideal_db)) + ' dB', 'mean MER with max SINR nulling, same jammer'],
+    [fmt(mean(port, c => c.detect_and_null.mer_ideal_db)) + ' dB', 'mean MER with detect & null, same jammer']];
+  document.getElementById('kpis').innerHTML = tiles.map(([v, l]) =>
+    `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+})();
+
+/* ── overview small multiples ────────────────────────────── */
+let overviewRef = 'port', basis = 'mer_ideal_db';
+const evmOf = mer => 100 * Math.pow(10, -mer / 20);
+function drawOverview(){
+  const box = document.getElementById('overview'); box.innerHTML = '';
+  const all = STUDY.cases.flatMap(c => COND.flatMap(k => [c[k.key].mer_db, c[k.key].mer_ideal_db]));
+  const yMin = Math.floor(Math.min(-12, ...all) / 5) * 5, yMax = Math.ceil(Math.max(40, ...all) / 5) * 5;
+  ARRAYS.forEach(a => {
+    const cs = STUDY.cases.find(c => c.array === a);
+    const div = document.createElement('div');
+    div.innerHTML = `<h4>${a}</h4><p class="sub">${cs.n_elements} elements, ${cs.aperture_wl[0]} × ${cs.aperture_wl[1]} λ</p>`;
+    box.appendChild(div);
+    const W = 340, H = 300, m = {l:34, r:10, t:10, b:34};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`MER by jammer direction, ${a}`}, div);
+    const y = v => m.t + (yMax - v) / (yMax - yMin) * (H - m.t - m.b);
+    const colW = (W - m.l - m.r) / 3;
+    for (let v = yMin; v <= yMax; v += 10) { el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+      txt(svg, m.l - 6, y(v) + 4, (v < 0 ? '−' : '') + Math.abs(v), {'text-anchor':'end'}); }
+    el('line', {x1:m.l, x2:W - m.r, y1:y(0), y2:y(0), class:'axis'}, svg);
+    [[25,'54 Mb/s'],[16,'24 Mb/s'],[5,'6 Mb/s']].forEach(([v, l]) => {
+      el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'thr'}, svg);
+      txt(svg, W - m.r - 2, y(v) - 3, l, {'text-anchor':'end', 'font-size':'9.5'}); });
+    txt(svg, 4, m.t + 2, 'MER [dB]', {'font-size':'10', transform:`rotate(-90 4 ${m.t+2})`, 'text-anchor':'end', dy:'8'});
+    GEOMS.forEach((g, gi) => {
+      const c = findCase(a, g, overviewRef); if (!c) return;
+      const cx = m.l + colW * (gi + 0.5);
+      txt(svg, cx, H - m.b + 15, `${g} (${c.jammer_theta_deg}°)`, {'text-anchor':'middle', fill:css('--ink2')});
+      txt(svg, cx, H - m.b + 28, `port JSR ${c.jsr_port_db >= 0 ? '+' : '−'}${Math.abs(c.jsr_port_db).toFixed(1)} dB`, {'text-anchor':'middle', 'font-size':'9.5'});
+      // recovery bar: no nulling -> max SINR
+      el('line', {x1:cx, x2:cx, y1:y(c.no_nulling[basis]), y2:y(c.max_sinr[basis]), stroke:css('--rule2'), 'stroke-width':6, 'stroke-linecap':'round'}, svg);
+      const offs = {no_jammer:-15, no_nulling:0, detect_and_null:-9, max_sinr:9};
+      COND.forEach(k => {
+        const v = c[k.key];
+        const attrs = {cx:cx + offs[k.key], cy:y(v[basis]), r:5.5, stroke:css('--surface'), 'stroke-width':2};
+        if (k.ring) Object.assign(attrs, {fill:css('--surface'), stroke:css(k.col), 'stroke-width':2, r:5});
+        else attrs.fill = css(k.col);
+        const dot = el('circle', attrs, svg);
+        const hit = el('circle', {cx:attrs.cx, cy:attrs.cy, r:11, fill:'transparent', style:'cursor:default'}, svg);
+        const html = `<b>${a} · jammer ${c.jammer_theta_deg}° · ${k.name}</b><br>` +
+          `MER ${fmt(v[basis])} dB (EVM ${fmt(evmOf(v[basis]))} %), meets the ${rateFor(v[basis])} limit<br>` +
+          `<span style="color:var(--ink3)">${basis === 'mer_db' ? 'beamformer effect ' + fmt(v.mer_ideal_db) : 'as the receiver measures it ' + fmt(v.mer_db)} dB</span>` +
+          (k.key !== 'no_jammer' ? `<br>jammer after the beam: ${fmt(v.output_jsr_db)} dB vs signal` : '');
+        hit.addEventListener('mousemove', ev => showTip(ev, html)); hit.addEventListener('mouseleave', hideTip);
+      });
+    });
+  });
+}
+document.querySelectorAll('[data-ref]').forEach(b => b.addEventListener('click', () => {
+  overviewRef = b.dataset.ref;
+  document.querySelectorAll('[data-ref]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawOverview(); }));
+document.querySelectorAll('[data-basis]').forEach(b => b.addEventListener('click', () => {
+  basis = b.dataset.basis;
+  document.querySelectorAll('[data-basis]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawOverview(); }));
+
+/* ── explorer ────────────────────────────────────────────── */
+const ex = {array:ARRAYS[0], geom:'close', ref:'port'};
+function buttons(id, key, values, labels){
+  const g = document.getElementById(id);
+  values.forEach((v, i) => { const b = document.createElement('button'); b.textContent = labels[i];
+    b.setAttribute('aria-pressed', ex[key] === v);
+    b.addEventListener('click', () => { ex[key] = v;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawExplorer(); });
+    g.appendChild(b); });
+}
+buttons('ex-array', 'array', ARRAYS, ARRAYS);
+buttons('ex-geom', 'geom', GEOMS, ['close (45°)', 'medium (60°)', 'far (90°)']);
+buttons('ex-ref', 'ref', ['port', 'isotropic'], ['at the ports', 'isotropic']);
+
+const QAM = (() => { const L = [-7,-5,-3,-1,1,3,5,7], s = Math.sqrt(42), p = [];
+  L.forEach(i => L.forEach(q => p.push([i / s, q / s]))); return p; })();
+
+function drawExplorer(){
+  const c = findCase(ex.array, ex.geom, ex.ref);
+  document.getElementById('ex-caption').innerHTML =
+    `Signal at 30°, CW jammer at ${c.jammer_theta_deg}°, +${STUDY.tone_mhz.toFixed(2)} MHz. ` +
+    `JSR at the element ports ${fmt(c.jsr_port_db)} dB (isotropic ${fmt(c.jsr_isotropic_db)} dB). ` +
+    `The detector placed the jammer at ${fmt(c.detected_theta_deg)}°.`;
+  const box = document.getElementById('iq'); box.innerHTML = '';
+  const R = 1.6;
+  COND.forEach(k => {
+    const v = c[k.key];
+    const cell = document.createElement('div'); cell.className = 'iqcell card'; cell.style.margin = '0'; cell.style.padding = '10px';
+    cell.innerHTML = `<h4>${k.name}</h4><p class="m">MER ${fmt(v.mer_ideal_db)} dB &middot; EVM ${fmt(evmOf(v.mer_ideal_db))} % &middot; ${rateFor(v.mer_ideal_db)}<br>` +
+      `<span style="color:var(--ink3)">receiver measures ${fmt(v.mer_db)} dB</span></p>`;
+    box.appendChild(cell);
+    const S = 200, sc = x => (x + R) / (2 * R) * S;
+    const svg = el('svg', {viewBox:`0 0 ${S} ${S}`, role:'img', 'aria-label':`IQ constellation, ${k.name}`}, cell);
+    el('rect', {x:0, y:0, width:S, height:S, fill:'none', stroke:css('--rule')}, svg);
+    el('line', {x1:sc(0), x2:sc(0), y1:0, y2:S, class:'gridl'}, svg);
+    el('line', {y1:sc(0), y2:sc(0), x1:0, x2:S, class:'gridl'}, svg);
+    const I = v.iq[0], Q = v.iq[1]; let out = 0;
+    const colour = css(k.col);
+    const g = el('g', {fill:colour, 'fill-opacity':0.55}, svg);
+    for (let n = 0; n < I.length; n++) {
+      if (Math.abs(I[n]) > R || Math.abs(Q[n]) > R) { out++; continue; }
+      el('circle', {cx:sc(I[n]), cy:sc(-Q[n]), r:1.5}, g); }
+    const gi = el('g', {stroke:css('--ideal'), 'stroke-width':1}, svg);
+    QAM.forEach(([i, q]) => { const x = sc(i), y = sc(-q);
+      el('line', {x1:x - 2.5, x2:x + 2.5, y1:y, y2:y}, gi); el('line', {x1:x, x2:x, y1:y - 2.5, y2:y + 2.5}, gi); });
+    txt(svg, 4, 12, 'Q', {'font-size':'10'}); txt(svg, S - 4, S / 2 - 4, 'I', {'font-size':'10', 'text-anchor':'end'});
+    if (out) txt(svg, S - 4, S - 5, `${out} of ${I.length} outside`, {'font-size':'9.5', 'text-anchor':'end', fill:css('--ink2')});
+    document.getElementById('iq-n').textContent = I.length;
+  });
+  drawBand(c);
+}
+
+function drawBand(c){
+  const box = document.getElementById('band'); box.innerHTML = '';
+  const bins = STUDY.data_subcarriers;
+  const W = 960, H = 330, m = {l:44, r:14, t:12, b:34};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'MER per data subcarrier'}, box);
+  const vals = COND.flatMap(k => c[k.key].subcarrier_mer_db.concat(c[k.key].subcarrier_predicted_db)).filter(isFinite);
+  const yMin = Math.floor(Math.min(...vals) / 10) * 10, yMax = Math.ceil(Math.max(...vals) / 10) * 10;
+  const x = b => m.l + (b + 27) / 54 * (W - m.l - m.r);
+  const y = v => m.t + (yMax - v) / (yMax - yMin) * (H - m.t - m.b);
+  for (let v = yMin; v <= yMax; v += 10) { el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, y(v) + 4, (v < 0 ? '−' : '') + Math.abs(v), {'text-anchor':'end'}); }
+  [-26,-20,-10,0,10,20,26].forEach(b => txt(svg, x(b), H - m.b + 15, b, {'text-anchor':'middle'}));
+  txt(svg, (m.l + W - m.r) / 2, H - 4, 'subcarrier', {'text-anchor':'middle'});
+  txt(svg, 10, m.t, 'MER [dB]', {transform:`rotate(-90 10 ${m.t})`, 'text-anchor':'end', dy:'4'});
+  const tx = x(STUDY.tone_subcarrier);
+  el('line', {x1:tx, x2:tx, y1:m.t, y2:H - m.b, stroke:css('--ink2'), 'stroke-width':1, 'stroke-dasharray':'2 3'}, svg);
+  txt(svg, tx + 5, m.t + 10, 'CW tone', {fill:css('--ink2')});
+  [[25,'54 Mb/s']].forEach(([v, l]) => { if (v > yMin && v < yMax) {
+    el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'thr'}, svg); txt(svg, m.l + 4, y(v) - 4, l, {'font-size':'10'}); } });
+  // lines are drawn in two halves so the DC gap (no subcarrier 0) stays a gap
+  const path = (arr) => { let d = '';
+    bins.forEach((b, i) => { if (!isFinite(arr[i])) return; const cmd = (i === 0 || b === 1) ? 'M' : 'L';
+      d += `${cmd}${x(b).toFixed(1)},${y(arr[i]).toFixed(1)}`; }); return d; };
+  COND.forEach(k => {
+    const v = c[k.key];
+    if (k.key !== 'no_jammer') el('path', {d:path(v.subcarrier_predicted_db), fill:'none', stroke:css(k.col), 'stroke-width':1.5, 'stroke-dasharray':'5 4', opacity:.85}, svg);
+    el('path', {d:path(v.subcarrier_mer_db), fill:'none', stroke:css(k.col), 'stroke-width':2, 'stroke-linejoin':'round'}, svg);
+  });
+  // crosshair hover
+  const cross = el('line', {y1:m.t, y2:H - m.b, stroke:css('--ink3'), 'stroke-width':1, visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    let best = 0; bins.forEach((b, i) => { if (Math.abs(x(b) - px) < Math.abs(x(bins[best]) - px)) best = i; });
+    cross.setAttribute('x1', x(bins[best])); cross.setAttribute('x2', x(bins[best])); cross.setAttribute('visibility', 'visible');
+    showTip(ev, `<b>subcarrier ${bins[best]}</b> (${fmt(bins[best] - STUDY.tone_subcarrier)} from the tone)<br>` +
+      COND.map(k => `${k.name}: ${fmt(c[k.key].subcarrier_mer_db[best])} dB` +
+        (k.key !== 'no_jammer' ? ` <span style="color:var(--ink3)">(pred. ${fmt(c[k.key].subcarrier_predicted_db[best])})</span>` : '')).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+}
+
+/* ── all-cases table ─────────────────────────────────────── */
+let metric = 'ideal';
+function drawTable(){
+  const t = document.getElementById('alltable');
+  const head = '<thead><tr><th class="l">array</th><th class="l">jammer</th><th class="l">JSR defined</th><th>port JSR [dB]</th>' +
+    COND.map(k => `<th>${k.name}</th>`).join('') + '</tr></thead>';
+  const rows = STUDY.cases.map(c => '<tr>' +
+    `<td class="l">${c.array}</td><td class="l">${c.geometry} (${c.jammer_theta_deg}°)</td><td class="l">${c.jsr_reference}</td><td>${fmt(c.jsr_port_db)}</td>` +
+    COND.map(k => { const v = c[k.key];
+      if (metric === 'ideal') return `<td>${fmt(v.mer_ideal_db)}<span class="rate">${rateFor(v.mer_ideal_db)}</span></td>`;
+      if (metric === 'mer') return `<td>${fmt(v.mer_db)}<span class="rate">${rateFor(v.mer_db)}</span></td>`;
+      if (metric === 'evm') return `<td>${fmt(evmOf(v.mer_ideal_db))}</td>`;
+      return `<td>${k.key === 'no_jammer' ? '&ndash;' : fmt(v.output_jsr_db)}</td>`; }).join('') + '</tr>').join('');
+  t.innerHTML = head + '<tbody>' + rows + '</tbody>';
+  document.getElementById('tb-note').textContent = {
+    ideal:'MER equalised with the true channel: what the beamforming lets through. Beneath each value, the highest 802.11a/g rate whose transmitter EVM limit it meets.',
+    mer:'MER with the receiver\'s own two-symbol channel estimate, as a Wi-Fi receiver or an 802.11 EVM test would measure it. Erratic without nulling (see Why it behaves this way).',
+    evm:'RMS EVM (beamformer effect) in percent of the average constellation amplitude: EVM % = 100 \u00b7 10^(\u2212MER/20).',
+    jsr:'Jammer power after the beamformer relative to the signal power after it, at the tone and carrier frequencies respectively. It enters the array at the port JSR in the fourth column.'}[metric];
+}
+document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+  metric = b.dataset.m; document.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawTable(); }));
+
+/* ── prediction check table ──────────────────────────────── */
+(function checkTable(){
+  const t = document.getElementById('checktable');
+  const head = '<thead><tr><th class="l">array</th><th class="l">jammer</th><th class="l">JSR</th>' +
+    ['no nulling','detect & null','max SINR'].map(n => `<th>${n}<br>predicted / ideal / measured</th>`).join('') + '</tr></thead>';
+  const rows = STUDY.cases.map(c => `<tr><td class="l">${c.array}</td><td class="l">${c.jammer_theta_deg}°</td><td class="l">${c.jsr_reference}</td>` +
+    ['no_nulling','detect_and_null','max_sinr'].map(k => { const v = c[k];
+      return `<td>${fmt(v.mer_predicted_db)} / ${fmt(v.mer_ideal_db)} / ${fmt(v.mer_db)}</td>`; }).join('') + '</tr>').join('');
+  t.innerHTML = head + '<tbody>' + rows + '</tbody>';
+})();
+
+drawOverview(); drawExplorer(); drawTable();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawOverview(); drawExplorer(); });
+</script>
+</body>
+</html>

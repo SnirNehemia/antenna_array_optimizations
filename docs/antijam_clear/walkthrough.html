@@ -1,0 +1,811 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-Jam, Clear Implementation: Walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5; --eqbg:#f4f6f9;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da;
+  --accent:#1c5cab; --warn:#c0392f; --ok:#008300;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b; --eqbg:#1a212b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49;
+    --accent:#6da7ec; --warn:#e07068; --ok:#3fa63f;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b; --eqbg:#1a212b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49;
+  --accent:#6da7ec; --warn:#e07068; --ok:#3fa63f;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:680px;}
+h1,h2,h3,h4,.eyebrow{font-family:var(--sans);text-wrap:balance;}
+h1{font-size:2.3rem;line-height:1.12;font-weight:600;letter-spacing:-.02em;margin:0 0 .35em;}
+h2{font-size:1.42rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .5em;}
+h3{font-size:1.05rem;font-weight:600;margin:2em 0 .5em;}
+h4{font-size:.92rem;font-weight:600;margin:1.5em 0 .4em;color:var(--ink);}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.12rem;line-height:1.55;color:var(--ink2);}
+code,.mono{font-family:var(--mono);font-size:.87em;}
+code{background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:66px 0 28px;border-bottom:1px solid var(--rule);margin-bottom:14px;}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+section:first-of-type{border-top:none;}
+.toc{background:var(--surface);border:1px solid var(--rule);border-radius:5px;
+  padding:20px 24px;margin:26px 0 0;font-family:var(--sans);font-size:.9rem;}
+.toc ol{margin:0;padding-left:1.3em;columns:2;column-gap:36px;}
+.toc li{margin-bottom:.4em;color:var(--ink2);}
+.toc a{color:var(--ink2);text-decoration:none;}
+.toc a:hover{color:var(--accent);text-decoration:underline;}
+.eq{font-family:var(--mono);font-size:.92rem;line-height:1.75;background:var(--eqbg);
+  border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:4px;
+  padding:14px 18px;margin:18px 0;overflow-x:auto;color:var(--ink);white-space:pre;}
+.eq .cm{color:var(--ink3);}
+var{font-family:var(--mono);font-style:normal;font-size:.92em;}
+.tw{overflow-x:auto;margin:20px 0;}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.86rem;
+  font-variant-numeric:tabular-nums;}
+caption{caption-side:bottom;text-align:left;color:var(--ink3);font-size:.79rem;
+  padding-top:9px;font-family:var(--sans);}
+th,td{padding:7px 11px;text-align:right;border-bottom:1px solid var(--rule);vertical-align:top;}
+th:first-child,td:first-child{text-align:left;}
+thead th{font-weight:600;color:var(--ink3);font-size:.75rem;letter-spacing:.05em;
+  text-transform:uppercase;border-bottom:1px solid var(--rule2);}
+td.lbl{font-family:var(--mono);font-size:.79rem;color:var(--ink2);}
+td.d{text-align:left;font-family:var(--serif);font-size:.93rem;color:var(--ink2);white-space:normal;}
+.warn{color:var(--warn);font-weight:600;} .ok{color:var(--ok);font-weight:600;}
+.nocase{text-transform:none;}
+.note{background:var(--sunken);border:1px solid var(--rule);border-radius:4px;
+  padding:15px 19px;margin:20px 0;font-size:.93rem;color:var(--ink2);}
+.note b{color:var(--ink);}
+.note.derr{border-left:3px solid var(--warn);}
+.note.good{border-left:3px solid var(--ok);}
+ul.tight{padding-left:1.15em;margin:0 0 1em;}
+ul.tight li{margin-bottom:.42em;}
+ol.steps{padding-left:1.3em;margin:0 0 1em;}
+ol.steps li{margin-bottom:.6em;}
+figure{margin:26px 0;}
+figure img{width:100%;height:auto;display:block;background:#fff;
+  border:1px solid var(--rule);border-radius:5px;}
+figcaption{font-family:var(--sans);font-size:.81rem;color:var(--ink3);margin-top:9px;
+  max-width:760px;line-height:1.5;}
+.fileref{font-family:var(--mono);font-size:.78rem;color:var(--ink3);
+  border-top:1px dashed var(--rule2);padding-top:7px;margin-top:14px;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media (max-width:760px){
+  h1{font-size:1.8rem;} body{font-size:16px;}
+  .toc ol{columns:1;} .wrap{padding:0 18px 70px;} header{padding-top:44px;}
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam · clear implementation · walkthrough</p>
+  <h1>Two ways to null a jammer, and why each step is there</h1>
+  <p class="lede col">A deliberately simple reimplementation, built to be explained rather than to
+  win. One jammer of unknown direction, real measured element patterns, one complex weight per
+  element per step. Two approaches kept separate on purpose: find the jammer and null it, or solve
+  for maximum SINR and never look for it at all. Every constant in the method is either derived
+  from the array or measured, and this document says which.</p>
+  <div class="toc">
+    <ol>
+      <li><a href="#problem">The problem and the signal model</a></li>
+      <li><a href="#measure">Measure the array before adapting</a></li>
+      <li><a href="#data">Snapshots and the covariance</a></li>
+      <li><a href="#where">Approach 1a: where is the jammer</a></li>
+      <li><a href="#what">Approach 1b: what is it doing</a></li>
+      <li><a href="#null">Approach 1c: placing the null</a></li>
+      <li><a href="#maxsinr">Approach 2: maximise SINR directly</a></li>
+      <li><a href="#loading">Why diagonal loading is structural</a></li>
+      <li><a href="#score">The oracle and the score</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#limits">What this version gives up</a></li>
+      <li><a href="#map">The constants, and the file map</a></li>
+    </ol>
+  </div>
+</header>
+
+<section id="problem">
+<h2>1. The problem and the signal model</h2>
+<div class="col">
+<p>One jammer, somewhere on the sky, direction unknown. A wanted signal from a known direction. An
+array of <var>N</var> elements, and one complex weight per element, chosen once per step.</p>
+<p>A plane wave from <var>(θ, φ)</var> produces a known pattern of amplitude and phase across the
+elements — the <b>steering vector</b> <var>e(θ, φ)</var>. This is the one physical primitive the
+whole implementation is built from. It is read straight out of the measured CST element patterns,
+not from an analytic model, so it carries the real array's asymmetries.</p>
+</div>
+<div class="eq">x = e_s·s  +  e_j·j  +  n        <span class="cm">% what each element receives</span>
+y = w'·x                        <span class="cm">% what the beamformer outputs</span>
+
+SINR(w) = σs²|w'e_s|² / ( σj²|w'e_j|² + σn²‖w‖² )</div>
+<div class="col">
+<p>Read the SINR as three statements about the pattern the weights produce: how much gain it has
+towards the signal, how much towards the jammer, and how much noise it lets through. The last term
+is proportional to <code>‖w‖²</code> because receiver noise is independent on every element, so it
+adds in power rather than coherently.</p>
+<p>The whole job is to make the second and third terms small without touching the first.</p>
+
+<h3>What <var>e(θ, φ)</var> actually contains</h3>
+<p>It is an <var>N</var>-element <b>complex</b> vector — <em>amplitude and phase</em>, not phase
+alone. Entry <var>n</var> is element <var>n</var>'s far field in that direction, in one polarization
+component, converted on load to <b>the square root of realized gain</b>:</p>
+</div>
+<div class="eq">|e_n(θ,φ)|² = G_n(θ,φ) = (2π/η₀) · |E_n(θ,φ)|² / P_in     <span class="cm">% E at 1 m, P_in = stimulated power</span></div>
+<div class="col">
+<p>An isotropic matched element then has |e| = 1, so a source quoted at "S dB over noise" means
+what an isotropic antenna would receive, and each element's real gain adds to it. P<sub>in</sub>
+comes from the <code>.ffs</code> header; the <code>.txt</code> exports do not record it, so CST's
+default 0.5 W is assumed and <code>load_array</code> warns.</p>
+<p><b>The component is the polarization of the incoming waves</b>, so it must be the one the
+antenna is built for. For the patch arrays that is CST's <code>Cross</code> column: their
+<code>Copol</code> column is the weak component (8% of the radiated upper-hemisphere power on
+spacing0.6, 6.0 against −14.5 dBi per element at the target). For the <code>.ffs</code> arrays,
+Ludwig-3 components are formed referenced to x; x-copol is theirs. The dipole and monopole arrays
+use <code>Theta</code>.</p>
+<p>The classical array model assumes <code>eₙ = exp(i·k·dₙ·û)</code>: unit magnitude on every
+element, phase set purely by element position, all elements identical and isotropic.
+<b>Nothing here assumes that</b>, and the measured patterns say plainly that it would be wrong:</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>property of <var>e</var> at (55°, 0°), spacing0.6, Cross</th><th>classical <code>e<sup>ikd</sup></code> model</th><th>measured</th></tr></thead>
+<tbody>
+<tr><td class="d">element-to-element amplitude spread</td><td>0.00 dB</td><td class="warn">5.4 dB</td></tr>
+<tr><td class="d">departure of phase from a plane wave across the array</td><td>0°</td><td class="warn">12.8° RMS, 22.6° max</td></tr>
+<tr><td class="d">amplitude spread over the upper hemisphere (median)</td><td>0.00 dB</td><td class="warn">4.0 dB</td></tr>
+</tbody>
+<caption>A uniform linear array of identical isotropic elements would give zero in the middle
+column. The right-hand column is what the array actually does.</caption>
+</table></div>
+<div class="col">
+<p>Using the measured vector rather than the model costs nothing — it is a table lookup either way
+— and it means every result is a statement about <em>this hardware</em>. Element gain variation
+with angle, per-element phase from feed and orientation, whatever mutual coupling is present in the
+exported patterns, and any platform scattering CST modelled are all carried automatically, because
+they are simply what the field was.</p>
+<p>It also has a practical consequence used later: because the magnitudes are real and unequal, a
+direction where the array radiates weakly gives a <em>short</em> vector. That is physically correct
+and is what makes the achievable SINR array-dependent — but it is also why any angle <em>scan</em>
+must normalise <var>e</var> to unit length first (section 4), or it reports where the array hears
+best instead of where the source is.</p>
+</div>
+<div class="note"><b>The conjugation convention, stated once.</b> Array output is
+<code>y = wᴴx</code>, so gain in direction <var>e</var> is <code>wᴴe</code>, where
+<code>wᴴ</code> is the conjugate transpose (the dagger; <code>w'</code> in MATLAB). Every formula
+in the implementation uses that form — as does the rest of the anti-jam code in this repository.
+<p style="margin:.7em 0 0">The Milestone-1 pattern-synthesis side uses the other convention,
+<code>AF = Σ wₙEₙ = wᵀe</code> with no conjugate, which is the natural one for shaping a pattern
+you are transmitting. The two differ by <code>conj(w)</code>, and that conjugate is applied at
+exactly the two points where this folder calls <code>compute_array_factor</code>:
+<code>array_profile</code> (measuring the quiescent beamwidth) and <code>plot_pattern_cut</code>
+(drawing the pattern). Nowhere else. Letting it leak beyond those gives a beamformer that is right
+in the table and mirrored in the figure, which is expensive to diagnose.</p></div>
+<p class="fileref">steering_vector.m · output_sinr_db.m</p>
+</section>
+
+<section id="measure">
+<h2>2. Measure the array before adapting</h2>
+<div class="col">
+<p>Four facts are measured once, per <em>(array, target)</em> pair, before any adaptation. Each
+one exists because assuming it instead caused a real failure in the previous implementation.</p>
+</div>
+
+<h3>The guard sector — derived, never a constant</h3>
+<div class="col">
+<p>A jammer angularly closer to the target than the beamwidth is <em>inside the main lobe</em>.
+Nulling it cancels the wanted signal along with it, so that geometry is outside what this method
+claims to do, and it has to be recognised rather than scored as a failure.</p>
+<p>The guard is half the wider 3&nbsp;dB beamwidth. It is not a global number, and cannot be:</p>
+</div>
+<div class="note derr"><b>The φ beamwidth must be an angle, not a count of azimuth degrees.</b>
+The φ cut runs round a ring of constant elevation, whose radius is sin θ. A beam 10° across on the
+sky spans 20° of azimuth at θ = 30°, 40° at 15°, and all 360° at the pole, where the ring is a
+single point. Measured in azimuth degrees, the guard was inflated near the pole and reached 180°
+at θ = 0, where every jammer was refused. The width is now converted to the true angle between
+its two half-power points, <code>2·asin(sin θ · sin(Δφ/2))</code>. That halved the guard of
+Monopoles and ManyDipoles in this table. <b>At the pole itself</b> that conversion gives zero, so
+the width across the beam is read from a second great circle through the pole, the θ cut at
+φ + 90°; without it an array long in one direction got a guard half its narrow width (irregular
+array 1: 2.3° instead of 8.0°). Tested on 164 pole cells (<a href="analysis.html#pole">analysis
+§6</a>).</div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>component</th><th>elements</th><th>HPBW θ</th><th>HPBW φ</th><th>guard</th><th>mirror coherence</th></tr></thead>
+<tbody>
+<tr><td class="lbl">Monopoles</td><td>Theta</td><td>14</td><td>32.1°</td><td>26.3°</td><td>16.1°</td><td>0.185</td></tr>
+<tr><td class="lbl">ManyDipoles</td><td>Theta</td><td>20</td><td>23.0°</td><td>24.1°</td><td>12.1°</td><td class="warn">1.000000</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>Cross</td><td>16</td><td>23.1°</td><td>20.7°</td><td>11.5°</td><td>0.723</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>Cross</td><td>16</td><td>36.3°</td><td>20.7°</td><td>18.1°</td><td>0.319</td></tr>
+<tr><td class="lbl">patchs_with_monopoles</td><td>Cross</td><td>6</td><td>64.1°</td><td>60.0°</td><td>32.1°</td><td>0.213</td></tr>
+<tr><td class="lbl">irregular_array_1</td><td>x-copol</td><td>23</td><td>6.2°</td><td>16.0°</td><td>8.0°</td><td>0.547</td></tr>
+<tr><td class="lbl">irregular_array_2</td><td>x-copol</td><td>23</td><td>5.2°</td><td>6.8°</td><td>3.4°</td><td>0.707</td></tr>
+<tr><td class="lbl">Dipole</td><td>Theta</td><td>1</td><td>129.4°</td><td>60.0°</td><td>64.7°</td><td>—</td></tr>
+<tr><td class="lbl">patch_back2back</td><td>Cross</td><td>2</td><td>83.9°</td><td>60.0°</td><td>41.9°</td><td>0.147</td></tr>
+</tbody>
+<caption>Measured at target (θ = 30°, φ = 0°). The true guard spans 3.4° to 64.7° across these
+arrays. The global 5° in <code>config.yaml</code> is wrong on all but one of them.</caption>
+</table></div>
+
+<h3>The mirror ambiguity — test the vectors, not the angles</h3>
+<div class="col">
+<p>A note on wording first, because the shorthand is easy to misread. <var>e</var> is a
+<em>function of direction</em>: there is no single "steering vector of the array", there is the
+array's response <var>e(θ, φ)</var> evaluated at whatever direction you ask about. The ambiguity is
+that on some arrays <b>two different directions return the same vector</b>:</p>
+</div>
+<div class="eq">e(30°, 0°)  and  e(150°, 0°)  on ManyDipoles
+
+  the two directions are <b>120° apart</b>
+  the two vectors differ elementwise by <b>6 parts in a million</b>
+  coherence |e_sᴴe_j| / (‖e_s‖‖e_j‖) = <b>1.000000</b></div>
+<div class="col">
+<p>So the angles are emphatically <em>not</em> the same. What is the same is the electrical
+signature those two directions produce across the elements — a wave arriving from 150° puts exactly
+the same amplitudes and phases on the 20 elements as one arriving from 30°. The array has no
+measurement that could distinguish them.</p>
+<p>Two distinct consequences follow, and they pull in opposite directions:</p>
+<ul class="tight">
+<li><b>Benign for nulling.</b> If the jammer is really at 100° and the estimator reports 80°, the
+null still lands correctly — because <var>e(80°)</var> <em>is</em> <var>e(100°)</var>. Being "wrong"
+about which half-space costs nothing.</li>
+<li><b>Fatal for tracking.</b> An angle history that flips between θ and 180−θ between steps looks
+like a jammer teleporting 100°, and the motion classifier would call a stationary jammer a violently
+drifting one. Hence the fold in <code>classify_jammer_motion</code>.</li>
+</ul>
+<p>The pair tested is the mirror <var>(180−θ, φ)</var>, not the antipode <var>(180−θ, φ+180)</var>.
+Confusing the two produces a confident and wrong conclusion that the ambiguity does not exist.</p>
+</div>
+
+<h4>The one case where it genuinely defeats you</h4>
+<div class="col">
+<p>The above is survivable. What is not is the jammer sitting <em>at the signal's own mirror</em> —
+signal at 30°, jammer at 150°. Then the jammer and the signal are the same vector, and
+<b>you are asking for gain 1 and gain 0 from one and the same thing.</b> This is exactly your
+reading: the jammer cannot be attenuated without attenuating the signal identically, because the
+beamformer only ever sees <code>wᴴe</code> and there is only one <var>e</var>.</p>
+<p>What makes it dangerous is that the arithmetic does not complain:</p>
+</div>
+<div class="eq">LCMV solve, ManyDipoles, signal 30°, jammer 150°, S 0 dB / J 20 dB:
+
+  gain on signal  |wᴴe_s|² = 1.0000      <span class="cm">% asked for 1 — satisfied</span>
+  gain on jammer  |wᴴe_j|² = 7.0e-10     <span class="cm">% asked for 0 — satisfied</span>
+
+  ‖w‖² = <b>5.2e11</b>                          <span class="cm">% the bill</span>
+  noise power out = 5.2e11 · σn²
+  <b>SINR = −117.2 dB</b>                       <span class="cm">% quiescent beam gives −20.1 dB</span></div>
+<div class="note derr"><b>Both constraints are met exactly, and the result is 97 dB worse than doing
+nothing.</b> The solver satisfies the letter of the request by driving the weights to a norm of
+10<sup>11</sup>, and the noise term <code>σn²‖w‖²</code> — the one part of the SINR the two-point
+solve does not look at — annihilates the output. A test that only checked "did it null the jammer?"
+would report success.
+<p style="margin:.8em 0 0">The 2×2 matrix <code>CᴴC</code> has condition number 8.4×10<sup>11</sup>
+here, against 73 on <code>Monopoles</code> for the identical geometry. That is what the coherence
+check in <code>detect_and_null</code> detects, and it refuses:
+<code>"…has the same steering vector as the signal to within 1.0000, so a null there would cancel
+the wanted signal. Refusing to null."</code> — falling back to the quiescent beam and its −20.1 dB.</p></div>
+<div class="note"><b>Why the test must be on the vectors, not the angles.</b> 150° is <em>120° away</em>
+from 30° — far outside any guard sector, and a check on angular separation sails straight past it.
+Only comparing the two vectors catches it.</div>
+
+<h3>Degrees of freedom, and target visibility</h3>
+<div class="col">
+<p>An <var>N</var>-element array has <var>N</var> weights; one is spent holding gain on the signal,
+so <var>N−1</var> remain to place nulls with. At <var>N</var> = 1 that is zero and the array
+provably cannot null anything. The correct output is the quiescent beam and a stated reason.</p>
+<p>Separately, the target itself must be visible. In CST's <code>Copol</code> — the component
+used before 2026-10-08 — <code>patch_back2back</code> at (30°, 0°) sat <b>113 dB below</b> the
+array's best direction: a pattern null in the wrong polarization, where no beamformer, including
+the perfect-knowledge oracle, can achieve anything. The profile reported it as <em>not a test</em>.
+In the array's own polarization the same target is 3.1 dB down and perfectly visible; what stops
+this two-element array now is its element count (three are needed to tell signal, jammer and noise
+apart).</p>
+</div>
+<p class="fileref">array_profile.m · make_array.m</p>
+</section>
+
+<section id="data">
+<h2>3. Snapshots and the covariance</h2>
+<div class="col">
+<p>A real digital receiver hands you samples, not a covariance. Each step draws <var>K</var>
+snapshots per element. <var>K</var> is derived, not chosen: a covariance estimated from <var>K</var>
+samples of an <var>N</var>-element array lands within about 3 dB of the ideal once
+<var>K ≈ 2N</var> — the standard Reed–Mallett–Brennan result — so <var>K</var> = 32 for a
+16-element array, and "why 32?" has an answer.</p>
+</div>
+<div class="eq">R_block = (X·Xᴴ)/K                         <span class="cm">% this step's estimate</span>
+R       = λ·R_previous + (1−λ)·R_block     <span class="cm">% blended with the past</span>
+
+weight given to a block k steps old = (1−λ)·λᵏ
+
+1/(1−λ)  = 10 steps   <span class="cm">% effective window length — how much smoothing</span>
+λ/(1−λ)  =  9 steps   <span class="cm">% MEAN AGE of the data — this is the lag</span></div>
+<div class="col">
+<p><b>Why forget at all.</b> The jammer moves and switches off. A plain running average would
+remember every place it has ever been and put the null at the average of them, which is nowhere
+useful.</p>
+<p><b>Quote a horizon, not λ.</b> "The system remembers about ten steps" is a sentence anyone in
+the room can reason about, and it explains a surprising share of the behaviour: why an on/off edge
+cannot be resolved from this covariance, and how long a null usefully survives the jammer switching
+off.</p>
+<p><b>But there are two horizons, and they are not interchangeable.</b> Nothing ever leaves this
+average — a block from <var>k</var> steps ago just carries weight <code>(1−λ)λᵏ</code>. Summarising
+that decaying weighting in one number can be done two ways: the <em>effective window length</em>
+<code>1/(1−λ) = 10</code>, which says how much smoothing this is equivalent to, and the <em>mean age
+of the data</em> <code>λ/(1−λ) = 9</code>, which says how stale the answer is. They differ by
+exactly 1, since <code>1/(1−λ) − λ/(1−λ) = 1</code>.</p>
+<p>Window length governs memory — run lengths, the motion window. <b>Mean age governs lag</b>: the
+beamscan reports where the jammer was <em>on average</em>, and that average is 9 steps old. Using
+the wrong one in the lead over-shoots by one step's worth of motion, every step.</p>
+</div>
+<div class="note derr"><b>One implementation detail is load-bearing.</b> The update is applied
+<em>once per step, to the batch-averaged block</em>. Applying it once per snapshot column runs the
+recursion <var>K</var> times per step, shortening the true horizon by a factor of <var>K</var> while
+λ still reads 0.90 in the code. The previous implementation had exactly that bug, and it made a λ of
+0.98 appear correct.</div>
+<div class="note good"><b>Confirmed by measurement, not asserted — and it settles which horizon.</b>
+Dividing the measured lag by the drift rate gives the lag in steps directly. At 0.10 and 0.20°/step
+it comes out at <b>9.00 steps exactly</b> — the mean age <code>λ/(1−λ)</code>, not the window length
+<code>1/(1−λ) = 10</code>. (Above about 0.25°/step the ratio scatters between 8 and 10, within the 1°
+grid quantisation and the onset of smear saturation — see <code>shelved_drift.md</code>.) On a
+stationary jammer the same estimator is exact to 0.00°.</div>
+<div class="note"><b>What the memory is for when the jammer only switches on and off.</b> Not lag
+&mdash; there is no motion to lag behind. It is <em>averaging</em>. One step's 2<var>N</var> snapshots
+cannot tell the noise from a weak source: with λ = 0 the noise-floor estimate reads 0.42 of the truth,
+the eigenvalue threshold of section 4 lands inside the noise, and in a run with <b>no jammer at
+all</b> the detector reports one on 100% of steps. At λ = 0.5 it is 6.2%; from 0.7 up, none. From
+0.8 up Approach 1 is indifferent to λ, to within 0.14 dB on five arrays &mdash; so the on/off
+case sets a <em>floor</em> on λ, not a value. Measured in <code>analysis_onoff.m</code>; the sweep
+is in <a href="analysis.html#memory">the performance analysis, §7</a>.</div>
+<p class="fileref">simulate_snapshots.m · sample_covariance.m</p>
+</section>
+
+<section id="where">
+<h2>4. Approach 1a &mdash; where is the jammer</h2>
+<div class="col">
+<p>Two different questions, answered by two different properties of the covariance, and it is worth
+keeping them straight.</p>
+<p><b>The eigenvalues say <em>whether</em>.</b> A covariance built from a few strong sources plus
+noise has a handful of large eigenvalues &mdash; one per source &mdash; above a flat floor of small
+ones that are noise and nothing else. Counting how many rise above that floor counts the sources:
+two means signal plus jammer, one means the signal alone. Nothing is hardcoded, so the answer can
+change during the run, which is what presence detection requires.</p>
+<p><b>A spatial spectrum says <em>where</em>.</b> Sweep a unit-length steering vector across the sky,
+score every direction, and take the largest score outside the guard sector. Two such spectra are
+computed every step.</p>
+</div>
+<div class="eq">P_music(&theta;,&phi;)    = 1 / &#8214;V_noise&#7512; &middot; e_unit(&theta;,&phi;)&#8214;&sup2;   <span class="cm">% used: places the null</span>
+P_beamscan(&theta;,&phi;) = e_unit&#7512; &middot; R &middot; e_unit             <span class="cm">% computed and reported</span>
+
+threshold = noise_floor &middot; (1 + &radic;(N/K))&sup2;         <span class="cm">% Marchenko-Pastur edge</span></div>
+
+<h3>Two things both spectra must get right</h3>
+<div class="col">
+<p><b>Unit-norm steering vectors.</b> Both are only source estimates when <var>e</var> has unit norm.
+With raw CST vectors the scan multiplies in the array's own gain variation and reports the direction
+the array hears <em>best</em> rather than where the jammer is. Measured here, that error was
+<b>77&deg;</b> &mdash; and it looked entirely plausible.</p>
+<p><b>Exclude the guard sector.</b> The wanted signal is one of the strong sources, so both spectra
+find it too, and it is often the stronger peak. Masking the guard sector is exactly what makes "the
+largest remaining peak" mean "the jammer". Without it, Approach 1 confidently and precisely nulls
+your own signal.</p>
+</div>
+
+<h3>Which spectrum aims the null, and why it is a measured decision</h3>
+<div class="col">
+<p>MUSIC works from the <em>subspace</em> structure: the signal and the jammer occupy distinct
+eigenvectors however different their strengths. A power scan measures the <em>total</em> power
+arriving from each direction, and cannot tell a weak jammer from the sidelobe response to a strong
+signal.</p>
+<p>That distinction is not academic. Measured on <code>spacing0.6</code> with the signal 10 dB above
+the jammer (2026-09-14, in CST's weak <code>Copol</code> component, before the change to realized
+gain; the comparison has not been re-run since), the power scan's largest peak outside the guard sat at <b>azimuth 302&deg;</b> when the
+jammer was at azimuth 0 &mdash; and that peak was <b>6.87 dB higher</b> than the true direction. It
+was a sidelobe of our own signal, and the null went there.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>cell</th><th>power scan</th><th>MUSIC</th><th>achievable</th></tr></thead>
+<tbody>
+<tr><td class="lbl">spacing0.6</td><td>S strong / J weak</td><td class="warn">20.1 dB &middot; score 5</td><td class="ok">32.1 dB &middot; 100</td><td>32.2 dB</td></tr>
+<tr><td class="lbl">spacing0.6</td><td>S strong / J strong</td><td class="warn">21.0 dB &middot; score 53</td><td class="ok">32.1 dB &middot; 100</td><td>32.2 dB</td></tr>
+<tr><td class="lbl">spacing0.6_disturbed3</td><td>S strong / J weak</td><td class="warn">26.8 dB &middot; score 0</td><td class="ok">37.3 dB &middot; 100</td><td>37.9 dB</td></tr>
+<tr><td class="lbl">patchs_with_monopoles</td><td>S strong / J weak</td><td class="warn">14.8 dB &middot; score 0</td><td class="ok">36.0 dB &middot; 100</td><td>37.4 dB</td></tr>
+</tbody>
+<caption>MUSIC was better or equal in all 12 cells and reached a track score of 100 in every one.
+Old units and component — see the note above. In the 2026-10-08 runs MUSIC's aim is exact wherever
+the jammer reaches the elements above ~5 dB over noise.</caption>
+</table></div>
+<div class="note derr"><b>This was invisible for a while, and the reason matters.</b> Every earlier
+check compared only the <em>elevation</em> estimate against truth; the azimuth was never validated,
+and at weak signal it happened to be right. A confident, well-formed, sharply-peaked spectrum
+pointing 302&deg; away from the jammer produces no error and no warning. <b>Check estimators against
+ground truth on every coordinate, not the convenient one.</b></div>
+<div class="note"><b>The choice is conditional, and the condition is in the code.</b> Each spectrum
+owns a regime. MUSIC wins when the <em>signal dominates</em>. The power scan wins when the
+<em>jammer moves</em>: a jammer smeared across the covariance memory is no longer a point source, so
+MUSIC makes its noise subspace orthogonal to the whole <em>track</em>, its spectrum goes
+near-singular along a broad arc, and the peak inside it is arbitrary &mdash; max error 13.5&deg;
+against the power scan's 6.0&deg;. Drift is shelved, which removes that advantage. <b>If drift
+returns, revisit this.</b></div>
+<div class="note derr"><b>Presence detection is late, and by more than it looks.</b> The source
+threshold sits just above the <em>noise floor</em>, but a strong jammer's eigenvalue starts far above
+it &mdash; 27.5 dB on spacing0.6 at JNR 20 dB &mdash; and the covariance decays it by only
+<code>&minus;10&middot;log&#8321;&#8320;(&lambda;) = 0.46 dB</code> per step. It needs about
+<b>60 steps</b> to fall below threshold, so a jammer toggling every 10 steps never appears to switch
+off: presence reads 100%, and the demo's on/off jammer is classified <code>steady</code>. The
+lateness is set by <em>jammer strength</em>, not by the toggle period. The null is held either way,
+so no burst is ever met unprotected &mdash; but it also means the null is never <em>released</em>
+during a silence &mdash; worth up to 2.8 dB on 16 elements, depending on where the jammer sits
+(sections 6 and 11).</div>
+<p class="fileref">estimate_jammer_angle.m &middot; noise_floor_power.m</p>
+</section>
+
+<section id="what">
+<h2>5. Approach 1b &mdash; what is it doing</h2>
+<div class="col">
+<p>"Where is it" and "what has it been doing" are different questions with different evidence
+&mdash; a single covariance versus a history. Keeping them in separate functions is deliberate:
+fusing them is how the previous implementation grew a single 485-line function that could not be
+tested or explained in pieces.</p>
+</div>
+<ol class="steps col">
+<li><b>Fold first</b>, if the array is mirror-ambiguous. Otherwise a stationary jammer looks like a
+violently drifting one.</li>
+<li><b>Not seen at all &rarr; <code>absent</code></b>. No null to place.</li>
+<li><b>Seen intermittently &rarr; <code>onoff</code></b>.</li>
+<li><b>Seen consistently &rarr; <code>steady</code></b>.</li>
+</ol>
+<div class="col">
+<p><b>The label distinguishes the last two; the action does not.</b> Both aim at the <em>median</em>
+of the angles actually seen inside the window &mdash; the jammer is not moving, so averaging removes
+the grid quantisation jitter, and the median rather than the mean stops one bad estimate dragging
+the null off. The label is kept because "the jammer is intermittent" is worth reporting even when it
+does not change what we do about it.</p>
+<p><b>Why a null is held while the jammer is silent.</b> It is already in place when the jammer
+returns, so no burst starts unprotected. The price is paid during the silences, and section 6 gives
+it exactly: −10·log₁₀(1 − ρ²) per silent step — nothing where the two directions look unalike to
+the array, up to 5.4 dB where they look alike.</p>
+</div>
+<div class="note derr"><b>There is no drift branch, and removing it made the intermittent case
+better.</b> Earlier versions fitted a straight line to the angle history and, when the slope looked
+significant, extrapolated the null ahead by the covariance's own lag. But during a long silence the
+angle estimate wanders &mdash; measured ranging over <b>41&deg; to 145&deg;</b> while the jammer sat
+at 55&deg;, because there is no jammer in the covariance to lock onto. The line fit read that
+wandering as motion, called it drift, and then <em>amplified it</em> by the lead. When the jammer
+switched back on the null was aimed at 67.6&deg; instead of 55&deg;: <b>18.5 dB below the oracle
+during precisely the steps that mattered.</b>
+<p style="margin:.8em 0 0">Deleting it took the worst on/off cell from 6.5 dB below the oracle to
+0.7, and was never materially worse on any array or duty cycle tested. <b>Design lesson:</b> a
+predictor that extrapolates is only safe while its input is trustworthy, and estimator noise is
+exactly what a silent jammer produces. The drift capability and its measurements are parked in
+<code>docs/antijam_clear/shelved_drift.md</code>.</p></div>
+<p class="fileref">classify_jammer_motion.m &middot; detect_jammer.m</p>
+</section>
+
+<section id="null">
+<h2>6. Approach 1c — placing the null</h2>
+<div class="eq">C = [e_s , e_j]          <span class="cm">% the two directions you care about</span>
+g = [1 ; 0]              <span class="cm">% what you want in each: keep, kill</span>
+w = C·(CᴴC)⁻¹·g          <span class="cm">% minimum-norm solution of Cᴴw = g</span></div>
+<div class="col">
+<p>Among all weight vectors that hold unit gain on the signal <em>and</em> place an exact zero on
+the jammer, this picks the one with the smallest norm. Since the noise reaching the output is
+<code>σn²‖w‖²</code>, "smallest weights that satisfy the constraints" is not an aesthetic
+preference — it is the best of them.</p>
+<p><b>What is remarkable about it, and worth saying out loud: there is no covariance in it.</b> No
+data, no inverse of an estimated quantity, no diagonal loading, nothing to converge. It needs only
+two directions, and the whole of it fits on a whiteboard. That is what makes Approach 1 genuinely
+independent of Approach 2 rather than a variation on it.</p>
+<p><b>What it gives up.</b> It shapes the pattern at exactly two points and is indifferent to
+everything else. It ignores how strong the jammer actually is — a jammer 20 dB down gets the same
+infinitely deep null as one 40 dB up, and the degrees of freedom are spent either way. And it is
+only as good as the estimated angle; Approach 2 never needs an angle and so cannot be wrong about
+one.</p>
+</div>
+<div class="note"><b>Three ways it correctly declines to null:</b> no jammer detected (quiescent
+beam); no degrees of freedom, as on a one-element array (quiescent beam, with the reason); or the
+two directions are nearly the same <em>vector</em> to this array, which is the mirror case above and
+is caught on the vectors rather than the angles.</div>
+<div class="note"><b>What a null costs, exactly.</b> Solving the 2&times;2 system gives
+<code>‖w‖² = 1 / (‖e_s‖²(1 − ρ²))</code>, where <code>ρ = |e_sᴴe_j| / (‖e_s‖ ‖e_j‖)</code> is how
+alike the two directions look to the array; the plain beam has <code>1 / ‖e_s‖²</code>. Unit gain
+on the signal is held either way, so the whole difference is noise: a null costs
+<b><code>−10·log₁₀(1 − ρ²)</code> dB of signal-to-noise</b>. When the jammer transmits that is
+money well spent. When it is silent and the null is held anyway, it is the entire loss &mdash;
+measured against this formula over 298 cells on four arrays, the largest disagreement was 0.014 dB
+(the exceptions are weak jammers the array barely receives, where the null is off target or never
+placed). It depends on the geometry only: ρ = 0.04 costs 0.006 dB, ρ = 0.84 costs 5.4 dB, and the
+dearer of the two may well be the jammer farther from the signal. It is also the mirror check above
+seen continuously: ρ → 1 is the case that is refused.</div>
+<p class="fileref">detect_and_null.m · quiescent_weights.m</p>
+</section>
+
+<section id="maxsinr">
+<h2>7. Approach 2 — maximise SINR directly</h2>
+<div class="eq">R_loaded = R + δ·I
+w        = R_loaded⁻¹·e_s / (e_sᴴ·R_loaded⁻¹·e_s)</div>
+<div class="col">
+<p>This is the minimum-variance solution: among all <var>w</var> with unit gain on the signal, it
+minimises total output power <code>wᴴRw</code>. The signal's contribution is pinned at unit gain by
+the constraint, so minimising the total minimises <em>everything else</em> — jammer and noise
+together, in whatever proportion they happen to arrive.</p>
+<p>It never asks where the jammer is. It does not know and cannot be told. It simply refuses to pass
+power that is not coming from the signal direction, and a jammer is by definition power that is not
+coming from there. That is the whole of Approach 2, and it is why it cannot be wrong about an
+angle: it never estimates one.</p>
+</div>
+<p class="fileref">max_sinr_weights.m</p>
+</section>
+
+<section id="loading">
+<h2>8. Why diagonal loading is structural, not a knob</h2>
+<div class="col">
+<p>The wanted signal is <em>inside</em> the covariance — a real receiver cannot remove what it is
+trying to receive. That makes this MPDR rather than MVDR, and it has a sharp consequence: if the
+assumed signal direction is even slightly wrong, the solver sees wanted signal arriving from a
+direction it is not protecting, correctly identifies it as "power that is not the signal", and
+cancels <b>your own transmission</b>. The stronger your signal, the more of it there is to cancel —
+so this failure gets worse exactly when things should be getting easier.</p>
+<p>Adding <code>δ·I</code> raises the noise floor the solver believes in, which caps how much of any
+single direction it is willing to cancel, including yours.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th><span class="nocase">δ</span> / P_noise</th><th>SNR 0 dB</th><th>SNR 10 dB</th><th>SNR 20 dB</th><th>worst</th></tr></thead>
+<tbody>
+<tr><td class="lbl">0.1</td><td>6.5</td><td>−0.1</td><td class="warn">−9.2</td><td class="warn">−9.2</td></tr>
+<tr><td class="lbl">1</td><td>9.1</td><td>4.4</td><td>−4.8</td><td>−4.8</td></tr>
+<tr><td class="lbl">10</td><td>11.3</td><td>15.2</td><td>7.8</td><td>7.8</td></tr>
+<tr><td class="lbl"><b>30</b></td><td>10.7</td><td>16.8</td><td>12.3</td><td class="ok"><b>10.7</b></td></tr>
+<tr><td class="lbl">100</td><td>7.7</td><td>14.9</td><td>13.7</td><td>7.7</td></tr>
+<tr><td class="lbl">300</td><td>2.6</td><td>11.2</td><td>13.9</td><td>2.6</td></tr>
+</tbody>
+<caption>Mean SINR [dB], worst case over 0–3° of steering mismatch. spacing0.6, JNR 20 dB.
+δ = 30 is the best worst case and costs at most 1.6 dB against tuning it per condition. Measured
+2026-09 in CST's weak <code>Copol</code> component, before the change to realized gain, and not
+re-run; the trade it shows is still there in the new runs (<a href="analysis.html#a2">analysis
+§8</a>).</caption>
+</table></div>
+<div class="note derr"><b>Self-cancellation, visible in one row</b> (same older measurement). At
+light loading (δ = 0.1·P_noise) and just <b>1° of steering error</b>, raising the signal from 0 dB to 20 dB takes
+SINR from 9.7 dB down to <b>−0.7 dB</b>. Twenty dB more signal made the receiver <em>worse</em>.
+This is why δ is set by measuring against steering <em>mismatch</em> rather than against null depth:
+null depth always prefers less loading, and always being wrong in that direction is how
+self-cancellation gets shipped.</div>
+<div class="col">
+<p>δ is scaled to the <em>noise floor</em>, not to <code>trace(R)</code>. The trace is dominated by
+the jammer, so trace scaling would raise your own loading whenever the jammer got stronger —
+blunting the very null you need against it. The noise floor is the one part of the covariance that
+does not move when the jammer does.</p>
+</div>
+<p class="fileref">max_sinr_weights.m · noise_floor_power.m</p>
+</section>
+
+<section id="score">
+<h2>9. The oracle and the score</h2>
+<div class="eq">R_true = σs²·e_s·e_sᴴ + σj²·e_j·e_jᴴ + σn²·I     <span class="cm">% exact, no estimation</span>
+w_oracle = R_true⁻¹·e_s / (e_sᴴ·R_true⁻¹·e_s)
+
+score = 100 · (fraction of settled steps within 3 dB of the oracle)</div>
+<div class="col">
+<p>The oracle is built from the true directions and true powers. It is <b>not deliverable</b> — it
+is handed the answer — and it lives in its own file so that is impossible to miss. It exists so that
+every score can be quoted as "98, against an achievable 11.5 dB" rather than "98 out of 100".</p>
+<p><b>The rule the reporting code enforces: the achievable dB is printed on the same line as the
+score, always.</b> A score of 99 on a two-element array whose ceiling is 11 dB is not better than 72
+on a sixteen-element array whose ceiling is 31 dB, and a table of bare scores misleads everyone who
+reads one.</p>
+<p>A pleasant consequence worth keeping: an array that can do nothing scores 100 for doing nothing,
+because its quiescent beam <em>is</em> its optimum. The one-element array is not marked as failing;
+it is marked as achieving everything available to it, which is the truth.</p>
+<p>Scoring starts after three memory horizons. The covariance needs time to fill and the motion
+classifier needs its window; scoring the warm-up measures how fast the estimator converges, not how
+well the algorithm works, and mixing the two is how run length silently becomes a confound.</p>
+</div>
+<p class="fileref">oracle_weights.m · compare_approaches.m</p>
+</section>
+
+<section id="results">
+<h2>10. Results</h2>
+<div class="col">
+<p>Five arrays, 62 cells across signal strength, jammer strength, duty cycle and arrival angle;
+mean of three seeds. The full sweep, the held-null law, the pole and the memory study are in
+<a href="analysis.html">the performance analysis</a>.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>array</th><th>approach</th><th>gap to achievable</th><th>track score</th><th>achievable range</th></tr></thead>
+<tbody>
+<tr><td class="lbl" rowspan="2">spacing0.6</td><td>detect + null</td><td class="ok">0.00 &ndash; 1.86 dB</td><td class="ok">100 in every cell</td><td>15.6 &ndash; 37.6 dB</td></tr>
+<tr><td>max SINR</td><td>0.69 &ndash; 5.96 dB</td><td>56 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">spacing0.6_disturbed3</td><td>detect + null</td><td class="ok">0.00 &ndash; 1.80 dB</td><td class="ok">100 in every cell</td><td>13.0 &ndash; 34.1 dB</td></tr>
+<tr><td>max SINR</td><td>1.58 &ndash; 4.89 dB</td><td>0 &ndash; 99</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">patchs_with_monopoles</td><td>detect + null</td><td class="ok">0.00 &ndash; 0.90 dB</td><td class="ok">100 in every cell</td><td>3.7 &ndash; 24.4 dB</td></tr>
+<tr><td>max SINR</td><td>0.95 &ndash; 3.72 dB</td><td>1 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">irregular_array_1</td><td>detect + null</td><td class="ok">0.00 &ndash; 0.61 dB</td><td class="ok">100 in every cell</td><td>19.9 &ndash; 40.6 dB</td></tr>
+<tr><td>max SINR</td><td>0.45 &ndash; 7.12 dB</td><td>54 &ndash; 100</td><td>&nbsp;</td></tr>
+<tr><td class="lbl" rowspan="2">irregular_array_2</td><td>detect + null</td><td class="ok">0.00 &ndash; 0.37 dB</td><td class="ok">100 in every cell</td><td>19.2 &ndash; 39.7 dB</td></tr>
+<tr><td>max SINR</td><td>0.35 &ndash; 6.60 dB</td><td>55 &ndash; 100</td><td>&nbsp;</td></tr>
+</tbody>
+<caption>Track score = percent of settled steps within 3 dB of the perfect-knowledge solution.
+<code>results/analysis_sweep.csv</code>, <code>analysis_sweep_irregular.csv</code>.</caption>
+</table></div>
+<div class="col">
+<p>The demo's own two scenarios, on <code>spacing0.6</code> with the jammer 25&deg; away at 0 dB
+signal and 20 dB jammer:</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>scenario</th><th>quiescent</th><th>detect + null</th><th>max SINR</th><th>achievable</th></tr></thead>
+<tbody>
+<tr><td class="lbl">steady</td><td>&minus;7.1 dB &middot; 0</td><td class="ok">17.1 dB &middot; 100</td><td>16.3 dB &middot; 100</td><td><b>17.1 dB</b></td></tr>
+<tr><td class="lbl">on/off</td><td>6.3 dB &middot; 53</td><td class="ok">17.1 dB &middot; 100</td><td>16.5 dB &middot; 95</td><td><b>17.6 dB</b></td></tr>
+</tbody>
+<caption>Mean settled SINR &middot; track score.</caption>
+</table></div>
+
+<figure>
+<img src="assets/pattern_spacing0_6_steady.png" alt="Radiation pattern cut showing a beam at 30 degrees and a deep null at 55 degrees">
+<figcaption>The steady case as a pattern. Beam held on the signal at 30&deg;, a null deeper than
+40 dB placed exactly on the jammer at 55&deg;. The two approaches (orange under blue) are visually
+identical; the quiescent beam (grey) has nothing at 55&deg;. The shaded band is the 11.5&deg; guard
+sector &mdash; a jammer inside it would be in the main lobe and out of scope.</figcaption>
+</figure>
+
+<figure>
+<img src="assets/frame_C_sparse_jammer.png" alt="Pattern and SINR traces for an intermittent jammer">
+<figcaption>One frame of <code>results/video_C_sparse_jammer.mp4</code>: a jammer transmitting a
+quarter of the time. <b>Left:</b> the null at 55&deg; is held even at this instant, when the jammer
+is silent (dotted marker). <b>Right:</b> Approach 1 (orange) is a flat line: its weights are the
+same vector on every step, and an exact null lets nothing through whether the jammer transmits or
+not. During silences it sits 1.0 dB under the ceiling &mdash; the price of the held null at this
+geometry (section 6). Approach 2 (blue) dips by about 4 dB each time the jammer returns, and recovers
+over a few steps. The unadapted beam (grey) is not late: it has no null, and sits at &minus;7.1 dB for
+the whole of every burst.</figcaption>
+</figure>
+
+<div class="note"><b>Where Approach 2 loses.</b> Its gap opens to 5&ndash;7 dB at strong signal, and
+that is the price of a single fixed diagonal loading: &delta; = 30 is the best compromise across mismatch
+and signal strength, but at 20 dB signal a larger &delta; would be better and the fixed value gives
+some away. Approach 1 is immune because it never inverts the estimated covariance at all &mdash; it
+works from two directions and nothing else.</div>
+</section>
+
+<section id="limits">
+<h2>11. What this version gives up</h2>
+<div class="col">
+<p>Stated plainly, because a report containing only successes is not a report.</p>
+</div>
+
+<h3>Moving jammers &mdash; shelved by decision</h3>
+<div class="col">
+<p>The drift branch was <b>removed</b>, and removing it made the intermittent case better (&sect;5).
+What the drift path achieved before removal, and why it is not simply a matter of building a better
+predictor, is recorded in full in <code>docs/antijam_clear/shelved_drift.md</code>. The headline:</p>
+<ul class="tight">
+<li><b>Qualified to roughly 0.5&deg;/s, broken by 1.5&deg;/s</b>, against about 10&deg;/s for the
+previous implementation &mdash; a <b>20&times; narrower envelope</b>.</li>
+<li><b>A Kalman filter is not the fix.</b> The aim is <code>angle + rate &times; lag</code>, and a
+filter can only improve the rate. Feeding the loop the <em>true</em> rate bounds every rate
+estimator that could exist: worth <b>at most 1.1 dB</b>. Feeding it the true <em>angle</em> reached
+the oracle. Nearly 10 dB is in the angle, about 1 dB in the rate.</li>
+<li><b>The lever is &lambda;</b>, the covariance memory &mdash; worth +8.3 dB at 1&deg;/step. But a
+shorter memory is only safe once presence detection is fast enough to suppress angle estimates taken
+while the jammer is silent. Order of work: presence detector first, shorter memory second.</li>
+</ul>
+</div>
+
+<h3>Also deliberately absent</h3>
+<div class="col">
+<ul class="tight">
+<li><b>The fast presence covariance</b> &mdash; a second EMA at λ = 0.5, used only for
+presence detection. Without it the system reads the jammer as transmitting 100% of the time against
+a true 50%, and so never releases the null during a silence. <b>Priced by a bound</b> &mdash;
+re-scoring every on/off run with the null released on exactly the silent steps: at 50% duty,
+worth 0.00 to 2.80 dB on 16 elements, 0.01 to 0.83 dB on the 23-element irregular arrays &mdash;
+Approach 1's whole remaining gap wherever the jammer is received well, and exactly the cost of
+section 6 times the silent fraction. It is the next thing to build wherever ρ is large. One caution
+for whoever builds it: at λ = 0.5 the same eigenvalue test sees a phantom jammer on 6&ndash;20% of
+jammer-free steps, so it must not take its noise-floor reference from a covariance that thin.</li>
+<li><b>Two-component (total) polarization</b> &mdash; each array is simulated in its own polarization
+only, and a jammer arriving in the orthogonal one is not modelled.</li>
+<li><b>Mode S, the frequency/notch layer, and every campaign runner</b> &mdash; out of scope for a
+readable Mode C implementation.</li>
+<li><b>Multiple simultaneous jammers, polarization mismatch, real-time compute budget</b> &mdash;
+not addressed.</li>
+</ul>
+<p>Two features are recorded as <em>not to be reintroduced</em>: graded null release (built,
+measured, capped at +0.9 dB mean with zero extra passing cells) and data-driven adaptive loading
+(+0.00 pp across 90 cells, and it crashed two arrays). Diagonal loading itself is mandatory; it is
+the <em>adaptive</em> variant that is worthless.</p>
+</div>
+
+<h3>Geometries that are refused rather than attempted</h3>
+<div class="col">
+<ul class="tight">
+<li><b>Jammers inside the guard sector</b>, which is derived per (array, target) from the array's own
+beamwidth and spans 3.4&deg; to 40.8&deg; across the five arrays analysed.</li>
+<li><b>Targets sitting in a pattern null</b> &mdash; as <code>patch_back2back</code> at
+(30&deg;, 0&deg;) was in the wrong polarization, 113 dB below its best direction.</li>
+<li><b>Geometries where the array cannot separate the two directions at all</b> &mdash; detected on
+the <em>vectors</em>, not the angles (ManyDipoles' mirror, section 2), and reported as "not a test"
+rather than run and scored.</li>
+<li><b>Arrays with no degrees of freedom</b> &mdash; a one-element array cannot null anything, and
+says so.</li>
+</ul>
+</div>
+<div class="note good"><b>Within the envelope, there is very little left on the table.</b> Across all
+62 cells of the sweep on five arrays, Approach 1's gap to perfect knowledge runs from 0.00 to
+1.86 dB, with a track score of 100 in every one &mdash; and that gap is the held null.</div>
+</section>
+
+<section id="map">
+<h2>12. The constants, and the file map</h2>
+<div class="col">
+<p>These are the only numbers in the method that need defending, and they fit on one screen at the
+top of <code>run_demo.m</code>. Only the first and the last are chosen; the one in between is
+computed from λ.</p>
+</div>
+<div class="eq">FORGETTING_LAMBDA        = 0.90;   <span class="cm">% how far back the covariance remembers</span>
+COVARIANCE_HORIZON_STEPS = 10;     <span class="cm">% = 1/(1−λ)  — window length, sets memory</span>
+LOADING_FACTOR           = 30;     <span class="cm">% × noise floor; set by measurement</span></div>
+<div class="col">
+<p><b>Two tuned numbers, λ and the loading factor; everything else follows.</b> The mean age
+λ/(1−λ) of section 3 no longer appears here: it set the drift lead, and drift is shelved. And λ
+itself only has to clear a floor &mdash; anything from 0.8 up serves on/off to within 0.14 dB. Beyond it:
+<var>K</var> = 2·<var>N</var> from Reed–Mallett–Brennan, the guard from the array's beamwidth, the
+eigenvalue threshold from the Marchenko–Pastur edge, and the run lengths from the estimators'
+convergence requirements.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th>file</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td class="lbl">load_array</td><td class="d">Parse a CST folder, stack one polarization component, convert to realized gain.</td></tr>
+<tr><td class="lbl">load_ffs_array</td><td class="d">The same for CST far-field source (.ffs) files: Ludwig-3 components, stimulated power.</td></tr>
+<tr><td class="lbl">steering_vector</td><td class="d">The array's response in one direction. The physical primitive.</td></tr>
+<tr><td class="lbl">array_profile</td><td class="d">Guard sector, mirror coherence, degrees of freedom, target visibility.</td></tr>
+<tr><td class="lbl">make_array</td><td class="d">The antenna and its target, as one object.</td></tr>
+<tr><td class="lbl">make_scenario</td><td class="d">The ground truth. Never passed to an algorithm.</td></tr>
+<tr><td class="lbl">simulate_snapshots</td><td class="d">Truth in, snapshots out. The boundary.</td></tr>
+<tr><td class="lbl">sample_covariance</td><td class="d">What the array has been hearing lately.</td></tr>
+<tr><td class="lbl">noise_floor_power</td><td class="d">The noise level, for the threshold and the loading.</td></tr>
+<tr><td class="lbl">estimate_jammer_angle</td><td class="d">Whether (eigenvalues) and where (beamscan; MUSIC reported).</td></tr>
+<tr><td class="lbl">classify_jammer_motion</td><td class="d">Steady / onoff / absent, and where to aim.</td></tr>
+<tr><td class="lbl">detect_jammer</td><td class="d">The seam: calls the two above, returns one state.</td></tr>
+<tr><td class="lbl">detect_and_null</td><td class="d"><b>Approach 1.</b> Two directions, closed form.</td></tr>
+<tr><td class="lbl">max_sinr_weights</td><td class="d"><b>Approach 2.</b> Loaded minimum-variance solve.</td></tr>
+<tr><td class="lbl">quiescent_weights</td><td class="d">The plain beam: baseline and graceful fallback.</td></tr>
+<tr><td class="lbl">oracle_weights</td><td class="d">The ceiling. Not deliverable.</td></tr>
+<tr><td class="lbl">output_sinr_db</td><td class="d">The one scorer.</td></tr>
+<tr><td class="lbl">run_closed_loop</td><td class="d">The whole method, once per step.</td></tr>
+<tr><td class="lbl">compare_approaches</td><td class="d">Table, score with its ceiling, CSV.</td></tr>
+<tr><td class="lbl">plot_pattern_cut</td><td class="d">The picture that makes the null visible.</td></tr>
+<tr><td class="lbl">run_demo</td><td class="d">The main script. Read it top to bottom.</td></tr>
+</tbody>
+</table></div>
+<div class="col">
+<p>Depends on <code>MATLAB/matlab_utils/</code> for CST parsing and pattern maths, and on nothing in
+<code>MATLAB/antijam_utils/</code>. Runs on MATLAB R2020a. Results are written to
+<code>MATLAB/antijam_clear/results/</code>.</p>
+</div>
+<p class="fileref">Part of: Antenna Array Pattern Optimization Tool — anti-jam milestone, clear
+reimplementation.</p>
+</section>
+
+</div>

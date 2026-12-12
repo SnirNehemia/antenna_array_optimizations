@@ -1,0 +1,505 @@
+<title>Room Multipath Beamforming</title>
+<meta name="description" content="Our understanding of the multipath-room beamforming request and the proposed approach, built on the customer's TR 38.901 room model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:ital,wght@0,400;0,600;1,400&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column (~68ch) on a cool engineering-paper ground; tables, the room figure
+   and equations break out to a wider measure. Path colours are shared by the figure and the tables. */
+:root {
+  --bg: #f5f7f8;
+  --surface: #ffffff;
+  --fg: #17212b;
+  --muted: #5b6873;
+  --rule: #d8dfe4;
+  --accent: #0e6a70;
+  --accent-soft: #e3f0f0;
+  --los: #b2611c;
+  --wall: #0e6a70;
+  --floor: #4357a6;
+  --note: #f3ede2;
+  --font-display: "Spectral", "Georgia", "Times New Roman", serif;
+  --font-body: "Public Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", "Menlo", monospace;
+  --measure: 68ch;
+  --wide: 980px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10161b; --surface: #172028; --fg: #e4eaee; --muted: #98a6b1; --rule: #2a3742;
+    --accent: #5bb9bd; --accent-soft: #173238; --los: #e39a52; --wall: #5bb9bd; --floor: #8e9de6;
+    --note: #2a2519; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10161b; --surface: #172028; --fg: #e4eaee; --muted: #98a6b1; --rule: #2a3742;
+  --accent: #5bb9bd; --accent-soft: #173238; --los: #e39a52; --wall: #5bb9bd; --floor: #8e9de6;
+  --note: #2a2519; color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.page {
+  max-width: var(--wide);
+  margin-inline: auto;
+  padding-inline: 20px;
+  padding-block: 40px 72px;
+  display: grid;
+  gap: 48px;
+}
+.prose { max-width: var(--measure); min-width: 0; }
+.prose > * + * { margin-top: 0.85em; }
+section { display: grid; gap: 18px; min-width: 0; }
+
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.9rem, 4.2vw, 2.7rem); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; font-weight: 600; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.3em; }
+li + li { margin-top: 0.35em; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h2.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; line-height: 1.4; }
+.sec-head { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding-top: 22px; }
+.sec-head .eyebrow { color: var(--muted); }
+
+header.masthead { display: grid; gap: 16px; }
+.meta {
+  display: flex; flex-wrap: wrap; gap: 6px 22px;
+  font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted);
+}
+.lede { font-size: 1.12rem; max-width: var(--measure); }
+
+/* At a glance */
+.glance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.glance > div { background: var(--surface); padding: 18px 20px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.glance h3 { font-size: 1.02rem; }
+.glance p { font-size: 0.95rem; color: var(--fg); }
+
+/* Settled decisions */
+.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.decision {
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--surface);
+  padding: 14px 16px; display: grid; gap: 4px; min-width: 0;
+}
+.decision .k { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.decision .v { font-weight: 600; }
+.decision .d { font-size: 0.9rem; color: var(--muted); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; min-width: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+th { font-family: var(--font-mono); font-weight: 500; font-size: 0.76rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.88rem; white-space: nowrap; }
+td.ok { color: var(--accent); font-family: var(--font-mono); font-size: 0.88rem; white-space: nowrap; }
+.swatch { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.sw-los { background: var(--los); } .sw-wall { background: var(--wall); } .sw-floor { background: var(--floor); }
+caption { caption-side: bottom; text-align: left; padding: 10px 14px; font-size: 0.85rem; color: var(--muted); }
+
+/* Equations */
+.eq {
+  font-family: var(--font-mono); font-size: 0.92rem; line-height: 1.75;
+  background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent);
+  border-radius: 4px; padding: 14px 18px; overflow-x: auto; white-space: pre; max-width: var(--measure);
+}
+
+/* Callout */
+.callout {
+  background: var(--accent-soft); border-radius: 6px; padding: 16px 20px; max-width: var(--measure);
+  display: grid; gap: 6px;
+}
+.callout .eyebrow { color: var(--accent); }
+.aside-note { background: var(--note); border-radius: 6px; padding: 14px 18px; max-width: var(--measure); font-size: 0.95rem; }
+
+/* Figure */
+figure { margin: 0; display: grid; gap: 10px; min-width: 0; }
+.fig-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; }
+.fig-wrap svg { display: block; width: 100%; min-width: 560px; height: auto; }
+figcaption { font-size: 0.88rem; color: var(--muted); max-width: var(--measure); }
+.room-wall { fill: none; stroke: var(--fg); stroke-width: 2; }
+.room-fill { fill: var(--bg); }
+.dim { stroke: var(--muted); stroke-width: 1; fill: none; }
+.svg-label { fill: var(--muted); font-family: var(--font-mono); font-size: 13px; }
+.svg-strong { fill: var(--fg); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.p-los { stroke: var(--los); stroke-width: 2.6; fill: none; }
+.p-wall { stroke: var(--wall); stroke-width: 2.2; fill: none; }
+.p-wall-far { stroke: var(--wall); stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+.p-floor { stroke: var(--floor); stroke-width: 2.2; fill: none; }
+.t-los { fill: var(--los); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.t-wall { fill: var(--wall); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.t-floor { fill: var(--floor); font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+.node-ap { fill: var(--fg); }
+.node-dev { fill: var(--accent); }
+.hit { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; }
+
+/* Plan */
+.phases { display: grid; gap: 12px; }
+.phase {
+  display: grid; grid-template-columns: 64px 1fr; gap: 16px;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); padding: 16px 18px;
+}
+.phase .id { font-family: var(--font-mono); font-weight: 500; font-size: 1.05rem; color: var(--accent); }
+.phase > div { min-width: 0; display: grid; gap: 6px; }
+.phase .gate { font-size: 0.9rem; color: var(--muted); }
+.phase .gate strong { color: var(--fg); }
+
+/* Questions */
+ol.questions { padding-left: 0; list-style: none; counter-reset: q; display: grid; gap: 14px; max-width: var(--measure); }
+ol.questions > li { counter-increment: q; display: grid; grid-template-columns: 2.2em 1fr; gap: 8px; margin: 0; }
+ol.questions > li::before { content: counter(q, lower-alpha) "."; font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
+ol.questions > li > div { min-width: 0; display: grid; gap: 4px; }
+ol.questions .why { font-size: 0.92rem; color: var(--muted); }
+
+.mono { font-family: var(--font-mono); font-size: 0.9em; }
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 18px; max-width: var(--measure); }
+
+@media (max-width: 520px) {
+  .page { padding-block: 28px 56px; gap: 38px; }
+  .phase { grid-template-columns: 1fr; gap: 6px; }
+}
+</style>
+
+<main class="page">
+
+<header class="masthead">
+  <div class="eyebrow">Technical proposal · for review</div>
+  <h1>Beamforming in a multipath room</h1>
+  <div class="meta">
+    <span>8 October 2026</span>
+    <span>Basis: your note “Small-Scale Fading Model for a 4 × 4 m Room”</span>
+    <span>3GPP TR 38.901 V19.3.0</span>
+  </div>
+  <p class="lede">You asked how to steer an antenna array optimally in a small room where the signal arrives over a direct path and over reflections, with no jammer present. This page sets out how we read the request and what your channel model needs before it can evaluate an array. It then describes the method we propose, how we will measure it, and the points we still need from you.</p>
+</header>
+
+<section aria-labelledby="glance">
+  <h2 id="glance" class="eyebrow">At a glance</h2>
+  <div class="glance">
+    <div>
+      <h3>Your model reproduces exactly</h3>
+      <p>We ran your generator unchanged. It matches every figure in your note: K = 7.00 dB, delay spread 10.00 ns, coherence bandwidth 22 MHz.</p>
+    </div>
+    <div>
+      <h3>It needs directions</h3>
+      <p>A tapped delay line has no arrival angles, so no antenna pattern can change it. Its clustered twin, CDL-D, has the same taps plus angles. We build on CDL-D and keep your numbers as the acceptance test.</p>
+    </div>
+    <div>
+      <h3>The proposed receiver is blind</h3>
+      <p>The device forms its weights from its own received samples, using the dominant eigenvector of their covariance. That is the maximum-SNR combiner for the room's multipath. It needs no channel model, position or direction.</p>
+    </div>
+    <div>
+      <h3>Open points</h3>
+      <p>The main one is the operating point. In this room the per-element SNR is already about 43–67 dB before any array gain.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-decisions">
+  <div class="sec-head">
+    <span class="eyebrow">1 · Scope</span>
+    <h2 id="s-decisions">What is settled</h2>
+  </div>
+  <div class="decisions">
+    <div class="decision"><span class="k">Array location</span><span class="v">On the user's device</span><span class="d">At 1 m height. A single-antenna access point (AP) sits on the 3 m ceiling.</span></div>
+    <div class="decision"><span class="k">Carrier</span><span class="v">2.4 GHz</span><span class="d">The device array is modelled from CST-simulated element patterns at this frequency.</span></div>
+    <div class="decision"><span class="k">What the device knows</span><span class="v">Only its received samples</span><span class="d">It has no channel information, no room position and no assumed direction to the AP. This matches the anti-jam study.</span></div>
+    <div class="decision"><span class="k">Implementation</span><span class="v">MATLAB R2020a</span><span class="d">Your Python generator is ported, then checked against its own output.</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="s-model">
+  <div class="sec-head">
+    <span class="eyebrow">2 · Your channel model</span>
+    <h2 id="s-model">What you supplied, checked</h2>
+  </div>
+  <div class="prose">
+    <p>Your note defines a static small-scale-fading model for a 4 × 4 × 3 m room. It uses the InH-Office LOS scenario: the AP at 3 m, the device at 1 m, model TDL-D with K = 7 dB and an RMS delay spread of 10 ns. Your script <span class="mono">tdl_room_channel.py</span> implements it. We ran it unmodified:</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Quantity</th><th class="num">Your note</th><th class="num">Your script, re-run</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Ricean K-factor</td><td class="num">7 dB</td><td class="num">7.00 dB</td><td class="ok">matches</td></tr>
+        <tr><td>RMS delay spread</td><td class="num">10 ns</td><td class="num">10.00 ns</td><td class="ok">matches</td></tr>
+        <tr><td>Mean channel energy</td><td class="num">1</td><td class="num">1.001</td><td class="ok">matches</td></tr>
+        <tr><td>Diffuse-part coherence bandwidth (50%)</td><td class="num">≈ 22 MHz</td><td class="num">22 MHz</td><td class="ok">matches</td></tr>
+        <tr><td>Full-channel |R(Δf)| up to 200 MHz</td><td class="num">≥ 0.87</td><td class="num">≥ 0.87</td><td class="ok">matches</td></tr>
+        <tr><td>Power-delay profile, 14 taps</td><td class="num">Section 2 table</td><td class="num">identical</td><td class="ok">matches</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose">
+    <p>We agree with your reading of it. The channel is dominated by the direct path, and over a 20 MHz Wi-Fi band it is nearly flat.</p>
+  </div>
+</section>
+
+<section aria-labelledby="s-directions">
+  <div class="sec-head">
+    <span class="eyebrow">3 · The one change the model needs</span>
+    <h2 id="s-directions">An array needs to know where each path comes from</h2>
+  </div>
+  <div class="prose">
+    <p>TR 38.901 §7.7.4 states that the TDL models are derived from the CDL (clustered delay line) models by assuming ideal isotropic antennas at both ends. A TDL keeps each path's delay and power but discards its direction.</p>
+    <p>An antenna array acts only through direction: its gain is a function of the angle a path arrives from. Against a TDL, every set of array weights sees the same channel up to a constant, so there is nothing to optimise. Your model describes what one isotropic antenna experiences in the room. To evaluate an array, it has to keep the directions.</p>
+    <p>The standard supplies the extension directly. <strong>CDL-D</strong> (Table 7.7.1-4) has exactly the same 14 delays and powers as TDL-D (Table 7.7.2-4). It adds:</p>
+    <ul>
+      <li>arrival and departure angles for every cluster;</li>
+      <li>20 rays per cluster, with per-cluster arrival spreads of 8° in azimuth and 3° in zenith;</li>
+      <li>a cross-polarisation ratio of 11 dB.</li>
+    </ul>
+    <p>The K-factor rescaling (§7.7.6) and delay scaling (§7.7.3) are the same procedures your code already applies. Each element's channel then follows §7.5 Step 11. It weights every ray by the element's complex field pattern in that ray's arrival direction, and those are exactly the CST-simulated patterns of the device array.</p>
+  </div>
+  <div class="callout">
+    <span class="eyebrow">Acceptance test</span>
+    <p>A correct CDL-D implementation fed <em>isotropic</em> antennas must reproduce your TDL figures: K = 7.00 dB, DS = 10.00 ns, your tap table, 22 MHz, ≥ 0.87. This extends your model to an array without replacing it.</p>
+  </div>
+  <h3>Three adaptations for this room</h3>
+  <div class="prose">
+    <ol>
+      <li><strong>Move the arrival angles to the room's geometry.</strong> CDL-D's direct path arrives almost horizontally, at 81.5° from zenith. At a device 1 m above the floor under a 3 m ceiling, the direct path always arrives from above: 0° to 54° from zenith, depending on where the device is. §7.7.5.1 provides the translation.</li>
+      <li><strong>Vary the directions between realizations.</strong> In a CDL only the ray phases are random; the directions are fixed. §7.7.5.1 itself notes that fixed angles let a fixed beam look better than it should. We draw new directions per realization. Because the device is hand-held, we also draw a random device orientation, using the coordinate rotation of §7.1.</li>
+      <li><strong>Size the angular spreads for a small room.</strong> 3GPP derived the InH-Office statistics for an open-plan office floor of 120 × 50 × 3 m, served by twelve ceiling APs 20 m apart (Table 7.2-2). Your room is far smaller, and your note already adjusts for that: it uses a 10 ns delay spread against an InH LOS median of about 20 ns. We propose the same treatment for the angular spreads. We start from the InH LOS medians (arrival azimuth spread ≈ 42°, arrival zenith spread ≈ 17°) and sweep around them.</li>
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="s-geometry">
+  <div class="sec-head">
+    <span class="eyebrow">4 · The room seen from the device</span>
+    <h2 id="s-geometry">Multipath reaches the device from above, the sides and below</h2>
+  </div>
+  <div class="prose">
+    <p>In a room this small, the first-order reflections can be computed directly from the geometry, with the AP mirrored in each wall and in the floor. This gives an intuition for what the array works with. The example is a device standing close to one wall.</p>
+  </div>
+  <figure>
+    <div class="fig-wrap">
+      <svg viewBox="0 0 720 430" role="img" aria-labelledby="fig-room-title fig-room-desc">
+        <title id="fig-room-title">Cross-section of the room with the four in-plane propagation paths</title>
+        <desc id="fig-room-desc">A 4 m wide, 3 m high cross-section. The access point is at the ceiling centre and the device is 0.2 m from the right wall at 1 m height. The direct path comes from above. One reflection comes off the near wall from the right, one off the far wall, and one off the floor from below.</desc>
+        <!-- scale: 120 px per metre; x = 80 + 120*x_m, y = 380 - 120*z_m -->
+        <rect class="room-fill" x="80" y="20" width="480" height="360"/>
+        <!-- paths: AP (2,3) -> (320,20); device (3.8,1) -> (536,260) -->
+        <polyline class="p-wall-far" points="320,20 80,102.8 536,260"/>
+        <polyline class="p-floor" points="320,20 482,380 536,260"/>
+        <polyline class="p-wall" points="320,20 560,238.2 536,260"/>
+        <line class="p-los" x1="320" y1="20" x2="536" y2="260"/>
+        <rect class="room-wall" x="80" y="20" width="480" height="360"/>
+        <!-- reflection points -->
+        <circle class="hit" cx="80" cy="102.8" r="4"/>
+        <circle class="hit" cx="482" cy="380" r="4"/>
+        <circle class="hit" cx="560" cy="238.2" r="4"/>
+        <!-- AP -->
+        <rect class="node-ap" x="306" y="20" width="28" height="9" rx="2"/>
+        <text class="svg-strong" x="342" y="14">AP · ceiling, 3 m</text>
+        <!-- device -->
+        <rect class="node-dev" x="526" y="255" width="20" height="11" rx="2"/>
+        <text class="svg-strong" x="574" y="272">device</text>
+        <text class="svg-label" x="574" y="289">at 1 m</text>
+        <!-- path labels, placed clear of the lines -->
+        <text class="t-los" x="464" y="200" text-anchor="end">direct</text>
+        <text class="t-los" x="464" y="216" text-anchor="end">0 ns</text>
+        <text class="t-wall" x="574" y="222">near wall</text>
+        <text class="t-wall" x="574" y="238">0.9 ns</text>
+        <text class="t-wall" x="96" y="46">far wall · 11.5 ns</text>
+        <text class="t-floor" x="372" y="372">floor · 5.7 ns</text>
+        <!-- dimensions -->
+        <line class="dim" x1="80" y1="404" x2="560" y2="404"/>
+        <line class="dim" x1="80" y1="398" x2="80" y2="410"/>
+        <line class="dim" x1="560" y1="398" x2="560" y2="410"/>
+        <text class="svg-label" x="306" y="422">4 m</text>
+        <line class="dim" x1="56" y1="20" x2="56" y2="380"/>
+        <line class="dim" x1="50" y1="20" x2="62" y2="20"/>
+        <line class="dim" x1="50" y1="380" x2="62" y2="380"/>
+        <text class="svg-label" x="20" y="205">3 m</text>
+      </svg>
+    </div>
+    <figcaption>A cross-section through the AP and the device, at (3.8, 2, 1) m. The two side-wall reflections leave this plane and are listed in the table only. The figure is drawn to scale; reflection losses are not shown.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Path</th><th class="num">Excess delay</th><th>Arrives from</th><th class="num">Angle from direct path</th><th class="num">Spreading vs direct</th></tr></thead>
+      <tbody>
+        <tr><td><span class="swatch sw-los"></span>Direct (LOS)</td><td class="num">0 ns</td><td>above, 42° from zenith</td><td class="num">—</td><td class="num">0 dB</td></tr>
+        <tr><td><span class="swatch sw-wall"></span>Near wall</td><td class="num">0.9 ns</td><td>the side opposite the AP, 48° from zenith</td><td class="num">90°</td><td class="num">−0.9 dB</td></tr>
+        <tr><td><span class="swatch sw-floor"></span>Floor</td><td class="num">5.7 ns</td><td>below, 156° from zenith</td><td class="num">114°</td><td class="num">−4.2 dB</td></tr>
+        <tr><td><span class="swatch sw-wall"></span>Side walls (×2)</td><td class="num">7.1 ns</td><td>the sides, 66° from zenith</td><td class="num">56°</td><td class="num">−5.1 dB</td></tr>
+        <tr><td><span class="swatch sw-wall"></span>Far wall</td><td class="num">11.5 ns</td><td>the AP's side, 71° from zenith</td><td class="num">29°</td><td class="num">−7.2 dB</td></tr>
+      </tbody>
+      <caption>Free-space spreading only. Wall and floor reflection losses come on top and depend on the materials.</caption>
+    </table>
+  </div>
+  <div class="prose">
+    <p>Two things follow.</p>
+    <ul>
+      <li><strong>The reflections cannot be separated in time.</strong> All of them arrive within 12 ns of the direct path, which agrees with your note's 3–15 ns. That is a fraction of one sample at Wi-Fi bandwidths. The near-wall reflection here is 0.9 ns late and almost as strong as the direct path, so a single antenna sees the two as one path that can fade deeply.</li>
+      <li><strong>They are well separated in angle.</strong> The same near-wall reflection arrives 90° away from the direct path. The device sits inside a field coming from above, from the sides and from below, and an array can add those contributions in phase. That is the opportunity this proposal is built on.</li>
+    </ul>
+    <p>At a more central position, such as (3, 3, 1) m, the picture is the same: reflections 4–10 ns late, arriving 42–125° away from the direct path.</p>
+  </div>
+</section>
+
+<section aria-labelledby="s-method">
+  <div class="sec-head">
+    <span class="eyebrow">5 · Proposed method</span>
+    <h2 id="s-method">Blind eigen-beamforming at the device</h2>
+  </div>
+  <div class="prose">
+    <p>With no jammer, the samples at the device's N elements are the wanted signal through the room channel, plus receiver noise. At one frequency the room channel is a single vector <span class="mono">h</span>. It holds one complex number per element and sums the direct path and every reflection, each weighted by that element's pattern.</p>
+  </div>
+  <div class="eq">x(t) = h·s(t) + n(t)
+R  = E[x·xᴴ] = P·h·hᴴ + σ²·I
+w  = dominant eigenvector of R̂ = (1/K)·Σ x·xᴴ   →   w ∝ h
+SNR(w) = P·|wᴴh|² / (σ²·‖w‖²)  ≤  P·‖h‖² / σ²     equality only for w ∝ h</div>
+  <div class="prose">
+    <p>The dominant eigenvector of the received covariance points along <span class="mono">h</span>. By the Cauchy–Schwarz inequality, weights proportional to <span class="mono">h</span> give the highest SNR any weight vector can reach on that channel. The device estimates them from its own samples, without knowing the channel, its position or the AP's direction. It adds the direct path and every reflection in phase.</p>
+    <p>The resulting radiation pattern is an output, not something we design. It is generally not one beam. It has lobes toward the direct path and the strong reflections, phased so their contributions add.</p>
+    <p><strong>Across the band.</strong> With one weight vector for the whole 20 MHz, the dominant eigenvector of the band-averaged covariance maximises the average SNR. A receiver that can weight each subcarrier separately can take one eigenvector per subcarrier. Your note shows the channel is nearly flat, so we expect the two to perform almost identically, and we will measure the difference rather than assume it.</p>
+  </div>
+  <div class="aside-note">
+    <p><strong>Why not steer a beam at the AP, or reuse the anti-jam maximum-SINR solution?</strong> Steering at one direction collects only the power arriving from that direction, and the device does not know the direction in any case. The anti-jam maximum-SINR beamformer needs an assumed signal direction. In a room, the reflected copies of the wanted signal arrive from elsewhere, so that beamformer would treat them as interference and cancel part of the user's own signal. The eigen-beam has neither problem. We include direction steering as a baseline so the difference is measured.</p>
+  </div>
+</section>
+
+<section aria-labelledby="s-eval">
+  <div class="sec-head">
+    <span class="eyebrow">6 · Evaluation</span>
+    <h2 id="s-eval">How we will measure it</h2>
+  </div>
+  <div class="prose">
+    <p>The framework is the same as in the anti-jam study. The channel model is used only to generate the received samples. The receiver sees nothing but those samples. The true channel is used afterwards, only to compute the ceilings the receiver is scored against.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Receiver</th><th>Uses</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>One element</td><td>samples of a single element</td><td>Reference: a device without an array</td></tr>
+        <tr><td>Best single element</td><td>received power per element</td><td>Selection diversity, the cheapest improvement</td></tr>
+        <tr><td>Direction steering</td><td>samples; strongest arrival direction estimated, beam steered there</td><td>The literal reading of “beam-steering”</td></tr>
+        <tr><td><strong>Eigen-beam (proposed)</strong></td><td>samples; one weight vector for the band</td><td>The proposed method</td></tr>
+        <tr><td>Ceiling, one weight</td><td>the true channel</td><td>Best possible single weight vector; not achievable in practice</td></tr>
+        <tr><td>Ceiling, per subcarrier</td><td>the true channel</td><td>Maximum-ratio combining on every subcarrier: the absolute bound</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose">
+    <p><strong>Scenarios</strong></p>
+    <ul>
+      <li>Your LOS sensitivity set: K = 3 / 7 / 11 dB × delay spread 5 / 10 / 15 ns.</li>
+      <li>Blocked direct path, using CDL-A, B and C (your note lists TDL-A at 10–15 ns).</li>
+      <li>Device positions across the room, with random device orientation.</li>
+      <li>A sweep of per-element SNR and of the number of samples used to estimate the covariance.</li>
+    </ul>
+    <p><strong>Metrics</strong></p>
+    <ul>
+      <li>Mean SNR gain over a single element.</li>
+      <li>The 5% and 1% outage SNR, which shows protection against fades.</li>
+      <li>The capacity-equivalent SNR over the band: the flat SNR with the same throughput.</li>
+      <li>The gap from each receiver to the two ceilings.</li>
+    </ul>
+  </div>
+  <h3>What we expect, to be confirmed by the measurements</h3>
+  <div class="prose">
+    <ul>
+      <li>The eigen-beam should come close to the one-weight ceiling at practical SNRs, because a Wi-Fi packet gives many samples for the covariance estimate.</li>
+      <li>The largest gain over a single element should appear in the outage figures rather than the mean, because the array combines elements that fade differently.</li>
+      <li>Direction steering should fall short of the eigen-beam by the share of power arriving outside its beam. The gap should be larger when the direct path is blocked.</li>
+      <li>One weight vector for 20 MHz should match per-subcarrier weights, because the channel is nearly flat.</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="s-plan">
+  <div class="sec-head">
+    <span class="eyebrow">7 · Plan</span>
+    <h2 id="s-plan">Three phases, each with a gate</h2>
+  </div>
+  <div class="phases">
+    <div class="phase">
+      <span class="id">R1</span>
+      <div>
+        <strong>Spatial room channel in MATLAB</strong>
+        <p>The CDL tables; K and delay-spread scaling exactly as in your code; arrival angles moved to the room's geometry; random directions and device orientation; the device array's CST patterns at 2.4 GHz, both polarisation components.</p>
+        <p class="gate"><strong>Gate:</strong> with isotropic antennas it reproduces your TDL figures. A single ray reproduces the array's simulated response in that direction exactly.</p>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="id">R2</span>
+      <div>
+        <strong>Blind receiver, baselines and ceilings</strong>
+        <p>The evaluation in section 6, across the scenario set.</p>
+        <p class="gate"><strong>Gate:</strong> a table of every receiver against both ceilings, which shows where any further gain remains.</p>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="id">R3</span>
+      <div>
+        <strong>Refinements, only where R2 shows a gap</strong>
+        <p>For example, a per-subband beamformer, estimation from very few samples, or hardware limits such as phase-only or coarsely quantised weights.</p>
+        <p class="gate"><strong>Gate:</strong> each refinement must beat its R2 baseline on channel realizations it was not tuned on.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-questions">
+  <div class="sec-head">
+    <span class="eyebrow">8 · Open points</span>
+    <h2 id="s-questions">What we need from you</h2>
+  </div>
+  <ol class="questions">
+    <li><div>
+      <strong>The operating point.</strong>
+      <span class="why">The InH-Office LOS path loss across this room is 45–49 dB at 2.4 GHz. With a 20 dBm AP, 20 MHz bandwidth and a 9 dB noise figure, the per-element SNR at the device is about 63–67 dB before any array gain, or 43–47 dB at 0 dBm transmit power. A link this strong does not need beamforming for SNR alone. What limits the link in your application: low transmit power, losses not in this model (walls, body blockage), interference, or reliability against fades? Unless you specify an operating point, we will sweep per-element SNR as in the anti-jam study.</span>
+    </div></li>
+    <li><div>
+      <strong>The device array.</strong>
+      <span class="why">Which array represents the device: how many elements, in what layout, and is there a CST export at 2.4 GHz? We hold 2.4 GHz models of several arrays.</span>
+    </div></li>
+    <li><div>
+      <strong>The signal.</strong>
+      <span class="why">Is it 20 MHz Wi-Fi OFDM, as in the earlier OFDM study, or another bandwidth?</span>
+    </div></li>
+    <li><div>
+      <strong>The AP antenna.</strong>
+      <span class="why">Should we treat the ceiling AP as isotropic, or does it have a known pattern, such as one facing down? Which polarisation does it use?</span>
+    </div></li>
+    <li><div>
+      <strong>Device orientation.</strong>
+      <span class="why">Is it arbitrary, as for a hand-held device, or fixed, such as a laptop on a desk?</span>
+    </div></li>
+    <li><div>
+      <strong>Blocked direct path.</strong>
+      <span class="why">We plan to include NLOS cases, since your note lists TDL-A as a sensitivity case. Should we leave them out?</span>
+    </div></li>
+  </ol>
+</section>
+
+<footer>
+  <p>Caveats we will carry. The channel is static (Doppler zero), as in your note. The CST element patterns exist at 2.4 GHz only, so across the band we model the geometric delay and hold each element's own response fixed, which is accurate at 20 MHz. The device is in the AP's far field: a 4 × 4 array at 2.4 GHz needs 1.1–1.6 m and the closest distance in the room is 2.0 m. Mutual coupling is already contained in the CST embedded element patterns.</p>
+</footer>
+
+</main>

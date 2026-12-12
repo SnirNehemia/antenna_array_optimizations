@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narrowband vs Wi-Fi Nulling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab; --band:rgba(42,120,214,.07);
+  /* methods, fixed order: 1 max SINR, 2 no nulling, 3 detect & null; oracle in neutral ink */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --ref:#4a5466;
+  /* improvements: 4 frequency-aware null, 5 band null */
+  --s4:#7c5cd6; --s5:#b07d0a;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec; --band:rgba(57,135,229,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec; --band:rgba(57,135,229,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --ref:#c3cad6;
+    --s4:#9a80e8; --s5:#d4a52a;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.kpi,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.sw.ring{background:transparent;border:2px solid var(--ink2);}
+.sw.solid{background:var(--ink2);}
+.sw.line{width:18px;height:0;border-radius:0;border-top:2px solid;}
+.sw.dash{width:18px;height:0;border-radius:0;border-top:2px dashed;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+svg .thr{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 4;opacity:.8;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:760px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.eq{overflow-x:auto;margin:0 0 1em;}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;}
+.who .card{margin:0;}
+.who .card h4{font-family:var(--sans);font-size:.92rem;margin:0 0 4px;display:flex;align-items:center;gap:8px;}
+.who .card p{font-size:.92rem;margin:0;}
+ol.props{padding-left:1.2em;} ol.props>li{margin-bottom:1.4em;}
+ol.props h4{font-family:var(--sans);font-size:1rem;margin:0 0 .3em;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; narrowband vs OFDM &middot; CW jammer</p>
+  <h1>Same jammer, two kinds of signal: how our two anti-jam methods hold up when the signal becomes 20&nbsp;MHz Wi-Fi</h1>
+  <p class="lede col">We scored both methods, and a perfect-knowledge oracle, with one common metric (MER). The arrays are a small one (6 elements) and a larger one (11 elements). Each was tested twice: with the narrowband signal model the methods were designed on, and with a real 802.11g Wi-Fi packet. Everything else is identical.</p>
+  <div class="answer col">
+    <p><b>On a narrowband signal both methods are as good as the oracle.</b> Detect &amp; null matches it to 0.1&nbsp;dB, and max SINR is within 0.6&nbsp;dB, on both arrays at both jammer strengths.</p>
+    <p><b>On Wi-Fi they part ways.</b> Max SINR stays within 0.5&nbsp;dB of the oracle in every case. Detect &amp; null collapses on the larger array: MER 4&ndash;27&nbsp;dB against the oracle's 38&nbsp;dB, losing up to 34&nbsp;dB. On the small array it loses up to 10&nbsp;dB. The cause is one design assumption: detect &amp; null builds its null for the <i>carrier</i> frequency, and the jammer is 3.28&nbsp;MHz away. Fixing that assumption is the top recommendation below.</p>
+    <p><b>Both fixes are now built and measured (section 6).</b> The <i>frequency-aware null</i> brings detect &amp; null to within 0.2&nbsp;dB of the oracle in every tone case, gaining up to 34&nbsp;dB. The <i>band null</i> needs no frequency at all. It stays within 0.9&nbsp;dB of the oracle on every case, against a tone or a jammer covering the whole channel, Against the latter it beats max SINR by 0.8&ndash;1.3&nbsp;dB on the large array, and by 1.2&ndash;2.3&nbsp;dB on the small one when the jammer is 40&nbsp;dB up.</p>
+  </div>
+</header>
+
+<section>
+  <h2>1. The setup in plain words</h2>
+  <div class="col">
+    <ul class="tight">
+      <li><b>The arrays.</b> <span id="arraylist"></span>. The small array has a wide beam (it cannot tell apart directions closer than about 32&deg;). The large one is sparse and wide (10.8 wavelengths), so its beam and its nulls are very narrow.</li>
+      <li><b>The wanted signal</b> arrives from 30&deg; elevation, at <span class="v-snr"></span>&nbsp;dB above the receiver noise at each element.</li>
+      <li><b>The jammer</b> is a pure tone (CW) from 75&deg; or 90&deg; elevation. It is 20 or 40&nbsp;dB stronger than the signal, measured at the antenna ports.</li>
+      <li><b>Narrowband evaluation</b> (the "CW evaluation"): signal and tone share one frequency. This is the model both methods were built and tuned on.</li>
+      <li><b>OFDM evaluation:</b> the signal is an 802.11g Wi-Fi packet, 20&nbsp;MHz wide, with 52 subcarriers. The tone sits <span class="v-tone"></span>&nbsp;MHz above the centre, between two subcarriers. Placed exactly at the centre it would fall on Wi-Fi's empty middle subcarrier and do nothing.</li>
+      <li>In both evaluations each weight update uses the same number of samples (<span class="v-samples"></span>, one Wi-Fi packet), so the signal's bandwidth is the <i>only</i> difference.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>2. One yardstick for both: MER</h2>
+  <div class="col">
+    <p>Picture every received symbol as a point on the constellation diagram (the IQ plane), next to the point that was actually sent. The <b>modulation error ratio</b> compares the power of the sent points with the power of the misses:</p>
+    <div class="eq">$$\mathrm{MER} = 10\log_{10}\frac{\sum_n |s_n|^2}{\sum_n |r_n - s_n|^2}\ \ \text{dB}$$</div>
+    <p>Higher is better. Wi-Fi's top rate (54&nbsp;Mb/s, 64-QAM) needs about 25&nbsp;dB, and its lowest (6&nbsp;Mb/s) about 5&nbsp;dB. For a narrowband signal the MER is simply the beamformer's output signal-to-(interference&nbsp;+&nbsp;noise) ratio:</p>
+    <div class="eq">$$\mathrm{MER}_{\text{nb}} = \frac{P_s\,|\mathbf w^{H}\mathbf e_s|^2}{P_j\,|\mathbf w^{H}\mathbf e_j|^2 + N\,\|\mathbf w\|^2}$$</div>
+    <p>Here \(\mathbf w\) is the array weights, \(\mathbf e_s, \mathbf e_j\) are the array's responses toward the signal and the jammer, \(P_s, P_j\) their powers, and \(N\) the noise. With OFDM every subcarrier \(k\) has its own MER. The tone also <i>leaks</i> into subcarriers it doesn't sit on, through the receiver's FFT (the factor \(D\)):</p>
+    <div class="eq">$$\mathrm{MER}_k = \frac{\tfrac{64}{52}\,P_s\,|\mathbf w^{H}\mathbf e_s(f_k)|^2}{N\,\|\mathbf w\|^2 + P_j\,|\mathbf w^{H}\mathbf e_j(f_{t})|^2\,\dfrac{|D(\nu-k)|^2}{64}},\qquad D(x)=\frac{\sin \pi x}{\sin(\pi x/64)}$$</div>
+    <p>Here \(f_t\) is the tone's frequency and \(\nu = 10.5\) its position in subcarriers. The OFDM MER reported is the average over all 48 data subcarriers, measured on the simulated constellation with ideal channel knowledge. It agrees with the formula above to within 0.2&nbsp;dB. The \(\tfrac{64}{52}\) factor is why an OFDM MER reads about 0.9&nbsp;dB higher than the narrowband one for the same beam: Wi-Fi leaves 12 of its 64 subcarriers empty, so the noise there never counts. The formula says one important thing in plain terms. In OFDM, what matters is the null depth <b>at the tone's own frequency</b>, \(|\mathbf w^{H}\mathbf e_j(f_t)|\), not at the centre frequency.</p>
+  </div>
+</section>
+
+<section>
+  <h2>3. The contestants</h2>
+  <div class="who">
+    <div class="card"><h4><i class="sw" style="background:var(--s2)"></i>No nulling</h4><p>A conventional beam pointed at the signal. This is "without our solution".</p></div>
+    <div class="card"><h4><i class="sw" style="background:var(--s3)"></i>Detect &amp; null</h4><p>Approach 1. It finds the jammer's direction (MUSIC), then computes weights that keep the signal and place an exact zero on that direction.</p></div>
+    <div class="card"><h4><i class="sw" style="background:var(--s1)"></i>Max SINR</h4><p>Approach 2. It never looks for the jammer: it measures everything the array receives and solves for the weights that best keep the signal and suppress everything else.</p></div>
+    <div class="card"><h4><i class="sw" style="background:var(--ref)"></i>Oracle</h4><p>Is told the jammer's true direction <i>and frequency</i>, and computes the best possible single set of weights. Not buildable: it is the ceiling.</p></div>
+  </div>
+  <div class="col">
+    <p>The two methods solve for their weights differently:</p>
+    <div class="eq">$$\text{detect \& null:}\quad \mathbf w = \mathbf C\,(\mathbf C^{H}\mathbf C)^{-1}\begin{bmatrix}1\\0\end{bmatrix},\quad \mathbf C = \big[\,\mathbf e_s(f_0)\ \ \mathbf e_j(\hat\theta_j, f_0)\,\big]$$</div>
+    <div class="eq">$$\text{max SINR:}\quad \mathbf w = \frac{(\hat{\mathbf R}+\delta\mathbf I)^{-1}\mathbf e_s}{\mathbf e_s^{H}(\hat{\mathbf R}+\delta\mathbf I)^{-1}\mathbf e_s},\qquad \hat{\mathbf R} = \tfrac{1}{K}\textstyle\sum_n \mathbf x_n\mathbf x_n^{H}$$</div>
+    <p>The key difference is visible in the formulas. Detect &amp; null writes its null from a <b>model</b> of the jammer, \(\mathbf e_j(\hat\theta_j, f_0)\): the right direction, but the carrier frequency \(f_0\). Max SINR takes the jammer from the <b>measured</b> covariance \(\hat{\mathbf R}\), which contains the tone exactly as it arrived, at its real frequency. A fifth curve, <i>oracle at carrier</i>, knows the true direction but nulls at \(f_0\), exactly as detect &amp; null does. It shows what that one assumption costs on its own.</p>
+  </div>
+</section>
+
+<section>
+  <h2>4. Results</h2>
+  <div class="ctlrow">
+    <div class="ctl" role="group" aria-label="Jammer strength"><span class="lab">Jammer above signal (at ports)</span>
+      <button data-jsr="20" aria-pressed="true">+20 dB</button>
+      <button data-jsr="40" aria-pressed="false">+40 dB</button></div>
+  </div>
+  <div class="legend">
+    <span><i class="sw ring"></i>narrowband</span>
+    <span><i class="sw solid"></i>Wi-Fi OFDM</span>
+    <span><i class="sw" style="background:var(--s2)"></i>no nulling</span>
+    <span><i class="sw" style="background:var(--s3)"></i>detect &amp; null</span>
+    <span><i class="sw" style="background:var(--s1)"></i>max SINR</span>
+    <span><i class="sw" style="background:var(--ref)"></i>oracle</span>
+  </div>
+  <div class="multiples" id="score"></div>
+  <p class="note">Each method shows two points, its narrowband MER (ring) and its Wi-Fi MER (dot), joined by a line. A long line means the method behaves differently on Wi-Fi. The top dashed line is the array's own MER with no jammer at all; the lower one is the 25&nbsp;dB needed for 54&nbsp;Mb/s. Hover a point for its numbers.</p>
+
+  <h3>All numbers</h3>
+  <div class="tablewrap"><table id="alltable"></table></div>
+  <p class="note">MER in dB, narrowband / OFDM. The small line under each pair is the change from narrowband to OFDM; changes worse than &minus;3&nbsp;dB are highlighted. The receiver-measured OFDM MER (with the channel estimated from the packet's training symbols, as real Wi-Fi does) is 1.8&ndash;3&nbsp;dB lower again wherever MER is above 20&nbsp;dB (more below that), and is listed in the last column for max SINR and detect &amp; null.</p>
+
+  <div class="col">
+    <h3>What the results say</h3>
+    <ul class="tight">
+      <li><b>Without nulling the link is gone in every case:</b> MER &minus;5 to &minus;37&nbsp;dB. Both methods bring it back.</li>
+      <li><b>Narrowband:</b> detect &amp; null matches the oracle to 0.1&nbsp;dB everywhere, and max SINR trails by 0.1&ndash;0.6&nbsp;dB. Max SINR pays a little for having the wanted signal inside its measurement (its diagonal loading, \(\delta\), protects against cancelling it). This is the result that made detect &amp; null the leading approach in the earlier narrowband work.</li>
+      <li><b>Wi-Fi, max SINR:</b> nothing changes. It stays within 0.5&nbsp;dB of the oracle in all eight cases and gains the same +0.9&nbsp;dB occupancy bonus as the oracle.</li>
+      <li><b>Wi-Fi, detect &amp; null:</b> on the large array it loses 10&ndash;33&nbsp;dB relative to its narrowband score. At +40&nbsp;dB its MER is 4.0 and 7.3&nbsp;dB, against the oracle's 38. On the small array it is fine at +20&nbsp;dB but loses 9&nbsp;dB at +40&nbsp;dB with the jammer at 75&deg;. In every case it tracks the <i>oracle at carrier</i> closely, so the loss is entirely the carrier-frequency assumption, not a detection error: the direction was found to within the detector's 1&deg; grid in all eight cases.</li>
+      <li><b>Small vs large array:</b> the small array has less to lose. Even with no jammer its MER is only 27.5&ndash;28.4&nbsp;dB, barely above the 54&nbsp;Mb/s line, because 6 elements give little gain. Its wide nulls are also forgiving of the frequency error. The large array has about 10&nbsp;dB more headroom, but its narrow nulls are easy to miss.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>5. Why: where each method puts its null in frequency</h2>
+  <div class="ctlrow">
+    <div class="ctl" role="group" aria-label="Array" id="ex-array"><span class="lab">Array</span></div>
+    <div class="ctl" role="group" aria-label="Jammer direction" id="ex-geom"><span class="lab">Jammer at</span></div>
+    <div class="ctl" role="group" aria-label="Jammer strength" id="ex-jsr"><span class="lab">Jammer</span></div>
+  </div>
+  <div class="legend">
+    <span><i class="sw line" style="border-color:var(--s3)"></i>detect &amp; null</span>
+    <span><i class="sw line" style="border-color:var(--s1)"></i>max SINR</span>
+    <span><i class="sw line" style="border-color:var(--ref)"></i>oracle</span>
+    <span><i class="sw dash" style="border-color:var(--ink3)"></i>oracle at carrier</span>
+    <span><i class="sw line" style="border-color:var(--s4)"></i>frequency-aware null (fix 1)</span>
+    <span><i class="sw line" style="border-color:var(--s5)"></i>band null (fix 2)</span>
+  </div>
+  <div class="card" style="padding:10px 12px 4px"><div id="nullplot"></div></div>
+  <p class="note" id="null-caption"></p>
+  <div class="col">
+    <p><b>How to read it.</b> The curve is how loud the jammer comes out of the beamformer, relative to the signal, if the jammer were at that frequency. Lower is better. The shaded band is the Wi-Fi channel, and the dotted line marks where the tone actually is. Detect &amp; null's notch sits exactly on 0&nbsp;MHz (the carrier). Max SINR's and the oracle's sit on the tone. Only the value <i>at the tone</i> matters. Max SINR's notch is shallower than the oracle's (about &minus;40 to &minus;55&nbsp;dB) on purpose: once the jammer is under the receiver noise, deeper nulling buys nothing, so it keeps its remaining freedom for signal gain. Its MER is within 0.5&nbsp;dB of the oracle's.</p>
+    <p><b>Why the null misses: beam squint.</b> An array steers by small time delays between its elements. A beam computed for one frequency points slightly differently at another, as if the direction had shifted. For a planar array the jammer at the tone's frequency looks like a jammer at the carrier from a slightly larger angle:</p>
+    <div class="eq">$$\sin\theta' = \sin\theta_j\,\frac{f_t}{f_0}\qquad\Rightarrow\qquad 75^\circ \;\to\; 75.3^\circ \quad (f_t - f_0 = 3.28\ \text{MHz})$$</div>
+    <p>A 0.3&deg; error is nothing for the small array, whose beam is about 60&deg; wide and whose null is correspondingly broad. It is a lot for the 10.8-wavelength array, whose beam is only about 5&deg; wide and whose deep null is far narrower still. As a rule of thumb, the jammer power that leaks through a carrier-frequency null grows with the square of (aperture &times; frequency offset):</p>
+    <div class="eq">$$\text{leakage} \;\propto\; \Big(2\pi\,\frac{f_t-f_0}{f_0}\,\frac{D}{\lambda}\Big)^{2}$$</div>
+    <p>Ten times the aperture means about 20&nbsp;dB more leakage. That is in line with the 10&ndash;20&nbsp;dB gap between the two arrays' null depths at the tone here. At 90&deg; the shift cannot be mimicked by any real angle (\(\sin\theta' > 1\)), so the miss is fixed. The detector's 1&deg; grid happened to report 91&deg; on the large array, which by chance recovers a little. The purple and gold curves are the two fixes of section 6: the frequency-aware null moves the notch onto the tone, and the band null lowers the whole channel at once.</p>
+  </div>
+  <h3>MER on every subcarrier for the same case</h3>
+  <div class="legend">
+    <span><i class="sw line" style="border-color:var(--s2)"></i>no nulling</span>
+    <span><i class="sw line" style="border-color:var(--s3)"></i>detect &amp; null</span>
+    <span><i class="sw line" style="border-color:var(--s1)"></i>max SINR</span>
+    <span><i class="sw dash" style="border-color:var(--ref)"></i>oracle</span>
+  </div>
+  <div class="card" style="padding:10px 12px 4px"><div id="band"></div></div>
+  <p class="note">The V around subcarrier 10.5 is the tone's leakage through the FFT. Whatever residue the beam lets through spreads over neighbouring subcarriers and falls off with distance. A good null lowers the whole V at once.</p>
+</section>
+
+<section>
+  <h2>6. Fixes 1 and 2, built and measured</h2>
+  <div class="col">
+    <p>Both fixes are new versions of detect &amp; null. They keep its idea: find the jammer's direction, then solve for weights that hold the signal and place exact zeros. They see only what the original sees: the detector's angle, the measured covariance and the received samples. The MUSIC detector and max SINR are untouched.</p>
+
+    <h3>Fix 1: frequency-aware null</h3>
+    <p><b>Step 1, find the tone's frequency.</b> Point a plain beam at the detected jammer direction. The jammer dominates its output \(y_n\), and a tone is a single sharp line in that output's spectrum:</p>
+    <div class="eq">$$y_n = \frac{\mathbf e_j^{H}(\hat\theta_j, f_0)\,\mathbf x_n}{\|\mathbf e_j(\hat\theta_j, f_0)\|^2},\qquad \hat f_t = \arg\max_f\ \Big|\sum_n y_n\,e^{-j2\pi f n/f_s}\Big|^2$$</div>
+    <p>A zero-padded FFT of one packet does this. It found the tone to within 1&nbsp;kHz in every case: <span id="tone-est"></span>&nbsp;MHz against the true <span class="v-tone"></span>&nbsp;MHz.</p>
+    <p><b>Step 2, re-aim.</b> The detector scanned directions with the array response at \(f_0\), so it reports where the tone <i>appears</i> to be at the carrier. Near endfire (90&deg;) that apparent direction does not exist (\(\sin\theta' &gt; 1\)), and the scan lands one grid step off: 91&deg; on the large array. Redo the scan locally (&plusmn;2 grid steps) at \(\hat f_t\), matching the covariance's strongest eigenvector \(\mathbf v_1\):</p>
+    <div class="eq">$$\hat\theta' = \arg\max_{|\theta-\hat\theta_j|\le 2^\circ}\ \frac{|\mathbf v_1^{H}\mathbf e_j(\theta, \hat f_t)|^2}{\|\mathbf e_j(\theta, \hat f_t)\|^2}$$</div>
+    <p><b>Step 3, null it where it really is:</b></p>
+    <div class="eq">$$\mathbf w = \mathbf C(\mathbf C^{H}\mathbf C)^{-1}\begin{bmatrix}1\\0\end{bmatrix},\qquad \mathbf C = \big[\,\mathbf e_s(f_0)\ \ \mathbf e_j(\hat\theta', \hat f_t)\,\big]$$</div>
+
+    <h3>Fix 2: band null</h3>
+    <p>Don't ask for the frequency. Demand a null across the <i>whole</i> 20&nbsp;MHz channel. Sample the jammer's response at \(M = 33\) frequencies across the band. These vectors are nearly parallel, so they span only a few independent directions, which the singular value decomposition finds:</p>
+    <div class="eq">$$\mathbf A = \big[\,\mathbf e_j(\hat\theta', f_1)\ \cdots\ \mathbf e_j(\hat\theta', f_M)\,\big] = \mathbf U\boldsymbol\Sigma\mathbf V^{H},\qquad \mathbf C = \big[\,\mathbf e_s(f_0)\ \ \mathbf u_1 \cdots \mathbf u_r\,\big]$$</div>
+    <p>Null the first \(r\) of them. How many depends on how strong the jammer is. Each extra column makes the null deeper across the band but uses one degree of freedom. The rule picks the smallest \(r\) that leaves the jammer 10&nbsp;dB under the noise at the worst frequency in the band. It uses the jammer-to-noise ratio <i>measured</i> from the covariance (largest eigenvalue over the noise floor):</p>
+    <div class="eq">$$\rho_r\,\Big(\frac{\lambda_{\max}}{\hat\sigma^2} - 1\Big) \le 0.1,\qquad \rho_r = \max_m \frac{\big\|(\mathbf I - \mathbf U_r\mathbf U_r^{H})\,\mathbf e_j(f_m)\big\|^2}{\|\mathbf e_j(f_m)\|^2}$$</div>
+    <p>The cap is \(r \le n - 2\). Here it chose \(r = 2\) on the 6-element array and \(r = 3\) on the 11-element one. The re-aiming step is the same as in fix 1, but scored over all \(M\) frequencies, so it too needs no frequency.</p>
+    <p><b>Narrowband.</b> On a narrowband signal both fixes are detect &amp; null exactly: the tone is at \(f_0\) and the band has zero width. Their narrowband MER is detect &amp; null's, at the oracle.</p>
+  </div>
+
+  <h3>Results with the tone jammer (Wi-Fi)</h3>
+  <div class="tablewrap"><table id="fixtone"></table></div>
+  <p class="note">Ideal-channel constellation MER in dB, as in section 4. The small line under each fix is its gain over detect &amp; null, and under max SINR and the oracle the gap to the oracle. Gains of 3&nbsp;dB or more are highlighted.</p>
+
+  <h3>Results with a jammer covering the whole channel (barrage)</h3>
+  <div class="tablewrap"><table id="fixbarrage"></table></div>
+  <p class="note">Same cases and total jammer power, but spread as white noise over the 20&nbsp;MHz instead of a single tone. This is the case fix 2 is built for. MER here is the average over the data subcarriers of the per-subcarrier signal-to-(interference&nbsp;+&nbsp;noise) ratio, computed from the pattern for every contestant alike.</p>
+
+  <div class="col">
+    <h3>What the fixes achieve</h3>
+    <ul class="tight">
+      <li><b>Fix 1 removes the OFDM penalty against a tone completely.</b> On the large array it lifts detect &amp; null from 4.0&ndash;26.9&nbsp;dB to 37.8&ndash;37.9&nbsp;dB, within 0.2&nbsp;dB of the oracle, a gain of 11&ndash;34&nbsp;dB. On the small array it equals the oracle, gaining up to 9.7&nbsp;dB. It now beats max SINR by 0.1&ndash;0.3&nbsp;dB, restoring detect &amp; null's narrowband edge.</li>
+      <li><b>Re-aiming was necessary.</b> Without it, with the jammer at 90&deg; on the large array, fix 1 reached only 30.0 and 10.8&nbsp;dB and fix 2 only 25.8 and 6.1&nbsp;dB: the null was at the right frequency but 1&deg; off in direction. With it, both direction estimates come out at the true 90&deg;.</li>
+      <li><b>Fix 1 does not help against a wideband jammer, and can hurt.</b> There is no single line to find, so the "peak" is a random frequency in the band. It loses up to 3.8&nbsp;dB against plain detect &amp; null on barrage.</li>
+      <li><b>Fix 2 is the robust one.</b> It stays within 0.9&nbsp;dB of the oracle in all 16 cases (tone and barrage), and is the best buildable method against the strong barrage jammer: 37.6&nbsp;dB on the large array against max SINR's 36.3&ndash;36.9, and 1.2&ndash;2.3&nbsp;dB above max SINR on the small array at +40&nbsp;dB. At +20&nbsp;dB on the small array it is 0.2&ndash;0.7&nbsp;dB below max SINR. Against a tone it gives back 0.3&ndash;0.8&nbsp;dB to fix 1, the price of the extra null columns: the small array spends 2 of its 5 degrees of freedom on one jammer.</li>
+      <li><b>Which to use.</b> Fix 2 as the default detect &amp; null for OFDM. Switch to fix 1 when the jammer's spectrum is a single line. The "is it a tone?" test (how much of the jammer beam's power sits in its spectral peak) is easy to add but not built yet. Max SINR remains a close, simpler alternative: within 0.5&nbsp;dB of the oracle on tones, and on barrage up to 2.3&nbsp;dB behind fix 2 (ahead of it by up to 0.7&nbsp;dB only on the small array with the weaker jammer).</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>7. How to make the methods better for OFDM</h2>
+  <div class="col">
+    <p>Ranked by expected value. The "evidence" line says which measurement above supports each proposal and how much it can be worth. Proposals 1 and 2 are now implemented and measured in section 6; the others are not.</p>
+    <ol class="props">
+      <li><h4>Aim detect &amp; null's null at the jammer's actual frequency</h4>
+        <p><span class="pill">detect &amp; null</span><span class="pill">value: up to 34 dB</span><span class="pill">effort: moderate</span><span class="pill">done: section 6</span></p>
+        <p>Estimate the tone's frequency \(\hat f_t\) and build the null from the array response at that frequency instead of at \(f_0\):</p>
+        <div class="eq">$$\mathbf C = \big[\,\mathbf e_s(f_0)\ \ \mathbf e_j(\hat\theta_j, \hat f_t)\,\big],\qquad e_{j,n}(f) = e_{j,n}(f_0)\,e^{\,j2\pi\frac{f-f_0}{f_0}\,\mathbf d_n\cdot\mathbf u_j}$$</div>
+        <p>The frequency is easy to get. The OFDM receiver already runs an FFT, and a CW jammer is a sharp spectral peak in the strongest eigenvector's spectrum or in any element's spectrum. Evidence: the oracle, which differs from detect &amp; null only in knowing \(f_t\), reaches 37.9&ndash;38.0&nbsp;dB on the large array where detect &amp; null gets 4&ndash;27&nbsp;dB. The requirement is an array model valid across the band: the element positions used here, or better, CST exports at several frequencies. It also keeps detect &amp; null's narrowband advantage, the 0.5&nbsp;dB it holds over max SINR.</p></li>
+      <li><h4>Widen the null when the jammer's frequency is unknown or the jammer is wideband</h4>
+        <p><span class="pill">detect &amp; null</span><span class="pill">value: robustness</span><span class="pill">effort: small</span><span class="pill">done: section 6</span></p>
+        <p>Add constraints that hold the null over a band rather than at one point. Use several frequencies \(f_1\ldots f_M\) across the channel, or a derivative constraint that keeps the null flat around \(f_0\):</p>
+        <div class="eq">$$\mathbf w^{H}\mathbf e_j(\hat\theta_j, f_m) = 0,\ \ m=1\ldots M \qquad\text{or}\qquad \mathbf w^{H}\mathbf e_j = 0,\ \ \mathbf w^{H}\,\tfrac{\partial \mathbf e_j}{\partial f}\Big|_{f_0} = 0$$</div>
+        <p>Each extra constraint uses one of the array's degrees of freedom (5 on the 6-element array, 10 on the 11-element one) and costs a little signal gain. It is affordable for one jammer on the larger array, and tight on the small one. This is the fix for barrage or partial-band jammers, where no single frequency exists to aim at.</p></li>
+      <li><h4>Make max SINR the default for OFDM, and loosen its loading for wideband jammers</h4>
+        <p><span class="pill">max SINR</span><span class="pill">value: 0&ndash;5 dB on wideband jammers</span><span class="pill">effort: small</span></p>
+        <p>Max SINR already handles a CW tone at any frequency within 0.5&nbsp;dB of the oracle, so for OFDM it is the safer choice today. Its one weak point, from the earlier wideband tests, is the diagonal loading \(\delta\) (30&times; the noise floor). A wideband jammer occupies more than one eigenvalue of \(\hat{\mathbf R}\), and the smaller ones can sit below \(\delta\), where the beamformer ignores them. Setting \(\delta\) from the measured eigenvalue spread instead of a fixed factor recovered up to 4.5&nbsp;dB on the worst subcarriers in those tests.</p></li>
+      <li><h4>Beamform per group of subcarriers (frequency-domain beamforming)</h4>
+        <p><span class="pill">both</span><span class="pill">value: 0 dB on CW, up to 5 dB on wideband</span><span class="pill">effort: large</span></p>
+        <p>An OFDM receiver already splits the band into subcarriers. With a digital array, each element's samples can be FFT'd and a separate weight set computed for each group of subcarriers \(b\):</p>
+        <div class="eq">$$\mathbf w_b = \frac{\hat{\mathbf R}_b^{-1}\mathbf e_s(f_b)}{\mathbf e_s^{H}(f_b)\,\hat{\mathbf R}_b^{-1}\mathbf e_s(f_b)}$$</div>
+        <p>Each group then sees an almost narrowband problem, which is the setting both methods are designed for. For a single CW tone it adds nothing over proposal 1, because one weight set can already null a single frequency perfectly. Against wideband jammers the earlier tests put its ceiling 4&ndash;5&nbsp;dB above the best single weight set, on small arrays only. It costs one FFT per element and several weight sets.</p></li>
+      <li><h4>Let max SINR learn the jammer from signal-free parts of the OFDM frame</h4>
+        <p><span class="pill">max SINR</span><span class="pill">value: ~0.5 dB here, more at high SNR</span><span class="pill">effort: moderate</span></p>
+        <p>Wi-Fi leaves 12 subcarriers empty (the DC and the band edges). The packet also starts with known training symbols that can be subtracted. A covariance taken from those parts contains the jammer and noise but not the signal. That turns max SINR from "suppress everything except the signal" into "suppress exactly the interference", removing the self-cancellation risk that forces the loading. Here this would close max SINR's 0.5&nbsp;dB gap to the oracle. The earlier narrowband work measured self-cancellation costs of up to 8&nbsp;dB at high signal levels. One caveat: a tone inside the band leaks only weakly into the empty edge subcarriers, so the training-symbol route is the more general one.</p></li>
+      <li><h4>Receiver housekeeping</h4>
+        <p><span class="pill">both</span><span class="pill">value: small</span><span class="pill">effort: small</span></p>
+        <p>Change weights only between packets, so the receiver's channel estimate stays valid. The earlier tests found a negligible cost when this is done. Optionally, also mark the one or two subcarriers next to a detected tone as erased, so the error-correcting code ignores them instead of trusting them.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <h2>8. Assumptions and limits</h2>
+  <div class="col"><ul class="tight">
+    <li>Real CST element patterns at 2.4&nbsp;GHz. Across the 20&nbsp;MHz band only the geometric delay between elements changes (linear phase), using element positions fitted from the patterns. Fit quality was 0.99 or better for irregular_array_3, but only 0.79&ndash;1.00 for patchs_with_monopoles: its monopoles' phase is not a pure delay, so the small-array OFDM numbers are less exact.</li>
+    <li>Pattern-level simulation: no multipath, no change in coupling across the band, perfect synchronisation. One steady jammer and one random seed. Signal at 30&deg; and jammers in the same azimuth plane.</li>
+    <li>MER uses ideal channel knowledge, so it shows what the beamformer does on its own. A real Wi-Fi receiver loses about 1.8&ndash;3&nbsp;dB more when the jammer is well suppressed (two-symbol channel estimate), and becomes erratic when it is not.</li>
+    <li>Both methods run exactly as in <code>MATLAB/antijam_clear</code>, with the same tuning as the narrowband work: loading <span class="v-loading"></span>&times; noise floor, about 10 packets of memory, scored over the last <span class="v-settled"></span> packets. The two fixes live in <code>MATLAB/anti-jammer-OFDM</code> (<code>frequency_aware_null.m</code>, <code>band_null.m</code>, <code>refine_jammer_direction.m</code>); <code>antijam_clear</code> is unchanged.</li>
+    <li>The simulated jammer always sits exactly on the 1&deg; pattern grid, and the direction searches use the same grid. A jammer between grid points would cost every angle-based null, the original and both fixes, some depth that this study does not show. Max SINR does not depend on the grid.</li>
+  </ul></div>
+</section>
+
+<footer><span id="foot"></span></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+/* ── constants and helpers ───────────────────────────────── */
+const METHODS = [
+  {key:'no_nulling',      name:'no nulling',    col:'--s2'},
+  {key:'detect_and_null', name:'detect & null', col:'--s3'},
+  {key:'max_sinr',        name:'max SINR',      col:'--s1'},
+  {key:'oracle',          name:'oracle',        col:'--ref'}];
+const ARRAYS = STUDY.arrays.map(a => a.name);
+const THETAS = [...new Set(STUDY.cases.map(c => c.jammer_theta_deg))];
+const JSRS   = [...new Set(STUDY.cases.map(c => c.jsr_port_db))];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const sgn = (x, d=1) => (x >= 0 ? '+' : '&minus;') + Math.abs(x).toFixed(d);
+const findCase = (a, t, j) => STUDY.cases.find(c => c.array === a && c.jammer_theta_deg === t && c.jsr_port_db === j);
+const info = a => STUDY.arrays.find(x => x.name === a);
+const nb = (c, k) => c.narrowband[k];
+const of = (c, k) => c.ofdm[k].mer_db;
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+
+/* ── static fills ────────────────────────────────────────── */
+document.querySelectorAll('.v-snr').forEach(e => e.textContent = STUDY.snr_db);
+document.querySelectorAll('.v-tone').forEach(e => e.textContent = STUDY.tone_mhz.toFixed(2));
+document.querySelectorAll('.v-samples').forEach(e => e.textContent = STUDY.samples_per_update);
+document.querySelectorAll('.v-loading').forEach(e => e.textContent = STUDY.loading_factor);
+document.querySelectorAll('.v-settled').forEach(e => e.textContent = STUDY.settled_packets);
+document.getElementById('arraylist').textContent = STUDY.arrays.map(a =>
+  `${a.name}: ${a.n_elements} elements, ${a.aperture_wl[0]} × ${a.aperture_wl[1]} wavelengths, MER with no jammer ${a.no_jammer_narrowband_db.toFixed(1)} dB (narrowband) / ${a.no_jammer_ofdm_db.toFixed(1)} dB (Wi-Fi)`).join('; ');
+document.getElementById('foot').textContent =
+  `Generated ${STUDY.created} from MATLAB/anti-jammer-OFDM/run_cw_vs_ofdm_study.m (base MATLAB, R2020a). ` +
+  `Wi-Fi 802.11g 20 MHz, ${STUDY.modulation_order}-QAM; ${STUDY.samples_per_update} samples per weight update in both evaluations. ` +
+  `Algorithms from MATLAB/antijam_clear, unmodified.`;
+
+/* ── scoreboard small multiples ──────────────────────────── */
+let jsrSel = JSRS[0];
+function drawScore(){
+  const box = document.getElementById('score'); box.innerHTML = '';
+  const yMin = -40, yMax = 40;
+  ARRAYS.forEach(a => THETAS.forEach(t => {
+    const c = findCase(a, t, jsrSel); if (!c) return; const ai = info(a);
+    const div = document.createElement('div');
+    div.innerHTML = `<h4>${a} &middot; jammer at ${t}°</h4><p class="sub">${ai.n_elements} elements &middot; jammer +${jsrSel} dB at the ports</p>`;
+    box.appendChild(div);
+    const W = 360, H = 260, m = {l:34, r:10, t:10, b:30};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`MER by method, ${a}, jammer ${t} degrees`}, div);
+    const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+    for (let v = yMin; v <= yMax; v += 10) { el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+      txt(svg, m.l - 6, y(v) + 4, (v < 0 ? '−' : '') + Math.abs(v), {'text-anchor':'end'}); }
+    el('line', {x1:m.l, x2:W - m.r, y1:y(0), y2:y(0), class:'axis'}, svg);
+    el('line', {x1:m.l, x2:W - m.r, y1:y(25), y2:y(25), class:'thr'}, svg);
+    txt(svg, W - m.r - 2, y(25) + 12, '54 Mb/s', {'text-anchor':'end', 'font-size':'9.5'});
+    el('line', {x1:m.l, x2:W - m.r, y1:y(ai.no_jammer_ofdm_db), y2:y(ai.no_jammer_ofdm_db), class:'thr', style:'stroke-dasharray:1 3'}, svg);
+    txt(svg, W - m.r - 2, y(ai.no_jammer_ofdm_db) - 4, 'no jammer', {'text-anchor':'end', 'font-size':'9.5'});
+    txt(svg, 4, m.t + 2, 'MER [dB]', {'font-size':'10', transform:`rotate(-90 4 ${m.t+2})`, 'text-anchor':'end', dy:'8'});
+    const colW = (W - m.l - m.r) / METHODS.length;
+    METHODS.forEach((k, i) => {
+      const cx = m.l + colW * (i + 0.5), a1 = nb(c, k.key), a2 = of(c, k.key), col = css(k.col);
+      txt(svg, cx, H - m.b + 16, k.name, {'text-anchor':'middle', fill:css('--ink2'), 'font-size':'10.5'});
+      el('line', {x1:cx - 7, x2:cx + 7, y1:y(a1), y2:y(a2), stroke:col, 'stroke-width':2, opacity:.55}, svg);
+      el('circle', {cx:cx - 7, cy:y(a1), r:5, fill:css('--surface'), stroke:col, 'stroke-width':2}, svg);
+      el('circle', {cx:cx + 7, cy:y(a2), r:5.5, fill:col, stroke:css('--surface'), 'stroke-width':1.5}, svg);
+      const hit = el('rect', {x:cx - colW / 2, y:m.t, width:colW, height:H - m.t - m.b, fill:'transparent'}, svg);
+      const extra = k.key === 'oracle' ? `<br>oracle at carrier (Wi-Fi): ${fmt(c.ofdm.oracle_at_carrier.mer_db)} dB` :
+        (k.key !== 'no_nulling' ? `<br>as the Wi-Fi receiver measures it: ${fmt(c.ofdm[k.key].mer_receiver_db)} dB` : '');
+      hover(hit, `<b>${k.name}</b> &middot; ${a} &middot; jammer ${t}°, +${jsrSel} dB<br>narrowband MER ${fmt(a1)} dB<br>Wi-Fi MER ${fmt(a2)} dB (${sgn(a2 - a1)} dB)${extra}` +
+        (a1 < yMin || a2 < yMin ? '<br><span style="color:var(--ink3)">below the chart floor</span>' : ''));
+    });
+  }));
+}
+document.querySelectorAll('[data-jsr]').forEach(b => b.addEventListener('click', () => {
+  jsrSel = +b.dataset.jsr; document.querySelectorAll('[data-jsr]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawScore(); }));
+
+/* ── all-numbers table ───────────────────────────────────── */
+(function table(){
+  const t = document.getElementById('alltable');
+  const head = '<thead><tr><th class="l">array</th><th class="l">jammer</th><th>above signal</th>' +
+    METHODS.map(k => `<th>${k.name}<br>nb / Wi-Fi</th>`).join('') + '<th>oracle at carrier<br>Wi-Fi</th><th>receiver-measured<br>d&amp;n / max SINR</th></tr></thead>';
+  const rows = STUDY.cases.map(c => '<tr>' +
+    `<td class="l">${c.array}</td><td class="l">${c.jammer_theta_deg}°</td><td>+${c.jsr_port_db} dB</td>` +
+    METHODS.map(k => { const a1 = nb(c, k.key), a2 = of(c, k.key), d = a2 - a1;
+      return `<td>${fmt(a1)} / ${fmt(a2)}<span class="d ${d < -3 ? 'bad' : ''}">${sgn(d)} dB</span></td>`; }).join('') +
+    `<td>${fmt(c.ofdm.oracle_at_carrier.mer_db)}</td><td>${fmt(c.ofdm.detect_and_null.mer_receiver_db)} / ${fmt(c.ofdm.max_sinr.mer_receiver_db)}</td></tr>`).join('');
+  t.innerHTML = head + '<tbody>' + rows + '</tbody>';
+})();
+
+/* ── explorer: null vs frequency, MER per subcarrier ─────── */
+const ex = {array:ARRAYS[ARRAYS.length - 1], theta:THETAS[0], jsr:JSRS[JSRS.length - 1]};
+function buttons(id, key, values, labels){
+  const g = document.getElementById(id);
+  values.forEach((v, i) => { const b = document.createElement('button'); b.textContent = labels[i];
+    b.setAttribute('aria-pressed', ex[key] === v);
+    b.addEventListener('click', () => { ex[key] = v;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawExplorer(); });
+    g.appendChild(b); });
+}
+buttons('ex-array', 'array', ARRAYS, ARRAYS);
+buttons('ex-geom', 'theta', THETAS, THETAS.map(t => t + '°'));
+buttons('ex-jsr', 'jsr', JSRS, JSRS.map(j => '+' + j + ' dB'));
+
+function drawExplorer(){
+  const c = findCase(ex.array, ex.theta, ex.jsr);
+  drawNull(c); drawBand(c);
+  // the study puts the tone's exact frequency into the sweep
+  const iTone = STUDY.sweep_mhz.reduce((b, f, j) => Math.abs(f - STUDY.tone_mhz) < Math.abs(STUDY.sweep_mhz[b] - STUDY.tone_mhz) ? j : b, 0);
+  const at = k => c.ofdm[k].null_db[iTone] + c.jsr_isotropic_db;
+  document.getElementById('null-caption').innerHTML =
+    `${c.array}, jammer at ${c.jammer_theta_deg}° (detected at ${fmt(c.detected_theta_deg, 0)}°), +${c.jsr_port_db} dB at the ports. ` +
+    `At the tone the jammer comes out at ${fmt(at('detect_and_null'))} dB (detect & null), ${fmt(at('max_sinr'))} dB (max SINR) and ${fmt(at('oracle'))} dB (oracle), relative to the signal. ` +
+    `The two fixes: ${fmt(at('frequency_aware_null'))} dB (frequency-aware null) and ${fmt(at('band_null'))} dB (band null).`;
+}
+
+function axes(svg, W, H, m, xMin, xMax, yMin, yMax, xTicks, xLabel, yLabel){
+  const x = v => m.l + (v - xMin) / (xMax - xMin) * (W - m.l - m.r);
+  const y = v => m.t + (yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin) * (H - m.t - m.b);
+  for (let v = yMin; v <= yMax; v += 20) { el('line', {x1:m.l, x2:W - m.r, y1:y(v), y2:y(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, y(v) + 4, (v < 0 ? '−' : '') + Math.abs(v), {'text-anchor':'end'}); }
+  xTicks.forEach(v => txt(svg, x(v), H - m.b + 15, (v < 0 ? '−' : '') + Math.abs(v), {'text-anchor':'middle'}));
+  txt(svg, (m.l + W - m.r) / 2, H - 3, xLabel, {'text-anchor':'middle'});
+  txt(svg, 10, m.t, yLabel, {transform:`rotate(-90 10 ${m.t})`, 'text-anchor':'end', dy:'4'});
+  return {x, y};
+}
+
+function drawNull(c){
+  const box = document.getElementById('nullplot'); box.innerHTML = '';
+  const W = 960, H = 320, m = {l:48, r:14, t:12, b:34};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Jammer level after the beam versus frequency'}, box);
+  const f = STUDY.sweep_mhz, yMin = -80, yMax = 40;
+  const {x, y} = axes(svg, W, H, m, -10, 10, yMin, yMax, [-10,-5,0,5,10], 'frequency offset from the carrier [MHz]', 'jammer after the beam vs signal [dB]');
+  el('rect', {x:x(-8.3), y:m.t, width:x(8.3) - x(-8.3), height:H - m.t - m.b, fill:css('--band')}, svg);
+  txt(svg, x(-8.1), m.t + 12, 'Wi-Fi channel', {'font-size':'10'});
+  el('line', {x1:m.l, x2:W - m.r, y1:y(0), y2:y(0), class:'axis'}, svg);
+  const tx = x(STUDY.tone_mhz);
+  el('line', {x1:tx, x2:tx, y1:m.t, y2:H - m.b, stroke:css('--ink2'), 'stroke-dasharray':'2 3'}, svg);
+  txt(svg, tx + 5, m.t + 12, 'the tone', {fill:css('--ink2')});
+  const path = arr => arr.map((v, i) => `${i ? 'L' : 'M'}${x(f[i]).toFixed(1)},${y(v + c.jsr_isotropic_db).toFixed(1)}`).join('');
+  el('path', {d:path(c.ofdm.oracle_at_carrier.null_db), fill:'none', stroke:css('--ink3'), 'stroke-width':1.5, 'stroke-dasharray':'5 4'}, svg);
+  [['oracle','--ref'],['band_null','--s5'],['frequency_aware_null','--s4'],['detect_and_null','--s3'],['max_sinr','--s1']].forEach(([k, col]) =>
+    el('path', {d:path(c.ofdm[k].null_db), fill:'none', stroke:css(col), 'stroke-width':2}, svg));
+  const cross = el('line', {y1:m.t, y2:H - m.b, stroke:css('--ink3'), visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    let i = 0; f.forEach((v, j) => { if (Math.abs(x(v) - px) < Math.abs(x(f[i]) - px)) i = j; });
+    cross.setAttribute('x1', x(f[i])); cross.setAttribute('x2', x(f[i])); cross.setAttribute('visibility', 'visible');
+    const v = k => fmt(c.ofdm[k].null_db[i] + c.jsr_isotropic_db);
+    showTip(ev, `<b>${sgn(f[i])} MHz</b><br>detect &amp; null ${v('detect_and_null')} dB<br>max SINR ${v('max_sinr')} dB<br>oracle ${v('oracle')} dB<br>oracle at carrier ${v('oracle_at_carrier')} dB<br>frequency-aware null ${v('frequency_aware_null')} dB<br>band null ${v('band_null')} dB`);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+}
+
+function drawBand(c){
+  const box = document.getElementById('band'); box.innerHTML = '';
+  const bins = STUDY.data_subcarriers;
+  const W = 960, H = 300, m = {l:48, r:14, t:12, b:34};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'MER per data subcarrier'}, box);
+  const all = ['no_nulling','detect_and_null','max_sinr','oracle'].flatMap(k => c.ofdm[k].subcarrier_mer_db);
+  const yMin = Math.max(-60, Math.floor(Math.min(...all) / 20) * 20), yMax = 40;
+  const {x, y} = axes(svg, W, H, m, -27, 27, yMin, yMax, [-26,-20,-10,0,10,20,26], 'subcarrier', 'MER [dB]');
+  el('line', {x1:m.l, x2:W - m.r, y1:y(25), y2:y(25), class:'thr'}, svg);
+  txt(svg, m.l + 4, y(25) - 4, '54 Mb/s', {'font-size':'10'});
+  const tx = x(STUDY.tone_subcarrier);
+  el('line', {x1:tx, x2:tx, y1:m.t, y2:H - m.b, stroke:css('--ink2'), 'stroke-dasharray':'2 3'}, svg);
+  txt(svg, tx + 5, m.t + 12, 'tone', {fill:css('--ink2')});
+  const path = arr => { let d = ''; bins.forEach((b, i) => { d += `${(i === 0 || b === 1) ? 'M' : 'L'}${x(b).toFixed(1)},${y(arr[i]).toFixed(1)}`; }); return d; };
+  [['no_nulling','--s2',''],['detect_and_null','--s3',''],['max_sinr','--s1',''],['oracle','--ref','5 4']].forEach(([k, col, dash]) =>
+    el('path', {d:path(c.ofdm[k].subcarrier_mer_db), fill:'none', stroke:css(col), 'stroke-width':2, 'stroke-dasharray':dash}, svg));
+  const cross = el('line', {y1:m.t, y2:H - m.b, stroke:css('--ink3'), visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    let i = 0; bins.forEach((b, j) => { if (Math.abs(x(b) - px) < Math.abs(x(bins[i]) - px)) i = j; });
+    cross.setAttribute('x1', x(bins[i])); cross.setAttribute('x2', x(bins[i])); cross.setAttribute('visibility', 'visible');
+    showTip(ev, `<b>subcarrier ${bins[i]}</b><br>` + METHODS.map(k => `${k.name}: ${fmt(c.ofdm[k.key].subcarrier_mer_db[i])} dB`).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+}
+
+/* ── section 6: the fixes ──────────────────────────────── */
+const FIXES = [
+  {key:'detect_and_null',      name:'detect &amp; null'},
+  {key:'frequency_aware_null', name:'fix 1: frequency-aware null', vs:'detect_and_null'},
+  {key:'band_null',            name:'fix 2: band null',            vs:'detect_and_null'},
+  {key:'max_sinr',             name:'max SINR',                    vs:'oracle'},
+  {key:'oracle',               name:'oracle'}];
+function fixTable(id, get, rank){
+  const t = document.getElementById(id);
+  const head = '<thead><tr><th class="l">array</th><th class="l">jammer</th><th>above signal</th>' +
+    FIXES.map(k => `<th>${k.name}</th>`).join('') + '</tr></thead>';
+  const rows = STUDY.cases.map(c => '<tr>' +
+    `<td class="l">${c.array}</td><td class="l">${c.jammer_theta_deg}&deg;</td><td>+${c.jsr_port_db} dB</td>` +
+    FIXES.map(k => { const v = get(c, k.key);
+      let sub = '';
+      if (k.vs) { const d = v - get(c, k.vs);
+        sub = `<span class="d${k.vs === 'detect_and_null' && d >= 3 ? ' good' : ''}">${sgn(d)}${k.vs === 'oracle' ? ' to oracle' : ''}</span>`; }
+      if (k.key === 'band_null') sub += `<span class="d">r = ${rank(c)}</span>`;
+      return `<td>${fmt(v)}${sub}</td>`; }).join('') + '</tr>');
+  t.innerHTML = head + '<tbody>' + rows.join('') + '</tbody>';
+}
+fixTable('fixtone', (c, k) => c.ofdm[k].mer_db, c => c.band_null_constraints);
+fixTable('fixbarrage', (c, k) => c.barrage[k], c => c.barrage.band_null_constraints);
+(function(){
+  const est = [...new Set(STUDY.cases.map(c => c.tone_estimate_mhz.toFixed(3)))];
+  document.getElementById('tone-est').textContent = est.join(', ');
+})();
+
+drawScore(); drawExplorer();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawScore(); drawExplorer(); });
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.renderMathInElement) renderMathInElement(document.body, {delimiters:[
+    {left:'$$', right:'$$', display:true}, {left:'\\(', right:'\\)', display:false}], throwOnError:false});
+});
+</script>
+</body>
+</html>

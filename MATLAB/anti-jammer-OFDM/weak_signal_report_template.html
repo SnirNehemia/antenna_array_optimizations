@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weak Signal, Weak Jammer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab;
+  /* methods, fixed order as the earlier OFDM reports: 1 max SINR, 2 no nulling, 3 detect & null, 4 fix 1 */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#7c5cd6; --ref:#4a5466;
+  /* section 8: the selective null, tau from the rule / tau = 300 */
+  --sel1:#a8398f; --sel2:#c98a10;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --ref:#c3cad6;
+  --sel1:#b24fa0; --sel2:#b8861c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --ref:#c3cad6;
+  --sel1:#b24fa0; --sel2:#b8861c;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .axis{stroke:var(--rule2);stroke-width:1;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:640px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+.pill.yes{border-color:var(--s3);color:var(--s3);} .pill.no{border-color:var(--s2);color:var(--s2);} .pill.part{border-color:var(--ink3);color:var(--ink3);}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+table.opts{min-width:760px;} table.opts td,table.opts th{white-space:normal;vertical-align:top;text-align:left;line-height:1.45;}
+table.opts td:nth-child(3),table.opts td:nth-child(4){min-width:220px;}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps &middot; client point 1</p>
+  <h1>A weak signal against a weak jammer: 5&nbsp;dB SNR, 5&nbsp;dB JNR</h1>
+  <p class="lede col">The client asked how the leading methods perform when both the wanted signal and the jammer are weak, around 5&nbsp;dB above the noise. We ran that cell, and a grid around it, on both arrays with a CST frequency sweep: <span data-n="cases"></span> cases in all, with bootstrap 95&nbsp;% confidence intervals.</p>
+  <div class="answer col">
+    <p><b>At 5/5, all three nulling methods recover most of what the jammer costs, but they are no longer ranked as they were against a strong jammer.</b> With no nulling, the jammer costs 6.6&nbsp;dB on irregular_array_4 and 8.0&nbsp;dB on patchs_with_monopoles. Detect &amp; null and fix&nbsp;1 both get within 0.0&ndash;0.1&nbsp;dB of the oracle. Max SINR is <b>3.3&nbsp;dB and 5.5&nbsp;dB</b> short.</p>
+    <p><b>Max SINR's loss comes from its diagonal loading, not from the weak signal.</b> Its loading is set at 30&times; the noise floor. A 5&nbsp;dB jammer's covariance eigenvalue is about that size, so the loading hides most of it. The loss does not change with SNR. It peaks at JNR 5&ndash;10&nbsp;dB and shrinks again at 20&nbsp;dB. Lowering the loading to 1&times; closes it to 0.04 / 0.17&nbsp;dB (section&nbsp;4). Lower loading has its own cost, though: less robustness to steering error. That trade-off belongs to point&nbsp;2.</p>
+    <p><b>This study found and fixed a defect in fix&nbsp;1 that the earlier studies, all at JNR&nbsp;&#8811;&nbsp;SNR, could not see.</b> When the signal was nearly as strong as the jammer, fix&nbsp;1's angle refinement pulled the null toward the signal. At 20&nbsp;dB SNR and 20&nbsp;dB JNR this cost 4.4&nbsp;dB in the median and up to 14.7&nbsp;dB. The refinement now projects the look direction out first. Fix&nbsp;1 now matches detect &amp; null in every cell, and the strong-jammer results are unchanged (section&nbsp;5). Every number in this report is with the fix.</p>
+    <p><b>Follow-up (section&nbsp;8):</b> the loading should be set per deployment from the port SNR and the units' calibration, <i>L</i>&nbsp;=&nbsp;&epsilon;&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR. Here &epsilon; is the part of the signal that the calibration error leaks out of the look direction, computed per array (&minus;12&nbsp;dB for 8 equal elements at point&nbsp;2's error). The SNR is quoted at the top of its expected range. A selective full-depth null at a constant threshold is a set-and-forget alternative.</p>
+    <p><b>Detection is not the problem.</b> The detector found the jammer in every scored packet of every case, down to &minus;5&nbsp;dB JNR, within 1&deg;.</p>
+  </div>
+</header>
+
+<section>
+  <h2>1. The experiment</h2>
+  <div class="col">
+    <p>A 64-QAM Wi-Fi packet arrives from the signal direction. A CW tone at +3.28&nbsp;MHz arrives from the jammer direction. All directions lie in the &phi;&nbsp;=&nbsp;0 cut. Everything runs on the <b>measured band</b> (the CST sweep at five frequencies), with the same tuning as every published OFDM study (&lambda;&nbsp;=&nbsp;0.90, loading&nbsp;30).</p>
+    <ul class="tight">
+      <li><b>Powers at the element port.</b> SNR and JNR are what each element's receiver sees, averaged over the elements and quoted over the whole 20&nbsp;MHz. This matters: the elements see a jammer at 75&ndash;90&deg; at &minus;10 to &minus;18&nbsp;dBi, so an isotropic 5&nbsp;dB jammer would be below the noise at every port.</li>
+      <li><b>Grid:</b> port SNR {0, 5, 10, 20}&nbsp;dB &times; port JNR {&minus;5, 0, 5, 10, 20}&nbsp;dB.</li>
+      <li><b>Geometry:</b> the two published pairs (signal 30&deg;, jammer 75&deg; and 90&deg;) and the first 20 random in-scope pairs of the statistics study. That is 22 pairs per array, 3 noise seeds each.</li>
+      <li><b>Statistics:</b> the unit is the angle pair, reduced to its seed median. The intervals are 95&nbsp;% cluster bootstraps over pairs (<span data-n="boot"></span> resamples).</li>
+      <li><b>Score:</b> closed-form MER and its gap to the oracle (the best single weight set). Wi-Fi rates read off MER: 5 / 16 / 25&nbsp;dB for 6 / 24 / 54&nbsp;Mb/s.</li>
+    </ul>
+    <h3>Two things to keep in mind about 5/5</h3>
+    <ul class="tight">
+      <li><b>A 5&nbsp;dB signal cannot carry 64-QAM, jammer or not.</b> The oracle's MER at 5&nbsp;dB port SNR is 14.4&nbsp;dB on irregular_array_4 and 12.0&nbsp;dB on patchs_with_monopoles. That is below the 16&nbsp;dB for 24&nbsp;Mb/s, so the question at 5/5 is whether the 6&nbsp;Mb/s rate survives and how close each method gets to the oracle.</li>
+      <li><b>A 5&nbsp;dB CW jammer is weak in total but strong where it sits.</b> All of its power lands in one subcarrier, about 23&nbsp;dB above that bin's noise. Without nulling, it costs 6.6&ndash;8.0&nbsp;dB of MER.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>2. The answer at 5&nbsp;dB SNR, 5&nbsp;dB JNR</h2>
+  <div class="tablewrap"><table id="tableHead"></table></div>
+  <p class="note">Median over 22 angle pairs, with the 95&nbsp;% CI of the median gap. The rate columns give the share of cases at or above 5&nbsp;dB MER (6&nbsp;Mb/s). The last two columns are the two published geometries.</p>
+</section>
+
+<section>
+  <h2>3. Over the whole grid</h2>
+  <div class="col"><p>The median gap to the oracle for each SNR &times; JNR cell. Darker means further from the oracle. Hover a cell for its numbers.</p></div>
+  <div class="ctlrow">
+    <div class="ctl" id="selHeatArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selHeatMethod"><span class="lab">Method</span></div>
+  </div>
+  <div class="card"><h3 id="heatTitle" style="margin-top:0"></h3><div id="chartHeat"></div></div>
+  <p class="note">No nulling's gap is how much the jammer costs. It ranges from about 1&nbsp;dB at &minus;5&nbsp;dB JNR to over 20&nbsp;dB at +20&nbsp;dB.</p>
+</section>
+
+<section>
+  <h2>4. Max SINR and the loading</h2>
+  <div class="col">
+    <p>Max SINR adds a fixed diagonal loading, 30&times; the estimated noise floor, before it inverts the covariance. That keeps it robust to steering error (antijam_clear README; rewrite brief &sect;5.1), but anything whose eigenvalue is no larger than the loading is mostly ignored. A jammer at JNR&nbsp;<i>J</i> per port has an eigenvalue of about <i>N</i>&middot;<i>J</i>: 8&nbsp;&times;&nbsp;3.2&nbsp;&asymp;&nbsp;25 on irregular_array_4 and 19 on patchs_with_monopoles at 5&nbsp;dB. That is right at the loading.</p>
+    <p>Three things in the data point to the loading. The gap is <b>identical at every SNR</b>, so the weak signal plays no part. It <b>peaks at 5&ndash;10&nbsp;dB JNR</b> and falls again at 20&nbsp;dB, once the jammer's eigenvalue clears the loading. And it <b>closes when the loading is lowered</b>:</p>
+  </div>
+  <div class="multiples" id="chartMax"></div>
+  <div class="legend" id="legendSnr"></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">30&deg; / 75&deg;, SNR 5, JNR 5 (one seed)</th><th>loading 30 (delivered)</th><th>10</th><th>3</th><th>1</th><th>oracle</th></tr></thead>
+    <tbody>
+      <tr><td>irregular_array_4: max SINR MER</td><td>11.69</td><td>13.47</td><td>14.30</td><td>14.45</td><td>14.49</td></tr>
+      <tr><td>patchs_with_monopoles: max SINR MER</td><td>6.67</td><td>9.14</td><td>11.29</td><td>11.91</td><td>12.08</td></tr>
+    </tbody></table></div>
+  <div class="col">
+    <p><b>This is a tuning question, not a flaw in the method, and the answer is not &ldquo;use less loading&rdquo;.</b> Loading is mandatory: without it, a steering error makes max SINR null the wanted signal, and the loss grows with signal strength. So the loading trades two risks, a hidden weak jammer against self-cancellation under mismatch. Point&nbsp;2 (pattern noise) measures the second risk directly, so the loading should be set there with both risks on the table. A loading that adapts to the data was measured worthless in the earlier work (+0.00&nbsp;pp) and is closed. Any change should be a fixed value per deployment.</p>
+  </div>
+</section>
+
+<section>
+  <h2>5. Fix&nbsp;1: the angle refinement followed the strongest source (fixed)</h2>
+  <div class="col">
+    <p>Fix&nbsp;1 takes the detector's angle, estimates the tone frequency, then <b>refines</b> the angle within &plusmn;2&deg; by matching steering vectors at the tone frequency against the jammer's spatial signature (<code>refine_jammer_direction</code>). That signature was the covariance's <b>largest</b> eigenvector. Against a strong jammer, that eigenvector is the jammer. When the signal is nearly as strong, the two eigenvectors of a correlated pair are both mixtures of signal and jammer, and the null was pulled toward the signal.</p>
+    <p>On the worst pair (irregular_array_4, signal 26&deg;, jammer 13&deg;, SNR 20) MUSIC reports 13&deg; every time, but fix&nbsp;1 built its null at <b>15&deg;</b> for JNR 10 and 20, and at 14&deg; even at JNR 30. All the published studies ran at JNR&nbsp;&#8811;&nbsp;SNR (port JSR +20 and +40&nbsp;dB), so this never showed.</p>
+    <p><b>The fix.</b> Project the look direction out of both sides before matching: <i>P</i>&nbsp;=&nbsp;<i>I</i>&nbsp;&minus;&nbsp;<i>e<sub>s</sub>e<sub>s</sub></i><sup>H</sup>/&Vert;<i>e<sub>s</sub></i>&Vert;<sup>2</sup>. The signature is then the largest eigenvector of <i>PRP</i>, which holds the jammer alone, and the candidates are compared as <i>Pe</i>(&theta;). The signal direction is the receiver's own look direction, so no truth leaks. Picking the eigenvector closest to the detector's steering was tried and does not help: at similar powers, both eigenvectors are mixtures.</p>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">Fix&nbsp;1 gap to the oracle, SNR 20, JNR 20 (dB)</th><th>median before</th><th>median after</th><th>worst before</th><th>worst after</th></tr></thead>
+    <tbody>
+      <tr><td>irregular_array_4</td><td>4.37</td><td>0.00</td><td>14.65</td><td>0.01</td></tr>
+      <tr><td>patchs_with_monopoles</td><td>3.85</td><td>0.00</td><td>8.25</td><td>1.70</td></tr>
+      <tr><td>Worst pair, irregular_array_4 26&deg;&rarr;13&deg;, JNR 10 / 20 / 30 (MER, oracle 28.1)</td><td colspan="2">22.0 / 13.5 / 10.2</td><td colspan="2">28.1 / 28.1 / 28.1</td></tr>
+    </tbody></table></div>
+  <p class="note">Before: the same grid run with the old refinement (kept in <code>results/weak_signal_largest_eigenvector</code>). The 1.70&nbsp;dB worst case on patchs_with_monopoles was there before the fix too, and is not a refinement error.</p>
+  <div class="col"><p>Fix&nbsp;1 after the fix, over the whole grid (one line per SNR). What is left at &minus;5&nbsp;dB JNR is the band-edge tone estimate described below, not the angle.</p></div>
+  <div class="multiples" id="chartFix"></div>
+  <div class="col">
+    <p><b>Nothing published moves.</b> Only fix&nbsp;1 and fix&nbsp;2 (band null, which shares the refinement) use this code. 236 strong-jammer cases from the statistics study (both arrays, port JSR +20 and +40, every grid pair plus the closest and most-endfire random pairs) gave the same refined angle and the same MER, to 0.000&nbsp;dB, for both fixes. The published 30&deg;/75&deg; case reproduces at 36.396&nbsp;dB. In this grid, no other method's numbers changed.</p>
+    <p>A second, harmless effect shows in the diagnostics. At JNR &le;&nbsp;0&nbsp;dB with SNR &ge;&nbsp;10&nbsp;dB, fix&nbsp;1's FFT peak sometimes lands on a signal subcarrier at the band edge, 9.8&nbsp;MHz off. The jammer is so weak there that the misplaced null costs at most 2.8&nbsp;dB (the &minus;5&nbsp;dB row of the heatmap).</p>
+  </div>
+</section>
+
+<section>
+  <h2>6. The hypotheses, checked</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="l">Hypothesis (written before the run)</th><th class="l">Verdict</th><th class="l">Evidence</th></tr></thead>
+    <tbody>
+      <tr><td class="l">H1.1: the loading hides a weak jammer from max SINR</td><td class="l"><span class="pill yes">confirmed</span></td><td class="l">Gap 3.3 / 5.5&nbsp;dB at 5/5, SNR-independent; 0.04 / 0.17&nbsp;dB at loading 1</td></tr>
+      <tr><td class="l">H1.2: detection holds at JNR 5&nbsp;dB, risk at &le;&nbsp;0</td><td class="l"><span class="pill yes">confirmed, stronger</span></td><td class="l" id="h12"></td></tr>
+      <tr><td class="l">H1.3: a weak signal is max SINR's best regime</td><td class="l"><span class="pill part">moot</span></td><td class="l">No self-cancellation here (measured band, exact signal steering): max SINR's gap is the same at every SNR</td></tr>
+      <tr><td class="l">H1.4: nulling can cost more than it buys against a weak jammer</td><td class="l"><span class="pill part">rarely</span></td><td class="l" id="h14"></td></tr>
+    </tbody></table></div>
+</section>
+
+<section>
+  <h2>7. What follows</h2>
+  <ul class="tight col">
+    <li><b>Set the loading with both risks measured.</b> Done in the loading study: see section&nbsp;8 for the rule, its margins and the options for the client.</li>
+    <li><b>Tell the client the 5/5 answer depends on the method:</b> detect &amp; null and fix&nbsp;1 hold the oracle there. Max SINR, as tuned for strong jammers, gives up 3&ndash;5&nbsp;dB. Detect &amp; null and fix&nbsp;1 keep 6&nbsp;Mb/s in every case, as the oracle does. Max SINR keeps it in 91&nbsp;% / 94&nbsp;%, and no nulling in 77&nbsp;% / 32&nbsp;% (section&nbsp;2).</li>
+  </ul>
+</section>
+
+<section id="loading">
+  <h2>8. Follow-up: how to set max SINR's loading</h2>
+  <div class="col">
+    <p>Section&nbsp;4 left the loading to be set with both of its risks on the table. The loading study (2026-11-25/26, <code>MATLAB/anti-jammer-OFDM/loading_window/</code>) did that in three steps:</p>
+    <ul class="tight">
+      <li><b>E1, an analytic map:</b> exact covariance on the measured patterns of all 7 arrays, 100 angle pairs, clean hardware and three levels of calibration error. About 1.1&nbsp;million cases.</li>
+      <li><b>E2, the packet check:</b> the same question with OFDM packets on the two swept arrays, clean and with point&nbsp;2's calibration error. 3,456 cases.</li>
+      <li><b>E3, the choice:</b> candidate rules scored under SNR and calibration errors, and 192 runs in which the jammer switches on and off.</li>
+    </ul>
+    <p>Alongside the loading it tested one new contestant, a <b>selective full-depth null</b>. It nulls every direction whose power is above a threshold &tau; (times the noise floor) and leaves everything else alone.</p>
+  </div>
+  <div class="answer col">
+    <p><b>The bottom line.</b></p>
+    <ul class="tight">
+      <li><b>No single loading value is right.</b> The loading is a threshold, and the right value lies in a window. Its lower edge is set by the part of the signal that a calibration error leaks out of the look direction. That edge rises with SNR and with the calibration error. Its upper edge is the jammer, so it falls with JNR. L&nbsp;=&nbsp;30 is a good value for strong jammers only.</li>
+      <li><b>If the client keeps max SINR, set the loading from the deployment's SNR and calibration</b> (decision D5): <i>L</i>&nbsp;=&nbsp;&epsilon;&nbsp;&middot;&nbsp;<i>N</i>&nbsp;&middot;&nbsp;SNR<sub>port</sub>. &epsilon; follows from the array and the calibration spec (8.1, 8.3), with no fitted constant. With the SNR known, the rule stays within 4.2&nbsp;dB of the best loading in every cell on all 7 arrays (1.6&nbsp;dB in the median cell). At half or twice the calibration error it stays within 3.5&ndash;3.9&nbsp;dB, where a single fixed constant loses up to 7.8&nbsp;dB.
+        <ul class="tight">
+          <li>An SNR set too low cancels the signal. One set too high costs little.</li>
+          <li>So configure the <b>top</b> of the expected SNR range, with the same &epsilon; and no extra offset. That puts the loading on the window's lower edge for the top SNR, and inside the window for every lower SNR in the range: it never cancels the signal, it only gives up some null depth. Over a 10&nbsp;dB range the median cell loses 0.3&ndash;0.4&nbsp;dB against the best loading; the worst cell loses up to 3.8&ndash;5.8&nbsp;dB for a top of 20&nbsp;dB, and 12&nbsp;dB for a top of 30&nbsp;dB.</li>
+        </ul></li>
+      <li><b>The selective null at a constant &tau;&nbsp;=&nbsp;300 is the set-and-forget alternative.</b> It needs no SNR. Under every SNR error and every calibration class, its median cell matches the best loading. It has two costs.
+        <ul class="tight">
+          <li>It leaves jammers below its threshold un-nulled, so it is 16&nbsp;dB short in its worst cell.</li>
+          <li>It is slow to react when a 20&nbsp;dB jammer switches on.</li>
+        </ul></li>
+      <li><b>Some cells cannot be fixed by any loading.</b> With calibration error, at 20&nbsp;dB SNR and 5&ndash;10&nbsp;dB JNR, the signal leak and the jammer sit at the same level, and every L loses 5&ndash;7&nbsp;dB. Detect &amp; null holds the oracle there. Detect &amp; null has the opposite weakness: it is 15&ndash;17&nbsp;dB short against a 40&nbsp;dB jammer on the same hardware.</li>
+    </ul>
+  </div>
+
+  <h3>8.1 Why the loading is a window</h3>
+  <div class="col">
+    <p>Max SINR suppresses each direction in the covariance by a factor set by how far that direction's power sits above the threshold (1&nbsp;+&nbsp;<i>L</i>)&nbsp;&sigma;&sup2;. A direction well above the threshold is nulled. One well below it is left alone. Two directions matter:</p>
+    <ul class="tight">
+      <li><b>The jammer</b>, at about <i>N</i>&middot;JNR. It should be <b>above</b> the threshold. The null depth is &minus;20&nbsp;log<sub>10</sub>(1&nbsp;+&nbsp;<i>N</i>&middot;JNR&nbsp;/&nbsp;(1&nbsp;+&nbsp;<i>L</i>)), so every 10&nbsp;dB of extra loading costs about 20&nbsp;dB of depth.</li>
+      <li><b>The signal leak.</b> A calibration error of relative size &epsilon; per element leaves about <i>N</i>&middot;SNR&middot;&epsilon;&sup2; of the signal outside the look direction. The solver treats it as interference and gives up signal to cancel it. The loss is about 10&nbsp;log<sub>10</sub>(1&nbsp;+&nbsp;&epsilon;&sup2;<i>y</i>&sup2;), with <i>y</i>&nbsp;=&nbsp;<i>N</i>&middot;SNR&nbsp;/&nbsp;(1&nbsp;+&nbsp;<i>L</i>). It reaches 3&nbsp;dB when the threshold falls to <b><i>N</i>&middot;SNR&middot;&epsilon;</b>, halfway in dB between the signal and its leak. That is the lower edge of the window: the threshold should sit <b>above</b> it.</li>
+    </ul>
+    <p>Pick an SNR, a JNR, a loading and a calibration error to see where they sit, on an 8-element array. The chart under the picture estimates the MER that max SINR loses against the oracle at every loading.</p>
+  </div>
+  <div class="card">
+    <div class="ctlrow">
+      <div class="ctl" id="selLadSnr"><span class="lab">Port SNR</span></div>
+      <div class="ctl" id="selLadJnr"><span class="lab">Port JNR</span></div>
+    </div>
+    <div class="ctlrow">
+      <div class="ctl" id="selLadL"><span class="lab">Loading L</span></div>
+      <div class="ctl" id="selLadHw"><span class="lab">Calibration error</span></div>
+    </div>
+    <div id="chartLadder"></div>
+    <p class="note" id="ladderRead" style="font-size:.9rem;color:var(--ink2)"></p>
+    <h4 style="font-family:var(--sans);margin:14px 0 2px;font-size:.95rem" id="dmerTitle"></h4>
+    <div id="chartDmer"></div>
+    <div class="legend" id="legendDmer"></div>
+    <p class="note"><b>The calibration error</b> is point&nbsp;2's &ldquo;combined point&rdquo; (<code>perturb_array_patterns</code>), the model behind every &ldquo;calibration error&rdquo; result in this section. Each element gets a frozen gain bias (0.5&nbsp;dB rms) and phase bias (1&deg; rms), and its pattern is multiplied by (1&nbsp;+&nbsp;&sigma;<i>z</i>), a smooth random ripple with &sigma;&nbsp;=&nbsp;&minus;30&nbsp;dB and a 20&deg; correlation length. <i>k</i>&times; scales all three by <i>k</i>. The part of this error that falls outside the look direction is &epsilon;&sup2;&nbsp;&asymp;&nbsp;(1&nbsp;&minus;&nbsp;1/<i>N</i>)&middot;(phase&sup2;&nbsp;+&nbsp;gain&sup2;&nbsp;+&nbsp;&sigma;&sup2;)&nbsp;=&nbsp;&minus;24&nbsp;dB at 1&times;, so &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB.</p>
+    <p class="note"><b>A check against the measurements:</b> the lower edge <i>N</i>&middot;SNR&middot;&epsilon; predicts the rule's constant c&nbsp;=&nbsp;&epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB at 1&times;. The fit found &minus;12.5&nbsp;dB (&minus;10 to &minus;14 per array). It also predicts a 3&nbsp;dB shift per doubling of the error. E1 found &minus;12 to &minus;17&nbsp;dB at &frac12;&times; and &minus;7 to &minus;12&nbsp;dB at 2&times;. The rule in the picture uses c&nbsp;=&nbsp;&epsilon; of the chosen calibration error, so it follows the knob (decision D5).</p>
+    <p class="note"><b>The estimated &Delta;MER</b> is the SINR loss against the oracle: 10&nbsp;log<sub>10</sub>[(1&nbsp;+&nbsp;&epsilon;&sup2;(2<i>y</i>&nbsp;+&nbsp;<i>y</i>&sup2;)&nbsp;+&nbsp;JNR&middot;((1+<i>L</i>)/(1+<i>L</i>+<i>N</i>&middot;JNR))&sup2;)&nbsp;/&nbsp;(1&nbsp;&minus;&nbsp;&epsilon;&sup2;)]. The first term is the loaded form of Cox's mismatch formula. It reproduces the toy table below to within 0.1&nbsp;dB at <i>L</i>&nbsp;&le;&nbsp;30. The second term assumes the jammer sits in an average sidelobe (power gain 1/<i>N</i>) and is orthogonal to the signal. Treat it as a schematic, not a per-array prediction: on the real arrays the leak and the sidelobe change with the angle pair, and there is no receiver EVM floor here. In E2 the packet MER loss was within 0.2&ndash;0.5&nbsp;dB (median) of the exact analytic SINR loss.</p>
+  </div>
+  <div class="col">
+    <p>The same picture, measured. On an 8-element &lambda;/2 line array with the signal 1&deg; off its assumed direction (exact covariance), the loss against the oracle is U-shaped in <i>L</i>. The bottom moves with SNR and JNR, and at 20/20 no loading gets within 3&nbsp;dB:</p>
+  </div>
+  <div class="multiples" id="chartToy" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))"></div>
+  <p class="note">Loss against the oracle (dB) versus <i>L</i>, one panel per SNR/JNR. The filled dot marks the best <i>L</i>. Source: <code>loading_study_plan.md</code> &sect;1.</p>
+
+  <h3>8.2 Where the window sits on the two arrays</h3>
+  <div class="col">
+    <p>The best loading per cell, measured with OFDM packets (E2: median over 36 cases per cell: 12 angle pairs &times; 3 seeds or hardware builds). Hatched cells are <b>closed</b>: no loading comes within 3&nbsp;dB of the oracle. Hover a cell, or tap it, to see its loss against the loading and against the selective null's threshold.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selMapArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selMapHw"><span class="lab">Hardware</span></div>
+  </div>
+  <div class="multiples">
+    <div class="card" style="margin:0"><h4 style="font-family:var(--sans);margin:0 0 4px;font-size:.9rem" id="mapTitle"></h4><div id="chartMap"></div></div>
+    <div class="card" style="margin:0"><h4 style="font-family:var(--sans);margin:0 0 4px;font-size:.9rem" id="cellTitle"></h4><div id="chartCell"></div>
+      <div class="legend" id="legendCell"></div></div>
+  </div>
+  <div class="col">
+    <p><b>What the map says.</b></p>
+    <ul class="tight">
+      <li><b>On clean hardware, the lightest loading is always best.</b> With no leak, loading only costs null depth.</li>
+      <li><b>With calibration error, the best L climbs with SNR</b>, from 1&ndash;30 at 0&ndash;5&nbsp;dB to 10&ndash;1000 at 20&nbsp;dB, and a band of cells closes.</li>
+      <li><b>E1, the analytic map, agrees with the packets:</b> the best L is within one grid step in 93 of 96 cells, and the paired error has a median of 0.2&ndash;0.5&nbsp;dB. So E1's denser grid over all 7 arrays can be trusted for the rule fit in 8.4.</li>
+    </ul>
+  </div>
+
+  <h3>8.3 What one loading gives in every cell</h3>
+  <div class="col">
+    <p>8.2 shows the best loading per cell, but a deployed receiver runs one setting everywhere. Pick a loading, or the rule, to see what it costs in every SNR &times; JNR cell. The data is the same as 8.2 (E2, OFDM packets, median over 36 cases per cell). Show the loss against the oracle, or the <b>regret</b>: how much more the setting loses than the best loading for that cell.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selPickArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selPickHw"><span class="lab">Hardware</span></div>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selPickL"><span class="lab">Loading L</span></div>
+    <div class="ctl" id="selPickShow"><span class="lab">Show</span></div>
+  </div>
+  <div class="card">
+    <h4 style="font-family:var(--sans);margin:0 0 4px;font-size:.95rem" id="pickTitle"></h4>
+    <div id="chartPick"></div>
+    <p class="note" id="pickRead" style="font-size:.9rem;color:var(--ink2)"></p>
+    <p class="note">Cell colour: darker means a larger loss (scale capped at 15&nbsp;dB). &#9733; marks the cells where this setting is the best loading on the grid. With a rule, each cell's small label gives its L. The rule (c&nbsp;=&nbsp;&epsilon;) uses each array's &epsilon; at point&nbsp;2's error, which is 0 on clean hardware. The fit is the original constant, &minus;12.5&nbsp;dB, for comparison (&uarr; means the best loading in that cell is heavier, &darr; lighter). A rule's L falls between grid values, so its loss is interpolated in log&nbsp;L between the two nearest loadings. Below L&nbsp;=&nbsp;1, at 0&ndash;5&nbsp;dB SNR, the L&nbsp;=&nbsp;1 value is used.</p>
+  </div>
+  <div class="col">
+    <p><b>Why the fitted &minus;12.5&nbsp;dB rule sat below the best loading, and what replaced it.</b></p>
+    <ul class="tight">
+      <li><b>Where the rule comes from.</b> It is the lower edge of the window in 8.1: 1&nbsp;+&nbsp;<i>L</i>&nbsp;=&nbsp;<i>N</i>&middot;SNR&middot;&epsilon;. That is the lightest loading at which the solver cancels no more than about 3&nbsp;dB of the signal. The constant is &epsilon; itself, and the calibration model gives &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB. That is within 0.5&nbsp;dB of the fitted &minus;12.5&nbsp;dB. So the rule is explained by the physics, not just fitted to examples.</li>
+      <li><b>It is the lower edge on purpose.</b> The best loading sits <i>inside</i> the window, between the edge and the jammer. How far up depends on the JNR, which the rule cannot know in advance. Against a strong jammer, extra loading costs nothing useful, so the best L is higher. When the jammer is below the edge (the closed cells), the best L is &ldquo;do not adapt&rdquo; (L&nbsp;=&nbsp;1000). Staying at the edge keeps the deepest null for the weakest jammer worth nulling, which is point&nbsp;1's case. The price is a regret that is small but one-sided.</li>
+      <li><b>How far below depends on the array, and the leak explains it.</b> The calibration model gives each array its own &epsilon;: the error that matters is the part outside the look direction, a fraction (1&nbsp;&minus;&nbsp;<i>s</i>/<i>N</i>) of the per-element error. Here <i>s</i>&nbsp;=&nbsp;<i>N</i>&middot;&Sigma;|<i>e<sub>n</sub></i>|<sup>4</sup>/(&Sigma;|<i>e<sub>n</sub></i>|<sup>2</sup>)<sup>2</sup> measures how unequal the elements' gains toward the signal are (1 when they are equal). Measured over E1's angle pairs and hardware builds at 1&times;:
+        <div style="overflow-x:auto;max-width:100%"><table class="opts" style="margin:6px 0"><thead><tr><th class="l">Array</th><th><i>N</i></th><th><i>s</i></th><th>&epsilon;&sup2;</th><th>&epsilon; = c it implies</th><th>c fitted on E1, this array alone</th></tr></thead><tbody>
+        <tr><td class="l">irregular_array_4</td><td>8</td><td>1.0</td><td>&minus;23.5&nbsp;dB</td><td>&minus;11.8&nbsp;dB</td><td>&minus;11.0&nbsp;dB</td></tr>
+        <tr><td class="l">patchs_with_monopoles</td><td>6</td><td>4.9</td><td>&minus;29.6&nbsp;dB</td><td>&minus;14.8&nbsp;dB</td><td>&minus;14.5&nbsp;dB</td></tr>
+        <tr><td class="l">the other 5 arrays</td><td>11&ndash;20</td><td>1.0&ndash;1.9</td><td>&minus;24.6 to &minus;25.1&nbsp;dB</td><td>&minus;12.3 to &minus;12.6&nbsp;dB</td><td>&minus;9.5 to &minus;13.5&nbsp;dB</td></tr>
+        </tbody></table></div>
+        irregular_array_4 leaks exactly as the model predicts. It is patchs_with_monopoles that leaks less: one or two of its elements dominate toward the signal, so most of their error lies along the look direction, where it only rescales the signal. The delivered c&nbsp;=&nbsp;&minus;12.5&nbsp;dB, fitted over all 7 arrays, is irregular_array_4's own &epsilon;. So on irregular_array_4 the rule sits right on the lower edge, where by construction it cancels about 3&nbsp;dB of signal. On patchs_with_monopoles it sits 2.3&nbsp;dB above the edge. With packets (E2), both arrays do best about 3&nbsp;dB above their own edge. That is why the rule looks low on one array and centred on the other.</li>
+      <li><b>Decision (D5, 2026-11-27): keep the form of the rule, and take c&nbsp;=&nbsp;&epsilon; from the calibration model.</b> Raising the constant to fit irregular_array_4 would be tuning on one array. Setting c&nbsp;=&nbsp;&epsilon; for each array has no fitted parameter, and it scores as well as or better than &minus;12.5&nbsp;dB everywhere. The figures are the median / worst regret on the worst array:
+        <div style="overflow-x:auto;max-width:100%"><table class="opts" style="margin:6px 0"><thead><tr><th class="l">Rule</th><th>E1 &frac12;&times;</th><th>E1 1&times;</th><th>E1 2&times;</th><th>E2 1&times; (packets)</th></tr></thead><tbody>
+        <tr><td class="l">c = &minus;12.5&nbsp;dB (delivered)</td><td>0.5 / 6.7</td><td>1.6 / 4.2</td><td>4.1 / 7.8</td><td>1.3 / 3.9</td></tr>
+        <tr><td class="l"><b>c = &epsilon; of the array and calibration class</b></td><td>1.4 / 3.5</td><td>1.6 / 4.2</td><td>1.7 / 3.9</td><td>1.0 / 3.2</td></tr>
+        <tr><td class="l">c = &epsilon; + 3&nbsp;dB (1&nbsp;dB self-cancellation)</td><td>0.5 / 6.4</td><td>0.6 / 7.7</td><td>0.7 / 7.2</td><td>0.2 / 1.3</td></tr>
+        </tbody></table></div>
+        &epsilon; follows the calibration class, so the rule no longer breaks at &frac12;&times; or 2&times;. A 3&nbsp;dB margin is what the packets prefer, but it costs 7&ndash;8&nbsp;dB in E1's worst cells (strong links, weak jammers), so it is not recommended until that disagreement is understood. Making the loading follow the jammer would mean measuring the JNR live, and the selective null (8.4 and 8.5) already does that.</li>
+    </ul>
+  </div>
+
+  <h3>8.4 Choosing a rule, and what a wrong SNR costs</h3>
+  <div class="col">
+    <p>Each candidate rule is scored by its <b>regret</b> in each SNR &times; JNR cell: how much more it loses than the best loading in that cell. The chart shows the median and the worst cell. Every array is scored separately, and the worst array is shown. Rules are fitted once, on E1 at point&nbsp;2's calibration error over all 7 arrays, and then scored where they were not fitted. Change the SNR error and the hardware to see which rules hold. The rules here are the original fits, with one constant for all 7 arrays. The chosen rule, c&nbsp;=&nbsp;&epsilon; per array, is compared with them in 8.3. For an SNR known only as a range, the chosen rule takes the top of the range with the same &epsilon;. The &minus;17.5&nbsp;dB fit shown here was pulled down by cells at the grid's upper edge (a quoted 35&ndash;40&nbsp;dB, where only the 30&nbsp;dB row exists), and does worse than no offset on complete ranges.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selRuleDelta"><span class="lab">Configured SNR</span></div>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selRuleHw"><span class="lab">Hardware</span></div>
+  </div>
+  <div class="card"><div id="chartRules"></div>
+    <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>loading rules (max SINR)</span><span><span class="sw" style="background:var(--sel1)"></span>selective null</span><span><span class="sw" style="background:var(--ink3)"></span>median cell (filled) &rarr; worst cell (ring), labelled median / worst</span><span><span class="sw" style="background:var(--s3)"></span>3&nbsp;dB (dashed)</span></div></div>
+  <div class="multiples">
+    <div class="card" style="margin:0">
+      <h4 style="font-family:var(--sans);margin:0 0 6px">SNR set too low &rarr; the loading is too light</h4>
+      <p class="note" style="font-size:.88rem;color:var(--ink2)">The threshold drops below the signal leak, and the solver cancels part of the wanted signal. This is the expensive mistake. The median cell loses 8&ndash;15&nbsp;dB, and the worst 17&ndash;30&nbsp;dB, for every loading rule.</p>
+    </div>
+    <div class="card" style="margin:0">
+      <h4 style="font-family:var(--sans);margin:0 0 6px">SNR set too high &rarr; the loading is too heavy</h4>
+      <p class="note" style="font-size:.88rem;color:var(--ink2)">The threshold rises above some weak jammers, and their nulls get shallower. This is the cheap mistake: 0.1&ndash;1.1&nbsp;dB in the median cell. The worst cells, weak jammers, lose 11&ndash;18&nbsp;dB. Hence the advice: <b>configure the top of the SNR range.</b></p>
+    </div>
+  </div>
+  <div class="col" style="margin-top:14px">
+    <ul class="tight">
+      <li><b>One c is enough.</b> A separate c per array (&minus;9.5 to &minus;14.5&nbsp;dB) improves the worst cell by only 0.7&nbsp;dB.</li>
+      <li><b>The calibration class matters as much as the SNR.</b> A rule tuned at point&nbsp;2's error over-loads perfect hardware: the median cell is fine (0.1&nbsp;dB), but the worst loses 17.5&nbsp;dB. At twice the error it under-loads (median 4.1&nbsp;dB). The client needs to know roughly how well its units are calibrated.</li>
+      <li><b>The selective null's median is &asymp;&nbsp;0 in every setting</b>, because nothing is configured from the SNR. Its worst cells are the weak jammers below &tau;&nbsp;=&nbsp;300, the same 16&nbsp;dB whatever the error.</li>
+    </ul>
+  </div>
+
+  <h3>8.5 When the jammer switches on</h3>
+  <div class="col">
+    <p>The settings above are steady-state numbers. Point&nbsp;3 showed that max SINR's covariance memory delays the null when a jammer appears. So E3 re-ran point&nbsp;3's switch-on/switch-off scenario at 20&nbsp;dB SNR with the candidate settings (re-run 2026-12-02 with the chosen rule, c&nbsp;=&nbsp;&epsilon; per array). The rule is shown twice: with the SNR known, and for a link at the bottom of a 10&nbsp;dB range whose top was quoted (L ten times heavier, the worst case of option B&prime;). The scenario: 60 silent packets, 60 jammed, then silence again; 8 angle pairs &times; 3 seeds or hardware builds. The curves are the median gap to the oracle per packet, with weights applied to the packet they were computed from.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selOnArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selOnCell"><span class="lab">Jammer</span></div>
+    <div class="ctl" id="selOnHw"><span class="lab">Hardware</span></div>
+    <div class="ctl" id="selOnView"><span class="lab">View</span></div>
+  </div>
+  <div class="card"><div id="chartOnset"></div><div class="legend" id="legendOnset"></div></div>
+  <div class="tablewrap"><table id="tableOnset"></table></div>
+  <p class="note">Onset cost: the gap over the first 10 jammed packets, taken on the error power. Recover: packets until the gap stays within 3&nbsp;dB. Release: packets after switch-off until the gap stays within 0.5&nbsp;dB of the jammer-free oracle. &ldquo;never&rdquo; means the method's steady loss under calibration error never comes within that margin; it is not a stuck null. Medians over 24 runs.</p>
+  <div class="col">
+    <ul class="tight">
+      <li><b>The selective null with &tau; from the rule (30&ndash;40) is the fastest nuller.</b> It nulls on the first jammed packet, and on clean hardware it matches detect &amp; null. With calibration error it settles 0.6&nbsp;dB from the oracle, where L&nbsp;=&nbsp;30 stays 2.8&ndash;6.1&nbsp;dB short.</li>
+      <li><b>&tau;&nbsp;=&nbsp;300 is slow against a 20&nbsp;dB jammer.</b> The jammer stays under the threshold until the memory fills, so its first 10 packets cost 17&ndash;22&nbsp;dB. Against 40&nbsp;dB every setting nulls within a packet.</li>
+      <li><b>The rule's loading does not speed up the onset.</b> At 20&nbsp;dB SNR it gives L&nbsp;=&nbsp;54 on irregular_array_4 and 20 on patchs_with_monopoles, both close to 30, and its onset is within about 2&nbsp;dB of L&nbsp;=&nbsp;30's. With calibration error it settles closer to the oracle on irregular_array_4 (2.8&ndash;4.2&nbsp;dB against 5.6&ndash;6.1&nbsp;dB) and about the same on patchs_with_monopoles (2.2&ndash;3.0 against 1.3&ndash;2.8&nbsp;dB).</li>
+      <li><b>Quoting the top of the range is expensive against a 20&nbsp;dB jammer at the bottom of it.</b> With the link 10&nbsp;dB below the quoted top, L&nbsp;=&nbsp;200&ndash;535 puts the threshold just under the jammer: the null stays shallow, 13&nbsp;dB short of the oracle for the whole jammed segment, on both arrays and both hardware classes. A 40&nbsp;dB jammer is still nulled, but takes 12&ndash;21 packets to settle and stays 1.6&ndash;2.1&nbsp;dB short. This is the steady-state worst cell of option B&prime; (a 30&nbsp;dB top, a 20&nbsp;dB link) seen in time.</li>
+      <li><b>No false nulls.</b> In the silent packets before onset, the selective null nulled nothing at either threshold. After switch-off it releases sooner than detect &amp; null: 24&ndash;71 packets against 75&ndash;148.</li>
+    </ul>
+  </div>
+
+  <h3>8.6 The options for the client</h3>
+  <div class="tablewrap"><table class="opts">
+    <thead><tr><th class="l">Option</th><th class="l">Configured from</th><th class="l">For it</th><th class="l">Against it</th></tr></thead>
+    <tbody>
+      <tr><td class="l"><b>A.</b> Keep L&nbsp;=&nbsp;30<br><span class="pill part">delivered</span></td><td class="l">nothing</td>
+        <td class="l">No change. Right for strong jammers (port JSR&nbsp;&ge;&nbsp;+20&nbsp;dB), the regime of every earlier study.</td>
+        <td class="l">Hides jammers near its threshold: 3&ndash;5&nbsp;dB lost at 5/5, up to 29&nbsp;dB in the worst cell of the grid. Slow to null a 20&nbsp;dB jammer (6&ndash;44 packets).</td></tr>
+      <tr><td class="l"><b>B.</b> Max SINR, <i>L</i>&nbsp;=&nbsp;&epsilon;&middot;<i>N</i>&middot;SNR<br><span class="pill yes">chosen (D5)</span></td><td class="l">port SNR, <i>N</i>, the units' calibration spec (&epsilon;)</td>
+        <td class="l">Same algorithm; one line of configuration. Its constant is derived, not fitted. Within 4.2&nbsp;dB of the best loading in every cell on 7 arrays (1.6&nbsp;dB median), and within 3.5&ndash;3.9&nbsp;dB at &frac12;&times; and 2&times; the calibration error. Confirmed on packets (worst 3.2&nbsp;dB).</td>
+        <td class="l">An SNR set 10&nbsp;dB too low cancels the signal (median 8&ndash;15&nbsp;dB). Needs a rough calibration spec (without one, &epsilon;&nbsp;=&nbsp;&minus;12&nbsp;dB). Does not speed up the onset, and cannot open the closed band.</td></tr>
+      <tr><td class="l"><b>B&prime;.</b> The same, from the top of the SNR range (same &epsilon;, no offset)</td><td class="l">upper end of the expected port SNR, <i>N</i></td>
+        <td class="l">Safe against SNR uncertainty: never cancels the signal, median 0.3&ndash;0.4&nbsp;dB over a 10&nbsp;dB range. Still explained, not fitted: the loading sits on the window's edge for the top SNR.</td>
+        <td class="l">Weak jammers at the bottom of the range get a loading that is too heavy: worst cell 3.8&ndash;5.8&nbsp;dB for a top of 20&nbsp;dB, 12&nbsp;dB for a top of 30&nbsp;dB (the best any single loading can do there is 5.5&ndash;6.6&nbsp;dB). In time (8.5): 13&nbsp;dB short of the oracle against a 20&nbsp;dB jammer for as long as it is on.</td></tr>
+      <tr><td class="l"><b>C.</b> Selective null, &tau;&nbsp;=&nbsp;300<br><span class="pill yes">set and forget</span></td><td class="l">nothing</td>
+        <td class="l">Median cell matches the best loading under every SNR error and calibration class. No toggling at &tau;&nbsp;&ge;&nbsp;100, no false nulls, releases in 2&ndash;51 packets.</td>
+        <td class="l">A new beamformer (not in the delivered code). Leaves jammers below 300&sigma;&sup2; un-nulled (worst 16&nbsp;dB). 17&ndash;22&nbsp;dB lost over the first 10 packets of a 20&nbsp;dB jammer.</td></tr>
+      <tr><td class="l"><b>D.</b> Selective null, &tau;&nbsp;=&nbsp;&minus;13&nbsp;dB&middot;<i>N</i>&middot;SNR</td><td class="l">port SNR, <i>N</i></td>
+        <td class="l">The fastest onset (0.2&ndash;0.4&nbsp;dB on clean hardware). The best steady state on miscalibrated hardware (0.6&nbsp;dB at 20/20).</td>
+        <td class="l">Needs the SNR, and fails hard if it is set too low (worst 40&nbsp;dB, the signal is nulled). A switch: &tau; below about 10 cancels the signal.</td></tr>
+      <tr><td class="l">Reference: detect &amp; null / fix&nbsp;1</td><td class="l">nothing</td>
+        <td class="l">Holds the oracle against weak jammers, including the closed band, and is instant at onset.</td>
+        <td class="l">With calibration error, 15&ndash;17&nbsp;dB short against a 40&nbsp;dB jammer. Holds its null 75&ndash;148 packets after switch-off.</td></tr>
+    </tbody></table></div>
+
+  <h3>8.7 How to treat these findings</h3>
+  <div class="multiples">
+    <div class="card" style="margin:0">
+      <h4 style="font-family:var(--sans);margin:0 0 6px"><span class="pill yes">solid</span>Take these as established</h4>
+      <ul class="tight note" style="font-size:.88rem;color:var(--ink2);margin:0">
+        <li>The mechanism. The depth formula matches to 0.2&nbsp;dB, and the window shows on every array.</li>
+        <li>The analytic map matches the packets (93 of 96 cells, median 0.2&ndash;0.5&nbsp;dB).</li>
+        <li>The rule, L&nbsp;=&nbsp;&epsilon;&middot;N&middot;SNR. Its constant is the leak &epsilon;, derived from the calibration model, and each array's own fit confirms it (8.3).</li>
+        <li>The SNR asymmetry: setting it too low is the costly mistake.</li>
+        <li>No single fixed L works for both weak and strong jammers on miscalibrated hardware.</li>
+      </ul>
+    </div>
+    <div class="card" style="margin:0">
+      <h4 style="font-family:var(--sans);margin:0 0 6px"><span class="pill part">bounded</span>Read these within their scope</h4>
+      <ul class="tight note" style="font-size:.88rem;color:var(--ink2);margin:0">
+        <li>One CW jammer, the &phi;&nbsp;=&nbsp;0 cut, pattern-level simulation.</li>
+        <li>One calibration-error model (1&deg; / 0.5&nbsp;dB / &minus;30&nbsp;dB, scaled). &epsilon; follows from it; another error model needs its own &epsilon;.</li>
+        <li>Packets and onset on 2 arrays only, and onset at 20&nbsp;dB SNR only.</li>
+        <li>The selective null is a simulation contestant. It is not delivered code and has not been tested on hardware.</li>
+        <li>The numbers are medians over angle pairs. The worst cells are real geometries, not outliers.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col" style="margin-top:16px">
+    <p><b>What to tell the client.</b></p>
+    <ul class="tight">
+      <li>The loading is a <b>per-deployment setting</b>, not a constant. It follows the expected port SNR and the units' calibration class.</li>
+      <li>Give them the rule L&nbsp;=&nbsp;&epsilon;&middot;N&middot;SNR and the formula for &epsilon;. Ask for their units' calibration spec: phase and gain spread, and pattern error. Tell them to quote the top of their SNR range.</li>
+      <li>Loading that adapts to live data stays closed: it was measured worthless.</li>
+    </ul>
+    <p><b>Where max SINR loses most.</b> Weak jammers on strong links are where no loading helps. There the client should prefer detect &amp; null or fix&nbsp;1. Against strong jammers on miscalibrated hardware, max SINR (or the selective null) is the better tool.</p>
+    <p><b>What would change the advice:</b></p>
+    <ul class="tight">
+      <li>a measured calibration spec for the client's units, which sets &epsilon;;</li>
+      <li>a decision to ship a second beamformer (options C/D);</li>
+      <li>onset at SNRs other than 20&nbsp;dB.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  Generated by <code>analyze_weak_signal.m</code> &rarr; <code>build_cw_report</code> from <code>results/weak_signal.json</code>. Shards: <code>weak_signal_shard</code>; design: <code>weak_signal_design</code>. Plan: <code>docs/anti-jammer-OFDM/client_meeting_2026-11-02_plan.md</code>, point&nbsp;1. Section&nbsp;8: <code>loading_window/</code> (E1&ndash;E3, <code>docs/anti-jammer-OFDM/loading_study_plan.md</code>); its data is bundled into the template from <code>loading_window/results/</code>.
+</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+const METHODS = [
+  {key:'no_nulling',           label:'No nulling',                  short:'No nulling',    color:'--s2'},
+  {key:'detect_and_null',      label:'Approach 1: detect & null',   short:'Detect & null', color:'--s3'},
+  {key:'max_sinr',             label:'Approach 2: max SINR',        short:'Max SINR',      color:'--s1'},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null', short:'Fix 1',         color:'--s4'}
+];
+const CELLS = [].concat(STUDY.cells);
+const ARRAYS = [].concat(STUDY.meta.arrays);
+const SNRS = [].concat(STUDY.meta.snr_port_db), JNRS = [].concat(STUDY.meta.jnr_port_db);
+const cellOf = (a, s, j) => CELLS.find(c => c.array === a && c.snr_port_db === s && c.jnr_port_db === j);
+const arr = v => (v === null || v === undefined) ? [] : [].concat(v);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d=1) => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const pct = x => (x === null || x === undefined || !isFinite(x)) ? '&ndash;' : (100 * x).toFixed(0) + '%';
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+function selector(id, options, onChange, initial=0){
+  const box = document.getElementById(id);
+  options.forEach((o, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = o.label;
+    b.setAttribute('aria-pressed', i === initial ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(o.value); });
+    box.appendChild(b); });
+}
+function mix(c0, c1, t){
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = p(c0), b = p(c1); t = Math.max(0, Math.min(1, t));
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const isDark = () => css('--ground').toLowerCase() !== '#f7f8fa';
+const seqLo = () => isDark() ? '#1c2633' : '#edf3fb';
+const seqHi = () => isDark() ? '#9cc8ff' : '#12407c';
+const nEl = a => a.startsWith('patchs') ? 6 : 8;
+
+document.querySelectorAll('[data-n]').forEach(n => {
+  if (n.dataset.n === 'cases') n.textContent = STUDY.meta.n_cases.toLocaleString('en-US');
+  if (n.dataset.n === 'boot') n.textContent = STUDY.meta.n_bootstrap.toLocaleString('en-US');
+});
+
+/* ── 2. headline table ── */
+function drawHeadTable(){
+  let h = '<thead><tr><th class="l">Array, method</th><th>MER</th><th>gap to oracle</th><th>95% CI</th><th>&ge; 6 Mb/s</th><th>30&deg;/75&deg;</th><th>30&deg;/90&deg;</th></tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    const c = cellOf(a, 5, 5), P = arr(c.published);
+    h += `<tr><td class="l"><b>${a}</b> (${nEl(a)} el): oracle</td><td>${fmt(c.stats.oracle.p50)}</td><td>0.0</td><td></td><td>${pct(c.stats.oracle.rate_5.value)}</td>` +
+         P.map(p => `<td>${fmt(p.oracle)}</td>`).join('') + '</tr>';
+    METHODS.forEach((m, k) => {
+      const s = c.stats[m.key], ci = arr(s.gap.median_ci);
+      const cls = s.gap.p50 > 2 ? 'bad' : (s.gap.p50 < 0.5 ? 'good' : '');
+      h += `<tr><td class="l">&nbsp;&nbsp;<span class="sw" style="background:var(${m.color})"></span> ${m.label}</td><td>${fmt(s.mer.p50)}</td>` +
+           `<td><span class="${cls}">${fmt(s.gap.p50)}</span></td><td>${fmt(ci[0])}&ndash;${fmt(ci[1])}</td><td>${pct(s.rate_5.value)}</td>` +
+           P.map(p => `<td>${fmt(arr(p.mer)[k])}</td>`).join('') + '</tr>';
+    });
+  });
+  document.getElementById('tableHead').innerHTML = h + '</tbody>';
+}
+
+/* ── 3. heatmap ── */
+let heatArray = ARRAYS[0], heatMethod = 'max_sinr';
+function drawHeat(){
+  const mm = METHODS.find(m => m.key === heatMethod);
+  document.getElementById('heatTitle').textContent = `${mm.label}: ${heatArray}, median gap to the oracle (dB)`;
+  const box = document.getElementById('chartHeat'); box.innerHTML = '';
+  const W = 560, H = 300, m = {l:62, r:10, t:8, b:46};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Gap heatmap, ${mm.label}, ${heatArray}`}, box);
+  const cw = (W - m.l - m.r) / JNRS.length, ch = (H - m.t - m.b) / SNRS.length;
+  const top = heatMethod === 'no_nulling' ? 25 : 8;
+  SNRS.slice().reverse().forEach((s, r) => {
+    txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end'});
+    JNRS.forEach((j, c) => {
+      const cell = cellOf(heatArray, s, j), st = cell.stats[heatMethod], v = st.gap.p50, t = v / top;
+      const rect = el('rect', {x:m.l + c * cw + 1.5, y:m.t + r * ch + 1.5, width:cw - 3, height:ch - 3, rx:3, fill:mix(seqLo(), seqHi(), t)}, svg);
+      txt(svg, m.l + (c + 0.5) * cw, m.t + (r + 0.5) * ch + 5, v.toFixed(1),
+        {'text-anchor':'middle', 'font-size':'13', 'font-weight':'600', style:'fill:' + (t > 0.5 ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink2'))});
+      const ci = arr(st.gap.median_ci);
+      hover(rect, `<b>SNR ${s} dB, JNR ${j} dB</b><br>gap median ${fmt(v)} dB [${fmt(ci[0])}, ${fmt(ci[1])}]<br>p95 ${fmt(st.gap.p95)}, max ${fmt(st.gap.max)} dB<br>MER ${fmt(st.mer.p50)} dB, oracle ${fmt(cell.stats.oracle.p50)} dB<br>&ge; 6 Mb/s: ${pct(st.rate_5.value)}`);
+    });
+  });
+  JNRS.forEach((j, c) => txt(svg, m.l + (c + 0.5) * cw, H - m.b + 16, `${j}`, {'text-anchor':'middle'}));
+  txt(svg, (W + m.l) / 2, H - 8, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'11.5'});
+}
+selector('selHeatArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { heatArray = v; drawHeat(); });
+selector('selHeatMethod', METHODS.map(m => ({label:m.short, value:m.key})), v => { heatMethod = v; drawHeat(); }, 2);
+
+/* ── 4/5. gap vs JNR, one line per SNR ── */
+const SNR_SHADES = s => mix(isDark() ? '#3a4556' : '#c9d0da', isDark() ? '#eef2f7' : '#10151c', SNRS.indexOf(s) / (SNRS.length - 1));
+function lines(containerId, method, yMax){
+  const box = document.getElementById(containerId); box.innerHTML = '';
+  const mcol = css(METHODS.find(m => m.key === method).color);
+  ARRAYS.forEach(a => {
+    const d = document.createElement('div');
+    d.innerHTML = `<h4>${a} (${nEl(a)} el)</h4><p class="sub">median gap to oracle (line) and worst pair (dots), dB</p>`;
+    box.appendChild(d);
+    const W = 420, H = 230, m = {l:34, r:10, t:8, b:34};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`${method} gap vs JNR, ${a}`}, d);
+    const xs = j => m.l + (JNRS.indexOf(j)) / (JNRS.length - 1) * (W - m.l - m.r);
+    const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+    for (let v = 0; v <= yMax; v += yMax / 4){ el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, m.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+    JNRS.forEach(j => txt(svg, xs(j), H - m.b + 15, String(j), {'text-anchor':'middle'}));
+    txt(svg, (W + m.l) / 2, H - 4, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'10.5'});
+    SNRS.forEach(s => {
+      const pts = JNRS.map(j => [xs(j), ys(cellOf(a, s, j).stats[method].gap.p50)]);
+      el('polyline', {points:pts.map(p => p.join(',')).join(' '), fill:'none', stroke:SNR_SHADES(s), 'stroke-width':2}, svg);
+      JNRS.forEach((j, i) => {
+        const st = cellOf(a, s, j).stats[method];
+        const c = el('circle', {cx:pts[i][0], cy:pts[i][1], r:3.4, fill:SNR_SHADES(s)}, svg);
+        const w = el('circle', {cx:pts[i][0], cy:ys(st.gap.max), r:2.6, fill:'none', stroke:mcol, 'stroke-width':1.2, opacity:.75}, svg);
+        const html = `<b>SNR ${s}, JNR ${j} dB</b><br>median gap ${fmt(st.gap.p50)} dB<br>worst pair ${fmt(st.gap.max)} dB`;
+        hover(c, html); hover(w, html);
+      });
+    });
+  });
+}
+document.getElementById('legendSnr').innerHTML = SNRS.map(s =>
+  `<span><span class="sw" style="background:${SNR_SHADES(s)}"></span>SNR ${s} dB</span>`).join('') +
+  '<span><span class="sw" style="border:1.5px solid var(--ink3);background:transparent"></span>worst pair</span>';
+
+/* ── 6. hypothesis evidence ── */
+function drawEvidence(){
+  const dmin = Math.min(...CELLS.map(c => c.diagnostics.detect_fraction_min));
+  const emax = Math.max(...CELLS.map(c => isFinite(c.diagnostics.detector_error_max) ? c.diagnostics.detector_error_max : 0));
+  document.getElementById('h12').innerHTML = `Detected in ${pct(dmin)} of scored packets in every case, down to &minus;5 dB JNR; worst angle error ${emax}&deg;`;
+  const worst = k => Math.max(...CELLS.map(c => c.stats[k].worse_than_none));
+  const wneg = k => Math.max(...CELLS.filter(c => c.jnr_port_db > -5).map(c => c.stats[k].worse_than_none));
+  document.getElementById('h14').innerHTML = `Only at &minus;5 dB JNR: detect &amp; null and fix 1 lose to no nulling on at most ${Math.round(22 * worst('detect_and_null'))} / ${Math.round(22 * worst('frequency_aware_null'))} of 22 pairs; from 0 dB JNR up, ${pct(Math.max(wneg('detect_and_null'), wneg('frequency_aware_null')))}. Max SINR never does.`;
+}
+
+function drawAll(){ drawHeadTable(); drawHeat(); lines('chartMax', 'max_sinr', 10); lines('chartFix', 'frequency_aware_null', 4); drawEvidence(); }
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  document.getElementById('legendSnr').innerHTML = SNRS.map(s =>
+    `<span><span class="sw" style="background:${SNR_SHADES(s)}"></span>SNR ${s} dB</span>`).join('');
+  drawAll(); });
+</script>
+<script>
+const LOAD = {"design":{"snr":[0,5,10,20],"jnr":[-5,0,5,10,20,40],"factors":[1,3,10,30,100,300,1000]},"map":[{"array":"irregular_array_4","hw":0,"loading":[[[0.08,0.23,0.5,0.68,0.77,0.8,0.81],[0.06,0.27,0.95,1.71,2.21,2.39,2.46],[0.03,0.17,0.92,2.58,4.3,5.09,5.41],[0.01,0.07,0.52,2.33,5.76,8.05,9.17],[0,0.01,0.08,0.55,3.47,9.08,14.62],[0,0,0,0.01,0.07,0.59,4.04]],[[0.08,0.24,0.5,0.68,0.77,0.8,0.81],[0.07,0.28,0.96,1.72,2.21,2.39,2.46],[0.04,0.18,0.94,2.59,4.31,5.09,5.41],[0.02,0.08,0.54,2.35,5.77,8.05,9.17],[0.01,0.01,0.08,0.57,3.49,9.09,14.63],[0.01,0,0,0.01,0.08,0.6,4.06]],[[0.11,0.25,0.51,0.68,0.77,0.8,0.81],[0.1,0.31,0.97,1.73,2.21,2.39,2.46],[0.06,0.2,0.97,2.62,4.32,5.09,5.41],[0.04,0.1,0.56,2.38,5.79,8.06,9.17],[0.03,0.02,0.1,0.6,3.53,9.11,14.63],[0.02,0.01,0.01,0.02,0.1,0.63,4.1]],[[0.26,0.35,0.55,0.7,0.77,0.8,0.81],[0.28,0.44,1.07,1.77,2.23,2.4,2.46],[0.25,0.34,1.12,2.72,4.36,5.11,5.42],[0.25,0.2,0.73,2.54,5.87,8.09,9.18],[0.23,0.16,0.19,0.77,3.72,9.21,14.67],[0.22,0.14,0.12,0.13,0.2,0.81,4.31]]],"selective":[[[0.08,0.81,0.81,0.81,0.81,0.81,0.81],[0.03,0.03,2.49,2.49,2.49,2.49,2.49],[0.01,0.01,0.01,5.56,5.56,5.56,5.56],[0,0,0,0,9.72,9.72,9.72],[0,0,0,0,0,0,19.31],[0,0,0,0,0,0,0]],[[0.08,0.81,0.81,0.81,0.81,0.81,0.81],[0.03,0.03,2.49,2.49,2.49,2.49,2.49],[0.01,0.01,0.01,5.56,5.56,5.56,5.56],[0,0,0,0,9.72,9.72,9.72],[0,0,0,0,0,0,19.31],[0,0,0,0,0,0,0]],[[0.08,0.81,0.81,0.81,0.81,0.81,0.81],[0.03,0.03,2.49,2.49,2.49,2.49,2.49],[0.01,0.01,0.01,5.56,5.56,5.56,5.56],[0.01,0.01,0.01,0.01,9.72,9.72,9.72],[0.01,0.01,0.01,0.01,0.01,0.01,19.31],[0.01,0.01,0.01,0.01,0.01,0.01,0.01]],[[0.16,0.81,0.81,0.81,0.81,0.81,0.81],[0.1,0.1,2.49,2.49,2.49,2.49,2.49],[0.09,0.09,0.09,5.56,5.56,5.56,5.56],[0.09,0.09,0.09,0.09,9.72,9.72,9.72],[0.1,0.1,0.1,0.1,0.1,0.1,19.31],[0.1,0.1,0.1,0.1,0.1,0.1,0.1]]],"best_l":[[1,1,1,1,1,3],[1,1,1,1,1,3],[1,1,1,1,3,10],[1,1,1,3,3,10]],"best_t":[[1,1,1,1,1,1],[1,1,1,1,1,1],[1,1,1,1,1,1],[1,1,1,1,1,1]],"closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false]],"sel_closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false]],"best_loss":[[0.08,0.06,0.03,0.01,0,0],[0.08,0.07,0.04,0.02,0.01,0],[0.11,0.1,0.06,0.04,0.02,0.01],[0.26,0.28,0.25,0.2,0.16,0.12]],"best_sel_loss":[[0.08,0.03,0.01,0,0,0],[0.08,0.03,0.01,0,0,0],[0.08,0.03,0.01,0.01,0.01,0.01],[0.16,0.1,0.09,0.09,0.1,0.1]],"none":[[0.81,2.49,5.56,9.72,19.31,39.27],[0.81,2.49,5.56,9.72,19.31,39.27],[0.81,2.49,5.56,9.72,19.31,39.27],[0.81,2.49,5.56,9.72,19.31,39.27]],"dn":[[0.08,0.03,0.01,0.01,0.05,3.22],[0.08,0.03,0.01,0.01,0.05,3.22],[0.08,0.03,0.01,0.01,0.05,3.22],[0.08,0.03,0.01,0.01,0.05,3.22]]},{"array":"irregular_array_4","hw":1,"loading":[[[0.51,0.4,0.56,0.7,0.78,0.81,0.82],[0.51,0.45,1.01,1.74,2.23,2.41,2.47],[0.46,0.33,0.99,2.64,4.35,5.12,5.44],[0.43,0.22,0.58,2.4,5.84,8.11,9.21],[0.41,0.17,0.13,0.59,3.57,9.22,14.73],[0.41,0.16,0.06,0.04,0.09,0.62,4.16]],[[2.53,1.09,0.7,0.74,0.79,0.81,0.82],[2.44,1.11,1.17,1.78,2.24,2.41,2.47],[2.34,1.03,1.16,2.68,4.35,5.12,5.44],[2.29,0.93,0.75,2.45,5.85,8.11,9.21],[2.27,0.83,0.26,0.63,3.6,9.23,14.73],[2.27,0.81,0.19,0.07,0.11,0.64,4.18]],[[8.91,4.62,1.47,0.91,0.83,0.82,0.82],[8.82,4.6,1.91,1.96,2.26,2.41,2.48],[8.65,4.49,1.91,2.89,4.38,5.13,5.44],[8.55,4.31,1.52,2.67,5.89,8.12,9.21],[8.5,4.18,1.13,0.83,3.67,9.25,14.74],[8.5,4.16,1.01,0.24,0.15,0.67,4.21]],[[28.02,22.12,13.71,6.24,1.8,1.03,0.86],[27.91,22.03,13.69,6.7,3.53,2.63,2.5],[27.79,21.92,13.66,7.03,5.58,5.4,5.47],[27.7,21.85,13.58,6.95,7,8.44,9.24],[27.64,21.69,13.31,6.15,4.95,9.65,14.79],[27.64,21.67,13.16,5.62,1.33,1,4.44]]],"selective":[[[0.12,0.82,0.82,0.82,0.82,0.82,0.82],[0.05,0.05,2.5,2.5,2.5,2.5,2.5],[0.03,0.03,0.03,5.58,5.58,5.58,5.58],[0.03,0.03,0.03,0.03,9.75,9.75,9.75],[0.02,0.02,0.02,0.02,0.02,0.02,19.35],[0.02,0.02,0.02,0.02,0.02,0.02,0.02]],[[0.57,0.82,0.82,0.82,0.82,0.82,0.82],[0.18,0.18,2.5,2.5,2.5,2.5,2.5],[0.07,0.07,0.07,5.58,5.58,5.58,5.58],[0.03,0.03,0.03,0.03,9.75,9.75,9.75],[0.03,0.03,0.03,0.03,0.03,0.03,19.35],[0.02,0.02,0.02,0.02,0.02,0.02,0.02]],[[3.92,0.82,0.82,0.82,0.82,0.82,0.82],[1.23,1.23,2.5,2.5,2.5,2.5,2.5],[0.4,0.4,0.4,5.58,5.58,5.58,5.58],[0.15,0.15,0.15,0.15,9.75,9.75,9.75],[0.04,0.04,0.04,0.04,0.04,0.04,19.35],[0.03,0.03,0.03,0.03,0.03,0.03,0.03]],[[0.82,0.82,0.82,0.82,0.82,0.82,0.82],[2.5,5.07,2.5,2.5,2.5,2.5,2.5],[5.58,6.23,8.58,5.58,5.58,5.58,5.58],[9.43,6.28,4.22,4.22,9.75,9.75,9.75],[18.99,13.75,0.8,0.8,0.8,0.8,19.35],[38.94,33.57,0.13,0.13,0.13,0.13,0.13]]],"best_l":[[3,3,3,3,10,30],[10,3,3,10,10,30],[300,10,10,10,30,100],[1000,1000,300,30,100,300]],"best_t":[[1,1,1,1,1,1],[1,1,1,1,1,1],[3,1,1,1,1,1],[1,1,1,10,10,10]],"closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,true,true,true,false]],"sel_closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,true,true,false,false]],"best_loss":[[0.4,0.45,0.33,0.22,0.13,0.04],[0.7,1.11,1.03,0.75,0.26,0.07],[0.82,1.91,1.91,1.52,0.83,0.15],[0.86,2.5,5.4,6.95,4.95,1]],"best_sel_loss":[[0.12,0.05,0.03,0.03,0.02,0.02],[0.57,0.18,0.07,0.03,0.03,0.02],[0.82,1.23,0.4,0.15,0.04,0.03],[0.82,2.5,5.58,4.22,0.8,0.13]],"none":[[0.82,2.5,5.58,9.75,19.35,39.31],[0.82,2.5,5.58,9.75,19.35,39.31],[0.82,2.5,5.58,9.75,19.35,39.31],[0.82,2.5,5.58,9.75,19.35,39.31]],"dn":[[0.11,0.04,0.05,0.15,1.25,15.41],[0.11,0.04,0.05,0.15,1.25,15.41],[0.11,0.04,0.05,0.15,1.25,15.41],[0.11,0.04,0.05,0.15,1.25,15.41]]},{"array":"patchs_with_monopoles","hw":0,"loading":[[[0.25,0.64,1.11,1.32,1.42,1.46,1.47],[0.31,1.1,2.54,3.51,3.93,4.07,4.13],[0.19,0.93,3.32,5.84,7.38,7.87,8.04],[0.08,0.47,2.64,6.66,10.29,11.91,12.5],[0.01,0.06,0.55,3.14,9.74,15.82,20],[0,0,0.01,0.05,0.56,3.44,11.42]],[[0.25,0.64,1.11,1.32,1.42,1.46,1.47],[0.31,1.1,2.54,3.51,3.93,4.07,4.13],[0.19,0.93,3.32,5.84,7.38,7.87,8.04],[0.08,0.47,2.64,6.66,10.3,11.91,12.5],[0.01,0.06,0.55,3.14,9.74,15.83,20],[0,0,0.01,0.05,0.55,3.44,11.43]],[[0.26,0.64,1.11,1.32,1.42,1.46,1.47],[0.31,1.1,2.54,3.52,3.93,4.07,4.13],[0.2,0.94,3.33,5.84,7.38,7.87,8.04],[0.09,0.47,2.64,6.67,10.3,11.91,12.5],[0.02,0.06,0.55,3.13,9.75,15.83,20],[0.01,0.01,0.01,0.06,0.55,3.43,11.44]],[[0.35,0.69,1.11,1.32,1.42,1.46,1.47],[0.41,1.14,2.54,3.52,3.93,4.07,4.13],[0.29,1,3.32,5.84,7.39,7.87,8.04],[0.16,0.52,2.63,6.66,10.31,11.91,12.5],[0.1,0.11,0.57,3.11,9.74,15.85,20.01],[0.09,0.06,0.05,0.09,0.57,3.4,11.43]]],"selective":[[[0.66,1.47,1.47,1.47,1.47,1.47,1.47],[0.26,0.26,4.16,4.16,4.16,4.16,4.16],[0.09,0.09,0.09,8.14,8.14,8.14,8.14],[0.03,0.03,0.03,0.03,12.77,12.77,12.77],[0,0,0,0,0,0,22.61],[0,0,0,0,0,0,0]],[[0.64,1.47,1.47,1.47,1.47,1.47,1.47],[0.26,0.26,4.16,4.16,4.16,4.16,4.16],[0.09,0.09,0.09,8.14,8.14,8.14,8.14],[0.03,0.03,0.03,0.03,12.77,12.77,12.77],[0,0,0,0,0,0,22.61],[0,0,0,0,0,0,0]],[[0.64,1.47,1.47,1.47,1.47,1.47,1.47],[0.26,0.26,4.16,4.16,4.16,4.16,4.16],[0.09,0.09,0.09,8.14,8.14,8.14,8.14],[0.03,0.03,0.03,0.03,12.77,12.77,12.77],[0.01,0.01,0.01,0.01,0.01,0.01,22.61],[0.01,0.01,0.01,0.01,0.01,0.01,0.01]],[[0.63,1.47,1.47,1.47,1.47,1.47,1.47],[0.25,0.25,4.16,4.16,4.16,4.16,4.16],[0.12,0.12,0.12,8.14,8.14,8.14,8.14],[0.07,0.07,0.07,0.07,12.77,12.77,12.77],[0.05,0.05,0.05,0.05,0.05,0.06,22.61],[0.05,0.05,0.05,0.05,0.05,0.05,0.05]]],"best_l":[[1,1,1,1,1,1],[1,1,1,1,1,3],[1,1,1,1,1,3],[1,1,1,1,1,10]],"best_t":[[1,1,1,1,1,1],[1,1,1,1,1,1],[1,1,1,1,1,1],[1,1,1,1,1,1]],"closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false]],"sel_closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false]],"best_loss":[[0.25,0.31,0.19,0.08,0.01,0],[0.25,0.31,0.19,0.08,0.01,0],[0.26,0.31,0.2,0.09,0.02,0.01],[0.35,0.41,0.29,0.16,0.1,0.05]],"best_sel_loss":[[0.66,0.26,0.09,0.03,0,0],[0.64,0.26,0.09,0.03,0,0],[0.64,0.26,0.09,0.03,0.01,0.01],[0.63,0.25,0.12,0.07,0.05,0.05]],"none":[[1.47,4.16,8.14,12.77,22.61,42.6],[1.47,4.16,8.14,12.77,22.61,42.6],[1.47,4.16,8.14,12.77,22.61,42.6],[1.47,4.16,8.14,12.77,22.61,42.6]],"dn":[[0.7,0.28,0.11,0.05,0.08,3.95],[0.7,0.28,0.11,0.05,0.08,3.95],[0.7,0.28,0.11,0.05,0.08,3.95],[0.7,0.28,0.11,0.05,0.08,3.95]]},{"array":"patchs_with_monopoles","hw":1,"loading":[[[0.28,0.64,1.06,1.25,1.32,1.35,1.36],[0.35,1.07,2.48,3.34,3.74,3.88,3.94],[0.26,0.92,3.27,5.67,7.13,7.62,7.81],[0.16,0.49,2.68,6.54,10.1,11.62,12.22],[0.07,0.1,0.59,3.19,9.75,15.71,19.8],[0.06,0.03,0.02,0.07,0.59,3.5,11.51]],[[0.61,0.66,1.05,1.27,1.34,1.35,1.36],[0.67,1.16,2.47,3.36,3.72,3.87,3.93],[0.59,0.99,3.25,5.71,7.13,7.62,7.81],[0.43,0.57,2.62,6.59,10.1,11.62,12.22],[0.35,0.19,0.6,3.22,9.75,15.71,19.8],[0.34,0.12,0.04,0.08,0.59,3.51,11.51]],[[2.97,1.34,1.06,1.24,1.38,1.37,1.36],[2.79,1.55,2.55,3.41,3.77,3.86,3.93],[2.54,1.65,3.29,5.7,7.14,7.59,7.81],[2.34,1.33,2.65,6.54,10.11,11.62,12.22],[2.23,0.8,0.7,3.17,9.82,15.69,19.8],[2.22,0.74,0.15,0.1,0.6,3.55,11.52]],[[19.02,13.6,6.82,2.06,1.3,1.36,1.42],[18.6,13.32,6.9,3.46,3.71,3.97,3.97],[18.22,12.9,6.83,5.57,7.12,7.73,7.8],[17.98,12.57,6.45,6.82,10.12,11.73,12.21],[17.89,12.17,5.43,3.83,9.63,15.69,19.81],[17.88,12.14,4.95,1.19,0.77,3.58,11.61]]],"selective":[[[0.68,1.37,1.37,1.37,1.37,1.37,1.37],[0.26,0.29,3.96,3.96,3.96,3.96,3.96],[0.1,0.1,0.1,7.9,7.9,7.9,7.9],[0.04,0.04,0.04,0.04,12.51,12.51,12.51],[0.01,0.01,0.01,0.01,0.01,0.01,22.34],[0.01,0.01,0.01,0.01,0.01,0.01,0.01]],[[0.98,1.37,1.37,1.37,1.37,1.37,1.37],[0.24,0.27,3.96,3.96,3.96,3.96,3.96],[0.08,0.08,0.09,7.9,7.9,7.9,7.9],[0.03,0.03,0.03,0.03,12.51,12.51,12.51],[0.01,0.01,0.01,0.01,0.01,0.01,22.34],[0.01,0.01,0.01,0.01,0.01,0.01,0.01]],[[1.74,1.37,1.37,1.37,1.37,1.37,1.37],[0.81,1.08,3.96,3.96,3.96,3.96,3.96],[0.23,0.23,0.46,7.9,7.9,7.9,7.9],[0.08,0.08,0.08,0.12,12.51,12.51,12.51],[0.02,0.02,0.02,0.02,0.02,0.02,22.34],[0.01,0.01,0.01,0.01,0.01,0.01,0.01]],[[1.48,1.37,1.37,1.37,1.37,1.37,1.37],[10.41,14.12,3.96,3.96,3.96,3.96,3.96],[7.88,8.27,8.13,7.9,7.9,7.9,7.9],[4.46,4.33,4.33,4.78,12.51,12.51,12.51],[0.72,0.65,0.65,0.65,0.65,0.78,22.34],[0.06,0.05,0.05,0.05,0.05,0.05,0.05]]],"best_l":[[1,1,1,1,1,10],[1,1,1,1,3,10],[10,3,3,3,10,30],[100,30,30,10,30,100]],"best_t":[[1,1,1,1,1,1],[1,1,1,1,1,1],[3,1,1,1,1,1],[3,10,1,3,3,3]],"closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,true,true,true,true,false]],"sel_closed":[[false,false,false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false,false],[false,true,true,true,false,false]],"best_loss":[[0.28,0.35,0.26,0.16,0.07,0.02],[0.61,0.67,0.59,0.43,0.19,0.04],[1.06,1.55,1.65,1.33,0.7,0.1],[1.3,3.46,5.57,6.45,3.83,0.77]],"best_sel_loss":[[0.68,0.26,0.1,0.04,0.01,0.01],[0.98,0.24,0.08,0.03,0.01,0.01],[1.37,0.81,0.23,0.08,0.02,0.01],[1.37,3.96,7.88,4.33,0.65,0.05]],"none":[[1.37,3.96,7.9,12.51,22.34,42.32],[1.37,3.96,7.9,12.51,22.34,42.32],[1.37,3.96,7.9,12.51,22.34,42.32],[1.37,3.96,7.9,12.51,22.34,42.32]],"dn":[[0.73,0.33,0.11,0.23,1.77,17.1],[0.73,0.33,0.11,0.23,1.77,17.1],[0.73,0.33,0.11,0.23,1.77,17.1],[0.72,0.33,0.11,0.23,1.77,17.1]]}],"rules":{"names":["L30","L_const","L_rule","L_rule_rob","L_rule_arr","L_rule_top","tau_const","tau_rule","tau_rule_top"],"res":[{"study":"E1","scale":0,"worst":[[5.3,5.3,5.3,5.3],[12.9,12.9,12.9,12.9],[8.2,17.5,24.1,24.1],[9.5,19.1,24.1,24.1],[7.2,16.3,23.5,23.5],[4.4,12.7,22.5,22.5],[16.3,16.3,16.3,16.3],[11.8,21.5,26.3,26.3],[5.2,14.1,24,24]],"median":[[0.9,0.9,0.9,0.9],[5.4,5.4,5.4,5.4],[0,0.1,2.3,0.9],[0,0.3,3.5,1.6],[0,0.1,2.1,0.7],[0,0,0.9,0.1],[0,0,0,0],[0,0,0,0],[0,0,0,0]]},{"study":"E1","scale":0.5,"worst":[[24.1,24.1,24.1,24.1],[12.9,12.9,12.9,12.9],[14.5,6.7,20.3,20.3],[11.9,8.8,20.3,20.3],[13.3,5.3,18.2,18.2],[23.7,6.4,14.1,14.1],[16.2,16.2,16.2,16.2],[10.5,8.6,20.1,20.1],[21.1,5.4,14.4,14.4]],"median":[[1.2,1.2,1.2,1.2],[3.7,3.7,3.7,3.7],[7.7,0.5,0.8,0.3],[5.9,0.4,1.4,0.3],[5.9,0.6,0.7,0.4],[9.7,2.6,0.1,0.5],[0,0,0,0],[0,0,0,0],[0,0,0,0]]},{"study":"E1","scale":1,"worst":[[29.3,29.3,29.3,29.3],[13,13,13,13],[20.1,4.2,17.5,17.5],[17.4,6.3,17.5,17.5],[18.9,3.5,15.4,15.4],[29.5,11.3,11.3,11.3],[16,16,16,16],[39.8,6.2,17.7,17.7],[53.7,8.6,10.9,10.9]],"median":[[1.6,1.6,1.6,1.6],[2.7,2.7,2.7,2.7],[12.4,1.6,0.5,0.5],[10,1,1.1,0.5],[10,1.3,0.4,0.6],[14.4,6,0.4,1.2],[0,0,0,0],[0,0,0,0],[0,-0.1,0,0]]},{"study":"E1","scale":2,"worst":[[33.7,33.7,33.7,33.7],[16.3,16.3,16.3,16.3],[25.5,7.8,15.3,15.3],[22.8,5.6,15.4,15.4],[24.7,7.2,12.6,12.6],[34.9,16.4,7.6,16.4],[17.5,17.5,17.5,17.5],[53.8,6.7,13,13],[53.8,43.7,6.2,43.7]],"median":[[2.5,2.5,2.5,2.5],[2.3,2.3,2.3,2.3],[15.6,4.1,0.3,1.1],[14.2,2.8,0.7,0.8],[14.4,2.6,0.4,1.2],[19.6,10,1,2.7],[0,0,0,0],[1.8,-0.1,-0.1,-0.1],[1,1.8,-0.1,-0.1]]},{"study":"E2","scale":0,"worst":[[6.6,6.6,6.6,6.6],[14.5,14.5,14.5,14.5],[0.9,6.9,16.2,16.2],[1.6,7.9,17.4,17.4],[0.6,5.2,13.8,13.8],[0.1,3.2,10.2,10.2],[12.7,12.7,12.7,12.7],[1.1,7.9,12.6,12.6],[0.4,3.7,12.6,12.6]],"median":[[3.1,3.1,3.1,3.1],[5.6,5.6,5.6,5.6],[0,0,1.7,0.7],[0,0.2,2.1,1.1],[0,0.1,1.4,0.4],[0,0,0.7,0],[2.5,2.5,2.5,2.5],[0,0,0,0],[0,0,0,0]]},{"study":"E2","scale":1,"worst":[[6.4,6.4,6.4,6.4],[14.4,14.4,14.4,14.4],[18.4,3.9,12.3,12.3],[16,2.6,13.4,13.4],[16,2.6,10,10],[25.3,10.4,6.2,10.4],[12.4,12.4,12.4,12.4],[32.6,2.3,6.3,6.3],[37.9,3.2,6.1,6.1]],"median":[[1.4,1.4,1.4,1.4],[3.3,3.3,3.3,3.3],[4.5,1.3,0.9,0.3],[4.5,0.8,1.5,0.4],[4.5,0.8,0.5,0.3],[4.5,3.3,0.2,0.8],[0.9,0.9,0.9,0.9],[-0.1,-0.1,0,-0.1],[-0.1,-0.1,-0.1,-0.1]]}]},"onset":[{"array":"irregular_array_4","cell":"s20_j20","hw":0,"t0":11,"t_off":71,"settings":{"L_rule":53.5,"L_top":534.7,"tau_const":300,"tau_rule":40.1},"gap":[[0,0,0,0,0,0,0,0,0,0,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,20.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.4,0.3,0,0,0],[0,0,0,0,0,0,0,0,0,0,10.1,6.5,5.3,3.9,3.7,3,2.7,2.1,2,1.9,1.7,1.7,1.4,1.3,1.4,1.6,1.3,1.5,1.4,1.2,1.3,1.3,1.3,1.2,1.3,1.3,1.1,0.9,1,1,1.1,1.1,1.1,1.2,1.1,1,1.1,1.2,1,1,0.8,0.8,0.7,0.7,0.9,0.8,0.8,0.7,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.6,0.6,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,13.3,9.9,8.1,6.9,6.3,5,4.6,4.2,4,3.8,3.5,3.4,3.2,2.9,3,3.1,2.9,3,3,2.7,2.5,2.7,2.6,2.5,2.6,2.4,2.2,2.1,2.1,2.1,2.4,2.4,2.4,2.5,2.4,2.3,2.3,2.4,2.3,2.2,2,1.9,1.9,1.9,2,2,2,1.8,1.6,1.6,1.5,1.4,1.3,1.4,1.5,1.6,1.8,1.8,1.8,1.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,19.4,18.6,17.9,17.3,16.9,16.4,16,15.7,15.5,15.2,15,14.8,14.7,14.5,14.4,14.3,14.2,14.2,14.1,14,13.9,13.9,13.8,13.8,13.8,13.7,13.6,13.6,13.6,13.5,13.6,13.6,13.5,13.5,13.5,13.5,13.5,13.5,13.5,13.4,13.4,13.3,13.3,13.3,13.4,13.3,13.3,13.3,13.2,13.2,13.2,13.2,13.1,13.2,13.2,13.3,13.3,13.3,13.3,13.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,20.5,20.5,20.5,20.5,20.5,0.4,0.2,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0,0,0.1,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0.1,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0,0.1,0.6,0.6,0.6,0.6,0.4,0.4,0.2,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.2,0.7,0.5,0.1,0.5,0.4,0.2,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0,0,0.1,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0.1,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.4,0.2,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[20.5,0.1,4.9,7.8,17.1,17.6,0.4],"recover":[null,0,5.5,19,null,5,0],"final":[20.5,0.1,0.7,1.8,13.3,0.0,0.0],"relax":[0,107,6,3.5,0,2,11.5],"null_hold":[8,27]},{"array":"irregular_array_4","cell":"s20_j20","hw":1,"t0":11,"t_off":71,"settings":{"L_rule":53.5,"L_top":534.7,"tau_const":300,"tau_rule":40.1},"gap":[[0,0,0,0,0,0,0,0,0,0,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,20.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.6,0.5,0.4,0.4,0.3,0,0,0],[6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.3,6.2,6.3,13.1,9.9,8.4,7.5,7.1,7,7,6.6,6.5,6.4,6.5,6.5,6.4,6.4,6.4,6.4,6.4,6.4,6.4,6.5,6.4,6.5,6.4,6.4,6.4,6.4,6.3,6.2,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.1,6.3,6.2,6.2,6.2,6.1,6.1,6.1,6.2,6.2,6.2,6.1,6.1,6.1,6,6,6,6,6,6.1,6.1,6.2,6.1,6.1,6.3,6.4,6.4,6.4,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.3,6.3,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.3,6.2,6.2,6.2,6.3,6.3,6.3,6.3,6.3,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.3,6.2,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3],[3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,15.2,11.9,9.9,8.6,7.7,7,6.7,6,5.6,5.4,5.1,5,4.9,4.8,4.7,4.7,4.6,4.6,4.7,4.8,4.7,4.8,4.7,4.7,4.6,4.5,4.3,4.3,4.4,4.3,4.3,4.3,4.2,4.3,4.3,4.3,4.2,4.3,4.2,4.2,4.2,4.2,4.2,4.2,4.2,4.2,4.2,4.1,4.1,4,4,4,4.1,4.1,4,4.3,4.3,4.3,4.2,4.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.3,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.3,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.3,3.3,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2],[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,19.6,18.8,18.1,17.5,17.1,16.6,16.3,16,15.7,15.5,15.3,15.1,14.9,14.8,14.7,14.6,14.5,14.5,14.3,14.3,14.2,14.2,14.1,14,14.1,14,14,13.9,13.9,13.9,13.9,13.9,13.9,13.9,13.8,13.8,13.8,13.8,13.8,13.8,13.7,13.7,13.7,13.7,13.7,13.6,13.7,13.6,13.5,13.5,13.5,13.5,13.5,13.5,13.5,13.5,13.6,13.6,13.6,13.5,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],[0,0,0,0,0,0,0,0,0,0,20.4,20.4,20.4,20.4,20.4,3.8,2.6,2.2,1.8,1.6,1.5,1.5,1.2,1.1,1.1,1.3,1.2,1.1,1.1,1.1,1.1,1.3,1.1,1.2,1.3,1.1,1,0.8,0.9,0.7,0.7,0.6,0.6,0.6,0.6,0.6,0.6,0.7,0.7,0.6,0.6,0.6,0.6,0.7,0.9,0.8,0.8,0.7,0.9,0.7,0.8,0.6,0.6,0.6,0.8,0.7,0.6,0.7,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.4,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,11.7,6.8,5.1,3.9,3.3,3,2.6,2.1,1.8,1.6,1.5,1.5,1.2,1.1,1.1,1.3,1.2,1.1,1.1,1.1,1.1,1.3,1.1,1.2,1.3,1.1,1,0.8,0.9,0.7,0.7,0.6,0.6,0.6,0.6,0.6,0.6,0.7,0.7,0.6,0.6,0.6,0.6,0.7,0.9,0.8,0.8,0.7,0.9,0.7,0.8,0.6,0.6,0.6,0.8,0.7,0.6,0.7,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0.3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[20.4,1.4,8.3,9.7,17.3,17.5,5.6],"recover":[null,0,null,null,null,6.5,6],"final":[20.4,1.4,6.1,4.2,13.6,0.6,0.6],"relax":[0,53.5,null,null,0,4,26],"null_hold":[7,27]},{"array":"irregular_array_4","cell":"s20_j40","hw":0,"t0":11,"t_off":71,"settings":{"L_rule":53.5,"L_top":534.7,"tau_const":300,"tau_rule":40.1},"gap":[[0,0,0,0,0,0,0,0,0,0,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.4,0.3,0,0],[0,0,0,0,0,0,0,0,0,0,1.4,0.8,0.5,0.2,0.3,0.3,0.2,0.1,0.2,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0.1,0,0,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,2.8,1.3,0.9,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.2,0.1,0.1,0.1,0.1,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.2,0.1,0.1,0.1,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0,0.1,0,0.1,0.1,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,17.3,12.2,9.7,8.1,7.2,5.8,5.3,4.8,4.6,4.4,4,3.9,3.6,3.3,3.3,3.4,3.2,3.3,3.3,3,2.8,3,2.9,2.8,2.9,2.7,2.5,2.3,2.3,2.4,2.6,2.7,2.7,2.7,2.7,2.6,2.6,2.7,2.5,2.4,2.2,2.2,2.1,2.1,2.3,2.2,2.2,2,1.7,1.7,1.7,1.5,1.4,1.5,1.7,1.8,2,2,1.9,1.7,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.1,0.7,0.5,0.1,0.5,0.3,0.2,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0,0,0.1,0.2,0.2,0.1,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0.1,0.1,0,0.1,0.1,0,0,0,0,0.1,0.1,0,0.1,0,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.2,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.1,0.7,0.5,0.1,0.5,0.3,0.2,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0,0,0.1,0.2,0.2,0.1,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0.1,0.1,0,0.1,0.1,0,0,0,0,0.1,0.1,0,0.1,0,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.4,0.4,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[40.5,3.2,0.5,0.9,10.3,0.4,0.4],"recover":[null,null,0,0,29,0,0],"final":[40.5,3.2,0.0,0.1,2.0,0.0,0.0],"relax":[0,75.5,28.5,25.5,14.5,24,33.5],"null_hold":[51.5,71]},{"array":"irregular_array_4","cell":"s20_j40","hw":1,"t0":11,"t_off":71,"settings":{"L_rule":53.5,"L_top":534.7,"tau_const":300,"tau_rule":40.1},"gap":[[0,0,0,0,0,0,0,0,0,0,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,40.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.4,0.4,0.3,0,0],[6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.3,6.2,6.3,6.5,6,5.8,5.6,5.6,5.6,5.6,5.6,5.5,5.5,5.5,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.5,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.6,5.5,5.5,5.6,5.6,6.4,6.4,6.4,6.4,6.4,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.3,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.2,6.2,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.3,6.3,6.2,6.2,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.3,6.2,6.2,6.2,6.3,6.3,6.3,6.3,6.2,6.2,6.3,6.3,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2,6.2],[3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,5.4,3.6,3.7,3.2,3.1,2.9,3,2.9,2.8,2.8,2.8,2.9,2.8,2.8,2.9,2.8,2.8,2.9,2.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.9,2.9,2.9,2.9,2.8,2.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.9,2.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.9,2.9,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.2,3.2,3.3,3.3,3.3,3.3,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.3,3.2,3.2,3.2,3.2,3.2,3.3,3.3,3.2,3.2,3.2,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2],[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,17.5,12.3,9.9,8.2,7.3,6.2,5.8,4.9,4.9,4.6,4.2,4,3.7,3.4,3.6,3.6,3.5,3.4,3.4,3.3,3.1,3.1,3,2.9,3,2.8,2.7,2.5,2.5,2.6,2.9,2.8,3.1,2.9,2.8,2.6,2.7,2.8,2.6,2.8,2.4,2.3,2.3,2.3,2.4,2.4,2.4,2.1,1.9,1.9,1.8,1.7,1.7,1.8,1.8,1.8,2.1,2.1,2,1.8,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.4,0.4,0.4,0.4,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],[0,0,0,0,0,0,0,0,0,0,2.1,1,0.7,0.5,0.5,0.5,0.4,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.2,0.1,0.1,0.1,0.1,0.1,0.2,0.2,0.1,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.2,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.4,0.3,0.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,2.1,1,0.7,0.5,0.5,0.5,0.4,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.2,0.1,0.1,0.1,0.1,0.1,0.2,0.2,0.1,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.2,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0.1,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[40.4,16.0,5.7,3.6,10.4,0.6,0.6],"recover":[null,null,null,28.5,33,0,0],"final":[40.4,16.0,5.6,2.8,2.1,0.1,0.1],"relax":[0,75,null,null,28,47.5,70],"null_hold":[51,70]},{"array":"patchs_with_monopoles","cell":"s20_j20","hw":0,"t0":11,"t_off":71,"settings":{"L_rule":19.9,"L_top":198.7,"tau_const":300,"tau_rule":30.1},"gap":[[0,0,0,0,0,0,0,0,0,0,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.6,1.6,1.3,1.5,1.5,1.5,1.2,0.8,0.4,0.4,0,0,0],[0,0,0,0,0,0,0,0,0,0,15.3,11.8,9.7,8.2,7.5,6.6,6.3,5.9,5.3,5,4.8,4.6,4.4,4,3.9,3.8,3.6,3.5,3.4,3.3,3.3,3.2,3.2,3,2.9,2.8,2.7,2.8,2.9,2.9,2.9,3,2.9,2.8,2.9,2.9,3,2.9,3,3,3,3,2.9,2.9,2.9,2.8,2.9,3,2.8,2.8,2.7,2.6,2.6,2.7,2.7,2.6,2.7,2.6,2.8,2.8,1.5,1.5,1.5,1.4,1.4,1.4,1.4,1.3,1.3,1.2,1.2,1.2,1.1,1.1,1,1,0.9,0.8,0.8,0.7,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.3,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,13.2,9.4,7.2,5.7,5.3,4.5,4.3,4,3.5,3.2,3.2,3,2.8,2.4,2.3,2.3,2.1,2,1.9,1.9,1.9,1.9,1.8,1.7,1.5,1.5,1.4,1.5,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.7,1.7,1.7,1.6,1.7,1.7,1.7,1.7,1.6,1.7,1.5,1.6,1.6,1.5,1.5,1.4,1.3,1.4,1.4,1.5,1.3,1.4,1.4,1.6,1.5,1.6,1.6,1.6,1.5,1.5,1.5,1.5,1.4,1.4,1.4,1.3,1.3,1.3,1.2,1.2,1.1,1.1,1,1,0.9,0.9,0.8,0.8,0.7,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,20.9,19.6,18.7,17.9,17.3,16.8,16.3,16,15.6,15.3,15.1,14.8,14.6,14.5,14.3,14.2,14,13.9,13.8,13.7,13.7,13.6,13.5,13.5,13.4,13.3,13.3,13.3,13.3,13.3,13.3,13.2,13.2,13.2,13.2,13.1,13.2,13.1,13.2,13.2,13.2,13.2,13.2,13.2,13.1,13.1,13.1,13.1,13.1,13.1,13,13,13,13,13,13,13,13,13.1,13,0.8,0.8,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,22.4,11.4,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0,0,0.1,0,0,0,0,0,0,0,0,0,0,0.1,0.1,0,0,0,0,0,0,0,0,0,1.7,0.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0.5,0.2,0.1,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0.1,0.2,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0,0,0.1,0,0,0,0,0,0,0,0,0,0,0.1,0.1,0,0,0,0,0,0,0,0,0,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,0.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[22.4,0.1,9.6,7.4,17.8,22.4,0.2],"recover":[null,0,43.5,11,null,12.5,0],"final":[22.4,0.1,2.8,1.6,13.1,0.0,0.0],"relax":[0,105,24,27.5,6.5,1.5,23],"null_hold":[2,24]},{"array":"patchs_with_monopoles","cell":"s20_j20","hw":1,"t0":11,"t_off":71,"settings":{"L_rule":19.9,"L_top":198.7,"tau_const":300,"tau_rule":30.1},"gap":[[0,0,0,0,0,0,0,0,0,0,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.7,1.8,1.7,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.5,1.6,1.5,1.5,1.6,1.6,1.6,1.6,1.6,1.4,1.5,1.4,0.9,0.4,0.4,0,0,0,0],[1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,12.8,9.6,7.8,6.5,6,5.3,4.9,4.6,4.3,4,3.9,3.7,3.6,3.6,3.5,3.4,3.2,3.2,3.2,3,3,3,2.9,2.8,2.6,2.5,2.5,2.6,2.7,2.8,2.8,2.8,2.8,2.8,2.9,2.8,2.8,2.8,2.8,2.9,2.9,2.9,2.9,2.9,2.8,2.8,2.8,2.8,2.8,2.7,2.7,2.6,2.7,2.8,2.8,2.7,2.7,2.7,2.9,2.9,2.7,2.7,2.7,2.6,2.6,2.6,2.5,2.5,2.4,2.4,2.4,2.3,2.3,2.2,2.2,2.1,2.1,2.1,2,2,2,2,2,1.9,2,2,1.9,1.9,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.9,1.8,1.8,1.8,1.8,1.9,1.9,1.9,1.8,1.9,1.8,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9],[3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,11.2,7.6,5.8,4.9,4.6,4.2,3.9,3.7,3.5,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.2,3.2,3.1,3.1,3,2.9,2.9,2.8,2.9,2.9,3,3,3,3,3,3.1,3,3.1,3.1,3,3.1,3.1,3.1,3.1,3.1,3,2.9,3,3,3,2.9,3,2.9,3,3,3.1,3,3,3,3.2,3.1,3.9,3.9,3.9,3.9,3.8,3.8,3.7,3.7,3.7,3.6,3.6,3.5,3.5,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.2,3.3,3.2,3.2,3.2,3.1,3.1,3.1,3,3,3,3,3,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.2,3.2,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.3,3.3,3.3,3.3,3.2,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.4,3.4,3.4,3.4,3.4,3.3],[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,20.5,19.4,18.5,17.8,17.2,16.7,16.2,15.8,15.5,15.2,15,14.8,14.6,14.4,14.3,14.1,14,13.9,13.8,13.7,13.6,13.6,13.5,13.5,13.4,13.3,13.3,13.3,13.2,13.3,13.3,13.2,13.2,13.2,13.2,13.2,13.2,13.2,13.2,13.2,13.2,13.2,13.1,13.1,13.1,13,13,13.1,13.1,13,13,13,13,13,13,13,13,13,13,13.1,0.9,0.8,0.8,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],[0,0,0,0,0,0,0,0,0,0,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,22.2,21.9,3.8,1.5,1.3,1.1,1,1,1,0.9,0.9,0.9,0.8,0.8,0.8,0.8,0.8,0.7,0.8,0.7,0.8,0.8,0.8,0.8,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.6,0.7,0.6,0.7,0.7,0.6,0.7,0.7,0.7,0.7,0.7,0.6,0.6,0.6,0.7,0.5,0.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,12.6,7.5,5.3,4.1,2.8,2.1,1.4,1.2,1.2,0.9,0.9,0.8,0.8,0.9,0.9,0.7,0.8,0.8,0.8,0.8,0.6,0.7,0.7,0.7,0.8,0.7,0.7,0.7,0.6,0.7,0.7,0.7,0.7,0.7,0.7,0.6,0.6,0.6,0.7,0.6,0.6,0.7,0.7,0.7,0.6,0.6,0.6,0.6,0.7,0.6,0.6,0.6,0.7,0.7,0.6,0.6,0.5,0.5,0.5,0.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.6,1.6,1.6,1.5,1.5,1.4,1.3,1.2,1.1,0.6,0.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[22.2,1.8,7.6,6.0,17.6,22.2,5.8],"recover":[null,0,27.5,null,null,13.5,4],"final":[22.2,1.7,2.8,3.0,13.1,0.6,0.6],"relax":[0,104,null,null,6.5,1,23.5],"null_hold":[2,24]},{"array":"patchs_with_monopoles","cell":"s20_j40","hw":0,"t0":11,"t_off":71,"settings":{"L_rule":19.9,"L_top":198.7,"tau_const":300,"tau_rule":30.1},"gap":[[0,0,0,0,0,0,0,0,0,0,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,42.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,4.9,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.7,1.7,1.6,1.5,1.6,1.6,1.6,1.6,1.5,1.7,1.4,1.6,1.6,1.7,1.4,0.5,0.4,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,2.8,1.1,0.6,0.4,0.5,0.4,0.5,0.5,0.4,0.4,0.4,0.4,0.3,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0,0.1,0.1,0.1,0.1,0.1,0.1,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0,0.1,0.1,0.1,0.1,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.5,1.5,1.5,1.4,1.4,1.4,1.3,1.3,1.3,1.2,1.2,1.1,1.1,1,1,0.9,0.9,0.8,0.8,0.7,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,2,0.6,0.3,0.3,0.3,0.3,0.4,0.4,0.3,0.3,0.3,0.3,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0.1,0,0,0.1,0,0.1,0.1,0,0,0,0.1,0,0,0,0.1,0,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.5,1.5,1.5,1.4,1.4,1.4,1.3,1.3,1.3,1.2,1.2,1.1,1.1,1,1,0.9,0.9,0.8,0.8,0.7,0.7,0.6,0.5,0.5,0.4,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,16,10.8,8,6.3,5.8,4.9,4.6,4.3,3.7,3.4,3.4,3.1,3,2.6,2.4,2.5,2.2,2.1,2,2,2,2,1.9,1.8,1.6,1.6,1.5,1.5,1.7,1.7,1.7,1.7,1.6,1.6,1.7,1.8,1.8,1.8,1.7,1.8,1.8,1.8,1.7,1.7,1.7,1.6,1.7,1.7,1.6,1.6,1.5,1.4,1.5,1.5,1.6,1.4,1.5,1.5,1.7,1.6,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.5,1.5,1.5,1.5,1.4,1.4,1.4,1.3,1.3,1.2,1.2,1.2,1.1,1.1,1,1,0.9,0.9,0.8,0.7,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.3,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0.5,0.1,0.1,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0.1,0,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.1,0.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0.5,0.1,0.1,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0.1,0,0.1,0.1,0.1,0,0,0.1,0.1,0,0.1,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.1,0.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[42.4,4.9,0.8,0.5,9.0,0.2,0.2],"recover":[null,null,0,0,13,0,0],"final":[42.4,4.9,0.1,0.1,1.7,0.0,0.0],"relax":[0,148,67.5,71,50,45,67],"null_hold":[46,68]},{"array":"patchs_with_monopoles","cell":"s20_j40","hw":1,"t0":11,"t_off":71,"settings":{"L_rule":19.9,"L_top":198.7,"tau_const":300,"tau_rule":30.1},"gap":[[0,0,0,0,0,0,0,0,0,0,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,42.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,16.9,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.6,1.5,1.6,1.6,1.6,1.6,1.6,1.5,1.4,0.5,0.4,0,0,0,0,0],[1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,3.8,1.8,1.6,1.6,1.6,1.6,1.6,1.6,1.5,1.5,1.5,1.5,1.4,1.4,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.2,1.2,1.2,1.2,1.3,1.3,1.3,1.3,1.3,1.2,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.2,1.2,1.3,1.3,1.2,1.3,1.2,1.2,1.2,1.2,1.3,1.2,1.3,1.3,1.3,1.2,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3,3.1,3,3,3,3,3,3,3,3,3,3,3,3,3,2.9,2.9,2.9,2.9,2.9,2.9,2.8,2.8,2.8,2.8,2.7,2.7,2.7,2.6,2.6,2.6,2.5,2.5,2.5,2.4,2.4,2.3,2.3,2.2,2.2,2.1,2.1,2.1,2,2,2,2,2,2,2,1.9,1.9,1.9,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.8,1.9,1.9,1.8,1.8,1.8,1.8,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.8,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9],[3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.5,2.6,2.4,2.4,2.4,2.4,2.5,2.5,2.4,2.4,2.4,2.4,2.4,2.3,2.3,2.3,2.3,2.3,2.3,2.2,2.3,2.2,2.3,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.3,2.3,2.2,2.2,2.2,2.3,2.2,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4.1,4,4,4,4,4,4,4,4,4,4,4,3.9,3.9,3.9,3.8,3.8,3.8,3.8,3.7,3.7,3.7,3.6,3.6,3.5,3.5,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.2,3.2,3.2,3.2,3.1,3.1,3.1,3,3,3,3.1,3,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.2,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.3,3.4,3.4,3.4,3.3,3.3,3.3,3.3,3.4,3.3,3.3,3.4],[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,16.3,10.9,8.5,6.9,6.1,5.3,4.6,4.2,3.8,3.4,3.3,3.1,2.8,2.8,2.7,2.5,2.3,2.3,2.2,2.1,2,2,2,1.8,1.5,1.5,1.5,1.5,1.6,1.8,1.8,1.8,1.8,1.7,1.8,1.8,1.9,1.8,1.9,2,1.9,1.9,1.8,1.9,1.6,1.5,1.6,1.6,1.6,1.6,1.5,1.5,1.6,1.6,1.7,1.6,1.7,1.7,1.8,1.7,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.7,1.7,1.7,1.7,1.6,1.6,1.6,1.6,1.5,1.5,1.5,1.4,1.4,1.4,1.3,1.3,1.2,1.2,1.1,1.1,1,0.9,0.9,0.8,0.7,0.7,0.6,0.6,0.5,0.5,0.4,0.4,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],[0,0,0,0,0,0,0,0,0,0,1.1,0.4,0.3,0.3,0.1,0.1,0.2,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0,0.1,0,0,0,0,0.1,0,0,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0.1,0.1,0,0,0,0,0,0,0,0,0,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.3,0.5,0.4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,1.1,0.4,0.3,0.3,0.1,0.1,0.2,0.2,0.1,0.1,0.2,0.2,0.1,0.1,0,0.1,0,0,0,0,0.1,0,0,0,0.1,0.1,0.1,0.1,0.1,0,0,0.1,0.1,0.1,0.1,0.1,0,0.1,0.1,0.1,0,0,0,0,0,0,0,0,0,0.1,0.1,0,0,0,0,0,0,0,0,0,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.8,1.7,1.7,1.7,1.6,1.6,1.6,1.5,1.4,1.3,1.2,1.2,1,0.6,0.3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"cost":[42.2,16.9,1.9,2.6,9.3,0.3,0.3],"recover":[null,null,1,1,12,0,0],"final":[42.2,16.9,1.3,2.2,1.6,0.0,0.0],"relax":[0,147,null,null,50.5,44.5,67],"null_hold":[46,68]}]};
+</script>
+<script>
+/* ══ 8. loading study (E1–E3). Data: LOAD, bundled from loading_window/results
+      (loading_ofdm.mat, loading_rules.mat, loading_onset.mat and the onset shards). ══ */
+const ldb = x => 10 * Math.log10(x), llin = d => Math.pow(10, d / 10);
+const FACTORS = [1, 3, 10, 30, 100, 300, 1000];
+const N_LAD = 8, C_RULE_DB = -12.5;
+function logAxis(svg, xs, H, m, label){
+  FACTORS.forEach(f => { el('line', {x1:xs(f), x2:xs(f), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+    txt(svg, xs(f), H - m.b + 14, String(f), {'text-anchor':'middle'}); });
+  if (label) txt(svg, xs(30), H - 3, label, {'text-anchor':'middle', 'font-size':'10.5'});
+}
+
+/* ── 8.1 the threshold picture ── */
+// eps^2 at 1x: the part of point 2's combined error outside the look direction,
+// (1 - 1/N) (phase^2 + gain^2 + sigma^2), 1 deg / 0.5 dB / -30 dB.
+const EPS2_1X = (1 - 1 / N_LAD) * (Math.pow(Math.PI / 180, 2) + Math.pow(0.5 * Math.LN10 / 20, 2) + 1e-3);
+const LAD = {snr:20, jnr:10, L:30, k:1};
+// The chosen rule (D5): c = eps of the calibration class shown, L = eps * N * SNR.
+const ladRule = snr => LAD.k * Math.sqrt(EPS2_1X) * N_LAD * llin(snr);
+const ladL = () => LAD.L === 'rule' ? ladRule(LAD.snr) : LAD.L;
+const fmtL = L => L < 10 ? L.toFixed(1) : String(Math.round(L));
+// Estimated MER loss against the oracle (dB), split into its two causes.
+function dmer(L){
+  const s = LAD.k * LAD.k * EPS2_1X, y = N_LAD * llin(LAD.snr) / (1 + L), J = llin(LAD.jnr);
+  const self = s * (2 * y + y * y);
+  const jres = J * Math.pow((1 + L) / (1 + L + N_LAD * J), 2);
+  return {total:ldb((1 + self + jres) / (1 - s)), self:ldb(1 + self), jam:ldb(1 + jres)};
+}
+function drawLadder(){
+  const box = document.getElementById('chartLadder'); box.innerHTML = '';
+  const W = 780, H = 252, m = {l:16, r:16, t:42, b:42}, x0 = -5, x1 = 55;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Threshold, jammer, signal and signal leak on a power axis'}, box);
+  const clampX = v => Math.max(x0, Math.min(x1, v));
+  const xs = v => m.l + (clampX(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+  const L = ladL(), s = LAD.k * LAD.k * EPS2_1X;
+  const thr = ldb(1 + L), jam = ldb(N_LAD * llin(LAD.jnr)), sig = ldb(N_LAD * llin(LAD.snr));
+  const leak = s > 0 ? sig + ldb(s) : null, edge = s > 0 ? sig + ldb(s) / 2 : null;
+  const yb = H - m.b;
+  el('rect', {x:xs(x0), y:m.t, width:xs(thr) - xs(x0), height:yb - m.t, fill:css('--sunken')}, svg);
+  el('rect', {x:xs(thr), y:m.t, width:xs(x1) - xs(thr), height:yb - m.t, fill:mix(css('--surface'), css('--accent'), .13)}, svg);
+  txt(svg, xs(x0) + 6, m.t + 14, 'below the threshold: left alone', {'font-size':'12.5'});
+  txt(svg, xs(x1) - 6, m.t + 14, 'above: nulled', {'text-anchor':'end', 'font-size':'12.5'});
+  for (let v = 0; v <= 50; v += 10){ el('line', {x1:xs(v), x2:xs(v), y1:yb, y2:yb + 4, class:'axis'}, svg);
+    txt(svg, xs(v), yb + 16, String(v), {'text-anchor':'middle'}); }
+  el('line', {x1:xs(x0), x2:xs(x1), y1:yb, y2:yb, class:'axis'}, svg);
+  txt(svg, W / 2, H - 4, 'power relative to the noise floor σ² (dB)', {'text-anchor':'middle', 'font-size':'12.5'});
+  el('line', {x1:xs(0), x2:xs(0), y1:m.t, y2:yb, stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+  txt(svg, xs(0) + 4, yb - 6, 'noise floor', {'font-size':'12'});
+  // window bracket: from the lower edge N·SNR·ε (or the noise floor) to the jammer
+  const lo = edge === null ? 0 : Math.max(0, edge), open = jam > lo;
+  const yw = m.t - 16;
+  if (open){
+    el('line', {x1:xs(lo), x2:xs(jam), y1:yw, y2:yw, stroke:css('--s3'), 'stroke-width':3, 'stroke-linecap':'round'}, svg);
+    txt(svg, (xs(lo) + xs(jam)) / 2, yw - 7, 'window for the threshold', {'text-anchor':'middle', 'font-size':'12.5', style:'fill:' + css('--ink2')});
+  } else {
+    txt(svg, (xs(jam) + xs(lo)) / 2, yw - 7, 'window closed: the lower edge is above the jammer', {'text-anchor':'middle', 'font-size':'12.5', style:'fill:' + css('--s2')});
+  }
+  // threshold
+  el('line', {x1:xs(thr), x2:xs(thr), y1:m.t, y2:yb, stroke:css('--ink'), 'stroke-width':2.5}, svg);
+  txt(svg, xs(thr) + 5, m.t + 32, `threshold (1+L)σ², L = ${fmtL(L)}`, {'font-size':'12.5', 'font-weight':'600', style:'fill:' + css('--ink')});
+  const yj = m.t + 60, ys = m.t + 92, yl = m.t + 124;
+  const label = (v, y, s0) => txt(svg, xs(v) + (v > 35 ? -10 : 10), y + 4, s0, {'font-size':'12.5', 'text-anchor':v > 35 ? 'end' : 'start', style:'fill:' + css('--ink2')});
+  // jammer
+  el('path', {d:`M${xs(jam)},${yj - 8} l7,12 l-14,0 z`, fill:css('--s2'), stroke:css('--surface'), 'stroke-width':2}, svg);
+  label(jam, yj, `jammer N·JNR ${jam.toFixed(0)} dB${jam > x1 ? ' →' : ''}`);
+  // signal, its leak, and the lower edge between them
+  el('circle', {cx:xs(sig), cy:ys, r:6, fill:css('--s1'), stroke:css('--surface'), 'stroke-width':2}, svg);
+  label(sig, ys, `signal N·SNR ${sig.toFixed(0)} dB`);
+  if (leak !== null){
+    el('path', {d:`M${xs(leak)},${yl - 8} l7,8 l-7,8 l-7,-8 z`, fill:css('--sel1'), stroke:css('--surface'), 'stroke-width':2}, svg);
+    label(leak, yl, `signal leak N·SNR·ε² ${leak.toFixed(0)} dB${leak < x0 ? ' ←' : ''}`);
+    el('line', {x1:xs(edge), x2:xs(edge), y1:m.t + 40, y2:yb, stroke:css('--s3'), 'stroke-width':2, 'stroke-dasharray':'5 3'}, svg);
+    txt(svg, xs(edge) + (edge > 35 ? -5 : 5), yb - 22, `lower edge N·SNR·ε ${edge.toFixed(0)} dB`, {'font-size':'12', 'text-anchor':edge > 35 ? 'end' : 'start', style:'fill:' + css('--ink2')});
+  } else {
+    txt(svg, xs(x0) + 6, yl + 4, 'clean hardware: no signal leak', {'font-size':'12.5'});
+  }
+  // readout
+  const d = dmer(L);
+  const depth = 20 * Math.log10(1 + N_LAD * llin(LAD.jnr) / (1 + L));
+  let r = `<b>Jammer:</b> ${Math.abs(jam - thr).toFixed(0)} dB ${jam >= thr ? 'above' : 'below'} the threshold, so its null is <b>${depth.toFixed(0)} dB</b> deep. `;
+  if (edge !== null){
+    r += thr >= edge ? `<b>Signal:</b> the threshold is ${(thr - edge).toFixed(0)} dB above the lower edge, ` : `<b>Signal:</b> the threshold is ${(edge - thr).toFixed(0)} dB below the lower edge, `;
+    r += `so the solver cancels ${d.self.toFixed(1)} dB of the signal${d.self > 3 ? ': <b>part of the wanted signal is lost</b>' : ''}. `;
+    r += `The rule L = ε·N·SNR gives L = ${fmtL(ladRule(LAD.snr))} here (ε = ${(5 * Math.log10(LAD.k * LAD.k * EPS2_1X)).toFixed(1)} dB). `;
+  } else r += 'With no leak, the lightest loading is best. ';
+  r += `<b>Estimated ΔMER: ${d.total.toFixed(1)} dB</b> (${d.self.toFixed(1)} dB from cancelling the signal, ${d.jam.toFixed(1)} dB from the jammer left over).`;
+  document.getElementById('ladderRead').innerHTML = r;
+  drawDmer();
+}
+
+/* ── 8.1 estimated ΔMER against the loading ── */
+const DMER_SERIES = [
+  {key:'total', name:'Estimated ΔMER',              color:'--s1',   dash:null,  w:2.5},
+  {key:'self',  name:'from cancelling the signal',  color:'--sel1', dash:'7 4', w:2},
+  {key:'jam',   name:'from the jammer left over',   color:'--s2',   dash:'2 3', w:2}];
+function drawDmer(){
+  const box = document.getElementById('chartDmer'); box.innerHTML = '';
+  const W = 780, H = 262, m = {l:40, r:16, t:28, b:40}, lx0 = 0, lx1 = Math.log10(3000);
+  const Ls = []; for (let i = 0; i <= 120; i++) Ls.push(Math.pow(10, lx0 + (lx1 - lx0) * i / 120));
+  const D = Ls.map(dmer), best = D.reduce((b, v, i) => v.total < D[b].total ? i : b, 0);
+  const yMax = Math.min(40, Math.max(10, Math.ceil(Math.max(...D.map(v => v.total)) / 5) * 5));
+  const xs = L => m.l + (Math.log10(Math.max(1, L)) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
+  const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Estimated MER loss against the loading'}, box);
+  const L = ladL(), rule = ladRule(LAD.snr), cur = dmer(L);
+  document.getElementById('dmerTitle').textContent =
+    `Estimated ΔMER against the loading: SNR ${LAD.snr} dB, JNR ${LAD.jnr} dB, ${LAD.k ? LAD.k + '× calibration error' : 'clean hardware'}. Best L ≈ ${fmtL(Ls[best])} (open dot): ${D[best].total.toFixed(1)} dB`;
+  const step = yMax > 20 ? 10 : 5;
+  for (let v = 0; v <= yMax; v += step){ el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  [1, 3, 10, 30, 100, 300, 1000, 3000].forEach(f => { el('line', {x1:xs(f), x2:xs(f), y1:H - m.b, y2:H - m.b + 4, class:'axis'}, svg);
+    txt(svg, xs(f), H - m.b + 16, String(f), {'text-anchor':'middle'}); });
+  el('line', {x1:m.l, x2:W - m.r, y1:H - m.b, y2:H - m.b, class:'axis'}, svg);
+  txt(svg, (W + m.l) / 2, H - 4, 'loading L (× noise floor)', {'text-anchor':'middle', 'font-size':'12'});
+  txt(svg, m.l - 34, m.t - 14, `ΔMER against the oracle (dB)${yMax === 40 ? ', clipped at 40' : ''}`, {'font-size':'11'});
+  DMER_SERIES.slice().reverse().forEach(sr => {
+    const a = {points:D.map((v, i) => `${xs(Ls[i])},${ys(v[sr.key])}`).join(' '), fill:'none', stroke:css(sr.color), 'stroke-width':sr.w, 'stroke-linejoin':'round'};
+    if (sr.dash) a['stroke-dasharray'] = sr.dash;
+    el('polyline', a, svg);
+  });
+  // the rule, the best loading and the chosen loading
+  if (LAD.k > 0 && rule >= 1){
+    el('line', {x1:xs(rule), x2:xs(rule), y1:m.t + 18, y2:H - m.b, stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+    txt(svg, xs(rule) + 4, m.t + 30, `rule, L = ${fmtL(rule)}`, {'font-size':'11', style:'fill:' + css('--ink2')});
+  }
+  const bL = Ls[best], bv = D[best].total;
+  el('circle', {cx:xs(bL), cy:ys(bv), r:4, fill:css('--surface'), stroke:css('--s1'), 'stroke-width':2}, svg);
+  el('circle', {cx:xs(L), cy:ys(cur.total), r:6, fill:css('--s1'), stroke:css('--surface'), 'stroke-width':2}, svg);
+  txt(svg, xs(L) + (xs(L) > W - 140 ? -10 : 10), Math.max(m.t + 10, ys(cur.total) - 8), `L = ${fmtL(L)}: ${cur.total.toFixed(1)} dB`, {'font-size':'12', 'font-weight':'600', 'text-anchor':xs(L) > W - 140 ? 'end' : 'start', style:'fill:' + css('--ink')});
+  // crosshair
+  const cross = el('line', {x1:0, x2:0, y1:m.t, y2:H - m.b, stroke:css('--ink3'), 'stroke-width':1, visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W;
+    const i = Math.max(0, Math.min(Ls.length - 1, Math.round((x - m.l) / (W - m.l - m.r) * (Ls.length - 1))));
+    cross.setAttribute('x1', xs(Ls[i])); cross.setAttribute('x2', xs(Ls[i])); cross.setAttribute('visibility', 'visible');
+    showTip(ev, `<b>L = ${fmtL(Ls[i])}</b><br>` + DMER_SERIES.map(sr =>
+      `<span class="sw" style="background:var(${sr.color});width:8px;height:8px"></span> ${sr.name}: ${D[i][sr.key].toFixed(1)} dB`).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  document.getElementById('legendDmer').innerHTML = DMER_SERIES.map(sr =>
+    `<span><svg width="26" height="10" style="display:inline;width:26px"><line x1="1" x2="25" y1="5" y2="5" stroke="var(${sr.color})" stroke-width="2.5" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ''}/></svg>${sr.name}</span>`).join('');
+}
+selector('selLadSnr', [0, 5, 10, 20, 30].map(v => ({label:`${v} dB`, value:v})), v => { LAD.snr = v; drawLadder(); }, 3);
+selector('selLadJnr', [-5, 0, 5, 10, 20, 40].map(v => ({label:`${v} dB`, value:v})), v => { LAD.jnr = v; drawLadder(); }, 3);
+selector('selLadL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule', value:'rule'}]), v => { LAD.L = v; drawLadder(); }, 3);
+selector('selLadHw', [{label:'clean', value:0}, {label:'½×', value:0.5}, {label:'1× (point 2)', value:1}, {label:'2×', value:2}], v => { LAD.k = v; drawLadder(); }, 2);
+
+/* ── 8.1 toy line array, loss vs L ── */
+const TOY = [
+  {cell:'SNR 0 / JNR 20',  loss:[1.4, 0.6, 0.2, 0.2, 0.9, 3.6, 7.9]},
+  {cell:'SNR 5 / JNR 5',   loss:[5.9, 2.6, 0.8, 0.7, 1.3, 1.6, 1.7]},
+  {cell:'SNR 20 / JNR 40', loss:[34.0, 28.0, 19.3, 10.9, 3.5, 0.9, 1.1]},
+  {cell:'SNR 20 / JNR 5',  loss:[34.0, 28.0, 19.3, 10.9, 3.8, 1.9, 1.8]},
+  {cell:'SNR 20 / JNR 20', loss:[34.0, 28.0, 19.3, 10.9, 3.7, 3.5, 7.7]}];
+function drawToy(){
+  const box = document.getElementById('chartToy'); box.innerHTML = '';
+  TOY.forEach(t => {
+    const d = document.createElement('div'); box.appendChild(d);
+    const best = Math.min(...t.loss), bi = t.loss.indexOf(best);
+    d.innerHTML = `<h4>${t.cell}</h4><p class="sub">best L = ${FACTORS[bi]}, ${best.toFixed(1)} dB${best > 3 ? ' &middot; closed' : ''}</p>`;
+    const W = 220, H = 140, m = {l:28, r:16, t:6, b:20};
+    const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Loss vs loading, ${t.cell}`}, d);
+    const yMax = t.loss[0] > 10 ? 35 : 10;
+    const xs = f => m.l + Math.log10(f) / 3 * (W - m.l - m.r);
+    const ys = v => m.t + (1 - v / yMax) * (H - m.t - m.b);
+    [0, yMax / 2, yMax].forEach(v => { el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg);
+      txt(svg, m.l - 4, ys(v) + 4, String(v), {'text-anchor':'end', 'font-size':'10'}); });
+    [1, 10, 100, 1000].forEach(f => txt(svg, xs(f), H - 5, String(f), {'text-anchor':'middle', 'font-size':'10'}));
+    el('rect', {x:m.l, y:ys(Math.min(yMax, best + 3)), width:W - m.l - m.r, height:ys(best) - ys(Math.min(yMax, best + 3)), fill:mix(css('--surface'), css('--s3'), .16)}, svg);
+    el('polyline', {points:t.loss.map((v, i) => `${xs(FACTORS[i])},${ys(v)}`).join(' '), fill:'none', stroke:css('--s1'), 'stroke-width':2}, svg);
+    t.loss.forEach((v, i) => { const c = el('circle', {cx:xs(FACTORS[i]), cy:ys(v), r:i === bi ? 5 : 3, fill:i === bi ? css('--s1') : css('--surface'), stroke:css('--s1'), 'stroke-width':1.5}, svg);
+      hover(c, `<b>${t.cell}</b><br>L = ${FACTORS[i]}: loss ${v.toFixed(1)} dB`); });
+  });
+}
+
+/* ── 8.2 best-L map and the cell detail ── */
+const MAP_ARRAYS = [...new Set(LOAD.map.map(x => x.array))];
+const MS = {array:MAP_ARRAYS[0], hw:1, si:3, ji:3};
+const LSNR = LOAD.design.snr, LJNR = LOAD.design.jnr;
+const mapOf = () => LOAD.map.find(x => x.array === MS.array && x.hw === MS.hw);
+function drawMap(){
+  const g = mapOf();
+  document.getElementById('mapTitle').textContent = `Best loading L per cell, ${MS.array}, ${MS.hw ? 'calibration error' : 'clean hardware'}`;
+  const box = document.getElementById('chartMap'); box.innerHTML = '';
+  const W = 440, H = 250, m = {l:54, r:6, t:6, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Best loading per SNR and JNR cell'}, box);
+  const defs = el('defs', {}, svg), pat = el('pattern', {id:'hatchClosed', width:6, height:6, patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)'}, defs);
+  el('line', {x1:0, y1:0, x2:0, y2:6, stroke:css('--s2'), 'stroke-width':2.2}, pat);
+  const cw = (W - m.l - m.r) / LJNR.length, ch = (H - m.t - m.b) / LSNR.length;
+  LSNR.slice().reverse().forEach((s, r) => {
+    const si = LSNR.length - 1 - r;
+    txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end'});
+    LJNR.forEach((j, ji) => {
+      const bl = g.best_l[si][ji], t = Math.log10(bl) / 3, closed = g.closed[si][ji];
+      const x = m.l + ji * cw + 1.5, y = m.t + r * ch + 1.5;
+      const rect = el('rect', {x, y, width:cw - 3, height:ch - 3, rx:3, fill:mix(seqLo(), seqHi(), t)}, svg);
+      if (closed) el('rect', {x, y, width:cw - 3, height:ch - 3, rx:3, fill:'url(#hatchClosed)', opacity:.55, 'pointer-events':'none'}, svg);
+      if (si === MS.si && ji === MS.ji) el('rect', {x:x - 1, y:y - 1, width:cw - 1, height:ch - 1, rx:4, fill:'none', stroke:css('--ink'), 'stroke-width':2, 'pointer-events':'none'}, svg);
+      const dark = t > 0.5;
+      txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + (closed ? 0 : 4), String(bl), {'text-anchor':'middle', 'font-size':'13', 'font-weight':'600', 'pointer-events':'none',
+        style:'fill:' + (dark ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink2'))});
+      if (closed) txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 14, `${g.best_loss[si][ji].toFixed(1)} dB`, {'text-anchor':'middle', 'font-size':'10', 'pointer-events':'none',
+        style:'fill:' + (dark ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink2'))});
+      const html = `<b>SNR ${s}, JNR ${j} dB</b><br>best L = ${bl}: loss ${fmt(g.best_loss[si][ji], 2)} dB${closed ? ' (closed)' : ''}<br>L = 30: ${fmt(g.loading[si][ji][3], 2)} dB<br>best &tau; = ${g.best_t[si][ji]}: ${fmt(g.best_sel_loss[si][ji], 2)} dB<br>detect &amp; null ${fmt(g.dn[si][ji], 2)} dB, no nulling ${fmt(g.none[si][ji], 1)} dB`;
+      rect.addEventListener('mousemove', ev => { showTip(ev, html); if (MS.si !== si || MS.ji !== ji){ MS.si = si; MS.ji = ji; drawCell(); } });
+      rect.addEventListener('mouseleave', () => { hideTip(); drawMapSel(); });
+      rect.addEventListener('click', () => { MS.si = si; MS.ji = ji; drawMap(); drawCell(); });
+    });
+  });
+  LJNR.forEach((j, ji) => txt(svg, m.l + (ji + 0.5) * cw, H - m.b + 15, String(j), {'text-anchor':'middle'}));
+  txt(svg, (W + m.l) / 2, H - 6, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'11'});
+}
+let mapSelTimer = null;
+function drawMapSel(){ clearTimeout(mapSelTimer); mapSelTimer = setTimeout(drawMap, 60); }
+function drawCell(){
+  const g = mapOf(), si = MS.si, ji = MS.ji;
+  document.getElementById('cellTitle').textContent = `SNR ${LSNR[si]} dB, JNR ${LJNR[ji]} dB: loss against the oracle (dB)`;
+  const box = document.getElementById('chartCell'); box.innerHTML = '';
+  const W = 440, H = 250, m = {l:34, r:12, t:8, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Loss vs loading and threshold for the selected cell'}, box);
+  const Lc = g.loading[si][ji], Tc = g.selective[si][ji], dn = g.dn[si][ji], none = g.none[si][ji];
+  const top = Math.max(...Lc, ...Tc, dn, Math.min(none, 45));
+  const yMax = top <= 5 ? 5 : top <= 10 ? 10 : top <= 20 ? 20 : top <= 30 ? 30 : 45;
+  const xs = f => m.l + Math.log10(f) / 3 * (W - m.l - m.r);
+  const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+  for (let k = 0; k <= 4; k++){ const v = yMax * k / 4; el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg);
+    txt(svg, m.l - 5, ys(v) + 4, String(+v.toFixed(1)), {'text-anchor':'end'}); }
+  FACTORS.forEach(f => txt(svg, xs(f), H - m.b + 15, String(f), {'text-anchor':'middle'}));
+  txt(svg, (W + m.l) / 2, H - 6, 'loading L, or threshold τ (× noise floor)', {'text-anchor':'middle', 'font-size':'11'});
+  const ref = (v, col, label) => { if (v > yMax) { txt(svg, W - m.r, m.t + 10, `${label} ${v.toFixed(1)} dB ↑`, {'text-anchor':'end', 'font-size':'10.5'}); return; }
+    el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), stroke:col, 'stroke-width':1.5, 'stroke-dasharray':'5 4'}, svg); };
+  ref(none, css('--ref'), 'no nulling'); ref(dn, css('--s3'), 'detect & null');
+  [[Lc, '--s1', 'loading L'], [Tc, '--sel1', 'selective τ']].forEach(([v, c, name]) => {
+    el('polyline', {points:v.map((y, i) => `${xs(FACTORS[i])},${ys(y)}`).join(' '), fill:'none', stroke:css(c), 'stroke-width':2}, svg);
+    v.forEach((y, i) => { const p = el('circle', {cx:xs(FACTORS[i]), cy:ys(y), r:4, fill:css(c), stroke:css('--surface'), 'stroke-width':2}, svg);
+      hover(p, `<b>${name} = ${FACTORS[i]}</b><br>loss ${fmt(y, 2)} dB`); });
+  });
+  el('line', {x1:m.l, x2:W - m.r, y1:ys(3), y2:ys(3), stroke:css('--ink3'), 'stroke-width':1, 'stroke-dasharray':'1 3'}, svg);
+  txt(svg, m.l + 4, ys(3) - 4, '3 dB', {'font-size':'10'});
+  document.getElementById('legendCell').innerHTML =
+    `<span><span class="sw" style="background:var(--s1)"></span>max SINR, loading L</span>` +
+    `<span><span class="sw" style="background:var(--sel1)"></span>selective null, threshold &tau;</span>` +
+    `<span><span class="sw" style="background:var(--s3)"></span>detect &amp; null (dashed)</span>` +
+    `<span><span class="sw" style="background:var(--ref)"></span>no nulling (dashed)</span>`;
+}
+selector('selMapArray', MAP_ARRAYS.map(a => ({label:a, value:a})), v => { MS.array = v; drawMap(); drawCell(); });
+selector('selMapHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { MS.hw = v; drawMap(); drawCell(); });
+
+/* ── 8.3 one loading in every cell ── */
+// Element counts of the two swept arrays (the rule's N).
+const N_ARRAY = {irregular_array_4:8, patchs_with_monopoles:6};
+// eps^2 at point 2's error (1x), median over E1's pairs and builds (loading_window/probes/leak_probe.m). Units: dB.
+const EPS2_ARRAY_DB = {irregular_array_4:-23.5, patchs_with_monopoles:-29.6};
+const PS = {array:MAP_ARRAYS[0], hw:1, L:'rule', show:'loss'};
+const pickC = array => PS.L === 'rule' ? (PS.hw ? EPS2_ARRAY_DB[array] / 2 : -Infinity) : C_RULE_DB;
+const pickL = (array, snr) => (PS.L === 'rule' || PS.L === 'fit') ? llin(pickC(array) + ldb(N_ARRAY[array]) + snr) : PS.L;
+function lossAt(curve, L){
+  // Linear in log10 L between grid loadings; clamped to the grid [1, 1000].
+  const lf = FACTORS.map(Math.log10), x = Math.log10(Math.max(1, Math.min(1000, L)));
+  let i = 0; while (i < lf.length - 2 && lf[i + 1] < x) i++;
+  const t = (x - lf[i]) / (lf[i + 1] - lf[i]);
+  return curve[i] * (1 - t) + curve[i + 1] * t;
+}
+function drawPick(){
+  const g = LOAD.map.find(x => x.array === PS.array && x.hw === PS.hw);
+  const box = document.getElementById('chartPick'); box.innerHTML = '';
+  const W = 780, H = 300, m = {l:64, r:8, t:8, b:42}, cap = 15;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Loss per SNR and JNR cell for the chosen loading'}, box);
+  const cw = (W - m.l - m.r) / LJNR.length, ch = (H - m.t - m.b) / LSNR.length;
+  const vals = [], regs = [];
+  let nBest = 0, nWithin1 = 0, nOver3 = 0;
+  LSNR.slice().reverse().forEach((s, r) => {
+    const si = LSNR.length - 1 - r, L = pickL(PS.array, s);
+    txt(svg, m.l - 8, m.t + ch * (r + 0.5) + 4, `SNR ${s}`, {'text-anchor':'end', 'font-size':'12.5'});
+    LJNR.forEach((j, ji) => {
+      const loss = lossAt(g.loading[si][ji], L), best = g.best_loss[si][ji], reg = Math.max(0, loss - best);
+      const isRule = PS.L === 'rule' || PS.L === 'fit', isBest = !isRule && g.best_l[si][ji] === PS.L;
+      vals.push(loss); regs.push(reg); nBest += isBest; nWithin1 += reg <= 1; nOver3 += loss > 3;
+      const v = PS.show === 'loss' ? loss : reg, t = Math.min(1, Math.max(0, v) / cap);
+      const x = m.l + ji * cw + 1.5, y = m.t + r * ch + 1.5;
+      const rect = el('rect', {x, y, width:cw - 3, height:ch - 3, rx:3, fill:mix(css('--surface'), css('--s2'), 0.08 + 0.85 * t)}, svg);
+      const ink = t > 0.5 ? (isDark() ? '#0f1319' : '#ffffff') : css('--ink');
+      const ink2 = t > 0.5 ? ink : css('--ink2');
+      txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 2, `${v.toFixed(1)} dB${isBest ? ' ★' : ''}`, {'text-anchor':'middle', 'font-size':'15', 'font-weight':'600', 'pointer-events':'none', style:'fill:' + ink});
+      const bl = g.best_l[si][ji];
+      const sub = isRule ? `L = ${fmtL(L)}${bl > L * 1.8 ? ' ↑' : bl < L / 1.8 ? ' ↓' : ''} · best ${bl}` : `best L ${bl}`;
+      txt(svg, x + (cw - 3) / 2, y + (ch - 3) / 2 + 19, sub, {'text-anchor':'middle', 'font-size':'11', 'pointer-events':'none', style:'fill:' + ink2});
+      if (g.closed[si][ji]) txt(svg, x + 6, y + 13, 'closed', {'font-size':'10', 'pointer-events':'none', style:'fill:' + ink2});
+      hover(rect, `<b>SNR ${s}, JNR ${j} dB</b><br>L = ${fmtL(L)}: loss ${fmt(loss, 2)} dB<br>best L = ${bl}: ${fmt(best, 2)} dB (regret ${fmt(reg, 2)} dB)` +
+        `<br>L = 30: ${fmt(g.loading[si][ji][3], 2)} dB<br>detect &amp; null ${fmt(g.dn[si][ji], 2)} dB, no nulling ${fmt(g.none[si][ji], 2)} dB${g.closed[si][ji] ? '<br>closed: no loading within 3 dB' : ''}`);
+    });
+  });
+  LJNR.forEach((j, ji) => txt(svg, m.l + (ji + 0.5) * cw, H - m.b + 16, String(j), {'text-anchor':'middle', 'font-size':'12.5'}));
+  txt(svg, (W + m.l) / 2, H - 6, 'port JNR (dB)', {'text-anchor':'middle', 'font-size':'12'});
+  const sorted = a => a.slice().sort((p, q) => p - q), med = a => { const b = sorted(a), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+  const name = PS.L === 'rule' ? (PS.hw ? `the rule L = ε · N · SNR, ε = ${(EPS2_ARRAY_DB[PS.array] / 2).toFixed(1)} dB` : 'the rule L = ε · N · SNR, ε = 0 (clean)') : PS.L === 'fit' ? 'the fitted L = −12.5 dB · N · SNR' : `L = ${PS.L}`;
+  document.getElementById('pickTitle').textContent =
+    `${PS.show === 'loss' ? 'Loss against the oracle' : 'Regret against the best loading'}, ${name}: ${PS.array}, ${PS.hw ? 'calibration error' : 'clean hardware'}`;
+  document.getElementById('pickRead').innerHTML =
+    `<b>Over the 24 cells:</b> loss median ${med(vals).toFixed(1)} dB, worst ${Math.max(...vals).toFixed(1)} dB; ` +
+    `regret median ${med(regs).toFixed(1)} dB, worst ${Math.max(...regs).toFixed(1)} dB. ` +
+    `Within 1 dB of the best loading in <b>${nWithin1} of 24</b> cells${PS.L !== 'rule' && PS.L !== 'fit' ? `, the best in ${nBest}` : ''}; more than 3 dB lost in ${nOver3}.`;
+}
+selector('selPickArray', MAP_ARRAYS.map(a => ({label:a, value:a})), v => { PS.array = v; drawPick(); });
+selector('selPickHw', [{label:'calibration error', value:1}, {label:'clean', value:0}], v => { PS.hw = v; drawPick(); });
+selector('selPickL', FACTORS.map(v => ({label:String(v), value:v})).concat([{label:'rule (c = ε)', value:'rule'}, {label:'fit (c = −12.5 dB)', value:'fit'}]), v => { PS.L = v; drawPick(); }, 7);
+selector('selPickShow', [{label:'loss against the oracle', value:'loss'}, {label:'regret against the best L', value:'regret'}], v => { PS.show = v; drawPick(); });
+
+/* ── 8.4 rule regret ── */
+const RULE_LABEL = {
+  L30:'L = 30 (delivered)', L_const:'L = 237 (best single constant)', L_rule:'L = −12.5 dB · N · SNR (7-array fit ≈ ε at 1×)',
+  L_rule_rob:'L = −11 dB · N · SNR (fitted for ±10 dB)', L_rule_arr:'L = c · N · SNR, c per array',
+  L_rule_top:'L = −17.5 dB · N · SNR (top of range, original fit)', tau_const:'selective, τ = 300',
+  tau_rule:'selective, τ = −13 dB · N · SNR', tau_rule_top:'selective, τ = −18 dB · N · SNR (top)'};
+const RULE_KEY = new Set(['L_rule', 'L_rule_top', 'tau_const']);
+const RS = {delta:1, hw:'E1-1'};
+function drawRules(){
+  const R = LOAD.rules, res = [].concat(R.res).find(x => `${x.study}-${x.scale}` === RS.hw);
+  const box = document.getElementById('chartRules'); box.innerHTML = '';
+  const names = [].concat(R.names), n = names.length;
+  const W = 900, rowH = 30, m = {l:290, r:70, t:10, b:36}, H = m.t + m.b + n * rowH, xMax = 55;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Median and worst regret per rule'}, box);
+  const xs = v => m.l + Math.min(xMax, Math.max(0, v)) / xMax * (W - m.l - m.r);
+  for (let v = 0; v <= 50; v += 10){ el('line', {x1:xs(v), x2:xs(v), y1:m.t, y2:H - m.b, class:'gridl'}, svg);
+    txt(svg, xs(v), H - m.b + 15, String(v), {'text-anchor':'middle'}); }
+  el('line', {x1:xs(3), x2:xs(3), y1:m.t, y2:H - m.b, stroke:css('--s3'), 'stroke-dasharray':'3 3'}, svg);
+  txt(svg, (W + m.l) / 2, H - 4, 'regret against the best loading in each cell (dB)', {'text-anchor':'middle', 'font-size':'11'});
+  names.forEach((k, i) => {
+    const y = m.t + (i + 0.5) * rowH, md = res.median[i][RS.delta], wr = res.worst[i][RS.delta];
+    const col = css(k.startsWith('tau') ? '--sel1' : '--s1');
+    if (i % 2 === 0) el('rect', {x:0, y:y - rowH / 2, width:W, height:rowH, fill:css('--sunken'), opacity:.5}, svg);
+    txt(svg, m.l - 12, y + 4, RULE_LABEL[k] || k, {'text-anchor':'end', 'font-size':'12', 'font-weight':RULE_KEY.has(k) ? '700' : '400', style:'fill:' + css(RULE_KEY.has(k) ? '--ink' : '--ink2')});
+    el('line', {x1:xs(md), x2:xs(wr), y1:y, y2:y, stroke:col, 'stroke-width':2.5, opacity:.6}, svg);
+    const a = el('circle', {cx:xs(md), cy:y, r:6, fill:col, stroke:css('--surface'), 'stroke-width':2}, svg);
+    const b = el('circle', {cx:xs(wr), cy:y, r:6, fill:css('--surface'), stroke:col, 'stroke-width':2.5}, svg);
+    txt(svg, xs(wr) + 11, y + 4, `${Math.max(0, md).toFixed(1)} / ${wr.toFixed(1)}${wr > xMax ? ' →' : ''}`, {'font-size':'11', style:'fill:' + css('--ink2')});
+    const html = `<b>${RULE_LABEL[k] || k}</b><br>median cell ${md.toFixed(1)} dB, worst cell ${wr.toFixed(1)} dB<br><span style="color:var(--ink3)">worst array of the class shown</span>`;
+    hover(a, html); hover(b, html);
+  });
+}
+selector('selRuleDelta', [{label:'10 dB too low', value:0}, {label:'known', value:1}, {label:'10 dB too high', value:2}, {label:'top of a 10 dB range', value:3}],
+  v => { RS.delta = v; drawRules(); }, 1);
+selector('selRuleHw', [{label:'clean', value:'E1-0'}, {label:'½× error', value:'E1-0.5'}, {label:'point 2 error (fitted)', value:'E1-1'},
+  {label:'2× error', value:'E1-2'}, {label:'packets, point 2 error', value:'E2-1'}], v => { RS.hw = v; drawRules(); }, 2);
+
+/* ── 8.5 onset ── */
+const ON_ARRAYS = [...new Set(LOAD.onset.map(x => x.array))];
+const OS = {array:ON_ARRAYS[0], cell:'s20_j20', hw:0, view:'onset'};
+const ON_SERIES = [
+  {i:0, key:'none',  name:'No nulling',        color:'--ref', dash:'2 4', w:1.5},
+  {i:1, key:'dn',    name:'Detect & null',      color:'--s3',  dash:null,  w:2},
+  {i:2, key:'L30',   name:'Max SINR, L = 30',   color:'--s1',  dash:null,  w:2},
+  {i:3, key:'Lrule', name:'Max SINR, rule L (c = ε)',   color:'--s1',  dash:'7 4', w:2},
+  {i:4, key:'Ltop',  name:'Max SINR, rule L, SNR 10 dB below the quoted top', color:'--s1', dash:'2 3', w:2},
+  {i:5, key:'t300',  name:'Selective, τ = 300', color:'--sel2', dash:null, w:2},
+  {i:6, key:'trule', name:'Selective, rule τ', color:'--sel1', dash:null,  w:2}];
+const setting = (s, i) => [null, null, 'L = 30', `L = ${s.L_rule.toFixed(0)}`, `L = ${s.L_top.toFixed(0)}`, 'τ = 300', `τ = ${s.tau_rule.toFixed(0)}`][i];
+function drawOnset(){
+  const g = LOAD.onset.find(x => x.array === OS.array && x.cell === OS.cell && x.hw === OS.hw);
+  const box = document.getElementById('chartOnset'); box.innerHTML = '';
+  const n = g.gap[0].length, on = g.t_off - g.t0;
+  const W = 900, H = 300, m = {l:36, r:14, t:22, b:40}, yMax = 30;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Gap to the oracle per packet around jammer onset'}, box);
+  const i0 = 0, i1 = OS.view === 'onset' ? g.t0 + 40 : n - 1, step = OS.view === 'onset' ? 5 : 10;
+  const xs = i => m.l + (i - i0) / (i1 - i0) * (W - m.l - m.r);
+  const ys = v => m.t + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - m.t - m.b);
+  const onEnd = Math.min(g.t_off, i1);
+  el('rect', {x:xs(g.t0), y:m.t, width:xs(onEnd) - xs(g.t0), height:H - m.t - m.b, fill:mix(css('--surface'), css('--s2'), .09)}, svg);
+  txt(svg, (xs(g.t0) + xs(onEnd)) / 2, m.t - 7, OS.view === 'onset' ? 'jammer on' : `jammer on (${on} packets)`, {'text-anchor':'middle', 'font-size':'11'});
+  if (i1 > g.t_off) txt(svg, (xs(g.t_off) + xs(i1)) / 2, m.t - 7, 'jammer off', {'text-anchor':'middle', 'font-size':'11'});
+  for (let v = 0; v <= yMax; v += 5){ el('line', {x1:m.l, x2:W - m.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg);
+    txt(svg, m.l - 6, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  for (let p = -10; p + g.t0 <= i1; p += step) txt(svg, xs(p + g.t0), H - m.b + 15, String(p), {'text-anchor':'middle'});
+  txt(svg, (W + m.l) / 2, H - 5, 'packets since the jammer switched on (1 packet = 90 µs)', {'text-anchor':'middle', 'font-size':'11'});
+  txt(svg, m.l + 4, m.t + 11, 'gap to oracle (dB), clipped at 30', {'font-size':'10.5'});
+  ON_SERIES.forEach(sr => {
+    const pts = g.gap[sr.i].slice(i0, i1 + 1).map((v, k) => `${xs(k + i0)},${ys(v)}`).join(' ');
+    const a = {points:pts, fill:'none', stroke:css(sr.color), 'stroke-width':sr.w, 'stroke-linejoin':'round'};
+    if (sr.dash) a['stroke-dasharray'] = sr.dash;
+    el('polyline', a, svg);
+  });
+  const cross = el('line', {x1:0, x2:0, y1:m.t, y2:H - m.b, stroke:css('--ink3'), 'stroke-width':1, visibility:'hidden'}, svg);
+  const hit = el('rect', {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(i0, Math.min(i1, Math.round(i0 + (x - m.l) / (W - m.l - m.r) * (i1 - i0))));
+    cross.setAttribute('x1', xs(i)); cross.setAttribute('x2', xs(i)); cross.setAttribute('visibility', 'visible');
+    const rows = ON_SERIES.slice().sort((p, q) => g.gap[q.i][i] - g.gap[p.i][i]).map(sr =>
+      `<span class="sw" style="background:var(${sr.color});width:8px;height:8px"></span> ${sr.name}: ${fmt(g.gap[sr.i][i])} dB`).join('<br>');
+    showTip(ev, `<b>packet ${i - g.t0}</b> (${i >= g.t0 && i < g.t_off ? 'jammer on' : 'jammer off'})<br>${rows}`);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  document.getElementById('legendOnset').innerHTML = ON_SERIES.map(sr =>
+    `<span><svg width="26" height="10" style="display:inline;width:26px"><line x1="1" x2="25" y1="5" y2="5" stroke="var(${sr.color})" stroke-width="2.5" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ''}/></svg>${sr.name}${setting(g.settings, sr.i) ? ' (' + setting(g.settings, sr.i) + ')' : ''}</span>`).join('');
+  const nv = (v, d = 0) => (v === null || v === undefined || !isFinite(v)) ? '<span class="bad">never</span>' : (+v).toFixed(d);
+  let h = '<thead><tr><th class="l">Method</th><th>setting</th><th>onset cost, 10 packets (dB)</th><th>recover to 3 dB (packets)</th><th>final gap (dB)</th><th>release (packets)</th></tr></thead><tbody>';
+  ON_SERIES.slice(1).forEach(sr => {
+    h += `<tr><td class="l"><span class="sw" style="background:var(${sr.color});margin-right:6px"></span>${sr.name}</td><td>${setting(g.settings, sr.i) || '&ndash;'}</td>` +
+         `<td>${nv(g.cost[sr.i], 1)}</td><td>${nv(g.recover[sr.i])}</td><td>${nv(g.final[sr.i], 1)}</td><td>${nv(g.relax[sr.i])}</td></tr>`;
+  });
+  document.getElementById('tableOnset').innerHTML = h + '</tbody>';
+}
+selector('selOnArray', ON_ARRAYS.map(a => ({label:a, value:a})), v => { OS.array = v; drawOnset(); });
+selector('selOnCell', [{label:'20 dB JNR', value:'s20_j20'}, {label:'40 dB JNR', value:'s20_j40'}], v => { OS.cell = v; drawOnset(); });
+selector('selOnHw', [{label:'clean', value:0}, {label:'calibration error', value:1}], v => { OS.hw = v; drawOnset(); });
+selector('selOnView', [{label:'first 40 packets', value:'onset'}, {label:'whole run', value:'all'}], v => { OS.view = v; drawOnset(); });
+
+function drawLoading(){ drawLadder(); drawToy(); drawMap(); drawCell(); drawPick(); drawRules(); drawOnset(); }
+drawLoading();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawLoading);
+</script>
+</body>
+</html>

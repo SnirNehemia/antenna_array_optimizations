@@ -86,4 +86,11 @@ python MATLAB/tests/gen_reference_fixtures.py optimizer  # one
   `manual_weights.py` — live heatmap, per-element sliders, directive table,
   polarisation selector, hover readout, and Load CSV/Config buttons. The
   non-interactive batch renderer `manual_weights_render` remains available for
-  headless/scripted use.
+  headless/scripted use. MATLAB-only additions:
+  - amplitude rescale buttons and a dB/linear toggle;
+  - `.ffs` element patterns (`parse_ffs_file`);
+  - Touchstone S-parameters (`read_touchstone`, `load_array_sparams`) with S-Parameters and
+    Scan Parameters tabs (`scan_metrics`, `scan_sweep`);
+  - a directivity / effective-gain toggle.
+
+  See `docs/HOW_TO_USE.md` §2a and `docs/Optimizer/scan_parameters_equations.md`.

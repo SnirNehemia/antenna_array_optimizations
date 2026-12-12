@@ -57,13 +57,77 @@ k = state.k;
 X = obs.snapshots;
 R_batch = (X * X') / size(X, 2);
 state.R_hat = state.lambda * state.R_hat + (1 - state.lambda) * R_batch;
+% [O] Second, SHORT-memory covariance used only for presence detection. The
+% beamformer wants a long memory (low variance); the on/off detector wants a
+% short one (fast transitions). One lambda cannot serve both -- measured: with
+% the single long-lambda estimate, presence saturates at 100% for toggle
+% periods <= 5 s because R_hat still holds jammer energy through the whole OFF
+% phase. This estimate is never used to form weights.
+if state.onoff_enabled
+    state.R_fast = state.fast_lambda * state.R_fast + (1 - state.fast_lambda) * R_batch;
+end
+
+% [P9] Data-driven loading (opt-in — see adapt_tracking_init.m/
+% adapt_tracking_update.m for the full geometric-mean rationale; duplicated
+% here, not shared). [P11] sig_power_hat is the CAPON estimate, not the
+% Bartlett quotient P9 shipped with; see capon_power_estimate below.
+if state.adaptive_loading
+    sigma_n_hat_raw = noise_floor_estimate(state.R_hat, state.n_sig);
+    state.noise_floor_hat = state.lambda * state.noise_floor_hat + ...
+        (1 - state.lambda) * sigma_n_hat_raw;
+    % [P11, 2026-08-31] Capon (MVDR) estimate of the desired-signal power, NOT
+    % the Bartlett/conventional one this used to be. See the estimator note in
+    % adapt_tracking_init's header for the measurement that forced the change.
+    sig_power_raw = capon_power_estimate(state.R_hat, state.e_s, ...
+        state.sig_power_hat);
+    state.sig_power_hat = state.lambda * state.sig_power_hat + ...
+        (1 - state.lambda) * sig_power_raw;
+    % [P11] Floored at the fixed diagonal_loading_db (state.loading_floor) —
+    % see adapt_tracking_init's header for the campaign evidence.
+    state.loading = max(state.loading_floor, state.loading_factor * ...
+        sqrt(state.sig_power_hat * state.noise_floor_hat));
+end
 
 % ── 2. MUSIC: explicit jammer angle + presence from this R_hat ─────
 doa = adapt_music_doa(state.R_hat, state.E1, state.E2, ...
     state.theta_deg, state.phi_deg, state.doa_cfg);
 
+% [O] If this aperture cannot support MUSIC at all (n_el <= 2*n_comp), there is
+% no DoA and no prediction to be had. Degrade to the reactive MPDR beamformer --
+% i.e. behave exactly like `lcmv` -- rather than failing the run. This is what
+% lets `predict` be handed ANY array without the caller pre-screening it.
+if ~doa.feasible
+    w_target = adapt_lcmv_null(state.R_hat, state.e_s, [], state.loading);
+    w = smooth_weights(state.w, w_target, state.mu);
+    state.w = w;
+    state.last = struct('theta_j_deg', NaN, 'phi_j_deg', NaN, ...
+        'present', false, 'predicted_on', false, 'period_est', NaN, ...
+        'cv_valid', false, 'cv_theta_deg', NaN, 'cv_phi_deg', NaN, ...
+        'cv_speed_deg_s', NaN);
+    return
+end
+
+% [O] Presence from the FAST covariance. The DoA (angle) still comes from the
+% long-memory R_hat above, which is the right trade: the angle wants averaging,
+% the on/off edge wants immediacy.
+if state.onoff_enabled
+    doa.present = presence_from_covariance(state.R_fast, size(state.e_s, 2), ...
+        state.n_el, state.doa_cfg.presence_gap_db);
+    if ~doa.present
+        doa.theta_j_deg = NaN;
+        doa.phi_j_deg   = NaN;
+    end
+end
+
 % ── 3. Update presence history + last-known jammer direction ───────
 prev_present = ~isempty(state.presence) && state.presence(end) > 0;
+% [O] Elapsed absence, used by the release gate. Counted from the presence
+% indicator the algorithm actually has, never from the scenario.
+if doa.present
+    state.steps_absent = 0;
+else
+    state.steps_absent = state.steps_absent + 1;
+end
 state.presence(end + 1) = double(doa.present);
 if doa.present && ~prev_present
     state.last_on_k = k;                          % 0 -> 1 turn-on this step
@@ -94,7 +158,25 @@ predicted_on = doa.present;
 if ~doa.present && trusted && ~isnan(state.last_on_k)
     ph = mod(k - state.last_on_k, state.period_est);   % steps since last on-start
     steps_to_next = state.period_est - ph;             % steps to next on-start
-    predicted_on = steps_to_next <= state.lead_steps;
+    % [O] Lead scaled to the DETECTED period, not a fixed 6 steps. A constant
+    % lead is a shrinking fraction of a lengthening cycle: at a 40 s period,
+    % 6 steps (0.3 s) pre-nulls for 0.75% of the OFF window, which is why the
+    % branch measured a <= 1.3% firing rate. lead_frac expresses it as a
+    % fraction of the period instead, floored at the configured lead_steps so
+    % the fast end never gets a shorter lead than before.
+    lead = state.lead_steps;
+    if state.onoff_enabled
+        % ...and CAPPED, because the useful lead is bounded by how long the
+        % covariance takes to re-converge after the jammer returns, not by the
+        % cycle length. Pre-nulling earlier than that constrains the beam while
+        % there is nothing to null, which costs gain during the OFF window.
+        % Measured without the cap: +34 pp at a 5 s period but -2.5 pp at 40 s,
+        % where the reactive path was already near its ceiling. The cap is
+        % expressed in covariance horizons (1/(1-lambda) steps).
+        lead = max(state.lead_steps, ...
+            min(state.lead_frac * state.period_est, state.lead_cap_steps));
+    end
+    predicted_on = steps_to_next <= lead;
 end
 
 % ── 6. Choose the null constraint and recompute the weights ────────
@@ -103,7 +185,32 @@ end
 % worse than 'lcmv' during ON, and avoids mis-steering on a transient MUSIC
 % estimate. The explicit hard null is used ONLY to pre-form the null during a
 % predicted-imminent OFF window, where R_hat carries no jammer energy.
-if doa.present
+% [P12b] Advance the constant-velocity DoA track first, so its prediction is
+% available to the branch below. It is fed the MUSIC estimate for this step and
+% coasts on the motion model when presence did not fire.
+cv_pred = struct('valid', false, 'theta_deg', NaN, 'phi_deg', NaN, ...
+    'speed_deg_s', NaN, 'theta_now_deg', NaN, 'phi_now_deg', NaN, ...
+    'accepted', false);
+if state.cv_enabled
+    [cv_pred, state.cv] = adapt_cv_update(state.cv, doa.theta_j_deg, ...
+        doa.phi_j_deg, doa.present);
+end
+
+if doa.present && cv_pred.valid
+    % [P12b] Jammer visible AND genuinely moving: aim a HARD null at the
+    % CV-predicted angle, keeping the measured R_hat. The reactive branch
+    % below is a null aimed one covariance horizon (1/(1-lambda) steps) into
+    % the past, which at 2 deg/s is ~1 deg of lag and costs ~4 dB; the
+    % prediction removes exactly that lag. cv_pred.valid is false whenever the
+    % estimated angular speed is below adapt.predict.cv.min_speed_deg_s, so a
+    % static or on/off jammer never reaches this branch and those runs are
+    % unchanged.
+    [it_p, ip_p] = nearest_index_2d(state.theta_deg, state.phi_deg, ...
+        cv_pred.theta_deg, cv_pred.phi_deg);
+    idx_p  = (ip_p - 1) * numel(state.theta_deg) + it_p;
+    e_null = steer_col(state, idx_p);
+    w_target = adapt_lcmv_null(state.R_hat, state.e_s, e_null, state.loading);
+elseif doa.present
     % Jammer visible: reactive MPDR null from the measured covariance.
     w_target = adapt_lcmv_null(state.R_hat, state.e_s, [], state.loading);
 elseif predicted_on && ~isnan(state.last_doa.idx)
@@ -112,8 +219,41 @@ elseif predicted_on && ~isnan(state.last_doa.idx)
     e_null = steer_col(state, state.last_doa.idx);
     w_target = adapt_lcmv_null(eye(state.n_el), state.e_s, e_null, state.loading);
 else
-    % Jammer absent and no imminent return: restore the quiescent full-gain beam.
-    w_target = adapt_lcmv_null(eye(state.n_el), state.e_s, [], state.loading);
+    % [O] Jammer absent and no imminent return -- RELEASE the null, gradually.
+    %
+    % Releasing restores full quiescent gain, which is the point of detecting
+    % OFF at all. But the null then has to be re-acquired at the next turn-on,
+    % costing about one covariance horizon of degraded SINR, so for a brief gap
+    % releasing loses more than it wins. Measured: a binary release cost 3-9 pp
+    % at a 4 s toggle period on cells the reactive path already handled, and up
+    % to 35 pp on the 5 deg-grid array; a binary HOLD removed those regressions
+    % but destroyed the wins elsewhere (a hard 10 s cell fell 59.8 -> 39.8),
+    % because during OFF the perfect-knowledge reference sits at full quiescent
+    % gain, so every step spent holding scores zero. No single threshold can
+    % serve both: it necessarily holds through the first N steps of EVERY OFF
+    % window, including the long ones where releasing is right.
+    %
+    % So relax CONTINUOUSLY instead of switching. release_fraction() ramps from
+    % 0 (hold the measured null) to 1 (full quiescent beam) with elapsed
+    % absence, and the relaxation is applied through DIAGONAL LOADING -- the
+    % physical knob that trades null depth for gain. Raising the load toward
+    % the scale of R_hat's own energy progressively swamps the jammer
+    % eigenvalue, shallowing the null and returning the beam to quiescent,
+    % without ever blending two beamformer solutions (which are defined only up
+    % to a phase and can cancel each other).
+    alpha = release_fraction(state);
+    if alpha >= 1
+        % Fully released: the quiescent beam, bit-identical to the un-graded
+        % path. With the ramp disabled (the default) alpha is always 1 here.
+        w_target = adapt_lcmv_null(eye(state.n_el), state.e_s, [], state.loading);
+    else
+        % trace(R_hat) upper-bounds the largest eigenvalue and costs O(n) rather
+        % than an eigendecomposition; scaling past it is what makes the loading
+        % dominate every source in the covariance.
+        load_hi  = state.release_swamp * real(trace(state.R_hat));
+        load_eff = state.loading * (max(load_hi, state.loading) / state.loading)^alpha;
+        w_target = adapt_lcmv_null(state.R_hat, state.e_s, [], load_eff);
+    end
 end
 w = smooth_weights(state.w, w_target, state.mu);
 state.w = w;
@@ -121,7 +261,9 @@ state.w = w;
 % ── 7. Record per-step diagnostics ─────────────────────────────────
 state.last = struct('theta_j_deg', doa.theta_j_deg, 'phi_j_deg', doa.phi_j_deg, ...
     'present', doa.present, 'predicted_on', predicted_on, ...
-    'period_est', state.period_est);
+    'period_est', state.period_est, ...
+    'cv_valid', cv_pred.valid, 'cv_theta_deg', cv_pred.theta_deg, ...
+    'cv_phi_deg', cv_pred.phi_deg, 'cv_speed_deg_s', cv_pred.speed_deg_s);
 end
 
 
@@ -133,6 +275,104 @@ e = state.E1(:, idx);
 if ~isempty(state.E2)
     e = [e, state.E2(:, idx)];
 end
+end
+
+
+function alpha = release_fraction(state)
+% How far to relax the null, in [0, 1], given measured elapsed absence.
+%   0 = hold the reactive null exactly; 1 = full quiescent beam.
+%
+%   The ramp starts after release_min_horizons covariance horizons of absence
+%   and completes release_ramp_horizons later. Both default to 0, which makes
+%   alpha 1 from the first absent step -- i.e. the un-graded behaviour, so an
+%   absent config reproduces the previous campaign exactly.
+%
+%   Deliberately CAUSAL and learning-free: it counts absence actually observed
+%   rather than reasoning from a detected period. An earlier version gated on
+%   period_est * (1 - duty_est) and did nothing useful, because `min_periods`
+%   cycles of learning consume most of a short run -- the damage is done long
+%   before a period exists to reason about.
+% Fully released unless a ramp is BOTH configured and finite. The NaN guard is
+% load-bearing, not defensive: with the onoff block absent these fields are NaN,
+% and `NaN <= 0` is false -- so without it the ramp maths runs on NaN, the
+% loading goes NaN, and the beamformer solve turns singular. That silently
+% wrecked the un-repaired path (a 25 s cell read 12.8 instead of 88.2) before it
+% was caught.
+if ~isfinite(state.release_min_horizons) || ~isfinite(state.release_ramp_horizons) ...
+        || (state.release_ramp_horizons <= 0 && state.release_min_horizons <= 0)
+    alpha = 1;
+    return
+end
+horizon = 1 / max(1 - state.lambda, eps);
+t0 = state.release_min_horizons  * horizon;
+t1 = t0 + state.release_ramp_horizons * horizon;
+
+% [O2] If the toggle period HAS been learned, scale the ramp to the predicted
+% OFF window instead of leaving it fixed. A fixed ramp is the wrong length for
+% every period but one: measured, it recovered the fast-toggle regressions but
+% cost 15-20 pp at a 10 s period, where the OFF window is only ~10 horizons and
+% a fixed ramp consumes most of it. Completing within a fixed FRACTION of the
+% predicted OFF window instead means the ramp is short when the gap is long
+% (release early, keep the gain) and never completes when the gap is short
+% (hold the null, avoid the re-acquisition cost) -- which is the behaviour a
+% single constant provably cannot provide.
+if isfinite(state.release_off_frac) && state.release_off_frac > 0 && isfinite(state.period_est) && isfinite(state.duty_est)
+    off_steps = state.period_est * (1 - state.duty_est);
+    if isfinite(off_steps) && off_steps > 0
+        t1 = max(t0 + state.release_ramp_horizons * horizon, ...
+                 state.release_off_frac * off_steps);
+    end
+end
+if state.steps_absent <= t0
+    alpha = 0;
+elseif state.steps_absent >= t1 || t1 <= t0
+    alpha = 1;
+else
+    alpha = (state.steps_absent - t0) / (t1 - t0);
+end
+end
+
+
+function ok = release_is_worth_it(state) %#ok<DEFNU>
+% Should the null be dropped, given how long the jammer has ACTUALLY been away?
+%
+%   Releasing restores full quiescent gain, which is the point of detecting OFF
+%   at all -- but the null then has to be re-acquired at the next turn-on, and
+%   that costs about one covariance horizon of degraded SINR. For a brief gap
+%   the re-acquisition costs more than the gain buys.
+%
+%   This is deliberately CAUSAL and learning-free: it counts the steps the
+%   jammer has been absent so far, rather than reasoning from a detected
+%   period. An earlier version gated on period_est * (1 - duty_est) and was
+%   useless, because `min_periods` = 3 cycles of learning consumes most of a
+%   short run -- the damage is done long before a period exists to reason
+%   about. Elapsed absence is known from the first step.
+if state.release_min_horizons <= 0
+    ok = true;                       % gate disabled: always release
+    return
+end
+need = state.release_min_horizons / max(1 - state.lambda, eps);
+ok = state.steps_absent >= need;
+end
+
+
+function present = presence_from_covariance(R, n_comp, n_el, gap_db_threshold)
+% PRESENCE_FROM_COVARIANCE  Jammer-present flag from a covariance eigengap.
+%   Same statistic adapt_music_doa uses, evaluated on whichever covariance is
+%   handed in, and WITHOUT the pseudospectrum scan -- so it costs one
+%   eigendecomposition rather than a full grid sweep.
+n_sig = 2 * n_comp;
+if n_sig >= n_el
+    present = false;
+    return
+end
+lam = sort(real(eig((R + R') / 2)), 'descend');
+noise_floor = mean(lam((n_sig + 1):n_el));
+if ~isfinite(noise_floor) || noise_floor <= 0
+    present = false;
+    return
+end
+present = 10 * log10(lam(n_comp + 1) / noise_floor) >= gap_db_threshold;
 end
 
 
@@ -166,6 +406,17 @@ trusted = n >= min_periods * period;               % enough cycles observed
 end
 
 
+function sigma_n_sq = noise_floor_estimate(R_hat, n_sig)
+% NOISE_FLOOR_ESTIMATE  Median of R_hat's noise-subspace eigenvalues.
+%   See adapt_tracking_update.m's copy of this helper for the full rationale
+%   (duplicated, not shared, per the P9 design decision).
+n_el = size(R_hat, 1);
+lam  = eig((R_hat + R_hat') / 2);
+lam  = sort(real(lam), 'descend');
+sigma_n_sq = median(lam((n_sig + 1):n_el));
+end
+
+
 function w = smooth_weights(w_prev, w_target, mu)
 % SMOOTH_WEIGHTS  Rate-limit the applied weights toward a closed-form target.
 %   mu = 1 (default, feature off) returns w_target unchanged. mu < 1 blends
@@ -182,4 +433,53 @@ ph = ph / max(abs(ph), eps);
 w_target_aligned = w_target * conj(ph) / abs(ph);
 w = (1 - mu) * w_prev + mu * w_target_aligned;
 w = w / norm(w);
+end
+
+
+function p = capon_power_estimate(R_hat, e_s, p_prev)
+% CAPON_POWER_ESTIMATE  Interference-nulling estimate of the desired-signal power.
+%
+%   p = trace(inv(e_s' * inv(R_hat) * e_s)) / n_comp
+%
+%   This is the Capon (MVDR) spectral estimator evaluated at the steering
+%   direction: it is the output power of the minimum-variance distortionless
+%   beamformer pointed at e_s, so any source NOT at e_s is nulled before the
+%   power is read.
+%
+%   [P11, 2026-08-31] It replaces the Bartlett (conventional-beamformer)
+%   estimator trace(e_s' * R_hat * e_s) / trace(e_s' * e_s) that P9 originally
+%   used. Bartlett applies the QUIESCENT beam and reads whatever that beam
+%   collects, which includes the jammer through the sidelobes — so it does not
+%   estimate the desired signal at all once the jammer is strong. Measured on
+%   the real array (patchs_with_monopoles, total-pol, sigma_s_db = 0, i.e. a
+%   true desired power of 1) the Bartlett estimate read +42.5 / +52.0 / +61.9
+%   dB as jn_ratio_db went 10 / 20 / 30 — it tracked the JAMMER, one-for-one.
+%   The loading computed from it therefore climbed to ~17.7 dB at J/N = 20,
+%   against a jammer eigenvalue of only ~27.8 dB (J/N + 10*log10(N_el)), which
+%   is exactly the over-loading that config.yaml's P2 note warns starves the
+%   null — and the P11 campaign measured the consequence as a total collapse
+%   (0% availability) for sigma_s_db <= 4 at high J/S. The Capon estimate at
+%   the same three points reads 1.09 / 1.13 / 1.14: invariant to the jammer,
+%   which is the whole requirement.
+%
+%   p_prev is used only if R_hat is too ill-conditioned to invert reliably
+%   (it should not be — R_hat is seeded at eye(.) and stays positive definite
+%   under the convex forgetting update — but an overnight campaign should
+%   degrade rather than abort).
+n_comp = size(e_s, 2);
+R_sym  = (R_hat + R_hat') / 2;
+if ~isfinite(rcond(R_sym)) || rcond(R_sym) < 1e-12
+    p = p_prev;
+    return
+end
+M = e_s' * (R_sym \ e_s);
+M = (M + M') / 2;
+if ~isfinite(rcond(M)) || rcond(M) < 1e-12
+    p = p_prev;
+    return
+end
+p = real(trace(M \ eye(n_comp))) / n_comp;
+if ~isfinite(p) || p <= 0
+    p = p_prev;
+end
 end

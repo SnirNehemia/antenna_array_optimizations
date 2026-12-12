@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-Jam Reaction Time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab;
+  /* methods, fixed order as the earlier OFDM reports: 1 max SINR, 2 no nulling, 3 detect & null, 4 fix 1; s5 max SINR at loading 300 */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#7c5cd6; --s5:#6aa6ea; --ref:#4a5466;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --s5:#2a63a8; --ref:#c3cad6;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --s5:#2a63a8; --ref:#c3cad6;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:640px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+th .d{display:block;font-size:.72rem;color:var(--ink3);font-weight:400;}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+.pill.yes{border-color:var(--s3);color:var(--s3);} .pill.no{border-color:var(--s2);color:var(--s2);} .pill.part{border-color:var(--ink3);color:var(--ink3);}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+.limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0;}
+@media (max-width:760px){.limits{grid-template-columns:1fr;}}
+.limits .card{margin:0;font-family:var(--sans);font-size:.88rem;line-height:1.5;}
+.limits .card b.big{display:block;font-size:1.35rem;font-weight:600;color:var(--ink);margin:2px 0 4px;}
+.limits .card .k{font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps &middot; client point 3</p>
+  <h1>How fast the beamformer reacts, and whether a low-duty jammer gives it time</h1>
+  <p class="lede col">The client asked how many samples the covariance needs to settle on a jammer, how long that is in a typical setting, and whether a jammer with a low duty cycle gives it the chance. We measured three things separately: one block with no memory (how many samples), the delivered loop's response when the jammer switches on and off (how many packets), and pulsed jammers at duty cycles down to 1&nbsp;%. Both swept arrays, <span data-n="blocks"></span> single-block trials and <span data-n="loops"></span> closed-loop runs.</p>
+  <div class="answer col">
+    <p><b>Short answer.</b> Samples are not the limit. Detect &amp; null and fix&nbsp;1 form a good null from 2&ndash;6 samples (0.1&ndash;0.3&nbsp;&micro;s at 20&nbsp;MS/s). Max SINR needs 384&ndash;768 samples when the wanted signal is strong (19&ndash;38&nbsp;&micro;s), still under half a packet. What limits the reaction is <b>when the new weights are applied</b> and <b>what the loop remembers</b>:</p>
+    <ul class="tight">
+      <li><b>Switch-on.</b> If the receiver buffers one packet, detect &amp; null and fix&nbsp;1 are within 3&nbsp;dB of the oracle on the jammer's very first packet. On causal hardware, which applies weights from the previous packet, that first packet (88&nbsp;&micro;s) is lost in full, at every JNR and every bandwidth. Max SINR (loading 30) also waits for its memory to lift the jammer above the loading. That takes 0&ndash;1 packets at JNR&nbsp;40 and 6 (irregular_array_4) to 44 (patchs_with_monopoles) at JNR&nbsp;20. At JNR&nbsp;5 it does not come within 3&nbsp;dB in the median run, because of the loading floor found in point&nbsp;1.</li>
+      <li><b>Switch-off.</b> The null outlives the jammer by 73&ndash;155 packets (6.4&ndash;13.6&nbsp;ms), longer at higher JNR. The detector keeps seeing the decaying jammer, then the 30-packet classifier holds the null. While held it costs 0.3&nbsp;dB on irregular_array_4 and 1.7&nbsp;dB on patchs_with_monopoles.</li>
+      <li><b>Low duty cycle.</b> A jammer that returns while the null is still held is nulled from its first sample. That covers every 5&nbsp;&micro;s-pulse case and 352&nbsp;&micro;s pulses down to d&nbsp;=&nbsp;0.1. At d&nbsp;=&nbsp;0.01 (35&nbsp;ms period) the null is released between pulses. On causal hardware the first packet of every pulse is then lost (6.5&ndash;42&nbsp;dB), a quarter of the jammed packets for 4-packet pulses. Max SINR is diluted by the duty cycle in its memory. At JNR&nbsp;20 and d&nbsp;=&nbsp;0.1 its gap grows from 1&ndash;3&nbsp;dB to 7&ndash;12&nbsp;dB (buffered) or 14&ndash;17&nbsp;dB (causal). Against 5&nbsp;&micro;s pulses at d&nbsp;=&nbsp;0.01 and JNR&nbsp;40 it is 3&ndash;9&nbsp;dB short (16&ndash;23&nbsp;dB at loading 300). Fix&nbsp;1 stays within 0.2&nbsp;dB in those cases.</li>
+    </ul>
+    <p><b>The bottleneck is the update cadence and the memory, not the sample count</b>, as expected. Section&nbsp;6 says what that means for the hardware and for point&nbsp;4.</p>
+  </div>
+</header>
+
+<style>
+.glance-fig{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 10px;margin:14px 0 6px;}
+.glance-fig svg text{font-size:11.5px;}
+.glance-fig svg text.lbl{fill:var(--ink2);font-weight:600;}
+.glance-fig svg text.sm{font-size:10.5px;}
+.figcap{font-family:var(--sans);font-size:.8rem;color:var(--ink3);margin:4px 0 18px;line-height:1.45;}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0;}
+@media (max-width:760px){.verdict{grid-template-columns:1fr;}}
+.verdict .card{margin:0;font-family:var(--sans);font-size:.86rem;line-height:1.5;border-top:3px solid var(--rule2);}
+.verdict .card.g{border-top-color:var(--s3);} .verdict .card.w{border-top-color:var(--s4);} .verdict .card.b{border-top-color:var(--s2);}
+.verdict .card h4{margin:0 0 6px;font-size:.95rem;color:var(--ink);}
+.verdict .card ul{margin:0;padding-left:1.1em;} .verdict .card li{margin-bottom:.3em;}
+table.matrix td.c{text-align:center;font-weight:600;}
+table.matrix td.ok{background:color-mix(in srgb,var(--s3) 18%,transparent);}
+table.matrix td.mid{background:color-mix(in srgb,var(--s4) 16%,transparent);}
+table.matrix td.bad{background:color-mix(in srgb,var(--s2) 20%,transparent);}
+</style>
+<section id="glance">
+  <h2>At a glance: the findings in pictures, and what to do with them</h2>
+  <div class="col">
+    <p>The next sections give the measurements. This one shows what they add up to: what limits the reaction (a), what happens packet by packet when a jammer comes and goes (b), when a pulsed jammer gets through (c), how each method fares (d), and how the findings should be treated (e). The numbers are medians from both arrays; sections 2&ndash;5 give each one with its spread.</p>
+  </div>
+
+  <h3>a. Where the time goes: samples are cheap, the loop's memory is not</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 300" role="img" aria-label="Log time axis comparing estimation time, one packet, max SINR onset, null hold and pulse periods">
+      <rect x="240" y="18" width="245" height="236" style="fill:var(--s3);opacity:.07"/>
+      <text x="246" y="32" class="sm" style="fill:var(--s3)">inside one weight update (88 &micro;s)</text>
+      <g class="ticks">
+        <line class="gridl" x1="240" y1="40" x2="240" y2="254"/><line class="gridl" x1="323" y1="40" x2="323" y2="254"/>
+        <line class="gridl" x1="407" y1="40" x2="407" y2="254"/><line class="gridl" x1="490" y1="40" x2="490" y2="254"/>
+        <line class="gridl" x1="573" y1="40" x2="573" y2="254"/><line class="gridl" x1="657" y1="40" x2="657" y2="254"/>
+        <line class="gridl" x1="740" y1="40" x2="740" y2="254"/>
+        <text x="240" y="272" text-anchor="middle">0.1 &micro;s</text><text x="323" y="272" text-anchor="middle">1 &micro;s</text>
+        <text x="407" y="272" text-anchor="middle">10 &micro;s</text><text x="490" y="272" text-anchor="middle">100 &micro;s</text>
+        <text x="573" y="272" text-anchor="middle">1 ms</text><text x="657" y="272" text-anchor="middle">10 ms</text>
+        <text x="740" y="272" text-anchor="middle">100 ms</text>
+        <text x="490" y="292" text-anchor="middle" class="sm">time at 20 MHz Wi-Fi (log scale). Sample-limited bars move 2&times;/4&times; left at 40/80 MHz; packet-limited ones do not move.</text>
+      </g>
+      <text x="230" y="62" text-anchor="end" class="lbl">D&amp;n, fix 1: samples to null</text>
+      <rect x="240" y="51" width="40" height="14" rx="3" style="fill:var(--s3)"/><text x="288" y="62">2&ndash;6 samples, 0.1&ndash;0.3 &micro;s</text>
+      <text x="230" y="96" text-anchor="end" class="lbl">Max SINR: samples to settle</text>
+      <rect x="430" y="85" width="26" height="14" rx="3" style="fill:var(--s3)"/><text x="335" y="96">384&ndash;768 samples</text>
+      <text x="230" y="130" text-anchor="end" class="lbl">One weight update = one packet</text>
+      <line x1="485" y1="116" x2="485" y2="136" style="stroke:var(--ink);stroke-width:3"/><text x="493" y="130">88 &micro;s: the causal first-packet loss</text>
+      <text x="230" y="164" text-anchor="end" class="lbl">Max SINR onset at JNR 20</text>
+      <rect x="550" y="153" width="73" height="14" rx="3" style="fill:var(--s1)"/><text x="630" y="164">6&ndash;44 packets</text>
+      <text x="230" y="198" text-anchor="end" class="lbl">Null held after the jammer goes</text>
+      <rect x="640" y="187" width="27" height="14" rx="3" style="fill:var(--s4)"/><text x="674" y="198">73&ndash;155 pkts</text>
+      <text x="230" y="232" text-anchor="end" class="lbl">Pulse period, 352 &micro;s pulses</text>
+      <circle cx="619" cy="228" r="5" style="fill:var(--s3)"/><text x="619" y="248" text-anchor="middle" class="sm">d = 0.1 (3.5 ms)</text>
+      <circle cx="702" cy="228" r="5" style="fill:var(--s2)"/><text x="702" y="248" text-anchor="middle" class="sm">d = 0.01 (35 ms)</text>
+    </svg>
+  </div>
+  <p class="figcap col">Green: limits set by physics (samples), all far inside one packet. Blue and purple: limits set by our choices (memory &lambda; = 0.9 and the 30-packet classifier). Those are 10&ndash;1000&times; longer, and they decide what the client sees. A pulsed jammer whose period falls left of the purple bar meets a null that is still up; one to its right meets a released null.</p>
+
+  <h3>b. A jammer switches on, then off: packet by packet</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 214" role="img" aria-label="Packet timeline for buffered and causal receivers and max SINR">
+      <defs>
+        <g id="gPk"><rect width="20" height="20" rx="3"/></g>
+      </defs>
+      <text x="150" y="30" text-anchor="end" class="lbl">Jammer</text>
+      <text x="150" y="70" text-anchor="end" class="lbl">D&amp;n / fix 1, buffered</text>
+      <text x="150" y="110" text-anchor="end" class="lbl">D&amp;n / fix 1, causal</text>
+      <text x="150" y="150" text-anchor="end" class="lbl">Max SINR 30, JNR 20</text>
+      <g id="timeline"></g>
+      <text x="241" y="190" class="sm">t&#8320;: jammer on</text>
+      <text x="491" y="190" class="sm">jammer off (hold shortened: really 73&ndash;155 pkts)</text>
+      <g transform="translate(166,198)" class="sm">
+        <rect x="0" y="0" width="10" height="10" rx="2" style="fill:var(--s3)"/><text x="14" y="9" class="sm">protected (&le; 3 dB from oracle)</text>
+        <rect x="200" y="0" width="10" height="10" rx="2" style="fill:var(--s4)"/><text x="214" y="9" class="sm">partly protected / null held on an empty sky</text>
+        <rect x="470" y="0" width="10" height="10" rx="2" style="fill:var(--s2)"/><text x="484" y="9" class="sm">lost (full jammer)</text>
+      </g>
+    </svg>
+  </div>
+  <p class="figcap col">One square is one packet (88 &micro;s). Buffered weights are formed from the packet they are applied to, so the null is there on t&#8320;. Causal weights come from the previous packet, so t&#8320; is lost in full; this is the only reaction loss detect &amp; null and fix 1 have. Max SINR's memory needs several packets before a 20 dB jammer stands above its loading. Every method keeps a cost after the jammer leaves: the held null (0.3&ndash;1.7 dB), or for max SINR the jammer still fading from its memory.</p>
+
+  <h3>c. A pulsed jammer: the one comparison that decides it</h3>
+  <div class="glance-fig">
+    <svg viewBox="0 0 780 190" role="img" aria-label="Two pulse trains: short gap keeps the null, long gap releases it">
+      <text x="10" y="24" class="lbl">Gap between pulses &lt; null hold (352 &micro;s pulses at d &ge; 0.1, all 5 &micro;s pulses)</text>
+      <rect x="20" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="250" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="480" y="40" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="20" y="66" width="700" height="8" rx="3" style="fill:var(--s3)"/>
+      <text x="720" y="56" text-anchor="end" class="sm">null up the whole time</text>
+      <text x="20" y="90" class="sm">Every pulse is nulled from its first sample, at either latency. Silent packets pay the 0.3&ndash;1.8 dB holding cost.</text>
+      <text x="10" y="122" class="lbl">Gap between pulses &gt; null hold (352 &micro;s pulses at d = 0.01, period 35 ms)</text>
+      <rect x="20" y="136" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="560" y="136" width="70" height="22" rx="3" style="fill:var(--s2);opacity:.85"/>
+      <rect x="20" y="162" width="170" height="8" rx="3" style="fill:var(--s4)"/>
+      <rect x="560" y="162" width="18" height="8" rx="2" style="fill:var(--s2)"/>
+      <rect x="578" y="162" width="142" height="8" rx="3" style="fill:var(--s4)"/>
+      <text x="200" y="170" class="sm">null released</text>
+      <text x="580" y="184" class="sm">causal: first packet lost (1 in 4)</text>
+    </svg>
+  </div>
+  <p class="figcap col">Orange blocks are jammer pulses; the bar below each train is the null. Short 5 &micro;s pulses at any duty reach the covariance every few packets, so the null never drops. Detect &amp; null and fix 1 lose nothing to them, but max SINR does: a pulse at duty d puts only d of its energy into the covariance, yet still spoils the whole OFDM symbol it hits.</p>
+
+  <h3>d. Each method, each kind of jammer (irregular_array_4, SNR 20, JNR 20)</h3>
+  <div class="tablewrap col">
+    <table class="matrix">
+      <thead><tr><th class="l">Method</th><th>steady<span class="d">gap, dB</span></th><th>switch-on<span class="d">packets to 3 dB, buffered &middot; causal</span></th><th>352 &micro;s, d = 0.1<span class="d">gap, causal</span></th><th>352 &micro;s, d = 0.01<span class="d">gap, causal</span></th><th>5 &micro;s, d = 0.01<span class="d">gap, causal</span></th></tr></thead>
+      <tbody>
+        <tr><td class="l">Fix 1</td><td class="c ok">0.0</td><td class="c ok">0 &middot; 1</td><td class="c ok">0.0</td><td class="c bad">14.6</td><td class="c ok">0.0</td></tr>
+        <tr><td class="l">Detect &amp; null</td><td class="c ok">0.1</td><td class="c ok">0 &middot; 1</td><td class="c ok">0.1</td><td class="c bad">14.6</td><td class="c ok">0.0</td></tr>
+        <tr><td class="l">Max SINR, loading 30</td><td class="c ok">1.0</td><td class="c mid">5.5 &middot; 6.5</td><td class="c bad">14.0</td><td class="c bad">15.2</td><td class="c bad">7.0</td></tr>
+        <tr><td class="l">Max SINR, loading 300</td><td class="c bad">10.4</td><td class="c bad">never</td><td class="c bad">18.4</td><td class="c bad">18.5</td><td class="c bad">7.9</td></tr>
+        <tr><td class="l">No nulling</td><td class="c bad">20.5</td><td class="c bad">&ndash;</td><td class="c bad">20.5</td><td class="c bad">20.5</td><td class="c bad">8.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="figcap col">Green: under 3 dB (or protected within one packet). Purple: recovers after a few packets. Orange: 3 dB or more. Gaps are against the oracle, power-averaged over jammed packets. patchs_with_monopoles reads the same way, with max SINR worse (44 packets at switch-on). With buffered weights the d = 0.01 column turns green for detect &amp; null and fix 1, not for max SINR.</p>
+
+  <h3>e. Bottom line, and how to treat it</h3>
+  <div class="verdict">
+    <div class="card g"><h4>Settled: tell the client</h4><ul>
+      <li>The covariance does not need to &ldquo;settle&rdquo;: detect &amp; null and fix 1 null from a few samples, and are right on the jammer's first packet.</li>
+      <li>A low duty cycle does not hide the jammer from them. Pulses that come back within 6&ndash;14 ms meet a null that is still up, and 5 &micro;s pulses are nulled at any duty.</li>
+      <li>Sample counts are the same story at 40/80 MHz, only shorter in time.</li>
+    </ul></div>
+    <div class="card w"><h4>Depends on hardware: ask the client</h4><ul>
+      <li><b>Can the receiver buffer one packet</b> and apply the weights formed from it? If yes, the first-packet loss disappears. If not, each jammer appearance after a release costs one packet (88 &micro;s).</li>
+      <li>How often can it update? Per OFDM symbol (4 &micro;s) would shrink that loss, since the estimate needs only a few samples.</li>
+      <li>Which duty cycles and pulse lengths are realistic? The answer flips at a gap of about 6&ndash;14 ms.</li>
+    </ul></div>
+    <div class="card b"><h4>Caveats and next steps</h4><ul>
+      <li>Max SINR is slow and duty-sensitive here; prefer fix 1 against pulsed CW jammers.</li>
+      <li>The detector is conservative only because of its memory. Any shorter memory or &ldquo;flush&rdquo; in point 4 must come with a stricter threshold, or it will null phantoms 35&ndash;95 % of the time.</li>
+      <li>Warm up for 30 packets at start-up, or a phantom null is held then.</li>
+      <li>Simulated at 20 MHz; 40/80 MHz figures are scaled, and the larger beam squint there is not modelled.</li>
+    </ul></div>
+  </div>
+</section>
+<script>
+(function(){
+  const g = document.getElementById('timeline'); if (!g) return;
+  const NS = 'http://www.w3.org/2000/svg', n = 24, on0 = 3, on1 = 12, x0 = 166, step = 25;
+  // row states: G good, P partial/held, B bad, O off (blank), J jammer
+  const rows = [
+    i => (i >= on0 && i <= on1) ? 'J' : 'O',
+    i => (i >= on0 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 9 ? 'P' : 'O'),
+    i => i === on0 ? 'B' : ((i > on0 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 10 ? 'P' : 'O')),
+    i => i === on0 ? 'B' : ((i > on0 && i < on0 + 3) ? 'B' : ((i >= on0 + 3 && i < on0 + 6) ? 'P' : ((i >= on0 + 6 && i <= on1) ? 'G' : (i > on1 && i <= on1 + 4 ? 'P' : 'O'))))];
+  const fill = {J:'var(--s2)', G:'var(--s3)', P:'var(--s4)', B:'var(--s2)', O:'var(--sunken)'};
+  rows.forEach((f, r) => { for (let i = 0; i < n; i++){
+    const s = f(i), e = document.createElementNS(NS, 'rect');
+    e.setAttribute('x', x0 + i * step); e.setAttribute('y', 16 + r * 40); e.setAttribute('width', 20); e.setAttribute('height', 20); e.setAttribute('rx', 3);
+    e.setAttribute('style', `fill:${fill[s]};${s === 'J' ? 'opacity:.85' : ''}`); g.appendChild(e); } });
+  const mk = document.createElementNS(NS, 'line');
+  Object.entries({x1: x0 + on0 * step - 2.5, x2: x0 + on0 * step - 2.5, y1: 8, y2: 176}).forEach(([k, v]) => mk.setAttribute(k, v));
+  mk.setAttribute('style', 'stroke:var(--ink3);stroke-dasharray:3 3'); g.appendChild(mk);
+})();
+</script>
+
+<section>
+  <h2>1. The setting, and three separate limits</h2>
+  <div class="col">
+    <p><b>The typical setting.</b> 20&nbsp;MHz Wi-Fi sampled at 20&nbsp;MS/s. The beamformer updates its weights once per packet. A packet here is the L-LTF plus 20 data symbols: 1,760 samples, or 88&nbsp;&micro;s. Each update blends the packet's covariance into a running one with forgetting factor &lambda;&nbsp;=&nbsp;0.9, a memory of about 10 packets. Detect &amp; null and fix&nbsp;1 also pass the detector's angle through a classifier that remembers the last 30 packets. All of this is the delivered tuning, unchanged.</p>
+    <p><b>The covariance does not have to &ldquo;settle&rdquo; to the jammer's full power.</b> A null only needs the jammer to stand clearly above the noise in the covariance, and for max SINR also above its diagonal loading. Its direction is fixed as soon as that holds; more power only deepens the null. Reaction time is therefore three separate limits, and we measured each one on its own:</p>
+  </div>
+  <div class="limits">
+    <div class="card"><span class="k">1 &middot; estimation (physics)</span><b class="big">samples</b>How many samples one block needs before the weights it gives are good. Measured with no memory at all: one block of K samples, K = 2&hellip;1,760 (section&nbsp;2).</div>
+    <div class="card"><span class="k">2 &middot; memory (our choice)</span><b class="big">&lambda; = 0.9</b>A new jammer enters the running covariance with weight 1&nbsp;&minus;&nbsp;0.9<sup>k</sup> after k packets, and a departed one leaves it at 0.46&nbsp;dB per packet. This sets how deep a null is early on and how long it outlives the jammer (section&nbsp;3).</div>
+    <div class="card"><span class="k">3 &middot; cadence and decisions (our choice)</span><b class="big">88 &micro;s &middot; 30 packets</b>One weight update per packet. The classifier's 30-packet window holds detect &amp; null's null after the detector stops seeing the jammer. Hardware that applies new weights only from the next packet adds one packet (section&nbsp;3).</div>
+  </div>
+  <div class="tablewrap col"><table id="tableTime"></table></div>
+  <p class="note col">Wi-Fi at 40 and 80&nbsp;MHz (802.11n/ac) keeps the 4&nbsp;&micro;s OFDM symbol. A packet of the same length therefore lasts the same time and holds 2&times; and 4&times; the samples. Limits set in <b>samples</b> scale with the bandwidth; limits set in <b>packets</b> do not. The simulation is at 20&nbsp;MHz only. Beam squint over a 40/80&nbsp;MHz band is 2&ndash;4&times; larger and is not modelled here.</p>
+</section>
+
+<section>
+  <h2>2. Samples to settle: one block, no memory (E3.1)</h2>
+  <div class="col">
+    <p>Each trial takes one block of K consecutive samples, at a random point in a packet, and hands the algorithms <b>only that block</b>. There is no memory and no classifier history, and the detector's threshold is set for K samples. The jammer is steady. The block's weights are scored against the oracle on that packet. That gives 20 blocks per K for each seed, 3 seeds, and 8 angle pairs per array.</p>
+    <p><b>Detect &amp; null and fix&nbsp;1 need almost nothing: 2&ndash;6 samples, 0.1&ndash;0.3&nbsp;&micro;s.</b> A jammer above the noise is the dominant direction in even a handful of snapshots. At JNR&nbsp;20&ndash;40, MUSIC's median angle error is &le;&nbsp;1&deg; from K&nbsp;=&nbsp;2. At JNR&nbsp;5 it is 20&ndash;50&deg; off up to K&nbsp;=&nbsp;4, then 2&deg; from K&nbsp;=&nbsp;8. Fix&nbsp;1 also needs the tone's frequency, taken from an FFT of the same block. That needs more samples to be precise: the error is 30&ndash;250&nbsp;kHz at 16 samples and below 1&nbsp;kHz from 256. Yet its null is already within 0.2&nbsp;dB of the oracle at 8 samples, because the angle refinement absorbs the error. Detect &amp; null's flat 3&ndash;5&nbsp;dB gap at JNR&nbsp;40 is the known beam-squint loss, not a sample-count effect.</p>
+    <p><b>Max SINR needs hundreds of samples when the wanted signal is strong: 384&ndash;768 at SNR&nbsp;20 (19&ndash;38&nbsp;&micro;s), still less than half a packet.</b> The reason is that the wanted signal is in its covariance (it is MPDR, not MVDR). With a short block the estimated signal direction is noisy, and the solver cancels part of the wanted signal as if it were interference. The number of samples this needs grows with the output SNR, not with the jammer. Unloaded, the textbook figure is about (N&minus;1)&middot;SINR<sub>out</sub>, several thousand here; loading 30 cuts it to a few hundred. With a weak signal (SNR&nbsp;5) max SINR reaches its own one-packet level in 12&ndash;32 samples. That level stays 3&ndash;5&nbsp;dB short of the oracle, but because of the loading (point&nbsp;1, H1.1), not because of the sample count. The Reed&ndash;Mallett&ndash;Brennan &ldquo;2N samples for 3&nbsp;dB&rdquo; rule assumes signal-free training data, so it describes detect &amp; null's regime, not max SINR's.</p>
+    <p><b>The known-noise what-if changes nothing beyond K&nbsp;&asymp;&nbsp;N.</b> We repeated max SINR with its loading scaled to the calibrated noise power instead of the one it estimates from the block. Its curve meets the delivered one by K&nbsp;&asymp;&nbsp;16&ndash;64 everywhere. The slow part is the signal, not the noise-floor estimator. Below K&nbsp;&asymp;&nbsp;N the delivered stack cannot run at all: the covariance is rank-deficient, the noise floor it estimates is not a power, and max SINR and the detector stop with an error. On irregular_array_4 that happens in 99&nbsp;% of blocks at K&nbsp;=&nbsp;2 and about half at K&nbsp;=&nbsp;4. The known-noise version runs there, but 5&ndash;25&nbsp;dB short.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selBlkArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selBlkCell"><span class="lab">Cell</span></div>
+  </div>
+  <div class="legend" id="legendBlk"></div>
+  <div class="multiples">
+    <div><h4>Gap to the oracle vs block length K</h4><p class="sub">median over pairs, seeds and blocks; dB, lower is better</p><div id="chartBlkGap"></div></div>
+    <div><h4>Detector: P(second source found) vs K</h4><p class="sub">jammed cell (solid) and the same signal with no jammer (dashed: false alarms)</p><div id="chartBlkDet"></div></div>
+  </div>
+  <h3>Samples to settle, per method</h3>
+  <p class="note col">The smallest K from which the median gap stays within 3&nbsp;dB of the oracle for every longer block. In brackets: within 1&nbsp;dB of the method's own one-packet (K&nbsp;=&nbsp;1,760) value. &ldquo;&ndash;&rdquo; = not reached within one packet. Times at 20 / 40 / 80&nbsp;MS/s.</p>
+  <div class="tablewrap"><table id="tableSettle"></table></div>
+  <div class="card col">
+    <p style="margin-bottom:.6em"><b>A side finding that matters for point&nbsp;4: with no memory, the detector invents jammers.</b> The dashed curve above is the same strong signal with no jammer at all. With a single block, MUSIC reports a second source in 100&nbsp;% of blocks up to K&nbsp;&asymp;&nbsp;16. It still does so in 65&nbsp;% (irregular_array_4) and 35&nbsp;% (patchs_with_monopoles) of blocks of a full packet.</p>
+    <p style="margin-bottom:0">The threshold is the Marchenko&ndash;Pastur edge for K samples, (1&nbsp;+&nbsp;&radic;(N/K))&sup2;, applied to a noise floor estimated from the lower half of the eigenvalues. That estimate is biased low, so the largest noise eigenvalue often clears the edge. A plain noise-only check reproduces it: 95&nbsp;% false alarms from one block of 1,760, 0&nbsp;% from the delivered &lambda;&nbsp;=&nbsp;0.9 memory, which averages about 19 packets. So the detector is <b>conservative only because of its memory</b>. Shortening the memory to react faster, which is point&nbsp;4's &ldquo;flush&rdquo; idea, must come with a stricter threshold. The README trap (&lambda;&nbsp;=&nbsp;0.5 invents jammers 6&ndash;20&nbsp;% of the time) is the same effect.</p>
+  </div>
+</section>
+
+<section>
+  <h2>3. The delivered loop: a jammer switches on, then off (E3.2)</h2>
+  <div class="col">
+    <p>Each run has 60 quiet packets, then the jammer is on for 60 packets from t&#8320;, then quiet again for long enough to see the null released. Each array and cell has 8 pairs &times; 3 seeds. The charts show the gap on t&#8320;, t&#8320;+1, &hellip; for both latencies.</p>
+    <p><b>Detect &amp; null and fix&nbsp;1 react within the packet.</b> With same-packet weights they are within 3&nbsp;dB of the oracle on t&#8320; itself, at every JNR and on both arrays. With next-packet weights they get there on t&#8320;+1. On causal hardware the first packet loses the whole jammer: 6.5 / 20.5 / 40.5&nbsp;dB on irregular_array_4 at JNR 5 / 20 / 40. <b>The classifier's 30-packet window does not delay the first null.</b> It only acts when the null is released. At JNR&nbsp;40, detect &amp; null's 3.2&nbsp;dB (irregular_array_4) and 4.9&nbsp;dB (patchs_with_monopoles) gap is the constant beam-squint loss. It reaches that steady level on the first packet, so the table reads &ldquo;never&rdquo; for 3&nbsp;dB, yet the method settles at once.</p>
+    <p><b>Max SINR's reaction is set by its memory and its loading, not by samples.</b> After k packets the new jammer carries weight 1&nbsp;&minus;&nbsp;0.9<sup>k</sup> in the covariance, only 10&nbsp;% after one packet. At JNR&nbsp;40 even 10&nbsp;% stands far above the loading, so max SINR is within 3&nbsp;dB on the first packet (1&ndash;2 on causal hardware). At JNR&nbsp;20 it does not. On irregular_array_4 the gap falls 10.1&nbsp;&rarr;&nbsp;6.5&nbsp;&rarr;&nbsp;5.3&nbsp;&rarr;&nbsp;3.9&nbsp;dB over the first packets and crosses 3&nbsp;dB after a median 5.5 packets (6.5 causal). On patchs_with_monopoles the steady gap is 2.8&nbsp;dB, just under the line. It is within 1&nbsp;dB of that level after 14 packets but crosses 3&nbsp;dB only after 44, and in 30&nbsp;% of runs not at all. At JNR&nbsp;5 max SINR never comes within 3&nbsp;dB; it reaches its own steady level after 6&ndash;9 packets. Loading 300, point&nbsp;2's setting for irregular_array_4, is slower again: 6.5 packets at JNR&nbsp;40, and never within 3&nbsp;dB at JNR&nbsp;20.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selOnArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selOnCell"><span class="lab">Cell</span></div>
+  </div>
+  <div class="legend" id="legendOn"></div>
+  <div class="multiples">
+    <div><h4>Weights from the same packet (buffered receiver)</h4><p class="sub">gap to the oracle on packet t&#8320;+k, median over 8 pairs &times; 3 seeds; dB</p><div id="chartOnSame"></div></div>
+    <div><h4>Weights from the previous packet (causal hardware)</h4><p class="sub">the same, one packet of latency</p><div id="chartOnNext"></div></div>
+  </div>
+  <h3>Packets to recover after switch-on</h3>
+  <p class="note col">Packets after the first jammed packet t&#8320; until the gap is &le;&nbsp;3&nbsp;dB and stays there for the rest of the 60-packet burst (0 = protected on the first jammed packet). Median [10th&ndash;90th percentile] over 8 pairs &times; 3 seeds. &ldquo;never&rdquo; = still &gt;&nbsp;3&nbsp;dB after 60 packets. One packet = 88&nbsp;&micro;s.</p>
+  <div class="tablewrap"><table id="tableRecover"></table></div>
+  <h3>After switch-off: how long the null is held, and what it costs</h3>
+  <div class="tablewrap"><table id="tableOff"></table></div>
+  <div class="card col">
+    <p style="margin-bottom:.6em"><b>Switch-off: the null outlives the jammer by 6&ndash;14&nbsp;ms.</b> The jammer's eigenvalue leaves the covariance at 0.46&nbsp;dB per packet. The detector keeps reporting it for 44&ndash;49 packets at JNR&nbsp;5, 78&ndash;81 at JNR&nbsp;20 and 121&ndash;126 at JNR&nbsp;40. That is about 17 packets (7.8&nbsp;dB of decay) longer than the decay to the Marchenko&ndash;Pastur edge predicts. The reason is that the edge sits on the low-biased noise-floor estimate of section&nbsp;2. The classifier then keeps the angle for its 30-packet window, so detect &amp; null and fix&nbsp;1 release their null 73&ndash;155 packets after the jammer goes. In 4&ndash;21&nbsp;% of runs the null was still held when the quiet tail ended, because the tail was sized from the prediction. Those runs count as &ldquo;never&rdquo;: the medians are unaffected, but the 90th percentiles shown as &ldquo;never&rdquo; are only known to be above the tail. A null held on an empty direction costs 0.3&ndash;0.6&nbsp;dB on irregular_array_4 and 1.7&nbsp;dB on patchs_with_monopoles. Max SINR has no hold: it relaxes as the jammer leaves its memory. That takes 0 packets at JNR&nbsp;5, 6&ndash;24 at JNR&nbsp;20 and 29&ndash;68 at JNR&nbsp;40.</p>
+    <p style="margin-bottom:0"><b>Cold start.</b> On the first packet of a run the covariance holds only that packet, so the detector reports a phantom source in 83&nbsp;% (irregular_array_4) and 29&ndash;33&nbsp;% (patchs_with_monopoles) of runs. This is section&nbsp;2's single-block false alarm. The classifier then holds the phantom null for 30 packets, which is why the onset runs start with 60 quiet packets. In steady operation the false-null rate is 1&nbsp;% (irregular_array_4) and 0&nbsp;% (patchs_with_monopoles). A receiver should fill its memory before it starts nulling, or treat the first 30 packets as warm-up.</p>
+  </div>
+</section>
+
+<section>
+  <h2>4. Duty-cycled jammers (E3.3)</h2>
+  <div class="col">
+    <p>We ran two pulse shapes, each at duty 0.5, 0.1 and 0.01, with the continuous jammer as the reference. <b>Long pulses</b> last 4 packets (352&nbsp;&micro;s) and repeat every 4/d packets: 8 packets, 40 packets (3.5&nbsp;ms) or 400 packets (35&nbsp;ms). <b>Short pulses</b> last 100 samples (5&nbsp;&micro;s) and repeat every 100/d samples: every 10, 50 or 500&nbsp;&micro;s. At d&nbsp;&ge;&nbsp;0.1 every packet therefore contains several short pulses; at d&nbsp;=&nbsp;0.01 one packet in 5.7 contains none. The pulses run on a sample clock that continues across packets, with a random phase per seed. Each array and cell has 8 pairs &times; 2 seeds, and the first pulse is excluded as a cold start.</p>
+    <p><b>Whether a returning jammer is nulled at once comes down to one comparison: the silent gap between pulses against the null hold of section&nbsp;3 (73&ndash;155 packets).</b> If the gap is shorter, the null is still in place when the jammer returns, and latency does not matter. If it is longer, every pulse is a new onset.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selDutyArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selDutyLat"><span class="lab">Weights</span></div>
+  </div>
+  <p class="note col">Gap to the oracle, power-averaged over the jammed packets (cycles 2&ndash;8 for long pulses), median over 8 pairs &times; 2 seeds; dB. &ldquo;1st pkt&rdquo; = median gap on the first packet of each long pulse. &ldquo;silent&rdquo; = gap on the jammer-free packets: the price of a null held between pulses.</p>
+  <div class="tablewrap"><table id="tableDuty"></table></div>
+  <div class="card col">
+    <ul class="tight" style="margin-bottom:0">
+      <li><b>Long pulses at d&nbsp;=&nbsp;0.5 and 0.1.</b> The 4 and 36 silent packets are shorter than the hold, so the null stays up. Detect &amp; null and fix&nbsp;1 match the continuous case at both latencies. The silent packets pay the holding cost: 0.6&nbsp;dB on irregular_array_4, 1.7&ndash;1.8&nbsp;dB on patchs_with_monopoles. There is one exception, fix&nbsp;1 on causal hardware at JNR&nbsp;40. It loses 3.3 / 7.3&nbsp;dB at d&nbsp;=&nbsp;0.5, and 9 / 13&nbsp;dB on each pulse's first packet. Fix&nbsp;1 re-estimates the tone frequency from every packet. A silent packet has no tone, so the weights it carries into the next pulse are mistuned. At d&nbsp;=&nbsp;0.1 the loss is 2.0 / 5.6&nbsp;dB. With same-packet weights it is 0.0.</li>
+      <li><b>Long pulses at d&nbsp;=&nbsp;0.01.</b> The 396 silent packets are longer than the hold, so the null is released: it is held on only 16&ndash;36&nbsp;% of the silent packets. Each pulse starts from nothing. With buffered weights nothing is lost. With causal weights the first packet of every pulse is lost in full (the no-nulling gap). Power-averaged over the 4-packet pulse, that is 2.7 / 14.6 / 34.5&nbsp;dB on irregular_array_4 and 3.7 / 16.5 / 36.4&nbsp;dB on patchs_with_monopoles at JNR 5 / 20 / 40. A pulse of P packets loses 1/P of its packets.</li>
+      <li><b>Max SINR is diluted by the duty cycle.</b> Its memory holds the jammer only while the jammer is on. Over 36 silent packets the jammer decays by 16&nbsp;dB, so each pulse is a new onset, and max SINR spends the pulse re-learning it. At JNR&nbsp;20 its gap grows from 1.0&nbsp;dB (continuous) to 2.4 (d&nbsp;=&nbsp;0.5) and 7.2&nbsp;dB (d&nbsp;&le;&nbsp;0.1) on irregular_array_4. On patchs_with_monopoles it goes 2.8&nbsp;&rarr;&nbsp;6.3&nbsp;&rarr;&nbsp;12&nbsp;dB, and with causal weights it reaches 14&ndash;17&nbsp;dB. At JNR&nbsp;40 with buffered weights it stays within 2&nbsp;dB. With causal weights it loses 9.5&ndash;16&nbsp;dB at d&nbsp;=&nbsp;0.1, and 34&ndash;36&nbsp;dB at d&nbsp;=&nbsp;0.01, the same first-packet loss as detect &amp; null. Loading 300 is worse throughout.</li>
+      <li><b>Short pulses are the hard case for max SINR and the easy one for detect &amp; null.</b> A 5&nbsp;&micro;s pulse at duty d puts only a fraction d of the jammer's energy into the covariance. Gating, however, spreads that energy over every subcarrier of the symbols it hits. At d&nbsp;=&nbsp;0.01 and JNR&nbsp;40 an unprotected packet is still 27&ndash;29&nbsp;dB short. Detect &amp; null and fix&nbsp;1 see the jammer in 97&ndash;100&nbsp;% of packets and hold the null throughout, so latency does not matter. Fix&nbsp;1 stays within 0.2&nbsp;dB; detect &amp; null keeps its squint loss and nothing more. At d&nbsp;=&nbsp;0.01, max SINR at loading 30 with buffered weights is 2.8&ndash;6.0&nbsp;dB short at JNR&nbsp;40 (6.4&ndash;8.3 at JNR&nbsp;20); at loading 300 it is 16&ndash;21&nbsp;dB short.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>5. The answer in one table</h2>
+  <div class="col">
+    <p>For each method and cell, the table gives three numbers. E3.1: the samples a single block needs to come within 3&nbsp;dB of the oracle, with the time at 20 / 40 / 80&nbsp;MHz Wi-Fi. E3.2: the packets to recover after switch-on, as buffered &middot; causal, with the causal time. E3.3: the power-averaged gap on jammed packets with <b>causal</b> weights, the conservative case, for 352&nbsp;&micro;s pulses &middot; 5&nbsp;&micro;s pulses. Green is under 0.5&nbsp;dB, red 3&nbsp;dB or more. Sample counts scale with bandwidth. Packet counts do not, because a packet lasts 88&nbsp;&micro;s at every bandwidth.</p>
+  </div>
+  <div class="ctlrow"><div class="ctl" id="selSumArray"><span class="lab">Array</span></div></div>
+  <div class="tablewrap"><table id="tableSummary"></table></div>
+</section>
+
+<section>
+  <h2>6. What this means</h2>
+  <div class="col">
+    <p><b>The bottleneck is the update cadence and the memory, not the sample count.</b> Every method has the samples it needs well inside one packet. Detect &amp; null and fix&nbsp;1 need 2&ndash;6. Max SINR needs at most 768, which is 38&nbsp;&micro;s at 20&nbsp;MHz and 10&nbsp;&micro;s at 80&nbsp;MHz. What the client sees is set by three design choices:</p>
+    <ol>
+      <li><b>When the weights are applied: one packet, 88&nbsp;&micro;s at every bandwidth.</b> A receiver that buffers the packet and applies the weights formed from it is protected from the first jammed packet. A causal receiver loses that packet in full. This is the only reaction loss detect &amp; null and fix&nbsp;1 have. It is paid once each time the jammer appears after the null was released. Against 352&nbsp;&micro;s pulses at d&nbsp;=&nbsp;0.01 that is a quarter of the jammed packets. Updating more often, for example once per 4&nbsp;&micro;s OFDM symbol, would shrink it, since the estimate needs only a few samples. Whether the hardware can do that is a question for the client.</li>
+      <li><b>The memory (&lambda;&nbsp;=&nbsp;0.9, about 10 packets) and the loading.</b> Max SINR needs the jammer to stand above its loading in the running covariance. A strong jammer does after one packet. A 20&nbsp;dB jammer takes 5&ndash;45 packets, and a pulsed jammer is diluted by its duty cycle. Detect &amp; null and fix&nbsp;1 do not depend on this to acquire.</li>
+      <li><b>On release, the detector's memory and the 30-packet classifier.</b> Together they hold the null 6&ndash;14&nbsp;ms after the jammer goes. Against a pulsed jammer that comes back sooner, this is what nulls it at once. It costs 0.3&ndash;1.7&nbsp;dB of signal while held.</li>
+    </ol>
+    <p><b>For point&nbsp;4 (the re-acquisition scheduler):</b></p>
+    <ul class="tight">
+      <li>Flushing or shortening the memory can speed up max SINR's acquisition and every method's release. It cannot speed up detect &amp; null's acquisition, which already happens on the first packet. The one packet of causal latency is beyond any scheduler.</li>
+      <li>A shorter memory needs a stricter detection threshold. With one packet of memory the delivered detector reports a phantom source in 29&ndash;95&nbsp;% of cases (section&nbsp;2, and the cold start in section&nbsp;3).</li>
+      <li>The long hold works for an on/off jammer that returns at the same angle. Point&nbsp;4 should test the case it does not cover: a jammer that returns at a new angle while the old null is still held.</li>
+      <li>Point&nbsp;4 should report both latencies.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>7. How it was measured</h2>
+  <div class="col">
+    <ul class="tight">
+      <li><b>Arrays and band.</b> irregular_array_4 (8 elements, Copol, <code>Sparse_sweep</code>) and patchs_with_monopoles (6 elements, Cross), each on its measured CST sweep. The algorithms and the truth both use the sweep, as in points 1 and 2. CW tone at +3.28&nbsp;MHz, 64-QAM, 20 data symbols per packet.</li>
+      <li><b>Powers at the element port</b>, as in points 1&ndash;2: SNR&nbsp;20 with JNR 5 / 20 / 40, plus the client's 5/5. E3.1 adds SNR&nbsp;20 with no jammer, for the false-alarm rate.</li>
+      <li><b>Geometry.</b> The two published pairs (30&rarr;75&deg;, 30&rarr;90&deg;) and the first 6 random in-scope pairs of the statistics design, per array.</li>
+      <li><b>Algorithms unmodified</b> (<code>antijam_clear</code>): detect &amp; null, max SINR at the delivered loading 30, fix&nbsp;1, plus max SINR at loading 300 (point&nbsp;2's value for irregular_array_4). &lambda;&nbsp;=&nbsp;0.9, one update per packet. E3.1 only adds <code>known_noise_max_sinr</code>, a what-if with the loading scaled to the calibrated noise power.</li>
+      <li><b>Score.</b> The closed-form, ideal-channel MER of each packet against the one-weight wideband oracle on the same packet; the gap is oracle MER minus method MER. For sub-packet pulses, <code>predict_gated_cw_mer_db</code> computes the leakage of the gated tone over each OFDM symbol's FFT window. It agrees with demodulated packets to 0.02&nbsp;dB (25.77 vs 25.75&nbsp;dB), where the ungated formula would read 16.7. Averages over packets are in power.</li>
+      <li><b>Two latencies.</b> &ldquo;Same&rdquo;: weights formed from packet t and applied to packet t. A receiver needs to buffer one packet for this, and every published number assumes it. &ldquo;Next&rdquo;: weights from packet t&minus;1 applied to packet t, i.e. causal hardware.</li>
+      <li><b>New simulator support</b> (OFDM folder; <code>antijam_clear</code> untouched): an optional <code>jammer_gate</code> field in <code>simulate_ofdm_packet</code> (pulses on a sample clock continuous across packets; <code>jammer_gate_mask</code>), and <code>make_pulsed_scenario</code> (onset, packet-long pulses, sub-packet pulses). Without a gate, packets are bit-identical to before. The steady runs reproduce point&nbsp;1's published 30&rarr;75&deg; numbers to the last digit (oracle 29.481, d&amp;n 29.456, max SINR 28.635, fix&nbsp;1 29.481&nbsp;dB). <code>test_reaction_time</code>: 7/7 pass.</li>
+      <li><b>Run lengths are derived.</b> Onset runs: 60 quiet packets (packet&nbsp;1's cold-start phantom is held for 30; section&nbsp;3), 60 jammed, then a quiet tail sized from the predicted decay of the jammer's eigenvalue to the detection threshold, plus the classifier window and a margin. Pulsed runs: 8 pulses, the first excluded as a cold start.</li>
+      <li><b>Size.</b> E3.1: <span data-n="blocks"></span> blocks. E3.2/E3.3: <span data-n="loops"></span> closed-loop runs. Every score is asserted finite.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  Generated by <code>analyze_reaction_time.m</code> &rarr; <code>build_cw_report</code> from <code>results/reaction_time.json</code>. Shards: <code>block_settling_shard</code> (E3.1), <code>reaction_shard</code> (E3.2, E3.3); design: <code>reaction_time_design</code>; scenarios: <code>make_pulsed_scenario</code>, <code>jammer_gate_mask</code>; gated score: <code>predict_gated_cw_mer_db</code>; tests: <code>test_reaction_time</code>. Plan: <code>docs/anti-jammer-OFDM/client_meeting_2026-11-02_plan.md</code>, point&nbsp;3. Log: <code>notes.md</code> <code>[C3]</code>.
+</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+
+const METHODS = [
+  {key:'max_sinr_l30',         label:'Approach 2: max SINR (loading 30)', short:'Max SINR 30',   color:'--s1', dash:''},
+  {key:'max_sinr_l300',        label:'Max SINR, loading 300',             short:'Max SINR 300',  color:'--s5', dash:'6 3'},
+  {key:'quiescent',            label:'No nulling',                        short:'No nulling',    color:'--s2', dash:''},
+  {key:'detect_and_null',      label:'Approach 1: detect & null',         short:'Detect & null', color:'--s3', dash:''},
+  {key:'frequency_aware_null', label:'Fix 1: frequency-aware null',       short:'Fix 1',         color:'--s4', dash:''}
+];
+const BLK_EXTRA = [
+  {key:'known_noise_l30',  label:'Max SINR 30, known noise (what-if)',  short:'Known-noise 30',  color:'--s1', dash:'2 3'},
+  {key:'known_noise_l300', label:'Max SINR 300, known noise (what-if)', short:'Known-noise 300', color:'--s5', dash:'2 3'}
+];
+const S = STUDY.settings;
+const ARRAYS = ['irregular_array_4', 'patchs_with_monopoles'];
+const nEl = a => a.startsWith('patchs') ? 6 : 8;
+const CELL_LABEL = {s20_j5:'SNR 20, JNR 5', s20_j20:'SNR 20, JNR 20', s20_j40:'SNR 20, JNR 40', s5_j5:'SNR 5, JNR 5', s20_off:'SNR 20, no jammer'};
+const JAM_CELLS = ['s20_j5', 's20_j20', 's20_j40', 's5_j5'];
+const RATES = [].concat(S.sample_rates_hz);
+const PKT_US = S.packet_us;
+const arr = v => (v === null || v === undefined) ? [] : [].concat(v);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fin = x => x !== null && x !== undefined && isFinite(x);
+const fmt = (x, d=1) => !fin(x) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const us = x => !fin(x) ? '&ndash;' : (x < 10 ? x.toFixed(2) : (x < 100 ? x.toFixed(1) : Math.round(x).toLocaleString('en-US')));
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+function selector(id, options, onChange, initial=0){
+  const box = document.getElementById(id);
+  options.forEach((o, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = o.label;
+    b.setAttribute('aria-pressed', i === initial ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(o.value); });
+    box.appendChild(b); });
+}
+function legendHtml(list, extra=''){
+  return list.map(m => `<span><svg width="22" height="10" style="display:inline;width:22px"><line x1="0" x2="22" y1="5" y2="5" stroke="${css(m.color)}" stroke-width="2.4" stroke-dasharray="${m.dash}"/></svg>${m.short}</span>`).join('') + extra;
+}
+const BLOCKS = arr(STUDY.blocks), ONSET = arr(STUDY.onset), PULSED = arr(STUDY.pulsed);
+const blockOf = (a, c) => BLOCKS.find(e => e.array === a && e.cell === c);
+const onsetOf = (a, c) => ONSET.find(e => e.array === a && e.cell === c);
+const pulsedOf = (a, c, k, d) => PULSED.find(e => e.array === a && e.cell === c && e.kind === k && Math.abs(e.duty - d) < 1e-9);
+const row = (m, i) => arr(m)[i];                       // a matrix row from JSON (array of arrays)
+const mIndex = (e, key) => arr(e.methods).indexOf(key);
+
+document.querySelectorAll('[data-n]').forEach(n => {
+  const nb = BLOCKS.reduce((s, b) => s + b.n_cases * arr(b.k).length, 0);
+  const nl = ONSET.reduce((s, o) => s + o.n_cases, 0) + PULSED.reduce((s, p) => s + p.n_cases, 0);
+  if (n.dataset.n === 'blocks') n.textContent = nb.toLocaleString('en-US');
+  if (n.dataset.n === 'loops') n.textContent = nl.toLocaleString('en-US');
+});
+
+/* ── 1. time base ── */
+function drawTime(){
+  let h = '<thead><tr><th class="l">Quantity</th>' + RATES.map(r => `<th>${r / 1e6}&nbsp;MHz Wi-Fi</th>`).join('') + '</tr></thead><tbody>';
+  h += '<tr><td class="l">One sample</td>' + RATES.map(r => `<td>${(1e9 / r).toFixed(1)}&nbsp;ns</td>`).join('') + '</tr>';
+  h += `<tr><td class="l">One OFDM symbol (64-pt FFT &times; bandwidth, + CP)</td>` + RATES.map(r => `<td>${80 * r / 20e6} samples = 4&nbsp;&micro;s</td>`).join('') + '</tr>';
+  h += `<tr><td class="l">One packet here (L-LTF + 20 data symbols) = one weight update</td>` + RATES.map(r => `<td>${(S.packet_samples * r / 20e6).toLocaleString('en-US')} samples = ${PKT_US.toFixed(0)}&nbsp;&micro;s</td>`).join('') + '</tr>';
+  h += `<tr><td class="l">Covariance memory, &lambda; = ${S.lambda} (horizon 10 packets)</td>` + RATES.map(() => `<td>${(10 * PKT_US / 1000).toFixed(2)}&nbsp;ms</td>`).join('') + '</tr>';
+  h += `<tr><td class="l">Classifier window (3 horizons = 30 packets)</td>` + RATES.map(() => `<td>${(30 * PKT_US / 1000).toFixed(2)}&nbsp;ms</td>`).join('') + '</tr>';
+  document.getElementById('tableTime').innerHTML = h + '</tbody>';
+}
+
+/* ── 2. E3.1 ── */
+let blkArray = ARRAYS[0], blkCell = 's20_j20';
+const BLK_METHODS = METHODS.filter(m => m.key !== 'quiescent').concat(BLK_EXTRA);
+function logAxis(W, H, mg, kmin, kmax){ const lx = Math.log10(kmin), hx = Math.log10(kmax);
+  return k => mg.l + (Math.log10(k) - lx) / (hx - lx) * (W - mg.l - mg.r); }
+function drawBlkGap(){
+  const box = document.getElementById('chartBlkGap'); box.innerHTML = '';
+  const e = blockOf(blkArray, blkCell); if (!e) return;
+  const K = arr(e.k), W = 460, H = 270, mg = {l:34, r:10, t:8, b:38};
+  const all = BLK_METHODS.flatMap(m => { const i = mIndex(e, m.key); return i < 0 ? [] : arr(row(e.gap_median, i)).filter(fin); });
+  const top = Math.max(6, Math.ceil(Math.min(36, Math.max(...all)) / 5) * 5);
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Gap to oracle vs block length, ${blkArray}, ${CELL_LABEL[blkCell]}`}, box);
+  const xs = logAxis(W, H, mg, K[0], K[K.length - 1]);
+  const ys = v => mg.t + (1 - Math.min(top, Math.max(0, v)) / top) * (H - mg.t - mg.b);
+  for (let v = 0; v <= top; v += (top <= 10 ? 2 : 5)){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  el('line', {x1:mg.l, x2:W - mg.r, y1:ys(3), y2:ys(3), stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+  [2, 8, 16, 64, 256, 1760].forEach(k => { el('line', {x1:xs(k), x2:xs(k), y1:mg.t, y2:H - mg.b, class:'gridl'}, svg); txt(svg, xs(k), H - mg.b + 14, String(k), {'text-anchor':'middle'}); });
+  txt(svg, (W + mg.l) / 2, H - 4, 'block length K (samples; 1,760 = one packet = 88 µs)', {'text-anchor':'middle', 'font-size':'10.5'});
+  const nE = nEl(blkArray);
+  el('line', {x1:xs(nE), x2:xs(nE), y1:mg.t, y2:H - mg.b, stroke:css('--ink3'), 'stroke-dasharray':'1 3'}, svg);
+  txt(svg, xs(nE) + 3, mg.t + 10, `K = N = ${nE}`, {'font-size':'10'});
+  BLK_METHODS.forEach(m => {
+    const i = mIndex(e, m.key); if (i < 0) return;
+    const g = arr(row(e.gap_median, i)), u = arr(row(e.undefined, i)), p90 = arr(row(e.gap_p90, i)), col = css(m.color);
+    const pts = K.map((k, j) => fin(g[j]) ? [xs(k), ys(g[j])] : null);
+    let seg = [];
+    const flush = () => { if (seg.length > 1) el('polyline', {points:seg.map(q => q.join(',')).join(' '), fill:'none', stroke:col, 'stroke-width':2, 'stroke-dasharray':m.dash}, svg); seg = []; };
+    pts.forEach(p => { if (p) seg.push(p); else flush(); }); flush();
+    K.forEach((k, j) => { if (!pts[j]) return;
+      hover(el('circle', {cx:pts[j][0], cy:pts[j][1], r:4, fill:col, opacity:.01}, svg),
+        `<b>${m.short}</b>, K = ${k} (${us(k / 20)} µs at 20 MS/s)<br>gap median ${fmt(g[j], 2)} dB, 90th pct ${fmt(p90[j], 2)} dB` + (u[j] > 0 ? `<br>undefined (estimator failed) on ${Math.round(100 * u[j])} % of blocks` : '')); });
+  });
+}
+function drawBlkDet(){
+  const box = document.getElementById('chartBlkDet'); box.innerHTML = '';
+  const e = blockOf(blkArray, blkCell), off = blockOf(blkArray, 's20_off'); if (!e) return;
+  const K = arr(e.k), W = 460, H = 270, mg = {l:34, r:10, t:8, b:38};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Detection rate vs block length, ${blkArray}`}, box);
+  const xs = logAxis(W, H, mg, K[0], K[K.length - 1]);
+  const ys = v => mg.t + (1 - v) * (H - mg.t - mg.b);
+  [0, .25, .5, .75, 1].forEach(v => { el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, `${v * 100}%`, {'text-anchor':'end'}); });
+  [2, 8, 16, 64, 256, 1760].forEach(k => txt(svg, xs(k), H - mg.b + 14, String(k), {'text-anchor':'middle'}));
+  txt(svg, (W + mg.l) / 2, H - 4, 'block length K (samples)', {'text-anchor':'middle', 'font-size':'10.5'});
+  [[e, '', css('--s3'), CELL_LABEL[blkCell] + ': detection'], [off, '5 4', css('--s2'), 'no jammer: false alarm']].forEach(([b, dash, col, name]) => {
+    if (!b) return;
+    const d = arr(b.detected), pts = K.map((k, j) => fin(d[j]) ? [xs(k), ys(d[j])] : null).filter(Boolean);
+    el('polyline', {points:pts.map(q => q.join(',')).join(' '), fill:'none', stroke:col, 'stroke-width':2, 'stroke-dasharray':dash}, svg);
+    K.forEach((k, j) => { if (!fin(d[j])) return;
+      const extra = b === e ? `<br>median MUSIC error ${fmt(arr(b.music_error_deg)[j], 1)}°, fix-1 tone error ${fmt(arr(b.tone_error_khz)[j], 1)} kHz` : '';
+      hover(el('circle', {cx:xs(k), cy:ys(d[j]), r:4, fill:col, opacity:.01}, svg), `<b>${name}</b>, K = ${k}<br>${Math.round(100 * d[j])} % of blocks` + extra); });
+  });
+}
+function drawSettle(){
+  const keys = BLK_METHODS;
+  let h = '<thead><tr><th class="l">Array, method</th>' + JAM_CELLS.map(c => `<th>${CELL_LABEL[c]}<span class="d">K [own] &middot; &micro;s at 20/40/80</span></th>`).join('') + '</tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    h += `<tr><td class="l" colspan="${1 + JAM_CELLS.length}"><b>${a}</b> (${nEl(a)} el)</td></tr>`;
+    keys.forEach(m => {
+      h += `<tr><td class="l">&nbsp;&nbsp;<span class="sw" style="background:var(${m.color})"></span> ${m.short}</td>` + JAM_CELLS.map(c => {
+        const e = blockOf(a, c); if (!e) return '<td>&ndash;</td>';
+        const i = mIndex(e, m.key), k3 = arr(e.k_settle_3db)[i], k1 = arr(e.k_settle_own_1db)[i];
+        const t = fin(k3) ? RATES.map(r => us(k3 / r * 1e6)).join(' / ') : '';
+        return `<td>${fin(k3) ? k3.toLocaleString('en-US') : '&ndash;'} [${fin(k1) ? k1.toLocaleString('en-US') : '&ndash;'}]<span class="d">${t}</span></td>`;
+      }).join('') + '</tr>';
+    });
+  });
+  document.getElementById('tableSettle').innerHTML = h + '</tbody>';
+}
+
+/* ── 3. E3.2 ── */
+let onArray = ARRAYS[0], onCell = 's20_j20';
+function drawOnset(lat, id){
+  const box = document.getElementById(id); box.innerHTML = '';
+  const e = onsetOf(onArray, onCell); if (!e) return;
+  const L = e[lat], W = 460, H = 250, mg = {l:34, r:10, t:8, b:38};
+  const all = METHODS.flatMap(m => arr(row(L.gap_at_median, mIndex(e, m.key))));
+  const top = Math.max(6, Math.ceil(Math.max(...all.filter(fin)) / 5) * 5);
+  const n = arr(row(L.gap_at_median, 0)).length;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Onset response, ${lat}, ${onArray}, ${CELL_LABEL[onCell]}`}, box);
+  const xs = k => mg.l + 8 + k / (n - 1) * (W - mg.l - mg.r - 16);
+  const ys = v => mg.t + (1 - Math.min(top, Math.max(0, v)) / top) * (H - mg.t - mg.b);
+  for (let v = 0; v <= top; v += (top <= 10 ? 2 : 5)){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  el('line', {x1:mg.l, x2:W - mg.r, y1:ys(3), y2:ys(3), stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+  for (let k = 0; k < n; k++) txt(svg, xs(k), H - mg.b + 14, k === 0 ? 't₀' : `+${k}`, {'text-anchor':'middle'});
+  txt(svg, (W + mg.l) / 2, H - 4, 'packet after the jammer appears (1 packet = 88 µs)', {'text-anchor':'middle', 'font-size':'10.5'});
+  METHODS.forEach(m => {
+    const i = mIndex(e, m.key), g = arr(row(L.gap_at_median, i)), p90 = arr(row(L.gap_at_p90, i)), col = css(m.color);
+    el('polyline', {points:g.map((v, k) => `${xs(k)},${ys(v)}`).join(' '), fill:'none', stroke:col, 'stroke-width':2, 'stroke-dasharray':m.dash}, svg);
+    g.forEach((v, k) => hover(el('circle', {cx:xs(k), cy:ys(v), r:3, fill:col}, svg),
+      `<b>${m.short}</b>, packet ${k === 0 ? 't₀' : 't₀+' + k} (${(k * PKT_US).toFixed(0)} µs)<br>gap median ${fmt(v, 2)} dB, 90th pct ${fmt(p90[k], 2)} dB`));
+  });
+}
+function rangeCell(s, i, unit=''){
+  const m = arr(s.median)[i], lo = arr(s.p10)[i], hi = arr(s.p90)[i], nv = arr(s.never)[i];
+  const mtxt = fin(m) ? fmt(m, 0) : 'never';
+  const r = `[${fin(lo) ? fmt(lo, 0) : 'never'}&ndash;${fin(hi) ? fmt(hi, 0) : 'never'}]`;
+  return `${mtxt}${unit} <span class="d">${r}${nv > 0 && nv < 1 ? ` &middot; never in ${Math.round(nv * 100)} %` : ''}</span>`;
+}
+function drawRecover(){
+  let h = '<thead><tr><th class="l">Array, method</th>' + JAM_CELLS.map(c => `<th>${CELL_LABEL[c]}<span class="d">same &middot; next packet</span></th>`).join('') + '</tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    h += `<tr><td class="l" colspan="${1 + JAM_CELLS.length}"><b>${a}</b> (${nEl(a)} el)</td></tr>`;
+    METHODS.filter(m => m.key !== 'quiescent').forEach(m => {
+      h += `<tr><td class="l">&nbsp;&nbsp;<span class="sw" style="background:var(${m.color})"></span> ${m.short}</td>` + JAM_CELLS.map(c => {
+        const e = onsetOf(a, c); if (!e) return '<td>&ndash;</td>';
+        const i = mIndex(e, m.key);
+        return `<td>${rangeCell(e.same.recover_3db, i)} &middot; ${rangeCell(e.next.recover_3db, i)}</td>`;
+      }).join('') + '</tr>';
+    });
+  });
+  document.getElementById('tableRecover').innerHTML = h + '</tbody>';
+}
+function drawOff(){
+  let h = '<thead><tr><th class="l">Array, cell</th><th>detector sees the jammer<span class="d">packets after switch-off</span></th>' +
+    '<th>predicted<span class="d">decay to threshold + window</span></th><th>d&amp;n null held<span class="d">packets</span></th><th>fix 1 null held<span class="d">packets</span></th>' +
+    '<th>d&amp;n cost while held<span class="d">dB vs jammer-free oracle</span></th><th>max SINR 30 relaxes<span class="d">packets to &le; 0.5 dB</span></th>' +
+    '<th>phantom at cold start<span class="d">packet 1 / null held, first 30</span></th><th>false null later<span class="d">no jammer, d&amp;n</span></th></tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    h += `<tr><td class="l" colspan="9"><b>${a}</b> (${nEl(a)} el)</td></tr>`;
+    JAM_CELLS.forEach(c => {
+      const e = onsetOf(a, c); if (!e) return;
+      const dn = mIndex(e, 'detect_and_null'), ms = mIndex(e, 'max_sinr_l30');
+      h += `<tr><td class="l">&nbsp;&nbsp;${CELL_LABEL[c]}</td><td>${rangeCell(e.detect_hold, 0)}</td><td>${fmt(arr(e.hold_predicted.median)[0], 0)}</td>` +
+        `<td>${rangeCell(e.null_hold_dn, 0)}</td><td>${rangeCell(e.null_hold_fix1, 0)}</td>` +
+        `<td>${fmt(arr(e.same.held_gap_db.median)[dn], 2)}</td><td>${rangeCell(e.same.relax_0p5db, ms)}</td>` +
+        `<td>${Math.round(100 * e.cold_start_detect)} % / ${Math.round(100 * e.cold_start_held)} %</td><td>${Math.round(100 * arr(e.pre_false_null)[0])} %</td></tr>`;
+    });
+  });
+  document.getElementById('tableOff').innerHTML = h + '</tbody>';
+}
+
+/* ── 4. E3.3 ── */
+let dutyArray = ARRAYS[0], dutyLat = 'same';
+const KINDS = [['steady', 1, 'continuous (d = 1)'], ['packet_pulse', .5, '352 µs pulses, d = 0.5'], ['packet_pulse', .1, '352 µs pulses, d = 0.1'],
+               ['packet_pulse', .01, '352 µs pulses, d = 0.01'], ['sample_pulse', .5, '5 µs pulses, d = 0.5'], ['sample_pulse', .1, '5 µs pulses, d = 0.1'], ['sample_pulse', .01, '5 µs pulses, d = 0.01']];
+function drawDuty(){
+  const ms = METHODS.filter(m => m.key !== 'quiescent');
+  let h = '<thead><tr><th class="l">Cell, jammer</th><th>oracle MER<span class="d">dB</span></th><th>no nulling<span class="d">gap</span></th>' +
+    ms.map(m => `<th>${m.short}<span class="d">gap &middot; 1st pkt &middot; silent</span></th>`).join('') + '</tr></thead><tbody>';
+  JAM_CELLS.forEach(c => {
+    h += `<tr><td class="l" colspan="${3 + ms.length}"><b>${CELL_LABEL[c]}</b></td></tr>`;
+    KINDS.forEach(([k, d, name]) => {
+      const e = pulsedOf(dutyArray, c, k, d); if (!e) return;
+      const L = e[dutyLat], nm = arr(e.methods).length;
+      const q = mIndex(e, 'quiescent');
+      h += `<tr><td class="l">&nbsp;&nbsp;${name}</td><td>${fmt(arr(L.mer_on.median)[nm], 1)}</td><td>${fmt(arr(L.gap_on.median)[q], 1)}</td>` + ms.map(m => {
+        const i = mIndex(e, m.key), g = arr(L.gap_on.median)[i], f = arr(L.first_packet_gap.median)[i], s = arr(L.gap_off.median)[i];
+        const cls = g >= 3 ? 'bad' : (g < 0.5 ? 'good' : '');
+        return `<td><span class="${cls}">${fmt(g, 1)}</span> &middot; ${k === 'packet_pulse' ? fmt(f, 1) : '&ndash;'} &middot; ${fin(s) && k !== 'steady' ? fmt(s, 1) : '&ndash;'}</td>`;
+      }).join('') + '</tr>';
+    });
+  });
+  document.getElementById('tableDuty').innerHTML = h + '</tbody>';
+}
+
+/* ── 5. summary ── */
+let sumArray = ARRAYS[0];
+function drawSummary(){
+  const ms = METHODS.filter(m => m.key !== 'quiescent');
+  let h = '<thead><tr><th class="l">Method, cell</th><th>E3.1 samples to settle<span class="d">K &middot; &micro;s at 20 / 40 / 80 MHz</span></th>' +
+    '<th>E3.2 packets to recover<span class="d">same &middot; next &middot; &micro;s (next)</span></th>' +
+    ['d = 1', 'd = 0.5', 'd = 0.1', 'd = 0.01'].map(d => `<th>E3.3 ${d}<span class="d">gap, long &middot; short pulses</span></th>`).join('') + '</tr></thead><tbody>';
+  ms.forEach(m => {
+    h += `<tr><td class="l" colspan="7"><span class="sw" style="background:var(${m.color})"></span> <b>${m.label}</b></td></tr>`;
+    JAM_CELLS.forEach(c => {
+      const b = blockOf(sumArray, c), o = onsetOf(sumArray, c);
+      let s1 = '&ndash;', s2 = '&ndash;';
+      if (b){ const k = arr(b.k_settle_3db)[mIndex(b, m.key)];
+        s1 = fin(k) ? `${k.toLocaleString('en-US')} &middot; ${RATES.map(r => us(k / r * 1e6)).join(' / ')}` : 'not within 1 packet'; }
+      if (o){ const i = mIndex(o, m.key), a = arr(o.same.recover_3db.median)[i], n = arr(o.next.recover_3db.median)[i];
+        s2 = `${fin(a) ? a : 'never'} &middot; ${fin(n) ? n : 'never'} &middot; ${fin(n) ? Math.round(n * PKT_US) : '&ndash;'}`; }
+      const duty = [1, .5, .1, .01].map(d => {
+        const lp = d === 1 ? pulsedOf(sumArray, c, 'steady', 1) : pulsedOf(sumArray, c, 'packet_pulse', d);
+        const sp = d === 1 ? null : pulsedOf(sumArray, c, 'sample_pulse', d);
+        const g = e => e ? arr(e.next.gap_on.median)[mIndex(e, m.key)] : NaN;
+        const cls = v => v >= 3 ? 'bad' : (v < 0.5 ? 'good' : '');
+        return `<td><span class="${cls(g(lp))}">${fmt(g(lp), 1)}</span>${sp ? ` &middot; <span class="${cls(g(sp))}">${fmt(g(sp), 1)}</span>` : ''}</td>`; }).join('');
+      h += `<tr><td class="l">&nbsp;&nbsp;${CELL_LABEL[c]}</td><td>${s1}</td><td>${s2}</td>${duty}</tr>`;
+    });
+  });
+  document.getElementById('tableSummary').innerHTML = h + '</tbody>';
+}
+
+function drawAll(){
+  drawTime();
+  document.getElementById('legendBlk').innerHTML = legendHtml(BLK_METHODS,
+    `<span><svg width="22" height="10" style="display:inline;width:22px"><line x1="0" x2="22" y1="5" y2="5" stroke="${css('--ink3')}" stroke-dasharray="3 3"/></svg>3 dB</span>`);
+  document.getElementById('legendOn').innerHTML = legendHtml(METHODS,
+    `<span><svg width="22" height="10" style="display:inline;width:22px"><line x1="0" x2="22" y1="5" y2="5" stroke="${css('--ink3')}" stroke-dasharray="3 3"/></svg>3 dB</span>`);
+  drawBlkGap(); drawBlkDet(); drawSettle(); drawOnset('same', 'chartOnSame'); drawOnset('next', 'chartOnNext');
+  drawRecover(); drawOff(); drawDuty(); drawSummary();
+}
+selector('selBlkArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { blkArray = v; drawBlkGap(); drawBlkDet(); });
+selector('selBlkCell', JAM_CELLS.map(c => ({label:CELL_LABEL[c], value:c})), v => { blkCell = v; drawBlkGap(); drawBlkDet(); }, 1);
+selector('selOnArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { onArray = v; drawOnset('same', 'chartOnSame'); drawOnset('next', 'chartOnNext'); });
+selector('selOnCell', JAM_CELLS.map(c => ({label:CELL_LABEL[c], value:c})), v => { onCell = v; drawOnset('same', 'chartOnSame'); drawOnset('next', 'chartOnNext'); }, 1);
+selector('selDutyArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { dutyArray = v; drawDuty(); });
+selector('selDutyLat', [{label:'same packet (buffered)', value:'same'}, {label:'next packet (causal)', value:'next'}], v => { dutyLat = v; drawDuty(); });
+selector('selSumArray', ARRAYS.map(a => ({label:`${a} (${nEl(a)} el)`, value:a})), v => { sumArray = v; drawSummary(); });
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>
