@@ -1,0 +1,172 @@
+<title>Anti-Jam Recommendation in Brief</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__COMMON_CSS__*/
+.knowledge{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px;font-family:var(--sans);font-size:.85rem;align-items:stretch;}
+.knowledge .hd{font-weight:600;color:var(--ink2);padding:4px 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;}
+.knowledge .rowhd{font-weight:600;color:var(--ink2);padding:10px 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;align-self:center;}
+.knowledge .box{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0;}
+.knowledge .box .m{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--ink);}
+.knowledge .box .t{color:var(--ink3);font-size:.8rem;margin-top:3px;}
+@media (max-width:600px){.knowledge{grid-template-columns:1fr;} .knowledge .hd:first-child{display:none;}}
+.term{font-family:var(--sans);font-size:.86rem;color:var(--ink2);border-left:2px solid var(--rule2);padding:2px 0 2px 10px;margin:8px 0 14px;}
+.term b{color:var(--ink);}
+.oneline{font-family:var(--sans);font-size:.9rem;line-height:1.5;margin:0;padding:0;list-style:none;}
+.oneline li{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--rule);}
+.oneline li b{display:flex;align-items:center;gap:7px;color:var(--ink);}
+@media (max-width:600px){.oneline li{grid-template-columns:1fr;gap:2px;}}
+.timeline text{font-family:var(--sans);font-size:12px;fill:var(--ink2);}
+.timeline .big{font-size:13px;font-weight:600;fill:var(--ink);}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; the recommendation in brief &middot; about 7 minutes</p>
+  <h1>How we will protect your link from a jammer, and why</h1>
+  <p class="lede col">A short summary of months of simulation on your arrays: what we tested, which method we recommend you take forward, and what each method does. The full comparison is in the overview and the engineering deep dive.</p>
+  <div class="answer col">
+    <h3>The recommendation</h3>
+    <ul>
+      <li><b>Deliver one adaptive beamformer, "gap MVDR".</b> It learns the jammer only in the short silences between your own transmissions, so it never mistakes your signal for interference. It needs no knowledge of the radio protocol and has no setting to tune. On our tests it came within 0.3&nbsp;dB of the best possible result in 47 of 48 conditions.</li>
+      <li><b>For a link that never goes silent,</b> the same beamformer runs in its older form, "max SINR", which works but loses up to 7&nbsp;dB against moderate jammers.</li>
+      <li><b>Two optional add-ons:</b> a frequency notch for a jammer that sits in the same direction as your signal, and a training-field mode for waveforms that carry known pilot symbols.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="did">
+  <div class="col">
+    <h2>1. What we did</h2>
+    <p>We simulated your antenna arrays, using their CST element patterns, receiving a wanted signal from one direction and a jammer (a continuous tone) from another. We tested every method on the same received samples: 1,728 combinations of direction, signal strength (5 or 20&nbsp;dB above the noise), jammer strength (5&nbsp;dB below to 40&nbsp;dB above the noise) and hardware (exactly as the model, or with realistic manufacturing errors of about 1&deg; and 0.5&nbsp;dB per element), plus 192 runs where the jammer switches on suddenly. The method must work for any radio protocol; we used Wi-Fi as the test signal because that is how you judge the result.</p>
+    <p class="term"><b>How we score.</b> The <b>MER</b> of the received Wi-Fi signal (the inverse of EVM: higher is cleaner), compared with an <b>oracle</b>, a method that knows the true jammer and the true hardware and picks the best possible weights. A method's score is how many dB it lands <b>short of the oracle</b>: 0&nbsp;dB is perfect, 3&nbsp;dB is noticeable, 10&nbsp;dB usually costs a Wi-Fi rate step.</p>
+  </div>
+</section>
+
+<section id="idea">
+  <div class="col">
+    <h2>2. The one idea behind every result</h2>
+    <p>An array adds up its elements with a set of complex <b>weights</b>. Good weights point the main beam at your transmitter and put a <b>null</b>, a direction of almost no gain, on the jammer. To choose them, a method needs two pieces of knowledge: <b>where the jammer is</b>, and <b>where the wanted signal comes from on this particular hardware</b>. Each can come from the CST model or be learned from what the array actually receives. Real hardware never matches the model exactly, so every piece taken from the model is a weak spot.</p>
+  </div>
+  <div class="fig">
+    <h4>Where each method gets its two pieces of knowledge</h4>
+    <p class="sub">"Model" means the CST patterns; "data" means learned from the received samples.</p>
+    <div class="knowledge">
+      <div class="hd"></div><div class="hd">Signal direction from the model</div><div class="hd">Signal direction from the data</div>
+      <div class="rowhd">Jammer from the model</div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-dn)"></span>Detect &amp; null, Fix 1</div><div class="t">Both from the model: perfect on perfect hardware, the first to break on real hardware.</div></div>
+      <div class="box"><div class="t">Not needed: once the data give the signal, they give the jammer too.</div></div>
+      <div class="rowhd">Jammer from the data</div>
+      <div class="box" style="border-color:var(--m-gap)"><div class="m"><span class="sw" style="background:var(--m-ms)"></span>Max SINR</div><div class="m"><span class="sw" style="background:var(--m-gap)"></span>Gap MVDR</div><div class="t">The null follows the real hardware. Max SINR learns with your signal present and partly cancels it; gap MVDR learns only in the silences, so the small model error does no harm.</div></div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-mvdr)"></span>Training-field mode</div><div class="t">Both from the data, but only for waveforms with a known training field.</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="methods">
+  <div class="col">
+    <h2>3. The methods we recommend</h2>
+  </div>
+  <div class="entry" style="border-color:var(--m-gap)">
+    <div class="head"><span class="sw" style="background:var(--m-gap)"></span><h3>Gap MVDR: the core</h3><span class="tag">learn the jammer while your transmitter is silent</span></div>
+    <p><b>What it does.</b> Almost every link pauses: between packets, frames or bursts your transmitter is quiet while a jammer keeps going. The receiver measures the power after the array and marks those quiet moments. From them alone it learns the jammer's "fingerprint" across the elements, and it places a null there. The signal's direction comes from the CST model.</p>
+    <p><b>Why it works.</b> The older method (max SINR, below) learns from everything it receives, your signal included. When the model's signal direction is slightly wrong, as it always is on real hardware, it treats the part of your signal that falls outside that direction as interference and cancels it. Gap MVDR never sees your signal while learning, so that mistake cannot happen, and it can null even a weak jammer.</p>
+  </div>
+  <div class="fig">
+    <h4>How gap MVDR learns</h4>
+    <p class="sub">Time runs left to right. The jammer never stops; your transmissions come in bursts.</p>
+    <svg class="timeline" viewBox="0 0 720 150" role="img" aria-label="Timeline: packets with silent gaps between them; the jammer is learned in the gaps">
+      <text x="10" y="38" class="big">your signal</text>
+      <rect x="140" y="22" width="150" height="24" rx="3" fill="var(--m-ms)" opacity=".85"/>
+      <rect x="350" y="22" width="150" height="24" rx="3" fill="var(--m-ms)" opacity=".85"/>
+      <rect x="560" y="22" width="150" height="24" rx="3" fill="var(--m-ms)" opacity=".85"/>
+      <text x="215" y="38" text-anchor="middle" fill="#fff" style="fill:#fff">packet</text>
+      <text x="425" y="38" text-anchor="middle" style="fill:#fff">packet</text>
+      <text x="635" y="38" text-anchor="middle" style="fill:#fff">packet</text>
+      <text x="10" y="84" class="big">jammer</text>
+      <rect x="140" y="70" width="570" height="18" rx="3" fill="var(--m-none)" opacity=".75"/>
+      <rect x="292" y="18" width="56" height="76" rx="4" style="fill:none;stroke:var(--m-gap);stroke-width:2.5"/>
+      <rect x="502" y="18" width="56" height="76" rx="4" style="fill:none;stroke:var(--m-gap);stroke-width:2.5"/>
+      <text x="320" y="116" text-anchor="middle" style="fill:var(--m-gap);font-weight:600">learn</text>
+      <text x="530" y="116" text-anchor="middle" style="fill:var(--m-gap);font-weight:600">learn</text>
+      <text x="425" y="142" text-anchor="middle">only the jammer and noise are heard in the gaps, so the null is learned without your signal</text>
+    </svg>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-ms)"></span><h3>Max SINR: the fallback</h3><span class="tag">for a link that never goes silent</span></div>
+    <p>The same calculation, learning from everything received. It nulls strong jammers well on real hardware and copes with wideband jammers, but it partly cancels your own signal, and a setting called the <i>loading</i> must be chosen by rule from the expected signal level to limit that. Against a moderate jammer with a strong signal it loses up to 7&nbsp;dB, and no loading fixes it.</p>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-notch)"></span><h3>Add-on: a notch at the jammer's frequency</h3><span class="tag">for a jammer in the same direction as your signal</span></div>
+    <p>No array can null a jammer that sits inside its own main beam without nulling your signal too. If the jammer is narrowband, the receiver can measure its frequency and filter out a thin slice around it. In an earlier simulation this took a main-beam jammer from no protection to about 28&nbsp;dB of signal-to-interference. It is useless against wideband jammers.</p>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-mvdr)"></span><h3>Add-on: the training-field mode</h3><span class="tag">for waveforms with known pilot symbols</span></div>
+    <p>Where the waveform starts every packet with known symbols (Wi-Fi, LTE, 5G and many others), comparing what arrived with what was sent measures the signal's direction on the actual hardware. It matched gap MVDR on our tests; it matters most for a link that never pauses but carries pilots.</p>
+  </div>
+  <div class="col">
+    <p class="note">Both the core and the fallback come with a <b>re-scan trigger</b>: when what the array receives changes suddenly (a jammer moves or appears), the beamformer forgets its old picture and starts afresh.</p>
+  </div>
+</section>
+
+<section id="results">
+  <div class="col">
+    <h2>4. What the measurements show</h2>
+    <p>Two typical hard cases: a strong signal (20&nbsp;dB above the noise) on hardware with realistic errors, against a moderate jammer and against a strong one. Each bar is the typical case on the worse of the two arrays.</p>
+  </div>
+  <div class="fig">
+    <div class="grid2">
+      <div><h4>Moderate jammer (10&nbsp;dB above the noise)</h4><div id="bars-mod"></div></div>
+      <div><h4>Strong jammer (40&nbsp;dB above the noise)</h4><div id="bars-strong"></div></div>
+    </div>
+    <p class="figcap">dB short of the best possible; shorter is better, bars stop at 20&nbsp;dB. Gap MVDR is the only method without a training field that stays near zero in both.</p>
+  </div>
+</section>
+
+<section id="others">
+  <div class="col">
+    <h2>5. Why not the others</h2>
+    <ul class="oneline">
+      <li><b><span class="sw" style="background:var(--m-dn)"></span>Detect &amp; null</b><span>Finds the jammer's direction and places a null there from the CST model. Fine against weak jammers, but on real hardware the model's null is never deep enough: 15&ndash;17&nbsp;dB short against a strong jammer. It also needs an expensive direction scan.</span></li>
+      <li><b><span class="sw" style="background:var(--m-fix1)"></span>Fix 1</b><span>Detect &amp; null with the null placed at the jammer's own frequency. Perfect on perfect hardware, but it needs calibration about ten times better than realistic.</span></li>
+      <li><b><span class="sw" style="background:var(--m-spectral)"></span>Spectral MVDR</b><span>Learns a narrowband jammer from its own frequencies instead of the gaps. Good against strong jammers, blind to ones weaker than your signal. Kept only as a fallback idea.</span></li>
+      <li><b><span class="sw" style="background:var(--m-bandit)"></span>Beam switching</b><span>Tries pre-computed beams and keeps the best by link quality. The only option if the receiver cannot expose each element's samples, but 3&ndash;4&nbsp;dB short in simulation.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="next">
+  <div class="col">
+    <h2>6. What is not yet proven, and what we need from you</h2>
+    <p><b>Not yet proven.</b> When a strong jammer suddenly appears on hardware with errors, gap MVDR's silence detector can take a few packets (up to 8, under a millisecond) to lock on. Pulsed, hopping and wideband jammers have not been run with it yet. All results assume the receiver finds each packet perfectly, two arrays, one jammer type, and our own model of the hardware errors.</p>
+    <p><b>Five questions for you.</b> Which waveforms must it protect, and do they pause between transmissions? Can the receiver give us each element's samples before they are combined? What is the hardware's calibration specification? Which jammer behaviours matter most? On which platform must it run?</p>
+  </div>
+</section>
+
+<footer class="col">
+  Anti-jam beamforming &middot; generated by <code>approaches_review/build_reviews.m</code> from the studies' result files on <span id="created"></span>. Fuller versions: <code>approaches_overview.html</code> and <code>approaches_deep_dive.html</code>.
+</footer>
+</div>
+
+<script>
+/*__COMMON_JS__*/
+const DATA = /*__DATA__*/null;
+(() => {
+  const { hbars, fmt } = RV;
+  document.getElementById('created').textContent = DATA.created;
+  const ROWS = [['none', 'No nulling'], ['dn', 'Detect & null'], ['msrule', 'Max SINR'], ['gap', 'Gap MVDR'], ['mvdr', 'Training-field mode']];
+  function worse(jnr) {                       // the worse array, SNR 20, calibration error
+    const cells = DATA.steady.filter((c) => c.snr === 20 && c.hardware === 'combined' && c.jnr === jnr);
+    return ROWS.map(([k, label]) => {
+      const v = Math.max(...cells.map((c) => c.median[k]));
+      return { key: k === 'msrule' ? 'ms' : k, label, value: v, display: fmt(v, 1) + ' dB', tip: `<b>${label}</b><br>${fmt(v, 2)} dB short of the best possible` };
+    });
+  }
+  for (const [id, jnr] of [['bars-mod', 10], ['bars-strong', 40]]) {
+    hbars(document.getElementById(id), { items: worse(jnr), max: 20, ticks: [0, 10, 20], label: 'dB short of the best possible',
+      labW: 140, width: 380, rowH: 30, aria: 'Measured loss per method' });
+  }
+})();
+</script>

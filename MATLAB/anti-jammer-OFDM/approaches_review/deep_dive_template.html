@@ -1,0 +1,808 @@
+<title>Anti-Jam Approaches Deep Dive__TITLE_SUFFIX__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__COMMON_CSS__*/
+.tree{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:8px;font-family:var(--sans);font-size:.84rem;}
+.tree .hd{font-weight:600;color:var(--ink2);padding:4px 6px;font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;}
+.tree .rowhd{font-weight:600;color:var(--ink2);font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;align-self:center;padding:0 6px;}
+.tree .box{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0;}
+.tree .box .m{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--ink);}
+.tree .box .t{color:var(--ink3);font-size:.78rem;margin-top:3px;}
+.tree .empty{background:transparent;border-style:dashed;}
+@media (max-width:700px){.tree{grid-template-columns:1fr;} .tree .hd{display:none;}}
+.readout{font-family:var(--mono);font-size:.8rem;color:var(--ink2);margin:6px 0 0;}
+.ranked{counter-reset:r;list-style:none;padding:0;}
+.ranked > li{counter-increment:r;display:grid;grid-template-columns:2rem 1fr;gap:8px;margin-bottom:14px;}
+.ranked > li::before{content:counter(r);font-family:var(--sans);font-weight:700;color:var(--v-bad);font-size:1.05rem;}
+.ranked h4{margin:0 0 4px;}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; engineering deep dive<!--INTERNAL--><span class="internal-flag">internal: not for the client</span><!--/INTERNAL--></p>
+  <h1>Anti-jam approaches: mechanisms, limits and evidence</h1>
+  <p class="lede col">How each method chooses its weights, which piece of knowledge it takes from the CST model and which from the data, and why that decides where it works. Every claim is tied to a measurement from the studies of points 1&ndash;4, the loading study, the measured-band statistics study, the preamble pilot and the protocol-agnostic pilot, plus three earlier studies (section 6). The goal is a flow for any communication protocol; Wi-Fi is the test waveform, and only the preamble-trained mode depends on it. The toy model in section 3 lets you move the knobs yourself.</p>
+  <div class="answer col">
+    <h3>Bottom line</h3>
+    <p>Every loss we measured traces to one of two causes: a <b>jammer null placed from the model</b> (detect &amp; null, fix&nbsp;1: capped by calibration and by beam squint) or a <b>signal direction taken from the model</b> (max SINR: signal self-cancellation, which the loading trades against null depth). Removing the signal from the covariance removes the second cause, and with it the need for the first.</p>
+    <p><b>For a protocol-agnostic flow</b> the core is <b>gap MVDR</b> (4.6): MVDR at \(L = 1\) with \(\mathbf{a}_{s,\mathrm{model}}\), its covariance accumulated only over the blocks a power detector on the previous weights' output finds silent. It needs the element samples, the model steering and gaps in the wanted transmission, nothing about the waveform. For a link that never pauses, the fallback is max SINR at the D5 loading rule; both take the innovation trigger. Two plug-ins: an RF notch for narrowband jammers, the only cover for a main-beam jammer (M10), and preamble-trained MVDR wherever the waveform provides a known reference.</p>
+    <p>On the loading study's 1,728 packet cases (2 arrays &times; port SNR 5 / 20 &times; clean and calibrated hardware &times; JNR &minus;5&hellip;40), with a 16&nbsp;&micro;s gap before each packet, gap MVDR's median gap is &le;&nbsp;0.30&nbsp;dB in 47 of 48 cells and 0.76&nbsp;dB in the last (irregular_array_4, SNR 20, calibration error, JNR 40; 0.02&nbsp;dB with ideal gap timing). Max SINR at the D5 rule reaches 6.93&nbsp;dB, and 6.95&nbsp;dB at the best loading in hindsight; preamble MVDR's worst cell is 0.41&nbsp;dB. On 192 onset runs gap MVDR is 0.1&ndash;1.0&nbsp;dB short over the first 10 jammed packets, except 3.8&nbsp;dB (8 packets to settle) in the irregular_array_4 J40 calibrated cell, where its detector bootstraps through pre-onset weights.</p>
+    <p>Assumed and not yet tested for the core: a silent stretch before every packet, perfect packet timing and frequency, a single CW tone, 20&nbsp;MHz. Pulsed, hopping and wideband jammers were not run with gap MVDR.</p>
+  </div>
+  <ol class="toc">
+    <li><a href="#setting">The setting and the score</a></li>
+    <li><a href="#tree">Two pieces of knowledge</a></li>
+    <li><a href="#toy">Live toy model</a></li>
+    <li><a href="#methods">The approaches, mechanism by mechanism</a></li>
+    <li><a href="#evidence">The measured evidence</a></li>
+    <li><a href="#earlier">Earlier studies: notch, Mode S, narrowband</a></li>
+    <li><a href="#situations">Which method for which situation</a></li>
+    <li><a href="#limits">Assumptions and limits</a></li>
+    <!--INTERNAL--><li><a href="#defs">Definitions</a></li>
+    <li><a href="#traps">Traps and dead ends</a></li>
+    <li><a href="#risks">Open risks and next experiments</a></li>
+    <li><a href="#qa">Likely questions</a></li>
+    <li><a href="#pointers">Code and result files</a></li><!--/INTERNAL-->
+  </ol>
+</header>
+
+<section id="setting">
+  <div class="col">
+    <h2>1. The setting and the score</h2>
+    <p><b>Signal.</b> A 20&nbsp;MHz Wi-Fi packet, 64-QAM: the L-LTF (two 3.2&nbsp;&micro;s training symbols with a 1.6&nbsp;&micro;s guard, 160 samples at 20&nbsp;MS/s) plus 20 data symbols, 1,760 samples or 88&nbsp;&micro;s. One loop step is one packet; weights change once per packet.</p>
+    <p><b>Jammer.</b> A CW tone at +3.28&nbsp;MHz (10.5 subcarriers off the carrier), one direction in the &phi;&nbsp;=&nbsp;0 cut. A jammer inside half the 3&nbsp;dB beamwidth of the signal (the guard sector: 10&ndash;15&deg; on irregular_array_4, 27&ndash;38&deg; on patchs_with_monopoles) is out of scope.</p>
+    <p><b>Arrays.</b> The two with a CST frequency sweep: irregular_array_4 (8 elements, co-pol) and patchs_with_monopoles (6 elements, cross-pol), on the measured band.</p>
+    <p><b>Levels.</b> SNR and JNR are quoted <i>at the element port</i>, averaged over elements, over the full 20&nbsp;MHz. JSR = JNR &minus; SNR. (Point 2 quoted an isotropic SNR; on irregular_array_4 the port SNR is about 9&nbsp;dB higher, so its numbers sit at a higher operating point than E2's.)</p>
+    <p><b>Hardware.</b> "Calibration error" is point 2's combined point: per element a frozen gain bias of 0.5&nbsp;dB RMS, a phase bias of 1&deg; RMS, and a smooth pattern ripple of &minus;30&nbsp;dB (20&deg; correlation), the same at every frequency. The algorithms see the clean CST patterns; the packets and the oracle use the perturbed ones.</p>
+    <div class="eq">\[ \mathbf{x}_k = \mathbf{a}_s s_k + \mathbf{a}_j j_k + \mathbf{n}_k \]\[ \mathrm{SINR}(\mathbf{w}) = \frac{P_s\,|\mathbf{w}^H\mathbf{a}_s|^2}{\mathbf{w}^H\mathbf{R}_{i+n}\mathbf{w}}, \qquad \mathbf{w}_o = \mathbf{R}_{i+n}^{-1}\mathbf{a}_s \]</div><p class="note">The oracle uses the true \(\mathbf{a}_s\) and the true \(\mathbf{R}_{i+n}\).</p>
+    <p><b>Score.</b> MER of the received constellation, from the closed-form prediction (pattern plus FFT leakage of the tone; it matched the simulated constellation to within 0.16&nbsp;dB). The figure of merit is the <b>gap to the oracle</b>: the oracle's MER minus the method's, on the same packets. The oracle is one wideband weight vector computed with the truth; it is the ceiling, never a contestant. Statistics are medians over angle pairs (the unit of analysis, since seeds share a geometry) and their 90th percentiles. \(\mathrm{EVM} = 10^{-\mathrm{MER}/20}\): 25&nbsp;dB MER is 5.6&nbsp;% EVM, 16&nbsp;dB is 15.8&nbsp;%, 5&nbsp;dB is 56&nbsp;%.</p>
+    <p><b>Latency.</b> "Same": the weights formed from packet <i>t</i> are applied to packet <i>t</i> (needs a buffer: one packet for the covariance methods, only the 8&nbsp;&micro;s L-LTF for the preamble modes). "Next": weights from packet <i>t</i>&minus;1 (causal hardware).</p>
+  </div>
+</section>
+
+<section id="tree">
+  <div class="col">
+    <h2>2. Two pieces of knowledge</h2>
+    <p>A beamformer needs the jammer's spatial signature (to null it) and the signal's (to keep it). Each can come from the CST model or be learned from the received data. The model is never exact on hardware; the data always is, up to estimation noise. This one table predicts most of what follows.</p>
+  </div>
+  <div class="fig">
+    <div class="tree">
+      <div class="hd"></div><div class="hd">signal from the model</div><div class="hd">signal measured per packet</div><div class="hd">signal from the truth</div>
+      <div class="rowhd">jammer from the model</div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-dn)"></span>Detect &amp; null</div><div class="m"><span class="sw" style="background:var(--m-fix1)"></span>Fix 1</div><div class="t">null depth capped by calibration and squint; leak grows dB for dB with JNR</div></div>
+      <div class="box empty"><div class="t">not built: once the signal is measured, a data-based null is free</div></div>
+      <div class="box empty"><div class="t"></div></div>
+      <div class="rowhd">jammer from the data</div>
+      <div class="box" style="border-color:var(--m-gap)"><div class="m"><span class="sw" style="background:var(--m-ms)"></span>Max SINR (MPDR)</div><div class="t">null follows the hardware; signal mismatch cancels the signal, traded against null depth by the loading</div><div class="m"><span class="sw" style="background:var(--m-gap)"></span>Gap / spectral MVDR</div><div class="t">the same steering with a signal-free covariance: the mismatch costs only \(\varepsilon^2\)</div></div>
+      <div class="box" style="border-color:var(--m-mvdr)"><div class="m"><span class="sw" style="background:var(--m-mvdr)"></span>Preamble MVDR / MMSE</div><div class="t">no model in the weights at all; cost is estimation noise only</div></div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-ref)"></span>Oracle</div><div class="t">the ceiling: true \(\mathbf{a}_s\), true \(\mathbf{R}_{i+n}\)</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="toy">
+  <div class="col">
+    <h2>3. Live toy model</h2>
+    <p>An 8-element \(\lambda/2\) line array at 2.4&nbsp;GHz, computed in this page. The signal is at the carrier, the jammer is a tone 3.28&nbsp;MHz above it, noise is 1 per element. The calibration error is a frozen per-element phase and gain shape, scaled by the sliders. Detection is perfect (the detector found the jammer in every scored case of the studies). Max SINR and the hybrid use the exact long-memory covariance; the preamble modes use one simulated 160-sample training block with the jammer and noise present; gap MVDR uses one simulated 320-sample silent gap (jammer and noise only). It reproduces the mechanisms, not the studies' numbers.</p>
+  </div>
+  <div class="fig">
+    <div class="ctlrow" id="toy-ctl"></div>
+    <div class="grid2">
+      <div>
+        <h4>Gap to the oracle</h4>
+        <p class="sub">dB; bars stop at 30.</p>
+        <div id="toy-bars"></div>
+        <p class="readout" id="toy-readout"></p>
+      </div>
+      <div>
+        <h4>Beam patterns at the jammer's frequency</h4>
+        <p class="sub">Gain relative to the full array gain (0&nbsp;dB = all 8 elements adding in phase), so every direction stays at or below about 0&nbsp;dB. The dot on each curve at the signal line is that method&rsquo;s gain toward the real signal: a dot far below 0&nbsp;dB means the method has cancelled its own signal. Click the legend to show or hide a method.</p>
+        <div class="legend" id="toy-legend"></div>
+        <div id="toy-beam"></div>
+      </div>
+    </div>
+    <p class="figcap">Things to try: (1) calibration 0, JNR 40: detect &amp; null leaks through beam squint, fix&nbsp;1 does not. (2) Phase 1&deg;, JNR 40: both model nulls fill in; max SINR and the preamble modes keep their nulls. (3) Phase 1&deg;, JNR 5&ndash;10, SNR 20: max SINR loses several dB at every loading (the closed band); gap MVDR, with the same model steering, and preamble MVDR stay near 0. (4) The hybrid loses about 7&nbsp;dB even with no calibration error. (5) MMSE and MVDR give the same numbers: on one block they are the same weights (section 4.5).</p>
+  </div>
+</section>
+
+<section id="methods">
+  <div class="col">
+    <h2>4. The approaches, mechanism by mechanism</h2>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-none)"></span><h3>4.1 No nulling</h3><span class="tag">quiescent beam, the floor</span></div>
+    <div class="eq">\[ \mathbf{w} = \mathbf{a}_{s,\mathrm{model}} \]</div>
+    <p>The jammer enters through the sidelobe it happens to hit, at full power. A 5&nbsp;dB CW tone is weak in total but lands in one subcarrier about 23&nbsp;dB above that bin's noise; it costs 5.6&ndash;8.1&nbsp;dB of MER. At JNR 40 the cost is 39&ndash;43&nbsp;dB.</p>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-dn)"></span><h3>4.2 Detect &amp; null</h3><span class="tag">approach 1: model-based null at the carrier</span></div>
+    <p>MUSIC on the sample covariance finds the jammer's direction \(\hat\theta_j\); a classifier takes the median over the last 30 scans; the weights project the model's jammer steering out of the quiescent beam:</p>
+    <div class="eq">\[ \mathbf{w} = \left(\mathbf{I} - \frac{\mathbf{v}\mathbf{v}^H}{\mathbf{v}^H\mathbf{v}}\right)\mathbf{a}_{s,\mathrm{model}}, \qquad \mathbf{v} = \mathbf{a}_{\mathrm{model}}(\hat\theta_j, f_c) \]</div>
+    <p>The null is exact only if \(\mathbf{v}\) is the jammer's true steering. Any mismatch \(\boldsymbol\delta\) between them leaves a residual jammer power of roughly \(N\cdot\mathrm{JNR}\cdot\|\boldsymbol\delta\|^2\) at the output, so once that residual is above the noise <b>the loss grows dB for dB with JNR</b>. Two sources of \(\boldsymbol\delta\): <b>beam squint</b> (\(\mathbf{v}\) is built at the carrier, the tone is 0.14&nbsp;% higher; the phase error grows across the aperture and toward endfire) and <b>calibration error</b>.</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>CST patterns at the carrier; the detector; well-calibrated hardware. MUSIC is the costly step: 58&ndash;118&nbsp;ms per full-grid scan on a desktop CPU against an 88&nbsp;&micro;s packet.</div>
+      <div><p class="k shine">Shines</p>Weak to moderate jammers, any hardware: 0.0&ndash;0.2&nbsp;dB at JNR 5&ndash;10 even with calibration error (E2), the cells where no max SINR loading works. Forms a good null from 2&ndash;6 samples; nulls a jammer on its first packet with same-packet weights; holds the null through pulses (P3).</div>
+      <div><p class="k fail">Fails</p>Strong jammers: 3.2&ndash;4.0&nbsp;dB at JNR 40 on clean hardware (squint), 21.6&ndash;26.3&nbsp;dB at JSR +40 (STAT). With calibration error, 15.4&ndash;17.1&nbsp;dB at JNR 40 (E2). At JNR 40 it misses ~46&nbsp;% of hops even with the re-scan flush (P4).</div>
+      <div><p class="k use">Verdict</p>Reference only. Fix&nbsp;1 replaces it at no cost.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>4.3 Fix 1: frequency-aware null</h3><span class="tag">null at the tone's frequency from the measured band</span></div>
+    <div class="eq">\[ \mathbf{v} = \mathbf{a}_{\mathrm{model}}(\hat\theta_j, \hat f_{\mathrm{tone}}) \]</div><p class="note">\(\hat f_{\mathrm{tone}}\) comes from an FFT of the block; \(\hat\theta_j\) is refined with the look direction projected out.</p>
+    <p>Removes the squint term of &delta;, so on hardware that matches the CST sweep the null is as deep as the oracle's. The calibration term remains, and it is now the only term: fix&nbsp;1 is the most calibration-sensitive method we have.</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>A measured multi-frequency pattern set (the CST sweep), calibration far below 1&deg;, the detector.</div>
+      <div><p class="k shine">Shines</p>Clean hardware: median gap 0.00&nbsp;dB in every array &times; JSR group, worst pair 0.9&nbsp;dB (STAT). Within 0.2&nbsp;dB against pulsed jammers (P3). With the re-scan flush, 100&nbsp;% of hops re-acquired on the first packet (P4).</div>
+      <div><p class="k fail">Fails</p>Loses 3&nbsp;dB at 0.06&ndash;1.8&deg; RMS phase error depending on array and JSR (P2); below 0&nbsp;dB MER at the combined point and JSR +40. Built on a one-frequency model and run on the real band: 13&ndash;22&nbsp;dB short at JSR +40 (STAT).</div>
+      <div><p class="k use">Verdict</p>Only for hardware calibrated to ~0.1&deg; / 0.02&nbsp;dB against strong jammers. Not realistic.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-ms)"></span><h3>4.4 Max SINR (MPDR with diagonal loading)</h3><span class="tag">approach 2: data-based null, model-based signal direction</span></div>
+    <div class="eq">\[ \hat{\mathbf{R}}_t = \lambda\hat{\mathbf{R}}_{t-1} + (1-\lambda)\frac{\mathbf{X}_t\mathbf{X}_t^H}{K} \]\[ \mathbf{w} = \left(\hat{\mathbf{R}}_t + L\hat\sigma^2\mathbf{I}\right)^{-1}\mathbf{a}_{s,\mathrm{model}} \]</div><p class="note">\(\lambda = 0.9\); \(\hat\sigma^2\) is the median of the lower half of the eigenvalues.</p>
+    <p>The covariance contains the jammer, so the inverse nulls it wherever it is and whatever the hardware did to it. It also contains the <b>wanted signal</b> (this is MPDR, not MVDR). The part of the real signal that lies outside \(\mathbf{a}_{s,\mathrm{model}}\), a fraction \(\varepsilon^2 \approx (1-1/N)(\phi^2 + g^2 + \sigma^2)\) of it (&minus;23.5&nbsp;dB on irregular_array_4, &minus;29.6&nbsp;dB on patchs_with_monopoles at the combined point), looks like interference and is cancelled. The loading \(L\) desensitises the solver to anything below \((1+L)\sigma^2\), which protects the signal but also hides weak jammers:</p>
+    <div class="eq">\[ \text{null depth} \approx -20\log_{10}\!\left(1 + \frac{N\,\mathrm{JNR}}{1+L}\right) \]\[ \text{self-cancellation} \approx 10\log_{10}\!\left(1 + \varepsilon^2(2y + y^2)\right), \quad y = \frac{N\,\mathrm{SNR}}{1+L} \]</div>
+    <p>So \(L\) must sit in a <b>window</b>: above the signal leak's edge \(\varepsilon N\,\mathrm{SNR}\) and below the jammer \(N\,\mathrm{JNR}\). When \(\varepsilon\,\mathrm{SNR} > \mathrm{JNR}\) the window is empty: at SNR 20 with calibration error, JNR 5&ndash;10 loses 5&ndash;7&nbsp;dB at every loading (the <b>closed band</b>). The D5 rule puts \(L\) on the lower edge for the top of the expected SNR range, \(L = \varepsilon N\,\mathrm{SNR}_{\mathrm{top}}\); it never self-cancels, and gives up null depth below the top.</p>
+    <div class="fig" style="margin-top:14px">
+      <h4>The loading window, computed</h4>
+      <p class="sub">Estimated gap to the oracle against the loading L for an 8-element array (the schematic formula of point 1 &sect;8, validated to 0.2&ndash;0.5&nbsp;dB against E2's packets). Shaded: the loadings within 3&nbsp;dB of the oracle. The pink line is preamble-trained MVDR at L&nbsp;=&nbsp;1 (plus its 0.2&nbsp;dB training loss): no signal in its covariance, so no lower edge. Try SNR 20, JNR 10, 1&times;: the window closes.</p>
+      <div class="ctlrow" id="win-ctl"></div>
+      <div id="win-chart"></div>
+      <p class="readout" id="win-readout"></p>
+    </div>
+    <p>Two time effects follow from the memory: after a jammer switches on, its weight in \(\hat{\mathbf{R}}\) is \(1-\lambda^k\) after \(k\) packets, so it is nulled only once \((1-\lambda^k)\,N\,\mathrm{JNR}\) clears \(1+L\) (6&ndash;44 packets at JNR 20 and L&nbsp;=&nbsp;30); a pulsed jammer with duty \(d\) enters at \(d\,N\,\mathrm{JNR}\) and is diluted (P3).</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>\(\mathbf{a}_{s,\mathrm{model}}\) from the patterns; one loading per deployment from the expected port SNR and the calibration spec (D5). One N&times;N solve per packet.</div>
+      <div><p class="k shine">Shines</p>Strong jammers on real hardware (0.3&ndash;3.5&nbsp;dB at JNR 40 with calibration error, at the rule). Arrays without a frequency sweep: median 0.05&ndash;0.37&nbsp;dB, never more than 0.73 (STAT). No detector, no band model.</div>
+      <div><p class="k fail">Fails</p>The closed band (5.7&ndash;6.9&nbsp;dB at the rule, E2). Onset (6&ndash;44 packets at L30). Duty-cycled jammers (7&ndash;17&nbsp;dB at d&nbsp;=&nbsp;0.1, P3). Its loading depends on the SNR and the calibration, which must be known in advance.</div>
+      <div><p class="k use">Verdict</p>The fallback of the protocol-agnostic flow, for links with no silent stretch to learn in: at the D5 rule with the innovation trigger. Its known losses: the closed band, onset, duty-cycled jammers.</div>
+    </div>
+  </div>
+
+  <div class="entry" style="border-color:var(--m-mvdr)">
+    <div class="head"><span class="sw" style="background:var(--m-mvdr)"></span><h3>4.5 Preamble-trained beamforming (MMSE and MVDR)</h3><span class="tag">pilot of 2026-12-02: the signal direction measured per packet</span></div>
+    <p>The L-LTF is known to the receiver. Least squares over its K&nbsp;=&nbsp;160 samples gives the signal's spatial signature on the actual hardware, calibration error included:</p>
+    <div class="eq">\[ \hat{\mathbf{h}} = \frac{\mathbf{X}\mathbf{d}^H}{\mathbf{d}\mathbf{d}^H}, \qquad \mathbf{E} = \mathbf{X} - \hat{\mathbf{h}}\mathbf{d} \]</div><p class="note">\(\mathbf{E}\) is the training block with the signal removed.</p>
+    <p>The estimation error is about \(\sigma^2/(K P_s)\) per element, \(\varepsilon^2_{\mathrm{est}} \approx 1/(K\,\mathrm{SNR})\): &minus;42&nbsp;dB at SNR 20, against the calibration's &minus;23.5&nbsp;dB. Two ways to use it:</p>
+    <div class="eq">\[ \text{MMSE:}\quad \mathbf{w} = \left(\frac{\mathbf{X}\mathbf{X}^H}{K} + L\hat\sigma^2\mathbf{I}\right)^{-1}\frac{\mathbf{X}\mathbf{d}^H}{K} \]\[ \text{MVDR:}\quad \hat{\mathbf{R}}_{E,t} = \lambda\hat{\mathbf{R}}_{E,t-1} + (1-\lambda)\frac{\mathbf{E}\mathbf{E}^H}{K} \]\[ \phantom{\text{MVDR:}}\quad \mathbf{w} = \left(\hat{\mathbf{R}}_{E,t} + L\hat\sigma^2\mathbf{I}\right)^{-1}\hat{\mathbf{h}} \]</div>
+    <p><b>Why neither cancels the signal.</b> In MMSE, the covariance and the cross-correlation come from the same samples, so the estimation error in \(\hat{\mathbf{h}}\) is matched by the same error in \(\mathbf{R}\) and cancels. In fact, since \(\mathbf{E}\) is orthogonal to \(\mathbf{d}\), \(\mathbf{X}\mathbf{X}^H/K = \hat{\mathbf{h}}\hat{\mathbf{h}}^H(\mathbf{d}\mathbf{d}^H/K) + \mathbf{E}\mathbf{E}^H/K\), and by the matrix inversion lemma the MMSE weights on one block are the MVDR-on-residual weights up to a scale. The two differ in the pilot only through MVDR's memory across packets and the noise-floor estimate. MVDR's covariance holds no signal at all, so there is nothing to cancel, and the loading can sit at the noise level (\(L = 1\)), which keeps every jammer above \(\sigma^2\) visible: there is no window and no closed band. What remains is the training loss for signal-free data (Reed&ndash;Mallett&ndash;Brennan): \((K+2-N)/(K+1)\), 0.2&nbsp;dB at \(K = 160\), \(N = 8\), which is what the pilot measured.</p>
+    <p><b>Where it comes from.</b> This is textbook: the reference-signal adaptive array (Widrow 1967, Compton), sample-matrix inversion (Reed, Mallett and Brennan 1974), and the MMSE interference-rejection combining that LTE and 5G base stations run on their reference symbols. What the pilot adds is evidence on these arrays, under this calibration model, paired case for case with the earlier studies.</p>
+    <p><b>An independent check.</b> The pilot also measured the hardware-vs-model mismatch, \(1 - |\hat{\mathbf{h}}^H\mathbf{a}_{s,\mathrm{model}}|^2 / (\|\hat{\mathbf{h}}\|^2\|\mathbf{a}_{s,\mathrm{model}}\|^2)\), at SNR 20 and low JNR: &minus;23.2&nbsp;dB on irregular_array_4 and &minus;28.9&nbsp;dB on patchs_with_monopoles, against the loading study's leak probe &minus;23.5 and &minus;29.6&nbsp;dB. The training fit sees the same calibration error the loading theory assumed.</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>Each element's baseband samples before the modem combines them; packet timing and frequency (the Wi-Fi receiver's own sync); a known preamble; an 8&nbsp;&micro;s buffer to apply the weights to the same packet's data. No patterns.</div>
+      <div><p class="k shine">Shines</p>MVDR L1: worst-cell median 0.41&nbsp;dB, mean 0.12, worst p90 0.57 over all 48 E2 cells. MMSE L1: 0.58 / 0.23 / 0.76. Onset: 0.0&ndash;0.4&nbsp;dB over the first 10 jammed packets, settled at packet 0 in every cell.</div>
+      <div><p class="k fail">Fails or untested</p>L&nbsp;=&nbsp;10 hides moderate jammers (up to 3.3&nbsp;dB on patchs at JNR 0&ndash;10). Untested: sync under jamming, CFO, a jammer absent during the L-LTF, hops, wideband jammers, 40/80&nbsp;MHz.</div>
+      <div><p class="k use">Verdict</p>A plug-in for waveforms with a known reference (MVDR, \(L = 1\), \(\lambda = 0.9\)), subject to the sync and gated-jammer checks. Gap MVDR matches it without a reference wherever the link pauses, so it matters most for continuous links with pilots.</div>
+    </div>
+  </div>
+
+  <div class="entry" style="border-color:var(--m-gap)">
+    <div class="head"><span class="sw" style="background:var(--m-gap)"></span><h3>4.6 A signal-free covariance without a reference: gap and spectral MVDR</h3><span class="tag">protocol-agnostic pilot of 2026-12-09 (AG)</span></div>
+    <p>MVDR's advantage over max SINR is only that its covariance holds no signal; the measured \(\hat{\mathbf{h}}\) matters little once that is true, because with a signal-free \(\mathbf{R}\) a steering error costs about \(\varepsilon^2\) of output SINR, not \(\varepsilon^2 y^2\). So the question is how to get a signal-free covariance from the samples alone. Both answers keep \(\mathbf{a}_{s,\mathrm{model}}\) and \(L = 1\):</p>
+    <div class="eq">\[ \textbf{gap:}\quad \hat{\mathbf{R}}_{G,t} = \lambda\hat{\mathbf{R}}_{G,t-1} + (1-\lambda)\frac{1}{|\mathcal{S}_t|}\sum_{b\in\mathcal{S}_t}\mathbf{X}_b\mathbf{X}_b^H, \qquad \mathcal{S}_t = \{b : P_b < 2\min_{b'} P_{b'}\}, \quad P_b = \tfrac{1}{80}\|\mathbf{w}_{t-1}^H\mathbf{X}_b\|^2 \]\[ \textbf{spectral:}\quad \mathbf{D}_t = \frac{1}{64}\sum_{k\in\mathcal{J}}\left(\hat{\mathbf{R}}_k - \bar{\mathbf{R}}_{\mathrm{bg}}\right)_{+}, \qquad \hat{\mathbf{R}}_{S,t} = \lambda\hat{\mathbf{R}}_{S,t-1} + (1-\lambda)\left(\mathbf{D}_t + \hat\sigma^2\mathbf{I}\right) \]\[ \mathbf{w} = \left(\hat{\mathbf{R}} + \hat\sigma^2\mathbf{I}\right)^{-1}\mathbf{a}_{s,\mathrm{model}} \]</div>
+    <p class="note">Gap: \(\mathbf{X}_b\) are 80-sample blocks of the stream [16&nbsp;&micro;s gap, packet]; \(\mathcal{S}_t\) the blocks within 3&nbsp;dB of the quietest one, measured at the previous weights' output. Spectral: \(\hat{\mathbf{R}}_k\) the per-bin covariance of 64-point Blackman&ndash;Harris FFTs (50&nbsp;% overlap) of the packet, \(\mathcal{J}\) the bins 6&nbsp;dB above the median, \(\bar{\mathbf{R}}_{\mathrm{bg}}\) the mean over bins within a factor 2 of the median (signal plus noise), \((\cdot)_+\) the positive-semidefinite part.</p>
+    <p><b>Why the detector runs after the combiner.</b> At the element ports a 40&nbsp;dB jammer hides a 20&nbsp;dB signal: the packet raises the power by 1&nbsp;%. After the previous weights have nulled the jammer, the packet stands 20&nbsp;dB above the gap, as in a receiver's carrier sense. The cost is a bootstrap: when a strong jammer appears, the first weights do not null it yet, so the detector takes packet blocks for silence, the signal enters \(\hat{\mathbf{R}}_G\), and a few packets of MPDR-like self-cancellation follow until the null forms. With calibration error at JNR 40 on irregular_array_4 that is 8 packets (3.8&nbsp;dB over the first 10); with ideal gap timing, none. In steady state the detector took 100&nbsp;% of the gap blocks and, on average, 0.00 of the packet blocks in every cell.</p>
+    <p><b>Why spectral fails at moderate JNR.</b> A tone is found only if its bin rises 6&nbsp;dB above the median bin, which holds the signal: at SNR 20 that needs JNR &ge; 20, at SNR 5 JNR &ge; 0. Below that, \(\mathbf{D} = 0\) and the beam is the plain \(\mathbf{a}_{s,\mathrm{model}}\) (as lossy as no nulling). Above it, 0.0&ndash;0.4&nbsp;dB. Found while building it: with a rectangular window a 40&nbsp;dB tone leaks over the whole band, the median bin holds jammer, guard bins enter \(\bar{\mathbf{R}}_{\mathrm{bg}}\), and the subtraction leaves signal in \(\mathbf{D}\) (5.5&nbsp;dB in the unit test; 0.56&nbsp;dB with Blackman&ndash;Harris).</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>Gap: element samples, \(\mathbf{a}_{s,\mathrm{model}}\), a silent stretch in the wanted transmission (half-duplex, bursty, TDD). Spectral: a jammer narrower than the signal and stronger than it per bin. Neither needs the waveform.</div>
+      <div><p class="k shine">Shines</p>Gap L1 over the 48 E2 cells: median &le;&nbsp;0.30&nbsp;dB in 47, 0.76 in one; worst p90 0.97. Closed band (SNR 20, calibration error, JNR 5&ndash;10): 0.03&ndash;0.19&nbsp;dB, against 5.7&ndash;6.9 for max SINR at the rule. Onset 0.1&ndash;1.0&nbsp;dB except one cell.</div>
+      <div><p class="k fail">Fails or untested</p>Gap: no gaps, no method (the fallback is max SINR). Bootstrap after a strong onset on calibrated hardware. Untested: pulsed, hopping and wideband jammers, real traffic, timing error. Spectral: moderate jammers (up to 12.4&nbsp;dB short).</div>
+      <div><p class="k use">Verdict</p>Gap MVDR is the core of the protocol-agnostic flow (\(L = 1\), \(\lambda = 0.9\), 3&nbsp;dB detector). Spectral MVDR is a fallback for continuous links facing a strong narrowband jammer only.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--ink3)"></span><h3>4.7 Add-on: the re-scan trigger and flush</h3><span class="tag">point 4: for a jammer that relocates</span></div>
+    <div class="eq">\[ \nu_t = \lambda_{\max}\!\left(\hat{\mathbf{R}}_{t-1}^{-1/2}\,\mathbf{R}_t\,\hat{\mathbf{R}}_{t-1}^{-1/2}\right) > 10\ \mathrm{dB} \]</div><p class="note">When it fires: clear the classifier's history, set \(\hat{\mathbf{R}} \leftarrow \mathbf{R}_t\), and scan for 10 packets.</p>
+    <p>The delivered loop's memory (covariance horizon 10 packets, classifier 30 scans) is a strength against pulses and a weakness against hops: it keeps pointing at the old angle. The whitened innovation jumps 13&ndash;46&nbsp;dB at a hop and fired on 100&nbsp;% of hops with no false triggers in simulation; the output-power jump first agreed on fired on 0&nbsp;% at JNR 20 (the signal dominates the output).</p>
+    <div class="four">
+      <div><p class="k shine">Shines</p>Detect &amp; null and fix&nbsp;1 track 100&nbsp;% (buffered) / 98&nbsp;% (causal) against 31&ndash;54&nbsp;% delivered at JNR 20, using 15&nbsp;% of the scans. Max SINR 68 &rarr; 93&nbsp;% (irr4, JNR 20, L30).</div>
+      <div><p class="k fail">Limits</p>A false trigger flushes to a one-packet memory, which false-alarms 35&ndash;95&nbsp;% of the time (P3): bursty traffic is the risk, untested. Does not fix squint or a wrong loading. Drift untested.</div>
+    </div>
+  </div>
+
+  <div class="entry failure">
+    <div class="head"><span class="sw" style="background:var(--m-hybrid)"></span><h3>4.8 Failure mode: measured direction with the long-memory covariance</h3><span class="tag">the "hybrid"</span></div>
+    <div class="eq">\[ \mathbf{w} = \left(\hat{\mathbf{R}}_{\mathrm{long}} + L\hat\sigma^2\mathbf{I}\right)^{-1}\hat{\mathbf{h}} \]</div>
+    <p>The obvious shortcut: keep max SINR and just swap \(\mathbf{a}_{s,\mathrm{model}}\) for \(\hat{\mathbf{h}}\). It still cancels the signal, because \(\hat{\mathbf{h}}\)'s small error (\(\varepsilon^2_{\mathrm{est}} \approx -43\) dB) meets a covariance estimated from <i>other</i> samples, and the cost \(\sim \varepsilon^2\left(N\,\mathrm{SNR}/(1+L)\right)^2\) is enormous at high SNR: 10&nbsp;dB at L&nbsp;=&nbsp;1 with no jammer at all (unit test). In the pilot at L&nbsp;=&nbsp;10 it is 0.2&ndash;3.8&nbsp;dB short in the median (1.7&ndash;3.8&nbsp;dB at SNR 20) and takes 13&ndash;58 packets to settle at onset. Measuring the direction is not enough; the covariance must either come from the same samples (MMSE) or hold no signal (MVDR).</p>
+  </div>
+
+  <div class="entry failure">
+    <div class="head"><span class="sw" style="background:var(--m-msrule)"></span><h3>4.9 Failure mode: one loading for every deployment</h3><span class="tag">L&nbsp;=&nbsp;30, or a loading set too high</span></div>
+    <p>L&nbsp;=&nbsp;30 is right for strong jammers only. At SNR 20 with calibration error it self-cancels (5.6&ndash;7.0&nbsp;dB at every JNR on irregular_array_4, E2); at 5/5 it hides the jammer (3.3&ndash;5.5&nbsp;dB, P1). Loading for 10&nbsp;dB more SNR than present (L_top) leaves a 20&nbsp;dB jammer 13&nbsp;dB short for the whole on segment. The rule fixes the first, not the closed band.</p>
+  </div>
+
+  <div class="entry failure">
+    <div class="head"><span class="sw" style="background:var(--m-dn)"></span><h3>4.10 Failure mode: a narrowband null against a strong off-carrier tone</h3><span class="tag">detect &amp; null at JNR 40 and above</span></div>
+    <p>A null built at the carrier is shallower at a tone 3.28&nbsp;MHz away, and shallowest toward endfire. Up to JNR 20 the residual stays below the noise; at JNR 40 it rises above it (3.2&ndash;4.0&nbsp;dB short on clean hardware) and from there grows dB for dB (21.6&ndash;26.3&nbsp;dB at JNR 60). It is why fix&nbsp;1 exists, and why detect &amp; null misses ~46&nbsp;% of hops at JNR 40 even with a perfect scheduler.</p>
+  </div>
+</section>
+
+<section id="evidence">
+  <div class="col">
+    <h2>5. The measured evidence</h2>
+  </div>
+  <div class="fig">
+    <h4>5.1 Steady state: gap to the oracle against jammer strength</h4>
+    <p class="sub">E2's packet cases replayed by the preamble pilot and the protocol-agnostic pilot: per cell 12 angle pairs &times; 3 seeds (as modelled) or 3 hardware builds (calibration error). The built-in columns were checked equal to E2's stored results case by case in both pilots. Fix&nbsp;1 was not in this run.</p>
+    <div class="ctlrow" id="st-ctl"></div>
+    <div class="legend" id="st-legend"></div>
+    <div id="st-chart"></div>
+    <p class="figcap" id="st-cap"></p>
+  </div>
+  <div class="fig">
+    <h4>5.2 Onset: a jammer switches on at packet 0</h4>
+    <p class="sub">E3's onset runs replayed: jammer off, then on for 60 packets; median over 24 runs (8 pairs &times; 3 seeds or builds) per curve. \(\lambda = 0.9\), one update per packet. Port SNR 20.</p>
+    <div class="ctlrow" id="on-ctl"></div>
+    <div class="legend" id="on-legend"></div>
+    <div id="on-chart"></div>
+    <p class="figcap">With "next" latency every method loses packet 0 in full (the jammer is unprotected until the weights see it); averaged over 10 packets that is JNR/10, 2&nbsp;dB at JNR 20 and 4&nbsp;dB at JNR 40. Before packet 0, max SINR's gap with calibration error is its self-cancellation with no jammer present. Gap MVDR's slow start at JNR 40 with calibration error (irregular_array_4) is its detector bootstrapping (4.6); with ideal gap timing it is flat.</p>
+  </div>
+  <div class="fig">
+    <h4>5.3 Calibration tolerance (point 2)</h4>
+    <p class="sub">Median loss against the same method on clean hardware, phase error only, over 12 angle pairs &times; 5 hardware builds. Point 2's cells use isotropic SNR 20 (port SNR about 9&nbsp;dB higher on irregular_array_4) and a jammer 20 or 40&nbsp;dB above the signal, or 5/5.</p>
+    <div class="ctlrow" id="tol-ctl"></div>
+    <div id="tol-chart"></div>
+    <p class="figcap" id="tol-cap"></p>
+  </div>
+  <div class="fig">
+    <h4>5.4 A relocating jammer (point 4)</h4>
+    <p class="sub">Track score: share of jammed packets within 3&nbsp;dB of the oracle, hops 2&ndash;8, 16 runs &times; 7 hops per cell. Grey: the delivered loop (scan every packet). Coloured: the innovation trigger at 10&nbsp;dB with flush.</p>
+    <div class="ctlrow" id="sc-ctl"></div>
+    <div id="sc-chart"></div>
+    <p class="figcap">The preamble-trained and gap modes were not run in point 4.</p>
+  </div>
+</section>
+
+<section id="earlier">
+  <div class="col">
+    <h2>6. Earlier studies: notch, Mode S, narrowband</h2>
+    <p>Three studies outside the Wi-Fi loading campaign, each answering a situation it did not cover. 6.1 and 6.2 come from the anti-jam milestone's pattern-level simulator: snapshots of a single-cut scene, scored by <b>output SINR</b>, not MER, with their own arrays and levels. Compare their mechanisms with the rest of this page, not their dB. 6.3 is a Wi-Fi MER study on clean hardware.</p>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-notch)"></span><h3>6.1 Jammer frequency estimation and an RF notch</h3><span class="tag">milestone phase P10 (M10)</span></div>
+    <p>A periodogram of the snapshots finds the tone (rectangular window, 4&times; zero padding; the desired signal is white, so tapering only costs variance), and a second-order RF notch, 200&nbsp;kHz wide, is placed on it. The notch is linear and identical on every element, so it commutes with the beamformer: its effect is two scalars in the SINR, the jammer's and the signal's in-band power, which is exact. The adaptation reads a tap <i>before</i> the notch; a notch in the only path blinds the covariance, the DoA and the frequency trackers.</p>
+    <div class="fig" style="margin:10px 0 6px">
+      <h4>Output SINR, spatial null only vs null + notch</h4>
+      <p class="sub">patchs_with_monopoles, total polarisation, 6 elements; J/N 20&nbsp;dB, f<sub>s</sub> 24&nbsp;MHz, K&nbsp;=&nbsp;128. Carrier RMSE about 2&nbsp;kHz, 1&nbsp;% of the notch width.</p>
+      <div id="ea-notch"></div>
+    </div>
+    <p>The notch removes only what the null leaves, so the two are <b>complementary coverage, not additive gain</b>: +0.02&nbsp;dB on the gate suite's 8-element line array (spare degrees of freedom, near-perfect null), +9.4&nbsp;dB on the 6-element dual-polarised array (rank-2 signal + rank-2 jammer out of 6). Its own accuracy is limited by the wanted signal, not the noise: the in-band ratio is \(\sigma_j^2|\mathbf{e}_j|^2/(\sigma_s^2|\mathbf{e}_s|^2 + \sigma_n^2)\).</p>
+    <div class="four">
+      <div><p class="k needs">Needs</p>A narrowband jammer; an RF filter with a tunable centre; a monitoring tap ahead of it. Waveform-agnostic: a wideband desired signal loses about 1&nbsp;% of its power (0.06&nbsp;dB).</div>
+      <div><p class="k shine">Shines</p>The main-beam jammer that is out of scope for every spatial method: 0.0 &rarr; 27.9&nbsp;dB, 0 &rarr; 99.9&nbsp;% above threshold. Carrier hops: re-locks within one step; covers the spatial loop's re-acquisition at turn-on.</div>
+      <div><p class="k fail">Fails or untested</p>Wideband jammers (the notch would take the signal). Several jammers on different carriers. Filter transients and group delay. Never run on Wi-Fi MER. Its main practical value, relief of ADC dynamic range, is not modelled, so the numbers understate it.</div>
+      <div><p class="k use">Verdict</p>An add-on for narrowband jammers, worth most on small arrays and for main-beam jammers.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-bandit)"></span><h3>6.2 Mode S: weights steered by a scalar reading</h3><span class="tag">milestone phases P3&ndash;P6 (M6)</span></div>
+    <p>If the receiver exposes only a link-quality number (SINR, EVM) after combining, no covariance exists. <b>SPSA</b> perturbs all weights at once and follows the reading's change. The <b>codebook bandit</b> builds, offline from the patterns, a set of beams each with a null over one sector (28 arms: 20&deg; windows on a 10&deg; grid, polished by null-space projection), then picks among them by discounted Thompson sampling on the measured reading.</p>
+    <div class="fig" style="margin:10px 0 6px">
+      <h4>Mode S against the element-sample beamformer, per scenario</h4>
+      <p class="sub">ManyDipoles, 20 elements, &phi; cut; J/N 20&nbsp;dB; 5 seeds per scenario. "Covariance" is the Mode C beamformer (MPDR, +10&nbsp;dB loading). Availability saturates on easy cases, so read the oracle gap next to it.</p>
+      <div class="ctlrow" id="ea-modes-ctl"></div>
+      <div class="legend" id="ea-modes-legend"></div>
+      <div id="ea-modes"></div>
+      <p class="figcap">S1 static &middot; S2 drift 2&deg;/s &middot; S3 drift + 10&deg; jump &middot; S4 power step +10&nbsp;dB &middot; S5 drift with on/off &middot; S6 off, on, off. Threshold 10&nbsp;dB SINR.</p>
+    </div>
+    <div class="four">
+      <div><p class="k needs">Needs</p>A link-quality reading per probe; for the bandit, a codebook from the model. No element samples, no waveform knowledge.</div>
+      <div><p class="k shine">Shines</p>Bandit: recovery after a jump or turn-on in 0&ndash;1 steps; 92&ndash;97&nbsp;% on static and off&ndash;on&ndash;off scenarios.</div>
+      <div><p class="k fail">Fails</p>Bandit: 2.8&ndash;4.3&nbsp;dB short throughout; 85&ndash;86&nbsp;% under sustained drift, all of it exploration of non-covering arms. SPSA: about 1,000 probes to converge on 20 elements; 5&ndash;15&nbsp;% availability under drift. Codebook built from the model: calibration sensitivity untested.</div>
+      <div><p class="k use">Verdict</p>The only option tested when the receiver gives no element samples. Not a candidate where it does.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-fix2)"></span><h3>6.3 Narrowband vs Wi-Fi, and a barrage jammer</h3><span class="tag">2026-10-30 (NB)</span></div>
+    <p>The same CW jammer, scored twice: as a narrowband signal (the tone on the signal's frequency, MER = pattern SINR) and as Wi-Fi OFDM (the tone at +3.28&nbsp;MHz). Both use 1,760 samples per update, so bandwidth is the only difference. A barrage jammer (noise across the band) was added on Wi-Fi. Clean hardware, SNR 20, max SINR at L&nbsp;=&nbsp;30; signal 30&deg;, jammer 75&deg; or 90&deg;. Fix&nbsp;2 places nulls at several frequencies across the band.</p>
+    <div class="fig" style="margin:10px 0 6px">
+      <h4>Gap to the oracle per case</h4>
+      <p class="sub">No nulling (40&ndash;65&nbsp;dB short) is off the scale and not drawn.</p>
+      <div class="ctlrow" id="ea-nb-ctl"></div>
+      <div class="legend" id="ea-nb-legend"></div>
+      <div id="ea-nb"></div>
+      <p class="figcap" id="ea-nb-cap"></p>
+    </div>
+    <p><b>What it shows.</b> Detect &amp; null's Wi-Fi losses are beam squint: exact on a narrowband signal, 11&ndash;34&nbsp;dB short on the 11-element array with a wideband one, because the leakage through a carrier null grows as (aperture &times; &Delta;f)&sup2;. Against a barrage jammer no single frequency exists: fix&nbsp;1 is worse than detect &amp; null, max SINR stays within 0&ndash;2.3&nbsp;dB, and fix&nbsp;2 reaches the oracle (0.0&ndash;0.7&nbsp;dB) at the cost of degrees of freedom (2 constraints here).</p>
+  </div>
+</section>
+
+<section id="situations">
+  <div class="col">
+    <h2>7. Which method for which situation</h2>
+    <p>The verdicts the evidence supports. Max SINR is shown at the loading rule unless the card says otherwise; the gap and preamble columns are MVDR at L&nbsp;=&nbsp;1. Dashed cards are add-ons, spectral MVDR (4.6) and the Mode S regime from section 6; M10 and M6 numbers are output SINR from the pattern-level simulator.</p>
+  </div>
+  <div class="sit" id="sit-chooser" role="group" aria-label="Situation"></div>
+  <div id="sit-panel"></div>
+</section>
+
+<section id="limits">
+  <div class="col">
+    <h2>8. Assumptions and limits</h2>
+    <ul class="tight">
+      <li><b>Waveform.</b> Wi-Fi 20&nbsp;MHz is the test waveform because the client scores by EVM/MER. Only the preamble modes depend on it (a known reference, packet sync); the core, the notch and Mode S do not. Gap MVDR depends on the link's duty cycle, not its waveform: the study assumed the shortest Wi-Fi idle time, 16&nbsp;&micro;s, before every packet, with the jammer unchanged through it. The beam-squint results depend on bandwidth, not on Wi-Fi (6.3).</li>
+      <li><b>Synchronisation.</b> Every OFDM study assumes perfect packet timing and no carrier frequency offset. For the preamble modes this is the main open question: the training fit needs the packet found and aligned while the jammer is on.</li>
+      <li><b>Jammer.</b> One CW tone at +3.28&nbsp;MHz, one direction in the &phi;&nbsp;=&nbsp;0 cut, continuous during the training field (the onset and steady runs). Gated, reactive, wideband and multiple jammers are not tested with the preamble modes.</li>
+      <li><b>Arrays.</b> Two arrays with CST sweeps; the five without a sweep were checked only in point 2.</li>
+      <li><b>Hardware model.</b> Frozen, flat across the band, smooth over the sphere; real units should be measured (phase and gain RMS per element).</li>
+      <li><b>Bandwidth.</b> 20&nbsp;MHz only; 40/80&nbsp;MHz keep the 4&nbsp;&micro;s symbol and the 8&nbsp;&micro;s L-LTF, with 2&ndash;4&times; the squint.</li>
+      <li><b>Statistics.</b> Medians and 90th percentiles over 12 (steady) or 8 (onset) angle pairs per cell. The pilot's numbers are paired with the earlier studies, not re-drawn.</li>
+    </ul>
+  </div>
+</section>
+
+<!--INTERNAL-->
+<section id="defs">
+  <div class="col">
+    <h2>9. Definitions <span class="internal-flag">internal</span></h2>
+    <p>Each term in plain words: what it is, why the methods need it, and what trouble it brings.</p>
+    <dl class="defs">
+      <dt>Steering vector a(&theta;, f)</dt>
+      <dd><span class="k">what</span>The complex gain each element applies to a wave from direction &theta; at frequency f: its pattern and its position, one number per element.<br><span class="k">why</span>Every method needs it for the signal, the jammer, or both: it is how "a direction" becomes something a weight vector can act on.<br><span class="k">problem</span>We only know it from CST. Real hardware differs (calibration error), and the difference is what limits every model-based step.</dd>
+      <dt>Covariance matrix \(\mathbf{R}\), sample covariance \(\hat{\mathbf{R}} = \mathbf{X}\mathbf{X}^H/K\)</dt>
+      <dd><span class="k">what</span>The average of every pair of element samples multiplied together. Every source shows up in it as a direction with a power, without anyone saying where it is.<br><span class="k">why</span>It lets a data-based method see the jammer as the hardware actually delivers it. MUSIC reads directions from it; max SINR inverts it.<br><span class="k">problem</span>It is estimated from finitely many samples (noise), and in max SINR it also contains the wanted signal, which is what makes self-cancellation possible.</dd>
+      <dt>Covariance memory and the forgetting factor \(\lambda\)</dt>
+      <dd><span class="k">what</span>Instead of using one packet's covariance, the loop blends each packet into a running average: \(\hat{\mathbf{R}}_t = \lambda\hat{\mathbf{R}}_{t-1} + (1-\lambda)\mathbf{R}_t\). With \(\lambda = 0.9\) the memory is about 10 packets (0.88&nbsp;ms).<br><span class="k">why</span>One packet is a noisy estimate; averaging steadies the null and keeps it up between pulses of a pulsed jammer.<br><span class="k">problem</span>A new jammer enters slowly (weight \(1-\lambda^k\) after \(k\) packets); a jammer that left is still nulled for a while; one that moved is remembered in the wrong place (point 4); a pulse is diluted by its duty cycle.</dd>
+      <dt>Diagonal loading L</dt>
+      <dd><span class="k">what</span>Adding \(L\) times the noise floor to the diagonal of \(\hat{\mathbf{R}}\) before inverting it. It acts like a threshold: directions with power well above \((1+L)\sigma^2\) are nulled, directions below it are left alone.<br><span class="k">why</span>It keeps the inverse stable with few samples, and it stops max SINR from cancelling the part of the signal its model got wrong.<br><span class="k">problem</span>It also hides jammers below the threshold. Too low cancels the signal, too high leaves jammers in: the right value is a window that depends on SNR, JNR and calibration, and is sometimes empty (the closed band).</dd>
+      <dt>Noise floor \(\hat\sigma^2\)</dt>
+      <dd><span class="k">what</span>The receiver's estimate of the per-element noise power: the median of the lower half of \(\hat{\mathbf{R}}\)'s eigenvalues.<br><span class="k">why</span>The loading is defined relative to it, and the hardware does not report it.<br><span class="k">problem</span>It needs at least \(N\) samples (rank); below that the estimate is not even a power, and the solve fails (point 3, \(K \lt N\)).</dd>
+      <dt>Self-cancellation (signal cancellation)</dt>
+      <dd><span class="k">what</span>Max SINR treats every part of \(\mathbf{R}\) it is not told to keep as interference. The part of the real signal outside \(\mathbf{a}_{s,\mathrm{model}}\) is interference to it, and it nulls it.<br><span class="k">why</span>It is the price of putting the signal in the covariance (MPDR), which is unavoidable when you cannot separate signal from jammer in the data.<br><span class="k">problem</span>The loss grows with SNR (\(\approx\varepsilon^2 y^2\)), so a strong signal on imperfect hardware is the worst case. Solved by removing the signal from \(\mathbf{R}\) (gap MVDR, preamble MVDR).</dd>
+      <dt>\(\varepsilon\) (the leak)</dt>
+      <dd><span class="k">what</span>The fraction of the signal's power that calibration error moves out of the assumed direction: \(\varepsilon^2 \approx (1-1/N)(\phi^2 + g^2 + \sigma^2)\). &minus;23.5&nbsp;dB on irregular_array_4, &minus;29.6&nbsp;dB on patchs_with_monopoles at the combined point.<br><span class="k">why</span>It sets the lower edge of the loading window and the D5 rule \(L = \varepsilon N\,\mathrm{SNR}\).<br><span class="k">problem</span>It must come from a calibration spec we do not have yet.</dd>
+      <dt>MPDR vs MVDR</dt>
+      <dd><span class="k">what</span>The same formula, \(\mathbf{w} \propto \mathbf{R}^{-1}\mathbf{a}_s\), with \(\mathbf{R}\) either the full covariance (MPDR, includes the signal: max SINR) or interference plus noise only (MVDR: the oracle, gap, spectral and preamble MVDR).<br><span class="k">why</span>With an exact \(\mathbf{a}_s\) they give the same weights.<br><span class="k">problem</span>With an inexact \(\mathbf{a}_s\), MPDR cancels the signal and MVDR does not. That difference is the whole story of this page.</dd>
+      <dt>Gap MVDR and its detector</dt>
+      <dd><span class="k">what</span>MVDR whose covariance is built only from the blocks the receiver judges silent (no wanted transmission), judged by the power at the previous weights' output.<br><span class="k">why</span>It gives a signal-free covariance from any half-duplex or bursty link, with no reference: the protocol-agnostic route to MVDR's immunity to steering error.<br><span class="k">problem</span>It needs gaps; its detector can mistake packet blocks for silence until a null has formed (onset bootstrap), and was tested only with ideal packet timing.</dd>
+      <dt>Mode C and Mode S</dt>
+      <dd><span class="k">what</span>The milestone's two observation regimes: Mode C reads each element's complex samples; Mode S reads only one scalar quality number after combining.<br><span class="k">why</span>What the receiver exposes decides which methods exist at all: every method on this page except the bandit and SPSA is Mode C.<br><span class="k">problem</span>Mode S has no covariance, so it can only try weights and watch the reading; each try costs link quality.</dd>
+      <dt>RF notch (and the monitoring tap)</dt>
+      <dd><span class="k">what</span>A narrow band-stop filter at the jammer's estimated frequency, ahead of the beamformer, with a separate tap before it for the adaptation.<br><span class="k">why</span>It rejects a narrowband jammer by frequency, whatever its direction, including inside the main beam.<br><span class="k">problem</span>Useless against wideband jammers; in the only signal path it would blind the trackers that need to see the jammer.</dd>
+      <dt>Null depth</dt>
+      <dd><span class="k">what</span>How far below the main beam the array's gain is toward the jammer.<br><span class="k">why</span>A jammer 40&nbsp;dB above the noise needs a null of roughly 50&nbsp;dB to disappear.<br><span class="k">problem</span>Model-based nulls are capped by how well the model matches the hardware; data-based ones by the loading.</dd>
+      <dt>Beam squint</dt>
+      <dd><span class="k">what</span>A null formed for one frequency sits at a slightly different angle at another frequency.<br><span class="k">why</span>It matters because the jammer tone is 3.28&nbsp;MHz off the carrier.<br><span class="k">problem</span>Detect &amp; null's carrier null is shallower at the tone: fine to JNR 20, a 3&ndash;4&nbsp;dB leak at 40, 22&ndash;26&nbsp;dB at 60. Fix&nbsp;1 removes it.</dd>
+      <dt>MUSIC, the detector and the classifier</dt>
+      <dd><span class="k">what</span>MUSIC scans every direction for one orthogonal to \(\hat{\mathbf{R}}\)'s noise subspace; the detector decides whether a second source is present; the classifier takes the median angle of the last 30 scans.<br><span class="k">why</span>Detect &amp; null and fix&nbsp;1 need the jammer's angle.<br><span class="k">problem</span>Expensive (58&ndash;118&nbsp;ms per scan), model-based, slow to forget (30 scans), and fooled by mirror-symmetric arrays (fixed).</dd>
+      <dt>Guard sector</dt>
+      <dd><span class="k">what</span>Directions within half the 3&nbsp;dB beamwidth of the signal.<br><span class="k">why</span>A jammer there cannot be nulled without nulling the signal; it is out of scope.<br><span class="k">problem</span>Wide on broad-beam arrays (27&ndash;38&deg; on patchs_with_monopoles).</dd>
+      <dt>Oracle and gap to the oracle</dt>
+      <dd><span class="k">what</span>The best single weight vector, computed with the true hardware and the true jammer (\(\mathbf{R}_{i+n}^{-1}\mathbf{a}_s\), wideband). The gap is its MER minus a method's.<br><span class="k">why</span>It separates what a method loses from what the geometry makes impossible anyway.<br><span class="k">problem</span>It is a ceiling no real method can exceed, not a target that real hardware can measure.</dd>
+      <dt>Latency: same vs next</dt>
+      <dd><span class="k">what</span>Whether the weights computed from a packet are applied to that packet (buffered) or only to the next one (causal).<br><span class="k">why</span>It decides whether the first jammed packet is protected.<br><span class="k">problem</span>Same-packet needs a one-packet buffer for the covariance methods; the preamble modes need only the 8&nbsp;&micro;s training field.</dd>
+      <dt>L-LTF (the training field)</dt>
+      <dd><span class="k">what</span>The legacy long training field at the start of every 802.11 packet: two known OFDM symbols, 8&nbsp;&micro;s, 160 samples.<br><span class="k">why</span>It is the known reference that lets the receiver measure the signal's direction on the real hardware.<br><span class="k">problem</span>It must be found (timing, frequency) before it can be used, and a jammer must be present during it to be learned from it.</dd>
+      <dt>Innovation trigger and flush</dt>
+      <dd><span class="k">what</span>The largest eigenvalue of the new packet's covariance whitened by the memory; above 10&nbsp;dB something new has appeared, and the loop forgets its history and scans afresh.<br><span class="k">why</span>It lets a long memory and a moving jammer coexist.<br><span class="k">problem</span>A false trigger resets to a one-packet memory, which false-alarms often.</dd>
+      <dt>RMB rule</dt>
+      <dd><span class="k">what</span>Reed&ndash;Mallett&ndash;Brennan: with K signal-free samples the expected SINR loss is (K+2&minus;N)/(K+1); 2N samples cost 3&nbsp;dB.<br><span class="k">why</span>It predicts the preamble MVDR's training loss (0.2&nbsp;dB at K&nbsp;=&nbsp;160) and detect &amp; null's sample needs.<br><span class="k">problem</span>It does not apply to max SINR, whose training data contain the signal: there the need scales with the output SINR (384&ndash;768 samples at SNR 20, P3).</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="traps">
+  <div class="col">
+    <h2>10. Traps and dead ends <span class="internal-flag">internal</span></h2>
+    <p>What was measured and closed, and the mistakes that cost time, so none of it is reopened in the room.</p>
+    <h3>Closed: measured and not carried</h3>
+    <ul class="tight">
+      <li><b>Hybrid (\(\hat{\mathbf{h}}\) with the long covariance).</b> Self-cancels: 10&nbsp;dB at L&nbsp;=&nbsp;1 without a jammer (unit test T3), up to 3.8&nbsp;dB at L&nbsp;=&nbsp;10 in the pilot. If anyone proposes "just use the measured direction in our max SINR", this is the answer.</li>
+      <li><b>MMSE vs MVDR as rival algorithms.</b> On one block they are the same weights (matrix inversion lemma). Present them as one method with two memory choices.</li>
+      <li><b>Band null (fix&nbsp;2).</b> 2.1&ndash;4.3&nbsp;dB median, behind max SINR almost everywhere; a rank-0 fallback places no null in 3&nbsp;% of +40&nbsp;dB cases (&minus;38&nbsp;dB MER). Left out of every point. Exception: against a barrage jammer it is the best buildable method (0.0&ndash;0.7&nbsp;dB, NB); keep it in mind for wideband threats.</li>
+      <li><b>Selective null &tau;&nbsp;=&nbsp;300.</b> A set-and-forget alternative to the loading rule: matches the best loading in the median, but 12.8&nbsp;dB short in its worst E2 cell (jammers below threshold) and slow at onset (5&ndash;14 packets at J20).</li>
+      <li><b>Data-driven adaptive loading.</b> +0.00 on all 90 milestone cells; closed in the milestone brief. Gap MVDR and the preamble method remove the reason to want it.</li>
+      <li><b>Spectral MVDR as the core.</b> Blind to jammers below the signal's per-bin level (up to 12.4&nbsp;dB short at SNR 20, JNR 10). Kept only as a fallback for continuous links.</li>
+      <li><b>Graded / switching release policies.</b> Bounded at +0.9 by a per-cell oracle; closed.</li>
+      <li><b>\(\lambda\) re-tuning for drift.</b> No value works; the deficit is angle lag.</li>
+      <li><b>Output-power trigger.</b> Blind at JNR 20 (0&nbsp;% hit); the innovation statistic replaced it.</li>
+      <li><b>Periodic scanning.</b> Worse than every-packet scanning as built: the classifier's median counts scans, so a slower schedule holds the old angle longer.</li>
+      <li><b>D5 offset &minus;5&nbsp;dB.</b> An artefact of grid-edge cells; the rule is plain \(\varepsilon\) at the top of the SNR range.</li>
+      <li><b>L_top</b> (loading for 10&nbsp;dB more SNR than present): 13&nbsp;dB short against a 20&nbsp;dB jammer for the whole on segment.</li>
+    </ul>
+    <h3>Bugs found and fixed</h3>
+    <ul class="tight">
+      <li><b>Fix&nbsp;1's angle refinement</b> followed the largest eigenvector, which is the signal when SNR &asymp; JNR (4.4&nbsp;dB median, 14.7 worst at 20/20). Fixed 2026-11-03 by projecting the look direction out first.</li>
+      <li><b>Spectral MVDR's rectangular window</b> let a 40&nbsp;dB tone leak over the band; the subtraction left signal in the covariance (5.5&nbsp;dB, unit test). Blackman&ndash;Harris, 50&nbsp;% overlap: 0.56&nbsp;dB.</li>
+      <li><b>Mirror-image detection on ManyDipoles.</b> The signal's mirror peak out-peaked the jammer; the null sat on the signal. Fixed in <code>estimate_jammer_angle</code> 2026-11-26.</li>
+      <li><b>"irregular_array_4 barely affected by the one-frequency model."</b> True of the predictions, false of weights built from the model (8.5&ndash;10.9&nbsp;dB). Corrected in the statistics study.</li>
+    </ul>
+    <h3>Ways to misread the numbers</h3>
+    <ul class="tight">
+      <li><b>Three different "40 dB".</b> E2 and the pilot: JNR 40 at the port. The statistics study: JSR +40 (JNR 60 at SNR 20). Point 2: JSR above an isotropic SNR. Do not compare across them without converting.</li>
+      <li><b>Point 2's SNR 20 is isotropic</b>; on irregular_array_4 the port SNR is ~9&nbsp;dB higher, which is why point 2's max SINR L30 loss (18.1&nbsp;dB) is larger than E2's (5.6&ndash;7.0&nbsp;dB).</li>
+      <li><b>M10 and M6 numbers are output SINR</b> in the pattern-level simulator, on other arrays (patchs total-pol, ManyDipoles) and levels. Never set them beside an MER gap as if comparable.</li>
+      <li><b>Availability saturates</b> (the milestone brief retired it as a headline): the Mode S table must be read with its oracle gap.</li>
+      <li><b>The rate-&ge;16&nbsp;dB metric</b> does not discriminate at SNR 5 (the oracle is at 11.6&ndash;14.6&nbsp;dB).</li>
+      <li><b>The mismatch diagnostic</b> rises to about &minus;12&nbsp;dB at JNR &ge; 20 (the jammer biases the fit's residual); the weights are not affected. Quote it at low JNR only.</li>
+      <li><b>"Settles in 0 packets"</b> is with same-packet weights. With next-packet weights packet 0 is lost by every method.</li>
+    </ul>
+    <h3>Process traps</h3>
+    <ul class="tight">
+      <li>Never edit a function a running sweep calls (MATLAB reloads it mid-run). The pilot was queued behind point 4 for this reason.</li>
+      <li>Assert finite results in every run: a NaN loading once produced a plausible-looking wrong cell.</li>
+      <li>Simulated gap samples must come from their own random stream, or every packet after the first gap changes and the pairing with E2 / E3 is lost.</li>
+      <li>E3 stored MER in single precision: pairing tolerances must be 1e-4, not 1e-9.</li>
+      <li>At most four batch MATLABs at once (memory).</li>
+    </ul>
+  </div>
+</section>
+
+<section id="risks">
+  <div class="col">
+    <h2>11. Open risks and next experiments <span class="internal-flag">internal</span></h2>
+    <p>Ranked by how likely each is to change the recommendation.</p>
+    <ol class="ranked">
+      <li><div><h4>Gap MVDR on real traffic</h4>
+        Run 2026-12-09 (4.6): the signal-free covariance from gaps works on E2 / E3 with a 16&nbsp;&micro;s gap before every packet and ideal timing. Open: gap lengths and regularity of the client's real links; a link that is busy for many packets in a row (the memory then holds old gaps only); the detector when several transmitters share the channel (another user's packet is not silence, but it is not the jammer either). <b>Experiment:</b> random idle times drawn from a traffic model, including long busy stretches, and a second co-channel transmitter.</div></li>
+      <li><div><h4>Gap MVDR's onset bootstrap</h4>
+        3.8&nbsp;dB over the first 10 packets and 8 to settle at JNR 40 with calibration error on irregular_array_4. Mitigations to test: run the detector on both the element ports and the previous output and take the one with more contrast; or flush \(\hat{\mathbf{R}}_G\) on the innovation trigger and require two quiet blocks in a row. <b>Experiment:</b> E3 onset, both arrays, with each mitigation.</div></li>
+      <li><div><h4>Pulsed, hopping and wideband jammers with gap MVDR</h4>
+        A pulse that misses the gaps is not learned; a hop resets the bootstrap; a barrage jammer should be learned across the band but one weight vector limits the depth. <b>Experiment:</b> point 3's pulsed scenarios, point 4's hops and NB's barrage with <code>agnostic_extras</code>; the machinery exists.</div></li>
+      <li><div><h4>Packet detection and timing under a strong jammer</h4>
+        Every study assumes perfect sync. A CW tone 40&nbsp;dB above the noise may stop the Wi-Fi receiver from finding the L-STF before any beamformer has run: the preamble modes need the packet to train, and the packet may need the null to be found. Mitigation: detect on the output of the previous packets' weights (MVDR's residual memory still nulls a jammer that was present before). <b>Experiment:</b> a Schmidl&ndash;Cox L-STF detector and coarse/fine CFO on raw elements vs the beamformed output, JNR 20/40, both arrays; score detection probability and timing error, then re-run the steady pilot with the estimated timing.</div></li>
+      <li><div><h4>A jammer that is absent during the training field</h4>
+        A gated or reactive jammer that starts after the preamble is a known tactic. MMSE never sees it; MVDR sees it only if it was present in the last ~10 packets' training. Mitigation: a decision-directed residual over the data symbols (subtract the re-modulated decisions) feeding the same MVDR. <b>Experiment:</b> gate the jammer off during the L-LTF, duty 10&ndash;100&nbsp;%, and run MVDR with and without a data-symbol residual.</div></li>
+      <li><div><h4>Residual carrier frequency offset</h4>
+        The least-squares fit assumes the training is phase-coherent over 8&nbsp;&micro;s. A residual CFO rotates d against X and leaks signal into E. <b>Experiment:</b> sweep CFO after correction (0&ndash;2&nbsp;kHz) and measure the gap.</div></li>
+      <li><div><h4>Hardware access</h4>
+        The client's receiver must expose per-element baseband before the modem combines it, plus an 8&nbsp;&micro;s buffer. If it cannot expose per-element samples at all, only Mode S remains (6.2). This is a question, not an experiment: ask first.</div></li>
+      <li><div><h4>A hopping jammer with the preamble modes</h4>
+        Expected to be immediate (no angle memory; the old null in \(\hat{\mathbf{R}}_E\) only costs a degree of freedom for ~10 packets). <b>Experiment:</b> run point 4's hop scenarios with the pilot's extras; cheap, the machinery exists.</div></li>
+      <li><div><h4>Wideband and multiple jammers, 40/80&nbsp;MHz</h4>
+        MVDR handles any interference in \(\hat{\mathbf{R}}_E\) up to \(N-1\) directions; only a tone was tested. A single wide weight across 20&nbsp;MHz will not null a wideband jammer as deeply. <b>Experiment:</b> barrage (band-limited noise) jammer; per-subcarrier vs one-weight MVDR.</div></li>
+      <li><div><h4>Real calibration numbers</h4>
+        All hardware results use our error model. Ask for the units' phase and gain RMS; validate on one unit.</div></li>
+      <li><div><h4>Bursty traffic and false triggers</h4>
+        Relevant to the re-scan trigger, and to gap MVDR's detector (a quiet data stretch looks like a gap). Untested.</div></li>
+    </ol>
+  </div>
+</section>
+
+<section id="qa">
+  <div class="col">
+    <h2>12. Likely questions, and short answers <span class="internal-flag">internal</span></h2>
+    <dl class="qa">
+      <dt>Is this new? Why was it not proposed earlier?</dt>
+      <dd>The technique is textbook (Widrow, Compton; MMSE-IRC in LTE/5G). It became the obvious step once points 1&ndash;3 traced every max SINR loss to the model steering vector. What is ours is the evidence on their arrays.</dd>
+      <dt>Why not calibrate better and use fix&nbsp;1?</dt>
+      <dd>Against a jammer 40&nbsp;dB above the signal, fix&nbsp;1 needs 0.06&ndash;0.16&deg; phase and 0.02&ndash;0.03&nbsp;dB gain RMS, held over temperature and time. Not realistic.</dd>
+      <dt>Do we still need the CST patterns?</dt>
+      <dd>Yes for the core: gap MVDR and max SINR take the signal direction from them (with a signal-free covariance, an error there costs only about \(\varepsilon^2\)). Not for the preamble plug-in's weights. Also for simulation, design, the bandit's codebook and any display of the jammer's direction.</dd>
+      <dt>What if the jammer is in the main beam?</dt>
+      <dd>No spatial method can null it without nulling the signal (the guard sector). If it is narrowband, an RF notch at its frequency can: 0.0 &rarr; 27.9&nbsp;dB SINR in the milestone simulator (M10), not yet shown on Wi-Fi.</dd>
+      <dt>How many jammers can it handle?</dt>
+      <dd>In principle N&minus;1 (7 on irregular_array_4, 5 on patchs_with_monopoles). Tested: one.</dd>
+      <dt>What does the first jammed packet cost?</dt>
+      <dd>Nothing with same-packet weights, which the preamble modes give with an 8&nbsp;&micro;s buffer. With next-packet weights, that packet is lost by every method (2&ndash;4&nbsp;dB averaged over 10 packets).</dd>
+      <dt>What does it cost to compute?</dt>
+      <dd>Per packet: a 160 &times; N correlation for the fit, an N &times; N covariance update and one N &times; N solve. For N&nbsp;=&nbsp;8, a few thousand multiply-adds, against a MUSIC scan that took 58&ndash;118&nbsp;ms on a desktop CPU.</dd>
+      <dt>Isn't the preamble method Wi-Fi specific? The goal was any protocol.</dt>
+      <dd>Yes, which is why it is a plug-in, not the recommendation. The core is gap MVDR: it learns the jammer while the wanted transmitter is silent, which needs no protocol knowledge, and on the same Wi-Fi packets it matched preamble MVDR (&le;&nbsp;0.30&nbsp;dB in 47 of 48 cells). Any known reference still enables the plug-in (802.11 training fields, LTE/5G reference signals, sync words, a custom pilot), which helps on links that never pause.</dd>
+      <dt>What if the link never pauses?</dt>
+      <dd>Then gap MVDR has nothing to learn from and the flow falls back to max SINR at the rule, with its known losses (closed band, onset, pulses). A known pilot in the waveform enables the preamble plug-in; a strong narrowband jammer can be learned from its own frequency bins (spectral MVDR, 0.0&ndash;0.4&nbsp;dB once above the signal's per-bin level).</dd>
+      <dt>What if the receiver only gives us the combined output?</dt>
+      <dd>Then no covariance method runs. The codebook bandit (Mode S) was 2.8&ndash;4.3&nbsp;dB short on a 20-element array in the milestone simulator, with 85&ndash;97&nbsp;% availability (M6).</dd>
+      <dt>How sure are you?</dt>
+      <dd>1,728 steady cases and 192 onset runs, paired packet for packet with the earlier studies, on two arrays, for both pilots. Indicative, not a specification: one jammer type, perfect sync, a gap before every packet, our calibration model.</dd>
+      <dt>Why does max SINR lose to a moderate jammer but not a strong one?</dt>
+      <dd>The loading window: with calibration error the loading must exceed the signal leak (\(\varepsilon N\,\mathrm{SNR}\)), and a moderate jammer sits below that. A strong one is far above it.</dd>
+      <dt>Can the loading adapt to the data?</dt>
+      <dd>Tried in the milestone and measured worthless (+0.00). Gap MVDR and the preamble method need no tuned loading: \(L = 1\) everywhere.</dd>
+      <dt>What happens when the jammer leaves?</dt>
+      <dd>Detect &amp; null holds its null for 73&ndash;155 packets at a cost of 0.3&ndash;1.9&nbsp;dB. Preamble MVDR's memory is 10 packets at L&nbsp;=&nbsp;1, so the cost should be negligible, but the post-jammer segment of the pilot's onset runs has not been analysed yet.</dd>
+      <dt>What are the EVM numbers?</dt>
+      <dd>\(\mathrm{EVM} = 10^{-\mathrm{MER}/20}\): 25&nbsp;dB MER is 5.6&nbsp;%, 16&nbsp;dB is 15.8&nbsp;%, 5&nbsp;dB is 56&nbsp;%. A 0.4&nbsp;dB gap below a 29.5&nbsp;dB oracle is 3.51&nbsp;% EVM instead of 3.35&nbsp;%.</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="pointers">
+  <div class="col">
+    <h2>13. Code and result files <span class="internal-flag">internal</span></h2>
+    <p>All paths under <code>MATLAB/anti-jammer-OFDM/</code> unless noted. Results folders are gitignored; the JSON summaries regenerate from them.</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>What</th><th>Data</th><th>Produced by</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>5.1 steady explorer; the recommendation's numbers</td><td><code>preamble_pilot/results/steady/*.mat</code> &rarr; <code>preamble_pilot.json</code></td><td><code>preamble_steady_shard(a, 2|4)</code>, <code>analyze_preamble_pilot</code>; replays <code>loading_window</code> E2 (<code>loading_ofdm_design</code>)</td><td>35&ndash;39 min per shard, 4 in parallel</td></tr>
+        <tr><td>5.2 onset explorer, overview strip</td><td><code>preamble_pilot/results/onset/*.mat</code> + <code>loading_window/results/onset/*.mat</code> (E3: L_rule)</td><td><code>preamble_onset_shard(a, 2|3)</code></td><td>10&ndash;11 min per shard</td></tr>
+        <tr><td>5.3 tolerance</td><td><code>results/pattern_noise.json</code></td><td><code>pattern_noise_shard</code>, <code>analyze_pattern_noise</code></td><td>see point 2 report</td></tr>
+        <tr><td>5.4 scheduler</td><td><code>results/scheduler/scheduler.json</code></td><td><code>scheduler_shard</code>, <code>analyze_scheduler</code></td><td>~20 min per pair-seed</td></tr>
+        <tr><td>Fix&nbsp;1 / detect &amp; null population numbers</td><td><code>results/sweep_statistics.json</code></td><td><code>sweep_statistics_shard</code>, <code>analyze_sweep_statistics</code></td><td>14.5 core-hours</td></tr>
+        <tr><td>Loading window, D5 rule</td><td><code>loading_window/results/loading_*.json</code></td><td><code>loading_window/</code> E1&ndash;E3</td><td>&mdash;</td></tr>
+        <tr><td>5.1 / 5.2 gap and spectral columns; 4.6</td><td><code>agnostic_pilot/results/{steady,onset}/*.mat</code> &rarr; <code>agnostic_pilot.json</code></td><td><code>agnostic_steady_shard(a, 2|4)</code>, <code>agnostic_onset_shard(a, 2|3)</code>, <code>analyze_agnostic_pilot</code>; beamformer <code>agnostic_beamformer.m</code>, gaps <code>gap_source.m</code>; tests <code>test_agnostic_beamformer</code> (9/9)</td><td>about 20 min, 4 chains</td></tr>
+        <tr><td>Preamble beamformer</td><td>&mdash;</td><td><code>preamble_pilot/preamble_beamformer.m</code>, <code>preamble_extras.m</code>; tests <code>test_preamble_beamformer</code> (10/10)</td><td>&mdash;</td></tr>
+        <tr><td>6.1 RF notch (M10)</td><td><code>results/freq_notch_demo/</code> (repo root)</td><td><code>MATLAB/antijam_utils/adapt_freq_*</code>, <code>sim_notch_response</code>; gates <code>tests/test_antijam_freq.m</code> (10); plan P10</td><td>&mdash;</td></tr>
+        <tr><td>6.2 Mode S (M6)</td><td><code>results/antijam/2026-07-19_222223/kpi_table.csv</code></td><td><code>adapt_spsa_*</code>, <code>agent_bandit_*</code>, <code>agent_codebook_build</code>, <code>run_antijam</code>; plan P3&ndash;P6</td><td>&mdash;</td></tr>
+        <tr><td>6.3 narrowband vs Wi-Fi (NB)</td><td><code>docs/anti-jammer-OFDM/cw_vs_ofdm_comparison.html</code> (embedded STUDY)</td><td><code>run_cw_vs_ofdm_study.m</code></td><td>&mdash;</td></tr>
+        <tr><td>Section 6 numbers in these pages</td><td>hand-copied</td><td><code>approaches_review/review_earlier.js</code></td><td>&mdash;</td></tr>
+        <tr><td>Toy model (section 3)</td><td>computed in the page</td><td><code>approaches_review/review_common.js</code> (TOY)</td><td>&mdash;</td></tr>
+        <tr><td>These pages</td><td><code>docs/anti-jammer-OFDM/approaches_*.html</code></td><td><code>approaches_review/build_reviews</code> (reads via <code>extract_review_data</code>)</td><td>seconds</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col">
+    <p class="note">Earlier reports, all in <code>docs/anti-jammer-OFDM/</code>: <code>measured_band_statistics.html</code> (STAT), <code>weak_signal_weak_jammer.html</code> (P1, loading follow-up &sect;8), <code>pattern_noise.html</code> (P2), <code>reaction_time.html</code> (P3), <code>rescan_scheduler.html</code> (P4). Session log: <code>docs/notes.md</code>, entries [C1]&ndash;[C5] and [PRE] (the agnostic pilot is under [PRE], 2026-12-09).</p>
+  </div>
+</section>
+<!--/INTERNAL-->
+
+<footer class="col">
+  Anti-jam beamforming &middot; Wi-Fi OFDM &middot; generated by <code>approaches_review/build_reviews.m</code> from the studies' result files on <span id="created"></span>. Source tags: E2 loading-study packets (replayed by the preamble pilot), P1&ndash;P4 client points 1&ndash;4, STAT measured-band statistics, PRE the pilot's onset runs, AG the protocol-agnostic pilot (gap and spectral MVDR on the same packets), NB narrowband vs Wi-Fi comparison, M10 and M6 milestone phases P10 and P3&ndash;P6 (output SINR, pattern-level simulator).
+</footer>
+</div>
+
+<!-- Equations: LaTeX, rendered to SVG by MathJax (needs internet; offline the raw LaTeX shows). -->
+<script>window.MathJax = { svg: { fontCache: 'global' } };</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+/*__COMMON_JS__*/
+const DATA = /*__DATA__*/null;
+(() => {
+  const { h, METHODS, fmt, buttons, slider, lineChart, hbars, TOY, lin, db } = RV;
+  document.getElementById('created').textContent = DATA.created.slice(0, 10);
+
+  // Legend with toggles; returns the visible set.
+  function toggleLegend(el, keys, visible, onChange) {
+    el.replaceChildren(...keys.map((k) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(visible.has(k)) },
+        h('span', { class: 'sw line', style: { background: `var(${METHODS[k].color})` } }), METHODS[k].short);
+      b.addEventListener('click', () => { visible.has(k) ? visible.delete(k) : visible.add(k); b.setAttribute('aria-pressed', String(visible.has(k))); onChange(); });
+      return b;
+    }));
+  }
+
+  // ── 3. toy model ──
+  (() => {
+    const p = { snrDb: 20, jnrDb: 40, phaseDeg: 1, gainDb: 0.5, thetaS: 10, thetaJ: 60, L: 30, seed: 7 };
+    const ctl = document.getElementById('toy-ctl');
+    slider(ctl, { id: 'toy-snr', label: 'SNR', min: 0, max: 30, step: 1, value: p.snrDb, fmt: (v) => fmt(v, 0) + ' dB', onInput: (v) => { p.snrDb = v; draw(); } });
+    slider(ctl, { id: 'toy-jnr', label: 'JNR', min: -5, max: 50, step: 1, value: p.jnrDb, fmt: (v) => fmt(v, 0) + ' dB', onInput: (v) => { p.jnrDb = v; draw(); } });
+    slider(ctl, { id: 'toy-ph', label: 'Phase error', min: 0, max: 5, step: 0.05, value: p.phaseDeg, fmt: (v) => fmt(v, 2) + '°', onInput: (v) => { p.phaseDeg = v; draw(); } });
+    slider(ctl, { id: 'toy-g', label: 'Gain error', min: 0, max: 1.5, step: 0.05, value: p.gainDb, fmt: (v) => fmt(v, 2) + ' dB', onInput: (v) => { p.gainDb = v; draw(); } });
+    slider(ctl, { id: 'toy-tj', label: 'Jammer angle', min: 25, max: 85, step: 1, value: p.thetaJ, fmt: (v) => fmt(v, 0) + '°', onInput: (v) => { p.thetaJ = v; draw(); } });
+    slider(ctl, { id: 'toy-L', label: 'Max SINR loading', min: 0, max: 3, step: 0.05, value: Math.log10(p.L), fmt: (v) => fmt(Math.pow(10, v), 0), onInput: (v) => { p.L = Math.pow(10, v); draw(); } });
+    const KEYS = ['none', 'dn', 'fix1', 'ms', 'msrule', 'gap', 'mmse', 'mvdr', 'hybrid'];
+    const visible = new Set(['dn', 'ms', 'gap']);
+    toggleLegend(document.getElementById('toy-legend'), KEYS, visible, () => draw());
+    function draw() {
+      const r = TOY.run(p);
+      hbars(document.getElementById('toy-bars'), {
+        items: KEYS.map((k) => ({ key: k, label: k === 'ms' ? `Max SINR, L = ${fmt(p.L, 0)}` : k === 'msrule' ? `Max SINR, rule L = ${fmt(r.Lrule, 0)}` : METHODS[k].short,
+          value: r.loss[k], display: fmt(r.loss[k], 2) + ' dB',
+          tip: `<b>${METHODS[k].name}</b><br>${fmt(r.loss[k], 2)} dB short of the oracle (SINR ${fmt(r.sinr[k], 1)} dB)` })),
+        max: 30, ticks: [0, 10, 20, 30], label: 'gap to the oracle, dB', labW: 150, width: 410, rowH: 28, aria: 'Toy model gap per method' });
+      document.getElementById('toy-readout').textContent =
+        `oracle SINR ${fmt(r.sinr.oracle, 1)} dB · ε² = ${r.eps > 0 ? fmt(20 * Math.log10(r.eps), 1) + ' dB' : '−∞'} · rule L = ε·N·SNR = ${fmt(r.Lrule, 0)}`;
+      lineChart(document.getElementById('toy-beam'), {
+        width: 410, height: 270, margin: { l: 42, b: 36 },
+        x: { min: -90, max: 90, ticks: [-90, -60, -30, 0, 30, 60, 90], fmt: (v) => fmt(v, 0) + '°', label: 'direction' },
+        y: { min: -60, max: 5, ticks: [-60, -40, -20, 0], label: 'gain, dB' },
+        series: KEYS.filter((k) => visible.has(k)).map((k) => ({ key: k, label: METHODS[k].short, color: METHODS[k].color, dash: METHODS[k].dash, points: r.pattern(k), width: 1.7 })),
+        vlines: [{ x: p.thetaS, label: 'signal' }, { x: p.thetaJ, label: 'jammer', color: 'var(--v-bad)', dy: 24 }],
+        markers: KEYS.filter((k) => visible.has(k)).map((k) => ({ x: p.thetaS, y: Math.max(-60, r.signalGain(k)), color: METHODS[k].color, r: 3.5 })),
+        tipTitle: (x) => fmt(x, 1) + '°', tipFmt: (v) => fmt(v, 1) + ' dB', aria: 'Toy beam patterns' });
+    }
+    draw();
+  })();
+
+  // ── 4.4 loading window ──
+  (() => {
+    const N = 8, K = 160;
+    const p = { snr: 20, jnr: 10, k: 1 };
+    const ctl = document.getElementById('win-ctl');
+    slider(ctl, { id: 'win-snr', label: 'Port SNR', min: 0, max: 30, step: 1, value: p.snr, fmt: (v) => fmt(v, 0) + ' dB', onInput: (v) => { p.snr = v; draw(); } });
+    slider(ctl, { id: 'win-jnr', label: 'Port JNR', min: -5, max: 45, step: 1, value: p.jnr, fmt: (v) => fmt(v, 0) + ' dB', onInput: (v) => { p.jnr = v; draw(); } });
+    buttons(ctl, 'Calibration error', [[0, 'none'], [0.5, '½×'], [1, '1×'], [2, '2×']], p.k, (v) => { p.k = v; draw(); });
+    function loss(L, eps2, S, J) {   // point 1 section 8 schematic, linear S, J
+      const y = N * S / (1 + L);
+      const jam = J * Math.pow((1 + L) / (1 + L + N * J), 2);
+      return 10 * Math.log10((1 + eps2 * (2 * y + y * y) + jam) / (1 - eps2));
+    }
+    function draw() {
+      const eps2 = p.k === 0 ? 0 : lin(-24) * p.k * p.k, S = lin(p.snr), J = lin(p.jnr);
+      const Ls = []; for (let e = 0; e <= 4.001; e += 0.05) Ls.push(Math.pow(10, e));
+      const pts = Ls.map((L) => [L, loss(L, eps2, S, J)]);
+      const rmb = 10 * Math.log10((K + 1) / (K + 2 - N));
+      const mvdr = loss(1, 0, S, J) + rmb;
+      const Lrule = Math.max(1, Math.sqrt(eps2) * N * S);
+      const best = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+      const inside = pts.filter((q) => q[1] < 3);        // the window: loadings within 3 dB of the oracle
+      const lo = inside.length ? inside[0][0] : null, hi = inside.length ? inside[inside.length - 1][0] : null;
+      lineChart(document.getElementById('win-chart'), {
+        width: 660, height: 280,
+        x: { min: 1, max: 1e4, log: true, ticks: [1, 10, 100, 1000, 10000], fmt: (v) => fmt(v, 0), label: 'loading L (multiples of the noise floor)' },
+        y: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: 'gap to the oracle, dB', clipNote: 'values above 20 dB drawn at 20' },
+        bands: inside.length ? [{ x0: lo, x1: Math.max(hi, lo * 1.05), label: 'within 3 dB', fill: 'color-mix(in srgb, var(--v-good) 12%, transparent)' }] : [],
+        series: [{ key: 'ms', label: 'Max SINR', color: '--m-ms', points: pts, width: 2.2 },
+                 { key: 'mvdr', label: 'Preamble MVDR, L = 1', color: '--m-mvdr', points: [[1, mvdr], [1e4, mvdr]], dash: '5 4', width: 1.6 }],
+        markers: [{ x: Math.min(1e4, Lrule), y: loss(Lrule, eps2, S, J), color: '--m-msrule', label: 'rule' },
+                  { x: 30, y: loss(30, eps2, S, J), color: '--m-ms', label: 'L30' }],
+        tipTitle: (x) => 'L = ' + fmt(x, x < 10 ? 1 : 0), aria: 'Loading window' });
+      document.getElementById('win-readout').textContent =
+        `best L ≈ ${fmt(best[0], 0)} (${fmt(best[1], 2)} dB) · rule L = ${fmt(Lrule, 0)} (${fmt(loss(Lrule, eps2, S, J), 2)} dB) · L30 ${fmt(loss(30, eps2, S, J), 2)} dB · preamble MVDR ${fmt(mvdr, 2)} dB` +
+        (inside.length ? '' : ' · the window is closed: no loading comes within 3 dB');
+    }
+    draw();
+  })();
+
+  // Non-interactive legend: [[colourVar, label], ...]
+  function staticLegend(el, items) {
+    el.replaceChildren(...items.map(([c, label]) => h('span', {}, h('span', { class: 'sw line', style: { background: `var(${c})` } }), label)));
+  }
+
+  // ── 6.1 RF notch (EARLIER.notch) ──
+  hbars(document.getElementById('ea-notch'), {
+    items: EARLIER.notch.flatMap((c) => [
+      { key: 'ms', label: c.label + ': null only', value: c.nullOnly, display: fmt(c.nullOnly, 1) + ' dB' + (c.availFrom !== null ? ` · ${fmt(c.availFrom, 1)} %` : '') },
+      { key: 'notch', label: '+ RF notch', value: c.withNotch, display: fmt(c.withNotch, 1) + ' dB' + (c.availTo !== null ? ` · ${fmt(c.availTo, 1)} %` : '') },
+    ]),
+    max: 40, ticks: [0, 10, 20, 30, 40], label: 'output SINR, dB (% = time above threshold)', labW: 240, width: 660, rowH: 26, aria: 'RF notch benefit' });
+
+  // ── 6.2 Mode S (EARLIER.modes) ──
+  (() => {
+    const M = EARLIER.modes, st = { metric: 'gap' };
+    buttons(document.getElementById('ea-modes-ctl'), 'Show', [['gap', 'oracle gap, dB'], ['avail', 'availability, %']], st.metric, (v) => { st.metric = v; draw(); });
+    function draw() {
+      const gap = st.metric === 'gap', idx = M.scenarios.map((_, i) => i);
+      const ser = [['ms', 'Covariance (Mode C)', M.cov], ['bandit', 'Bandit (Mode S)', M.bandit], ['spsa', 'SPSA (Mode S)', M.spsa]]
+        .map(([key, label, d]) => ({ key, label, color: METHODS[key].color, points: idx.map((i) => [i, d[st.metric][i]]), dots: true, width: 1.8 }));
+      staticLegend(document.getElementById('ea-modes-legend'), ser.map((x) => [x.color, x.label]).concat(gap ? [] : [[METHODS.oracle.color, 'Oracle']]));
+      if (!gap) ser.push({ key: 'oracle', label: 'Oracle', color: METHODS.oracle.color, dash: '4 3', points: idx.map((i) => [i, M.oracleAvail[i]]), dots: true, width: 1.4 });
+      lineChart(document.getElementById('ea-modes'), {
+        width: 660, height: 270, margin: { l: 46, b: 40 },
+        x: { min: -0.3, max: M.scenarios.length - 0.7, ticks: idx, fmt: (i) => M.scenarios[i], label: 'scenario' },
+        y: gap ? { min: 0, max: 14, ticks: [0, 3, 6, 9, 12], label: 'mean gap to the oracle, dB' } : { min: 0, max: 100, ticks: [0, 25, 50, 75, 100], label: 'time with SINR ≥ 10 dB, %' },
+        series: ser, tipTitle: (i) => M.scenarios[Math.round(i)] + ': ' + M.scenarioLabel[M.scenarios[Math.round(i)]],
+        tipFmt: (v) => fmt(v, gap ? 2 : 1) + (gap ? ' dB' : ' %'), aria: 'Mode S per scenario' });
+    }
+    draw();
+  })();
+
+  // ── 6.3 narrowband vs Wi-Fi (EARLIER.nb) ──
+  (() => {
+    const st = { ev: 'tone', a: 'irr3' };
+    const ctl = document.getElementById('ea-nb-ctl');
+    buttons(ctl, 'Evaluation', [['nb', 'narrowband signal'], ['tone', 'Wi-Fi, tone'], ['bar', 'Wi-Fi, barrage']], st.ev, (v) => { st.ev = v; draw(); });
+    buttons(ctl, 'Array', [['irr3', EARLIER.nbArray.irr3], ['patchs', EARLIER.nbArray.patchs]], st.a, (v) => { st.a = v; draw(); });
+    function draw() {
+      const cases = EARLIER.nb.filter((c) => c.a === st.a), idx = cases.map((_, i) => i);
+      const keys = ['dn', 'fix1', 'fix2', 'ms'];
+      staticLegend(document.getElementById('ea-nb-legend'), keys.map((k) => [METHODS[k].color, k === 'ms' ? 'Max SINR L30' : METHODS[k].short]));
+      lineChart(document.getElementById('ea-nb'), {
+        width: 660, height: 270, margin: { l: 46, b: 40 },
+        x: { min: -0.3, max: cases.length - 0.7, ticks: idx, fmt: (i) => `${cases[i].th}°, +${cases[i].jsr} dB`, label: 'jammer direction, jammer above the signal' },
+        y: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40], label: 'gap to the oracle, dB' },
+        series: keys.map((k) => ({ key: k, label: k === 'ms' ? 'Max SINR L30' : METHODS[k].short, color: METHODS[k].color, dash: METHODS[k].dash,
+          points: idx.map((i) => [i, Math.max(0, cases[i][st.ev][k])]), dots: true, width: 1.8 })),
+        tipTitle: (i) => { const c = cases[Math.round(i)]; return `${c.th}°, +${c.jsr} dB · oracle ${fmt(c.oracle[st.ev], 1)} dB MER`; },
+        tipFmt: (v) => fmt(v, 2) + ' dB', aria: 'Narrowband vs Wi-Fi gaps' });
+      document.getElementById('ea-nb-cap').textContent = st.ev === 'nb'
+        ? 'Narrowband signal: every null method is exact (no bandwidth, no squint); max SINR loses only its L30 margin.'
+        : st.ev === 'tone' ? 'Wi-Fi with a tone: detect & null misses by beam squint, most on the larger array; fix 1 removes it.'
+        : 'Wi-Fi with a barrage jammer: no single frequency to null. Fix 1 is worst; fix 2 reaches the oracle; max SINR stays close.';
+    }
+    draw();
+  })();
+
+  // ── 5.1 steady explorer ──
+  (() => {
+    const st = { array: 'irregular_array_4', snr: 20, hardware: 'combined', stat: 'median', ymax: 20 };
+    const KEYS = ['none', 'dn', 'ms30', 'msrule', 'msbest', 'gap', 'gapideal', 'spectral', 'mmse', 'mvdr', 'mmse10', 'mvdr10', 'hybrid'];
+    const visible = new Set(['none', 'dn', 'msrule', 'msbest', 'gap', 'spectral', 'mvdr']);
+    const ctl = document.getElementById('st-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'Port SNR', [[5, '5 dB'], [20, '20 dB']], st.snr, (v) => { st.snr = v; draw(); });
+    buttons(ctl, 'Hardware', [['clean', 'as modelled'], ['combined', 'calibration error']], st.hardware, (v) => { st.hardware = v; draw(); });
+    buttons(ctl, 'Statistic', [['median', 'median'], ['p90', '90th percentile']], st.stat, (v) => { st.stat = v; draw(); });
+    buttons(ctl, 'Scale', [[20, '0–20 dB'], [3, '0–3 dB']], st.ymax, (v) => { st.ymax = v; draw(); });
+    toggleLegend(document.getElementById('st-legend'), KEYS, visible, () => draw());
+    function draw() {
+      const cells = DATA.steady.filter((c) => c.array === st.array && c.snr === st.snr && c.hardware === st.hardware).sort((a, b) => a.jnr - b.jnr);
+      const xs = cells.map((c) => c.jnr);
+      const pos = (j) => xs.indexOf(j);           // equal spacing: the JNR grid is uneven
+      lineChart(document.getElementById('st-chart'), {
+        width: 760, height: 320,
+        x: { min: 0, max: xs.length - 1, ticks: xs.map((_, i) => i), fmt: (i) => fmt(xs[i], 0), label: 'port JNR, dB (grid points, not to scale)' },
+        y: { min: 0, max: st.ymax, ticks: st.ymax === 3 ? [0, 1, 2, 3] : [0, 5, 10, 15, 20], label: 'gap to the oracle, dB',
+             clipNote: `values above ${st.ymax} dB drawn at ${st.ymax}` },
+        series: KEYS.filter((k) => visible.has(k)).map((k) => ({ key: k, label: METHODS[k].short, color: METHODS[k].color, dash: METHODS[k].dash,
+          points: cells.map((c) => [pos(c.jnr), c[st.stat][k]]), dots: true })),
+        tipTitle: (i) => `JNR ${fmt(xs[i], 0)} dB · oracle MER ${fmt(cells[i].oracle, 1)} dB`, aria: 'Steady-state gap' });
+      const worst = (k) => Math.max(...cells.map((c) => c[st.stat][k]));
+      document.getElementById('st-cap').textContent = `Worst over these six JNR cells: gap MVDR ${fmt(worst('gap'), 2)} dB, gap MVDR with ideal timing ${fmt(worst('gapideal'), 2)} dB, spectral MVDR ${fmt(worst('spectral'), 2)} dB, preamble MVDR ${fmt(worst('mvdr'), 2)} dB, MMSE ${fmt(worst('mmse'), 2)} dB, ` +
+        `max SINR rule ${fmt(worst('msrule'), 2)} dB, best L in hindsight ${fmt(worst('msbest'), 2)} dB, detect & null ${fmt(worst('dn'), 2)} dB.`;
+    }
+    draw();
+  })();
+
+  // ── 5.2 onset explorer ──
+  (() => {
+    const st = { array: 'irregular_array_4', cell: 's20_j20', hardware: 'combined', lat: 'same' };
+    const KEYS = ['none', 'dn', 'ms30', 'msrule', 'gap', 'gapideal', 'spectral', 'mmse', 'mvdr', 'hybrid'];
+    const visible = new Set(['dn', 'msrule', 'gap', 'gapideal', 'mvdr']);
+    const ctl = document.getElementById('on-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'JNR', [['s20_j20', '20 dB'], ['s20_j40', '40 dB']], st.cell, (v) => { st.cell = v; draw(); });
+    buttons(ctl, 'Hardware', [['clean', 'as modelled'], ['combined', 'calibration error']], st.hardware, (v) => { st.hardware = v; draw(); });
+    buttons(ctl, 'Latency', [['same', 'same packet'], ['next', 'next packet']], st.lat, (v) => { st.lat = v; draw(); });
+    toggleLegend(document.getElementById('on-legend'), KEYS, visible, () => draw());
+    function draw() {
+      const o = DATA.onset.find((x) => x.array === st.array && x.cell === st.cell && x.hardware === st.hardware);
+      lineChart(document.getElementById('on-chart'), {
+        width: 760, height: 300,
+        x: { min: o.packets[0], max: o.packets[o.packets.length - 1], ticks: [-5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45], fmt: (v) => fmt(v, 0), label: 'packets since the jammer switched on (88 µs each)' },
+        y: { min: 0, max: 20, ticks: [0, 5, 10, 15, 20], label: 'median gap to the oracle, dB', clipNote: 'values above 20 dB drawn at 20' },
+        bands: [{ x0: o.packets[0], x1: -0.5, label: 'jammer off', fill: 'var(--sunken)' }],
+        series: KEYS.filter((k) => visible.has(k)).map((k) => ({ key: k, label: METHODS[k].short, color: METHODS[k].color, dash: METHODS[k].dash,
+          points: o.packets.map((pk, i) => [pk, o[st.lat][k][i]]) })),
+        tipTitle: (x) => `packet ${x >= 0 ? '+' : ''}${fmt(x, 0)}`, aria: 'Onset gap' });
+    }
+    draw();
+  })();
+
+  // ── 5.3 tolerance ──
+  (() => {
+    const st = { array: 'irregular_array_4', cell: 'snr20_jsr40' };
+    const KEYS = ['none', 'dn', 'fix1', 'ms30', 'ms300'];
+    const ctl = document.getElementById('tol-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'Cell', [['snr20_jsr20', 'SNR 20, JSR +20'], ['snr20_jsr40', 'SNR 20, JSR +40'], ['snr5_jnr5', 'SNR 5, JNR 5']], st.cell, (v) => { st.cell = v; draw(); });
+    function draw() {
+      const t = DATA.tolerance.find((x) => x.array === st.array && x.cell === st.cell);
+      const keys = KEYS.filter((k) => Array.isArray(t.loss[k]) && t.loss[k].length);
+      lineChart(document.getElementById('tol-chart'), {
+        width: 760, height: 280,
+        x: { min: 0, max: 5, ticks: [0, 0.5, 1, 2, 3, 4, 5], fmt: (v) => fmt(v, v < 1 && v > 0 ? 1 : 0) + '°', label: 'RMS phase error per element' },
+        y: { min: 0, max: 25, ticks: [0, 5, 10, 15, 20, 25], label: 'median loss, dB', clipNote: 'values above 25 dB drawn at 25' },
+        series: keys.map((k) => ({ key: k, label: METHODS[k].short, color: METHODS[k].color, dash: METHODS[k].dash, dots: true,
+          points: t.phase_deg.map((x, i) => [x, t.loss[k][i]]) })),
+        tipTitle: (x) => fmt(x, 1) + '° RMS', aria: 'Calibration tolerance' });
+      const tol = (k) => (t.tol_deg[k] === undefined ? '–' : t.tol_deg[k] > 1e8 ? '> 5°' : fmt(t.tol_deg[k], 2) + '°');
+      document.getElementById('tol-cap').textContent = `3 dB lost at: detect & null ${tol('dn')}, fix 1 ${tol('fix1')}, max SINR L30 ${tol('ms30')}` +
+        (t.tol_deg.ms300 !== undefined ? `, L300 ${tol('ms300')}` : '') + `. Gap to the oracle at the combined point (1°, 0.5 dB, −30 dB): ` +
+        keys.map((k) => `${METHODS[k].short} ${fmt(t.combined_gap[k], 1)} dB`).join(', ') + '.';
+    }
+    draw();
+  })();
+
+  // ── 5.4 scheduler ──
+  (() => {
+    const st = { array: 'irregular_array_4', cell: 's20_j20', off: 'short', lat: 'same' };
+    const ctl = document.getElementById('sc-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'JNR', [['s20_j20', '20 dB'], ['s20_j40', '40 dB']], st.cell, (v) => { st.cell = v; draw(); });
+    buttons(ctl, 'Off gap', [['relocate', 'none'], ['short', '20 packets'], ['long', 'longer than the hold']], st.off, (v) => { st.off = v; draw(); });
+    buttons(ctl, 'Latency', [['same', 'same packet'], ['next', 'next packet']], st.lat, (v) => { st.lat = v; draw(); });
+    const M = [['dn', 'Detect & null'], ['fix1', 'Fix 1'], ['ms30', 'Max SINR L30'], ['msrule', 'Max SINR rule']];
+    function draw() {
+      const e = DATA.scheduler.find((x) => x.array === st.array && x.cell === st.cell && x.off === st.off);
+      const tr = st.lat === 'same' ? e.track_same : e.track_next;
+      const items = [];
+      for (const [k, label] of M) {
+        items.push({ key: k, label: label + ', delivered', value: tr[k + '_every'], color: '--rule2', display: fmt(tr[k + '_every'], 0) + ' %',
+          tip: `<b>${label}</b>, delivered loop<br>track ${fmt(tr[k + '_every'], 0)} %; never re-acquired ${fmt(e.never[k + '_every'], 0)} % of hops` });
+        items.push({ key: k, label: label + ', flush', value: tr[k + '_flush'], display: fmt(tr[k + '_flush'], 0) + ' %',
+          tip: `<b>${label}</b>, innovation trigger + flush<br>track ${fmt(tr[k + '_flush'], 0)} %; never re-acquired ${fmt(e.never[k + '_flush'], 0)} % of hops` });
+      }
+      hbars(document.getElementById('sc-chart'), { items, max: 100, ticks: [0, 25, 50, 75, 100], label: 'track score, %', labW: 210, rowH: 26, aria: 'Scheduler track score' });
+    }
+    draw();
+  })();
+
+  renderSituations(document.getElementById('sit-chooser'), document.getElementById('sit-panel'));
+})();
+</script>

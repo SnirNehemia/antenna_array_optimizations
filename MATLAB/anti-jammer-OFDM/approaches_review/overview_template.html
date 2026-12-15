@@ -1,0 +1,387 @@
+<title>Anti-Jam Approaches Overview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__COMMON_CSS__*/
+.knowledge{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px;font-family:var(--sans);font-size:.85rem;align-items:stretch;}
+.knowledge .hd{font-weight:600;color:var(--ink2);padding:4px 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;}
+.knowledge .rowhd{font-weight:600;color:var(--ink2);padding:10px 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;align-self:center;}
+.knowledge .box{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0;}
+.knowledge .box.best{border-color:var(--m-mvdr);box-shadow:inset 0 0 0 1px var(--m-mvdr);}
+.knowledge .box .m{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--ink);}
+.knowledge .box .t{color:var(--ink3);font-size:.8rem;margin-top:3px;}
+@media (max-width:600px){.knowledge{grid-template-columns:1fr;} .knowledge .hd:first-child{display:none;}}
+.steps{counter-reset:step;list-style:none;padding:0;margin:14px 0;display:grid;gap:10px;}
+.steps li{counter-increment:step;display:grid;grid-template-columns:2.2rem 1fr;gap:10px;font-family:var(--sans);font-size:.9rem;line-height:1.5;}
+.steps li::before{content:counter(step);font-weight:700;color:var(--accent);font-size:1.1rem;}
+.steps b{color:var(--ink);}
+.ratebox{font-family:var(--sans);font-size:.82rem;color:var(--ink2);margin-top:6px;}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; tested on Wi-Fi OFDM &middot; overview</p>
+  <h1>Which anti-jam method to deliver, and where each one works</h1>
+  <p class="lede col">Over the past months we tested several ways for an antenna array to protect a radio link from a jammer, on your arrays with their CST patterns. The goal is a method that works with any communication protocol; Wi-Fi is the waveform we measured them on, because it is how you judge the result. This page sets the methods side by side: what each needs, where it shines, where it fails, and what we recommend you take forward.</p>
+  <div class="answer col">
+    <h3>Recommendation</h3>
+    <p><b>Deliver one adaptive beamformer that needs no protocol knowledge: gap MVDR.</b> It learns the jammer only in the silence between the wanted transmissions, which any half-duplex or bursty link has, so the wanted signal never enters what it learns and cannot be cancelled by mistake. On the Wi-Fi packets it was within 0.3&nbsp;dB of the best possible in 47 of 48 settings (0.8&nbsp;dB in the last), including the moderate-jammer cases where max SINR loses 6&ndash;7&nbsp;dB, with no training field and no setting to tune. For a link that never pauses, the same beamformer runs as <b>max SINR</b> with its loading set by rule. Both need each element's samples and the wanted signal's direction from the patterns, nothing about the waveform; add the <b>re-scan trigger</b> for a jammer that moves.</p>
+    <p><b>Add two plug-ins where they apply.</b> An <b>RF notch</b> at a narrowband jammer's measured frequency: the only protection we found against a jammer inside the main beam. And where the waveform carries a known training field, the <i>preamble-trained</i> mode, which matched gap MVDR on Wi-Fi (within 0.4&nbsp;dB everywhere); it matters most for continuous links that carry pilots.</p>
+    <p><b>Not yet proven:</b> when a strong jammer appears on imperfectly calibrated hardware, gap MVDR's silence detector needs up to 8 packets to lock on (3.8&nbsp;dB lost over the first 10 in the worst case). Pulsed, hopping and wideband jammers were not run with it, and every study assumes perfect packet timing. If the receiver exposes no per-element samples at all, only a beam-switching method steered by a link-quality reading remains (3&ndash;4&nbsp;dB short in simulation). Detect&nbsp;&amp;&nbsp;null and fix&nbsp;1 suit only hardware calibrated far better than 1&deg;.</p>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="col">
+    <h2>1. The problem, and how we score it</h2>
+    <p>An array combines its elements with a set of complex <i>weights</i>. Good weights point the array's main beam at the wanted transmitter and put a <i>null</i>, a direction of near-zero gain, on the jammer. Every method on this page is a different way of choosing those weights from what the receiver sees.</p>
+    <p>We test on Wi-Fi because that is how you judge the result; apart from the preamble-trained plug-in, none of the methods depends on it. We score a method by the <b>MER</b> of the received Wi-Fi signal (modulation error ratio, the inverse of EVM: higher is cleaner). The reference is an <b>oracle</b> that knows the true jammer and the true hardware and picks the best possible weights. A method's score is how many dB it lands <b>short of the oracle</b>. 0&nbsp;dB means it found the best weights; 3&nbsp;dB short is a noticeable loss; 10&nbsp;dB short usually costs a Wi-Fi rate step.</p>
+  </div>
+  <div class="fig">
+    <h4>MER and the Wi-Fi rate it supports</h4>
+    <p class="sub">Thresholds used in every report: 5, 16 and 25&nbsp;dB MER carry 6, 24 and 54&nbsp;Mb/s.</p>
+    <div id="rate-scale"></div>
+  </div>
+</section>
+
+<section id="approaches">
+  <div class="col">
+    <h2>2. The approaches in brief</h2>
+    <p>Every method needs two pieces of knowledge: <b>where the jammer is</b>, and <b>where the wanted signal comes from on this hardware</b>. Where it gets them decides where it fails.</p>
+  </div>
+  <div class="fig">
+    <h4>Where each method gets its two pieces of knowledge</h4>
+    <p class="sub">"From the model" means from the CST patterns, which real hardware never matches exactly. "From the data" means learned from what the array actually receives.</p>
+    <div class="knowledge">
+      <div class="hd"></div><div class="hd">Signal direction from the model</div><div class="hd">Signal direction measured from the data</div>
+      <div class="rowhd">Jammer from the model</div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-dn)"></span>Detect &amp; null</div><div class="m"><span class="sw" style="background:var(--m-fix1)"></span>Fix 1</div><div class="t">Both pieces from the model: best on perfect hardware, first to break on real hardware.</div></div>
+      <div class="box"><div class="t">No method here: a measured signal direction makes a model-based jammer null unnecessary.</div></div>
+      <div class="rowhd">Jammer learned from the data</div>
+      <div class="box" style="border-color:var(--m-gap)"><div class="m"><span class="sw" style="background:var(--m-ms)"></span>Max SINR</div><div class="m"><span class="sw" style="background:var(--m-gap)"></span>Gap MVDR</div><div class="t">The jammer null follows the real hardware. Max SINR learns it with the signal present, so the model's slightly wrong signal direction makes it cancel part of the signal. Gap MVDR learns it only while the signal is silent: nothing to cancel.</div></div>
+      <div class="box"><div class="m"><span class="sw" style="background:var(--m-mvdr)"></span>Preamble-trained</div><div class="t">Both pieces from the data, no patterns at all. But it needs a known training field in the waveform.</div></div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-none)"></span><h3>No nulling</h3><span class="tag">the baseline</span></div>
+    <p>The array just points its beam at the signal. Every result is compared with this and with the oracle.</p>
+    <div class="four">
+      <div><p class="k shine">Shines</p>Nothing to compute or calibrate.</div>
+      <div><p class="k fail">Fails</p>Any jammer gets through: 6&ndash;8&nbsp;dB lost to a jammer only 5&nbsp;dB above the noise, 39&ndash;43&nbsp;dB lost at 40&nbsp;dB.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-dn)"></span><h3>Detect &amp; null</h3><span class="tag">find the jammer, then null its direction</span></div>
+    <p>A direction-finding scan (MUSIC) locates the jammer; the weights then place a null there, computed from the CST patterns at the Wi-Fi carrier.</p>
+    <div class="four">
+      <div><p class="k use">Needs</p>CST patterns; well-calibrated hardware; a direction scan, the most expensive step.</div>
+      <div><p class="k shine">Shines</p>Weak and moderate jammers: within 0.2&nbsp;dB of the oracle. Reacts within a few samples.</div>
+      <div><p class="k fail">Fails</p>Strong jammers: the null is built at the carrier but the jammer tone sits off it (3&ndash;4&nbsp;dB short at 40&nbsp;dB). With realistic calibration error, 15&ndash;17&nbsp;dB short.</div>
+      <div><p class="k use">Use when</p>Reference only; fix&nbsp;1 replaces it at no cost.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>Fix 1: frequency-aware null</h3><span class="tag">detect &amp; null, with the null at the jammer's own frequency</span></div>
+    <p>The same idea, but the null is computed at the tone's measured frequency from the array's multi-frequency (swept) patterns.</p>
+    <div class="four">
+      <div><p class="k use">Needs</p>A CST frequency sweep of the array; calibration far below 1&deg;.</div>
+      <div><p class="k shine">Shines</p>On hardware that matches the model it reaches the oracle (0.0&nbsp;dB short in the median). Pulsed jammers, and a jammer that switches on.</div>
+      <div><p class="k fail">Fails</p>Real calibration error: it loses 3&nbsp;dB at only 0.06&ndash;1.8&deg; RMS phase error, and up to 24&nbsp;dB at a realistic error. Without a frequency sweep, 13&ndash;22&nbsp;dB.</div>
+      <div><p class="k use">Use when</p>The hardware is calibrated far better than 1&deg; and 0.5&nbsp;dB.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-ms)"></span><h3>Max SINR</h3><span class="tag">learn the jammer from the data, keep the beam on the signal</span></div>
+    <p>The weights are computed from what the array has received over the last few packets: the jammer appears in those statistics and is nulled automatically, wherever it is and whatever the hardware does to it. Only the signal's direction comes from the CST patterns. A setting called the <i>loading</i> (L) decides how weak a jammer can be and still get nulled.</p>
+    <div class="four">
+      <div><p class="k use">Needs</p>The signal's direction from the patterns, and one setting: the loading, set by rule from the expected signal level.</div>
+      <div><p class="k shine">Shines</p>Strong jammers on real hardware; arrays without a frequency sweep. Cheap: one small matrix solve per packet.</div>
+      <div><p class="k fail">Fails</p>Moderate jammers on calibrated hardware: 6&ndash;7&nbsp;dB short, and no loading fixes it. Slow when a jammer switches on (up to 44 packets). Pulsed jammers.</div>
+      <div><p class="k use">Use when</p>The link never pauses (no silence for gap MVDR). It works with any waveform.</div>
+    </div>
+  </div>
+
+  <div class="entry" style="border-color:var(--m-gap)">
+    <div class="head"><span class="sw" style="background:var(--m-gap)"></span><h3>Gap MVDR</h3><span class="tag">recommended: learn the jammer while the wanted signal is silent</span></div>
+    <p>Most links are not on all the time: between packets, frames or bursts the wanted transmitter is silent while a jammer keeps going. A simple power detector at the combined output marks those silent stretches, and the beamformer learns the jammer from them alone. The signal's direction still comes from the CST patterns, but because the signal is never in what the beamformer learned, a small error in that direction costs almost nothing. We tested it with the shortest Wi-Fi idle time, 16&nbsp;&micro;s before each packet.</p>
+    <div class="four">
+      <div><p class="k use">Needs</p>Each element's samples; the signal's direction from the patterns; gaps in the wanted transmission. No waveform knowledge, no loading to set.</div>
+      <div><p class="k shine">Shines</p>Within 0.3&nbsp;dB of the oracle in 47 of the 48 settings, clean or calibrated hardware, weak to strong jammer (0.8&nbsp;dB in the last). Closes the moderate-jammer case where max SINR loses 6&ndash;7&nbsp;dB.</div>
+      <div><p class="k fail">Fails or untested</p>A link with no gaps. A strong jammer appearing on calibrated hardware: up to 8 packets to lock on. Pulsed, hopping and wideband jammers not yet run.</div>
+      <div><p class="k use">Use when</p>The recommended core for any link with idle time.</div>
+    </div>
+    <p class="note">A variant that needs no gaps, <b>spectral MVDR</b>, learns a narrowband jammer from its own frequencies. It works against jammers stronger than the signal (within 0.4&nbsp;dB) but misses weaker ones entirely, so it is a fallback for continuous links, not the core.</p>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-mvdr)"></span><h3>Preamble-trained max SINR</h3><span class="tag">plug-in: measure the signal direction from every packet's training field</span></div>
+    <p>Every Wi-Fi packet starts with a training field whose content the standard fixes. Comparing what each element received during those 8&nbsp;&micro;s with what was sent gives the signal's direction <i>as this hardware delivers it</i>, including all calibration error. The jammer is then nulled from the rest of the received data, as in max SINR. This is a well-known technique (it is how LTE and 5G base stations reject interference); what is new here is measuring it on your arrays.</p>
+    <div class="four">
+      <div><p class="k use">Needs</p>Each element's samples before the Wi-Fi modem combines them; a signal with a known preamble; an 8&nbsp;&micro;s buffer.</div>
+      <div><p class="k shine">Shines</p>Everywhere we tested it: typical result 0.0&ndash;0.4&nbsp;dB short in all 48 settings, clean or calibrated hardware, weak or strong jammer. Protected from the first jammed packet. No patterns needed.</div>
+      <div><p class="k fail">Not yet tested</p>Finding packets under a strong jammer; a jammer that is off during the training field; a jammer that hops. Two arrays only, one jammer type (a tone).</div>
+      <div><p class="k use">Use when</p>A plug-in for waveforms with a known training field. It matched gap MVDR on Wi-Fi, so it matters most for continuous links that carry pilots.</div>
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--ink3)"></span><h3>Add-on: the re-scan trigger</h3><span class="tag">for a jammer that moves</span></div>
+    <p>Not a beamformer of its own. It watches for a sudden change in what the array receives; when it fires, the method forgets its old picture and scans afresh for 10 packets.</p>
+    <div class="four">
+      <div><p class="k shine">Shines</p>A hopping jammer: detect &amp; null and fix&nbsp;1 re-acquire on the hop's first packet (100&nbsp;%, against 31&ndash;54&nbsp;% without it), with 15&nbsp;% of the scans.</div>
+      <div><p class="k fail">Limits</p>A false trigger from bursty traffic was not tested. It cannot fix a method's own limits (beam squint, a wrong loading).</div>
+    </div>
+  </div>
+</section>
+
+<section id="situations">
+  <div class="col">
+    <h2>3. Which method for which situation</h2>
+    <p>Pick a situation. Each card gives the verdict, the measured number (typical result across arrays, signal levels and seeds), and where it comes from. Max SINR is shown with its loading set by rule unless the card says otherwise. Dashed cards are add-ons, other tools from section 7, and spectral MVDR (section 2).</p>
+  </div>
+  <div class="sit" id="sit-chooser" role="group" aria-label="Situation"></div>
+  <div id="sit-panel"></div>
+</section>
+
+<section id="demo">
+  <div class="col">
+    <h2>4. Try it: calibration and jammer strength</h2>
+    <p>A small illustrative array (8 elements in a line) computed live in this page. Move the sliders to see how much each method loses. This shows the mechanism only; the measured numbers on your arrays are in sections 3 and 5.</p>
+  </div>
+  <div class="fig">
+    <div class="ctlrow" id="demo-ctl"></div>
+    <div class="grid2">
+      <div>
+        <h4>How far each method lands from the best possible</h4>
+        <p class="sub">dB short of the oracle; the label gives the Wi-Fi rate the method still carries.</p>
+        <div id="demo-bars"></div>
+      </div>
+      <div>
+        <h4>The beam each method forms</h4>
+        <p class="sub">Gain in every direction, where 0&nbsp;dB is the most the array can give (all elements adding together). A deep dip at the jammer means it is nulled; the dot shows the gain toward the signal, and a dot far below 0&nbsp;dB means the method has cancelled part of the signal.</p>
+        <div class="ctlrow" id="demo-beam-ctl"></div>
+        <div id="demo-beam"></div>
+      </div>
+    </div>
+    <p class="figcap">Signal at 10&deg;, jammer at 60&deg;. Calibration error: every element's phase is off by the RMS value shown, and its gain by half that number in dB. Max SINR uses the loading rule. Gap MVDR learns from one 16&nbsp;&micro;s silent stretch. The oracle knows the true hardware.</p>
+  </div>
+</section>
+
+<section id="measured">
+  <div class="col">
+    <h2>5. What we measured on your arrays</h2>
+    <p>1,728 simulated Wi-Fi cases on the two arrays with a CST frequency sweep: 12 signal and jammer directions, 3 noise seeds on the modelled hardware and 3 hardware builds with calibration error, signal 5 or 20&nbsp;dB above the noise, jammer from 5&nbsp;dB below to 40&nbsp;dB above it. Each bar is the typical (median) case.</p>
+  </div>
+  <div class="fig">
+    <div class="ctlrow" id="meas-ctl"></div>
+    <div id="meas-bars"></div>
+    <p class="figcap" id="meas-cap"></p>
+  </div>
+</section>
+
+<section id="onset">
+  <div class="col">
+    <h2>6. When a jammer switches on</h2>
+    <p>Packet by packet, how far each method is from the oracle as a jammer appears (packet 0, outlined). Green is within 1&nbsp;dB, amber 1&ndash;3&nbsp;dB, red more. A receiver that can only apply weights from the previous packet loses packet 0 with every method.</p>
+  </div>
+  <div class="fig">
+    <div class="ctlrow" id="onset-ctl"></div>
+    <div id="onset-strip"></div>
+    <div class="legend" style="margin-top:10px"><span><span class="sw" style="border-radius:2px;background:var(--v-good-bg)"></span>under 1&nbsp;dB</span><span><span class="sw" style="border-radius:2px;background:color-mix(in srgb, var(--v-ok) 35%, var(--v-ok-bg))"></span>1&ndash;3&nbsp;dB</span><span><span class="sw" style="border-radius:2px;background:color-mix(in srgb, var(--v-bad) 45%, var(--v-bad-bg))"></span>3&ndash;10&nbsp;dB</span><span><span class="sw" style="border-radius:2px;background:var(--v-bad)"></span>over 10&nbsp;dB short of the oracle</span></div>
+    <p class="figcap">Median of 24 runs (8 direction pairs &times; 3 seeds or hardware builds). One packet is 88&nbsp;&micro;s. With calibration error, max SINR is short even before the jammer appears: it cancels part of the wanted signal whenever the signal direction it takes from the model is off. Gap MVDR's slow start against a 40&nbsp;dB jammer with calibration error is its silence detector locking on.</p>
+  </div>
+</section>
+
+<section id="earlier">
+  <div class="col">
+    <h2>7. Earlier studies: three more tools</h2>
+    <p>Three earlier studies answer situations the Wi-Fi campaign did not. The first two were run in our earlier array simulator, which scores the signal-to-interference ratio at the array output rather than Wi-Fi MER, so read their numbers as indications of size, not as MER.</p>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-notch)"></span><h3>RF notch at the jammer's frequency</h3><span class="tag">an add-on to any spatial method</span></div>
+    <p>The receiver finds the jammer's exact frequency (to about 2&nbsp;kHz) and an RF filter removes a 200&nbsp;kHz slice around it. It works by frequency, not direction, so it covers what no beam can: a jammer in the same direction as the wanted signal.</p>
+    <div class="fig" style="margin:10px 0 6px"><h4>Signal-to-interference at the array output, with and without the notch</h4><p class="sub">6-element array (patchs_with_monopoles), jammer 20&nbsp;dB above the noise. Higher is better.</p><div id="ov-notch"></div></div>
+    <div class="four">
+      <div><p class="k shine">Shines</p>A jammer inside the main beam: from no protection to 27.9&nbsp;dB. A small array with few spare elements: +9.4&nbsp;dB on top of its null.</div>
+      <div><p class="k fail">Fails</p>Wideband jammers: a notch wide enough to cover them removes the signal. Adds almost nothing where the null is already deep.</div>
+    </div>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-bandit)"></span><h3>Beam switching by link quality</h3><span class="tag">when the receiver gives no per-element samples</span></div>
+    <p>A codebook of beams, each with a null in a different sector, is built in advance from the patterns. The receiver tries them and keeps the one with the best link-quality reading (SINR or EVM). It needs nothing but that reading.</p>
+    <div class="four">
+      <div><p class="k shine">Shines</p>Needs no access inside the receiver. Above the threshold 85&ndash;97&nbsp;% of the time on a 20-element array, recovering at once after a jump.</div>
+      <div><p class="k fail">Fails</p>3&ndash;4&nbsp;dB short of the best possible, worse while the jammer drifts (time spent trying beams). Its codebook comes from the model, so calibration error matters (untested). The simpler gradient search (SPSA) was far too slow.</div>
+    </div>
+  </div>
+  <div class="entry">
+    <div class="head"><span class="sw" style="background:var(--m-fix2)"></span><h3>Narrowband signals and wideband jammers</h3><span class="tag">the same jammer, scored as a narrowband signal and as Wi-Fi</span></div>
+    <p>With a narrowband signal, detect &amp; null is exact: its weakness on Wi-Fi is the signal's bandwidth, not the method. Against a wideband (barrage) jammer, the null at one frequency fails, max SINR stays within 0&ndash;2.3&nbsp;dB, and a null spread across the band (fix&nbsp;2) reaches the best possible.</p>
+  </div>
+</section>
+
+<section id="caveats">
+  <div class="col">
+    <h2>8. What is proven, and what is not yet</h2>
+  </div>
+    <div class="grid3" style="margin-top:14px">
+      <div class="card" style="margin:0"><h4><span class="chip good">solid</span></h4><ul class="tight" style="font-family:var(--sans);font-size:.88rem">
+        <li>Model-based nulls (detect &amp; null, fix&nbsp;1) are limited by calibration.</li>
+        <li>Max SINR's losses come from taking the signal direction from the model.</li>
+        <li>Learning the jammer only while the signal is silent removes those losses with no training field (47 of 48 settings within 0.3&nbsp;dB); so does measuring the direction from a training field.</li>
+        <li>No spatial method protects against a jammer in the main beam; a notch can, if the jammer is narrowband.</li></ul></div>
+      <div class="card" style="margin:0"><h4><span class="chip ok">indicative</span></h4><ul class="tight" style="font-family:var(--sans);font-size:.88rem">
+        <li>Two arrays, one jammer type (a continuous tone), 20&nbsp;MHz Wi-Fi as the test waveform.</li>
+        <li>The notch and beam-switching numbers come from the earlier simulator, not from Wi-Fi.</li>
+        <li>The calibration error model is ours; real units should be measured.</li>
+        <li>Perfect packet timing is assumed in every study, and a 16&nbsp;&micro;s silence before every packet in the gap MVDR study.</li></ul></div>
+      <div class="card" style="margin:0"><h4><span class="chip na">to check next</span></h4><ul class="tight" style="font-family:var(--sans);font-size:.88rem">
+        <li>Gap MVDR's silence detector on real traffic, and its first packets after a strong jammer appears.</li>
+        <li>Pulsed, hopping and wideband jammers with gap MVDR.</li>
+        <li>Packet detection while a strong jammer is on.</li></ul></div>
+    </div>
+</section>
+
+<section id="tool">
+  <div class="col">
+    <h2>9. Proposal: the tool we would deliver</h2>
+    <p><span class="pill">for discussion at the next meeting</span></p>
+    <p>A MATLAB application that lets your engineers test any array against any jammer scenario and get back a configuration for the delivered algorithm:</p>
+    <ol class="steps">
+      <li><div><b>Load the array.</b> CST exports, one file per element; a frequency sweep if you have one.</div></li>
+      <li><div><b>Set the scene.</b> The waveform (Wi-Fi first; any protocol, with or without gaps and a training field); the wanted signal's direction and expected SNR range; the hardware's calibration class; the jammer policy: strength, direction, and schedule (continuous, switching, hopping, pulsed).</div></li>
+      <li><div><b>Simulate.</b> The waveform through the array, every method on the same samples.</div></li>
+      <li><div><b>Report.</b> MER, EVM and Wi-Fi rate per method, with figures like the ones on this page.</div></li>
+      <li><div><b>Recommend.</b> The core (gap MVDR, or max SINR for a link without gaps) and the plug-ins that apply (notch, training field), with their settings: memory length, detector threshold, loading for max SINR, trigger threshold, latency.</div></li>
+    </ol>
+    <p>To scope it, we need five answers from you: which waveforms must it protect, do they pause between transmissions, and do they carry a known training field? Can the receiver give us each element's samples before the modem, and buffer one packet? What is the calibration specification? Which jammer behaviours matter most? On which platform must it run?</p>
+  </div>
+</section>
+
+<footer class="col">
+  Anti-jam beamforming &middot; Wi-Fi OFDM &middot; generated by <code>approaches_review/build_reviews.m</code> from the studies' result files on <span id="created"></span>. The detailed engineering version of this page is <code>approaches_deep_dive.html</code>.
+</footer>
+</div>
+
+<script>
+/*__COMMON_JS__*/
+const DATA = /*__DATA__*/null;
+(() => {
+  const { h, METHODS, fmt, buttons, slider, lineChart, hbars, strip, gapColor, rateOf, TOY, s } = RV;
+  document.getElementById('created').textContent = DATA.created.slice(0, 10);
+
+  // ── rate scale ──
+  (() => {
+    const W = 660, H = 64, x0 = 20, x1 = 640, lo = -5, hi = 35;
+    const sx = (v) => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'MER scale with Wi-Fi rate thresholds' });
+    const bands = [[lo, 5, 'link lost', '--v-bad-bg'], [5, 16, '6 Mb/s', '--v-ok-bg'], [16, 25, '24 Mb/s', '--v-na-bg'], [25, hi, '54 Mb/s', '--v-good-bg']];
+    for (const [a, b, t, c] of bands) {
+      svg.append(s('rect', { x: sx(a), y: 8, width: sx(b) - sx(a), height: 26, style: `fill:var(${c})` }));
+      svg.append(s('text', { x: (sx(a) + sx(b)) / 2, y: 25, 'text-anchor': 'middle', class: 'lbl' }, t));
+    }
+    for (const t of [-5, 0, 5, 10, 15, 20, 25, 30, 35]) svg.append(s('text', { x: sx(t), y: 50, 'text-anchor': 'middle' }, fmt(t, 0)));
+    svg.append(s('text', { x: x1, y: 62, 'text-anchor': 'end' }, 'MER, dB'));
+    document.getElementById('rate-scale').append(svg);
+  })();
+
+  // ── situations ──
+  renderSituations(document.getElementById('sit-chooser'), document.getElementById('sit-panel'));
+
+  // ── earlier studies: RF notch (EARLIER.notch, milestone P10) ──
+  hbars(document.getElementById('ov-notch'), {
+    items: EARLIER.notch.flatMap((c) => [
+      { key: 'ms', label: c.label + ': null only', value: c.nullOnly, display: fmt(c.nullOnly, 1) + ' dB',
+        tip: `<b>${c.label}</b><br>spatial null only: ${fmt(c.nullOnly, 1)} dB` + (c.availFrom !== null ? `<br>above threshold ${fmt(c.availFrom, 1)} % of the time` : '') },
+      { key: 'notch', label: '+ RF notch', value: c.withNotch, display: fmt(c.withNotch, 1) + ' dB',
+        tip: `<b>${c.label}</b><br>null + notch: ${fmt(c.withNotch, 1)} dB` + (c.availTo !== null ? `<br>above threshold ${fmt(c.availTo, 1)} % of the time` : '') },
+    ]),
+    max: 40, ticks: [0, 10, 20, 30, 40], label: 'output signal-to-interference, dB (earlier simulator, not MER)', labW: 240, width: 640, rowH: 26, aria: 'RF notch benefit' });
+
+  // ── toy demo ──
+  (() => {
+    const p = { snrDb: 20, jnrDb: 30, phaseDeg: 1, gainDb: 0.5, thetaS: 10, thetaJ: 60, L: 30, seed: 7 };
+    let beamKey = 'gap';
+    const ctl = document.getElementById('demo-ctl');
+    slider(ctl, { id: 'demo-cal', label: 'Calibration error', min: 0, max: 3, step: 0.05, value: 1,
+      fmt: (v) => fmt(v, 2) + '° RMS', onInput: (v) => { p.phaseDeg = v; p.gainDb = v / 2; draw(); } });
+    slider(ctl, { id: 'demo-jnr', label: 'Jammer above noise', min: 0, max: 50, step: 1, value: 30,
+      fmt: (v) => fmt(v, 0) + ' dB', onInput: (v) => { p.jnrDb = v; draw(); } });
+    buttons(ctl, 'Signal', [[5, 'weak (5 dB)'], [20, 'strong (20 dB)']], 20, (v) => { p.snrDb = v; draw(); });
+    const KEYS = ['none', 'dn', 'fix1', 'msrule', 'gap', 'mvdr'];
+    const NAMES = { none: 'No nulling', dn: 'Detect & null', fix1: 'Fix 1', msrule: 'Max SINR', gap: 'Gap MVDR', mvdr: 'Preamble-trained' };
+    buttons(document.getElementById('demo-beam-ctl'), 'Beam of', KEYS.slice(1).map((k) => [k, NAMES[k]]), beamKey, (v) => { beamKey = v; draw(); });
+    function draw() {
+      const r = TOY.run(p);
+      hbars(document.getElementById('demo-bars'), {
+        items: KEYS.map((k) => {
+          const mer = r.sinr[k];
+          return { key: k === 'msrule' ? 'ms' : k, label: NAMES[k], value: r.loss[k],
+            display: fmt(r.loss[k], 1) + ' dB · ' + rateOf(mer).label,
+            tip: `<b>${NAMES[k]}</b><br>${fmt(r.loss[k], 2)} dB short of the oracle<br>MER about ${fmt(mer, 1)} dB: ${rateOf(mer).label}` };
+        }), max: 30, ticks: [0, 10, 20, 30], label: 'dB short of the oracle (bars stop at 30)', labW: 112, width: 390, rowH: 34, aria: 'Loss per method' });
+      const key = beamKey;
+      const col = METHODS[key === 'msrule' ? 'ms' : key].color;
+      const jg = r.gainToward(key, p.thetaJ, r.fJ), sg = r.signalGain(key);
+      lineChart(document.getElementById('demo-beam'), {
+        width: 400, height: 250, margin: { l: 42, b: 36 },
+        x: { min: -90, max: 90, ticks: [-90, -60, -30, 0, 30, 60, 90], fmt: (v) => fmt(v, 0) + '°', label: 'direction' },
+        y: { min: -60, max: 5, ticks: [-60, -40, -20, 0], label: 'gain, dB' },
+        series: [{ key, label: NAMES[key], color: col, points: r.pattern(key), width: 1.8 }],
+        vlines: [{ x: p.thetaS, label: 'signal ' + fmt(sg, 0) + ' dB', color: 'var(--ink3)' }, { x: p.thetaJ, label: 'jammer ' + fmt(jg, 0) + ' dB', color: 'var(--v-bad)', dy: 24 }],
+        markers: [{ x: p.thetaS, y: Math.max(-60, sg), color: col, r: 4 }],
+        tipTitle: (x) => fmt(x, 1) + '°', tipFmt: (v) => fmt(v, 1) + ' dB', aria: 'Beam pattern' });
+    }
+    draw();
+  })();
+
+  // ── measured bars ──
+  (() => {
+    const st = { array: 'irregular_array_4', snr: 20, hardware: 'combined', jnr: 10 };
+    const ctl = document.getElementById('meas-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'Hardware', [['clean', 'as modelled'], ['combined', 'calibration error']], st.hardware, (v) => { st.hardware = v; draw(); });
+    buttons(ctl, 'Signal', [[5, '5 dB'], [20, '20 dB']], st.snr, (v) => { st.snr = v; draw(); });
+    buttons(ctl, 'Jammer above noise', [-5, 0, 5, 10, 20, 40].map((j) => [j, (j > 0 ? '+' : '') + RV.minus(String(j)) + ' dB']), st.jnr, (v) => { st.jnr = v; draw(); });
+    const KEYS = [['none', 'No nulling'], ['dn', 'Detect & null'], ['ms30', 'Max SINR, L = 30'], ['msrule', 'Max SINR, rule'], ['gap', 'Gap MVDR'], ['mvdr', 'Preamble-trained']];
+    function draw() {
+      const c = DATA.steady.find((x) => x.array === st.array && x.snr === st.snr && x.hardware === st.hardware && x.jnr === st.jnr);
+      hbars(document.getElementById('meas-bars'), {
+        items: KEYS.map(([k, label]) => {
+          const g = c.median[k], mer = c.oracle - g;
+          return { key: k, label, value: g, display: fmt(g, 2) + ' dB · ' + rateOf(mer).label,
+            tip: `<b>${label}</b><br>median ${fmt(g, 2)} dB short; 90 % of cases within ${fmt(c.p90[k], 2)} dB<br>MER about ${fmt(mer, 1)} dB` };
+        }), max: 20, ticks: [0, 5, 10, 15, 20], label: 'dB short of the oracle, median case (bars stop at 20)', labW: 150, aria: 'Measured loss per method' });
+      document.getElementById('meas-cap').textContent = `The oracle reaches ${fmt(c.oracle, 1)} dB MER here (${rateOf(c.oracle).label}). ` +
+        'Fix 1 was not part of this run; on hardware as modelled it matches detect & null and removes its strong-jammer loss. "Calibration error" is 1° phase, 0.5 dB gain and a −30 dB pattern ripple per element.';
+    }
+    draw();
+  })();
+
+  // ── onset strip ──
+  (() => {
+    const st = { array: 'irregular_array_4', cell: 's20_j20', hardware: 'combined', lat: 'same' };
+    const ctl = document.getElementById('onset-ctl');
+    buttons(ctl, 'Array', [['irregular_array_4', 'irregular_array_4'], ['patchs_with_monopoles', 'patchs_with_monopoles']], st.array, (v) => { st.array = v; draw(); });
+    buttons(ctl, 'Jammer', [['s20_j20', '20 dB'], ['s20_j40', '40 dB']], st.cell, (v) => { st.cell = v; draw(); });
+    buttons(ctl, 'Hardware', [['clean', 'as modelled'], ['combined', 'calibration error']], st.hardware, (v) => { st.hardware = v; draw(); });
+    buttons(ctl, 'Weights applied to', [['same', 'the same packet'], ['next', 'the next packet']], st.lat, (v) => { st.lat = v; draw(); });
+    const ROWS = [['none', 'No nulling'], ['dn', 'Detect & null'], ['ms30', 'Max SINR, L = 30'], ['msrule', 'Max SINR, rule'], ['gap', 'Gap MVDR'], ['mvdr', 'Preamble-trained']];
+    function draw() {
+      const o = DATA.onset.find((x) => x.array === st.array && x.cell === st.cell && x.hardware === st.hardware);
+      const keep = o.packets.map((p, i) => [p, i]).filter(([p]) => p >= -3 && p <= 24);
+      strip(document.getElementById('onset-strip'), {
+        packets: keep.map(([p]) => p),
+        rows: ROWS.map(([k, label]) => ({ key: k, label, values: keep.map(([, i]) => o[st.lat][k][i]) })),
+        colorOf: gapColor });
+    }
+    draw();
+  })();
+})();
+</script>

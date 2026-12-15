@@ -1,0 +1,253 @@
+<title>Anti-Jam Algorithms Catalogue</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__COMMON_CSS__*/
+.alg{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 18px;margin:12px 0;}
+.alg .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 6px;}
+.alg .head h3{margin:0;font-size:1.05rem;}
+.alg .head .sw{align-self:center;width:12px;height:12px;}
+.alg .what{margin:0 0 8px;font-size:.95rem;}
+.alg dl{display:grid;grid-template-columns:118px 1fr;gap:5px 14px;margin:0;font-family:var(--sans);font-size:.86rem;line-height:1.5;}
+.alg dt{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);padding-top:3px;}
+.alg dd{margin:0;min-width:0;}
+.alg dd.ours{color:var(--ink);}
+@media (max-width:600px){.alg dl{grid-template-columns:1fr;gap:1px;} .alg dd{margin-bottom:6px;}}
+.status{display:inline-block;font-family:var(--sans);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 8px;border-radius:999px;border:1px solid currentColor;}
+.st-core{color:var(--v-good);} .st-fall{color:var(--m-ms);} .st-plug{color:var(--m-mvdr);}
+.st-ref{color:var(--ink3);} .st-closed{color:var(--v-bad);} .st-sim{color:var(--m-spectral);}
+.alg.closed{border-style:dashed;}
+td.c{white-space:nowrap;}
+.honest{font-family:var(--sans);font-size:.9rem;}
+.honest td:first-child{font-weight:600;color:var(--ink);white-space:nowrap;}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; every algorithm we wrote &middot; about 8 minutes</p>
+  <h1>The algorithms: when to use each, and what we added to the textbook</h1>
+  <p class="lede col">Sixteen algorithms, built in two phases: the milestone simulator (pattern-level SINR, 2026-08 to 09) and the Wi-Fi OFDM studies (MER on packets, 2026-10 to 12). For each: what it does, when to use it, where it comes from, and what is ours.</p>
+  <div class="answer col">
+    <h3>The honest summary</h3>
+    <p>No algorithm here is new at its core. Every one is a textbook method: Capon / MVDR, MUSIC, LCMV, the Kalman filter, SPSA, Thompson sampling. What we added is of three kinds, and it is where the dB came from:</p>
+    <ul>
+      <li><b>How to feed it.</b> Learning the jammer in the silences after the combiner (gap MVDR), a second short memory for detection, flushing the memory when the covariance jumps.</li>
+      <li><b>How to set it.</b> A closed-form loading rule from the calibration spec, a Kalman lead derived instead of tuned, one time constant shared by everything.</li>
+      <li><b>Evidence on your arrays.</b> Which textbook choice wins on real CST patterns with realistic calibration error, paired case for case, and which plausible ideas measure worthless.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="table">
+  <div class="col">
+    <h2>1. At a glance</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Algorithm</th><th>Status</th><th>Use when</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#gap">Gap MVDR</a></td><td class="c"><span class="status st-core">Core</span></td><td>The wanted link pauses between transmissions (almost every link)</td></tr>
+        <tr><td><a href="#ms">Max SINR at the loading rule</a></td><td class="c"><span class="status st-fall">Fallback</span></td><td>The link never pauses and carries no known pilots</td></tr>
+        <tr><td><a href="#pre">Preamble MVDR / MMSE</a></td><td class="c"><span class="status st-plug">Plug-in</span></td><td>The waveform carries a known training field</td></tr>
+        <tr><td><a href="#notch">Frequency estimate + RF notch</a></td><td class="c"><span class="status st-plug">Plug-in</span></td><td>A narrowband jammer, above all in the main beam</td></tr>
+        <tr><td><a href="#trig">Re-scan trigger</a></td><td class="c"><span class="status st-plug">Plug-in</span></td><td>Always, with any of the above: a jammer that hops or appears</td></tr>
+        <tr><td><a href="#cv">CV-Kalman direction predictor</a></td><td class="c"><span class="status st-sim">Simulator only</span></td><td>A drifting jammer, with a direction-based null</td></tr>
+        <tr><td><a href="#pres">Fast presence + pre-null</a></td><td class="c"><span class="status st-sim">Simulator only</span></td><td>A jammer that keeps switching on and off, with a direction-based null</td></tr>
+        <tr><td><a href="#bandit">Codebook bandit</a></td><td class="c"><span class="status st-sim">Simulator only</span></td><td>The receiver gives no element samples, only a quality reading</td></tr>
+        <tr><td><a href="#spectral">Spectral MVDR</a></td><td class="c"><span class="status st-ref">Niche</span></td><td>A continuous link against a strong narrowband jammer</td></tr>
+        <tr><td><a href="#fix2">Fix 2: band null</a></td><td class="c"><span class="status st-ref">Niche</span></td><td>A barrage (wideband noise) jammer, with a direction-based null</td></tr>
+        <tr><td><a href="#dn">Detect &amp; null</a></td><td class="c"><span class="status st-ref">Reference</span></td><td>A benchmark; weak jammers only</td></tr>
+        <tr><td><a href="#fix1">Fix 1: frequency-aware null</a></td><td class="c"><span class="status st-ref">Reference</span></td><td>Hardware calibrated to ~0.1&deg;, which is not realistic</td></tr>
+        <tr><td><a href="#lcmv">LCMV tracker</a></td><td class="c"><span class="status st-ref">Superseded</span></td><td>Milestone baseline, replaced by max SINR</td></tr>
+        <tr><td><a href="#spsa">SPSA</a></td><td class="c"><span class="status st-closed">Closed</span></td><td>Never: too slow to converge</td></tr>
+        <tr><td><a href="#sel">Selective null</a></td><td class="c"><span class="status st-closed">Closed</span></td><td>Never: misses jammers below its threshold</td></tr>
+        <tr><td><a href="#hyb">Hybrid (measured direction in max SINR)</a></td><td class="c"><span class="status st-closed">Closed</span></td><td>Never: still cancels the signal</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">"Simulator only": tested in the milestone's pattern-level SINR simulator, never on Wi-Fi MER. "Niche": measured good in one situation only. Numbers below are dB short of the oracle (the best possible weights) unless stated.</p>
+  </div>
+</section>
+
+<section id="deliver">
+  <div class="col"><h2>2. The delivered stack</h2></div>
+
+  <div class="alg" id="gap" style="border-color:var(--m-gap)">
+    <div class="head"><span class="sw" style="background:var(--m-gap)"></span><h3>Gap MVDR</h3><span class="status st-core">Core</span></div>
+    <p class="what">Learns the jammer only while the wanted transmitter is silent, then places the minimum-variance beam on the model's signal direction. A block of samples counts as silent if its power at the previous weights' output is within 3&nbsp;dB of the quietest block.</p>
+    <dl>
+      <dt>Use when</dt><dd>The link pauses: half-duplex, bursty, TDD, packet-based. Needs element samples and the CST patterns. No protocol knowledge, no loading to tune.</dd>
+      <dt>Textbook</dt><dd>MVDR with sample-matrix inversion on signal-free data (Capon 1969; Reed, Mallett &amp; Brennan 1974); radar's signal-free "secondary data".</dd>
+      <dt>What we added</dt><dd class="ours">The silence detector runs <i>after the combiner</i>: at the element ports a 40&nbsp;dB jammer hides the packet (+1&nbsp;% power), after the null the packet stands 20&nbsp;dB above the gap. Result: within 0.3&nbsp;dB of the oracle in 47 of 48 conditions, 0.03&ndash;0.19&nbsp;dB where max SINR loses 5.7&ndash;6.9. Cost: up to 8 packets to lock on after a strong jammer appears.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="ms">
+    <div class="head"><span class="sw" style="background:var(--m-ms)"></span><h3>Max SINR at the loading rule</h3><span class="status st-fall">Fallback</span></div>
+    <p class="what">The same minimum-variance beam, learning from everything received, the wanted signal included (MPDR), with diagonal loading set by rule.</p>
+    <dl>
+      <dt>Use when</dt><dd>The link never pauses and has no known pilots. Strong jammers, wideband jammers, arrays without a frequency sweep.</dd>
+      <dt>Textbook</dt><dd>MPDR with diagonal loading (Capon 1969; Cox, Zeskind &amp; Owen 1987; Carlson 1988). Signal self-cancellation under steering error is well known.</dd>
+      <dt>What we added</dt><dd class="ours">A closed-form loading rule from the calibration spec: \(L = \varepsilon N\,\mathrm{SNR}_{\mathrm{top}}\), the lower edge of a "loading window" we derived and checked to 0.2&ndash;0.5&nbsp;dB on packets. It never self-cancels, and in its worst condition it matched the best loading chosen in hindsight (6.93 vs 6.95&nbsp;dB). We also proved where no loading works (the closed band, 5.7&ndash;6.9&nbsp;dB), which is what led to gap MVDR. And a bug fix: the forgetting factor applied once per batch, not per snapshot.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="pre">
+    <div class="head"><span class="sw" style="background:var(--m-mvdr)"></span><h3>Preamble MVDR / MMSE</h3><span class="status st-plug">Plug-in</span></div>
+    <p class="what">Fits the known training symbols to measure the signal's direction on the actual hardware, removes the signal, and runs MVDR on what is left.</p>
+    <dl>
+      <dt>Use when</dt><dd>The waveform has a known reference (Wi-Fi, LTE, 5G, most standards) and the receiver can sync under jamming. Mostly for continuous links with pilots.</dd>
+      <dt>Textbook</dt><dd>The reference-signal adaptive array (Widrow 1967); MMSE interference-rejection combining in LTE and 5G base stations.</dd>
+      <dt>What we added</dt><dd class="ours">Little: we showed that MMSE and MVDR on one block are the same weights, and that memory across packets on the residual is worth having. Worst condition 0.41&nbsp;dB, mean 0.12. Its real lesson, that a signal-free covariance is what matters, produced gap MVDR.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="notch">
+    <div class="head"><span class="sw" style="background:var(--m-notch)"></span><h3>Frequency estimate + RF notch</h3><span class="status st-plug">Plug-in</span></div>
+    <p class="what">A periodogram finds a narrowband jammer's carrier; a 200&nbsp;kHz RF notch is placed on it ahead of the beamformer.</p>
+    <dl>
+      <dt>Use when</dt><dd>The jammer is narrowband, especially inside the main beam where no spatial method can act. Never against a wideband jammer.</dd>
+      <dt>Textbook</dt><dd>Periodogram frequency estimation and a tunable notch filter: standard front-end interference excision.</dd>
+      <dt>What we added</dt><dd class="ours">The pairing with the array: the adaptation reads a tap before the notch (a notch in the only path blinds the covariance), and the notch commutes with the beamformer so its effect is exact. Main-beam jammer 0.0 &rarr; 27.9&nbsp;dB SINR; +9.4&nbsp;dB on a 6-element array, +0.02 on an 8-element one. Simulator only.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="trig">
+    <div class="head"><span class="sw" style="background:var(--ink3)"></span><h3>Re-scan trigger</h3><span class="status st-plug">Plug-in</span></div>
+    <p class="what">Compares each new covariance with the remembered one, whitened by it; when the largest eigenvalue of the ratio jumps above 10&nbsp;dB, it flushes the memory and starts afresh.</p>
+    <dl>
+      <dt>Use when</dt><dd>Always, alongside any beamformer with memory: a jammer that hops, appears or changes power.</dd>
+      <dt>Textbook</dt><dd>Covariance change detection (likelihood-ratio tests for equal covariance matrices).</dd>
+      <dt>What we added</dt><dd class="ours">A one-line statistic sized for this loop, and the flush policy. It fired on 100&nbsp;% of hops with no false triggers in simulation, where the obvious output-power trigger fired on 0&nbsp;% at a 20&nbsp;dB jammer. Hop tracking: detect &amp; null 31&ndash;54&nbsp;% &rarr; 98&ndash;100&nbsp;%, max SINR 68 &rarr; 93&nbsp;%. Not yet run with gap MVDR.</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="sim">
+  <div class="col"><h2>3. Proven in the simulator only</h2></div>
+
+  <div class="alg" id="cv">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>CV-Kalman direction predictor</h3><span class="status st-sim">Simulator only</span></div>
+    <p class="what">A constant-velocity Kalman filter on the jammer's two angles, fed by MUSIC, extrapolates where the jammer will be by the time the null is applied.</p>
+    <dl>
+      <dt>Use when</dt><dd>A jammer that moves steadily, with a beamformer that nulls a direction. Switches itself off for a still jammer.</dd>
+      <dt>Textbook</dt><dd>The Kalman filter (1960) with a constant-velocity model: standard target tracking.</dd>
+      <dt>What we added</dt><dd class="ours">The lead is derived, not tuned: 14 steps = 10 (the covariance's memory) + 4 (application delay). Folding of the up/down mirror that planar arrays cannot tell apart, which is harmless for nulling but fatal for tracking. Drift score 55 &rarr; 90 (cells passing 2 &rarr; 11 of 15).</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="pres">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>Fast presence detector + pre-null</h3><span class="status st-sim">Simulator only</span></div>
+    <p class="what">A second, short-memory covariance used only to decide whether the jammer is present; when it is, the null is placed at once (binary repair), not after the slow memory catches up.</p>
+    <dl>
+      <dt>Use when</dt><dd>A jammer that keeps switching on and off.</dd>
+      <dt>Textbook</dt><dd>Exponentially weighted covariance estimates; energy detection.</dd>
+      <dt>What we added</dt><dd class="ours">The principle that a detector slower than the beamformer cannot see edges the beamformer already smooths, so the detector gets its own memory. Presence error 0.46 &rarr; 0.13; on/off score 73.5 &rarr; 80.6. We also built a graded release and proved the whole family of switching rules can add at most +0.9.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="bandit">
+    <div class="head"><span class="sw" style="background:var(--m-bandit)"></span><h3>Codebook bandit</h3><span class="status st-sim">Simulator only</span></div>
+    <p class="what">Offline, builds 28 beams from the CST patterns, each with a null over one sector; online, picks among them by the measured link quality.</p>
+    <dl>
+      <dt>Use when</dt><dd>The receiver exposes only one number after combining (SINR or EVM), no element samples.</dd>
+      <dt>Textbook</dt><dd>Discounted Thompson sampling for non-stationary bandits; codebook beam selection as in 5G beam management.</dd>
+      <dt>What we added</dt><dd class="ours">Codebook design: sector nulls polished by null-space projection. Recovers from a jump in 0&ndash;1 steps, 92&ndash;97&nbsp;% availability on static cases, but 2.8&ndash;4.3&nbsp;dB short throughout.</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="ref">
+  <div class="col"><h2>4. Niche, reference and closed</h2></div>
+
+  <div class="alg" id="spectral">
+    <div class="head"><span class="sw" style="background:var(--m-spectral)"></span><h3>Spectral MVDR</h3><span class="status st-ref">Niche</span></div>
+    <p class="what">Learns a narrowband jammer from its own frequency bins (bins 6&nbsp;dB above the median, minus the background), with no need for silence.</p>
+    <dl>
+      <dt>Use when</dt><dd>A continuous link against a jammer stronger than the signal per bin.</dd>
+      <dt>Textbook</dt><dd>Subband (frequency-domain) adaptive beamforming.</dd>
+      <dt>What we added</dt><dd class="ours">The bin selection and background subtraction, and the finding that a rectangular window lets a strong tone leak over the band (5.5&nbsp;dB lost; Blackman&ndash;Harris fixes it). 0.0&ndash;0.4&nbsp;dB against strong jammers, blind below: up to 12.4&nbsp;dB short.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="fix2">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>Fix 2: band null</h3><span class="status st-ref">Niche</span></div>
+    <p class="what">Detect &amp; null with nulls at several frequencies across the band, so the jammer's frequency need not be known.</p>
+    <dl>
+      <dt>Use when</dt><dd>A barrage jammer, where it was the best method we could build (0.0&ndash;0.7&nbsp;dB). Elsewhere 2.1&ndash;4.3&nbsp;dB short.</dd>
+      <dt>Textbook</dt><dd>Broadband nulls by multiple-frequency or derivative constraints (Frost 1972; Er &amp; Cantoni 1983).</dd>
+      <dt>What we added</dt><dd class="ours">Nothing beyond the measurement.</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="dn">
+    <div class="head"><span class="sw" style="background:var(--m-dn)"></span><h3>Detect &amp; null</h3><span class="status st-ref">Reference</span></div>
+    <p class="what">MUSIC finds the jammer's direction; the weights project the model's steering vector for that direction out of the beam.</p>
+    <dl>
+      <dt>Use when</dt><dd>As a benchmark. Good against weak jammers (0.0&ndash;0.2&nbsp;dB); 15&ndash;17&nbsp;dB short against strong ones on real hardware. Each scan takes 58&ndash;118&nbsp;ms.</dd>
+      <dt>Textbook</dt><dd>MUSIC (Schmidt 1986) and projection null steering.</dd>
+      <dt>What we added</dt><dd class="ours">A median over 30 scans to steady the angle; a feasibility check instead of a crash on small arrays; the explanation of its losses (beam squint at the tone's frequency plus calibration error, growing dB for dB with jammer power).</dd>
+    </dl>
+  </div>
+
+  <div class="alg" id="fix1">
+    <div class="head"><span class="sw" style="background:var(--m-fix1)"></span><h3>Fix 1: frequency-aware null</h3><span class="status st-ref">Reference</span></div>
+    <p class="what">Detect &amp; null with the null built at the jammer's measured frequency from the CST frequency sweep, and its angle refined there.</p>
+    <dl>
+      <dt>Use when</dt><dd>Only on hardware calibrated to ~0.1&deg; and 0.02&nbsp;dB. Perfect (0.00&nbsp;dB) on hardware that matches the model.</dd>
+      <dt>Textbook</dt><dd>Frequency-dependent steering vectors in wideband array processing.</dd>
+      <dt>What we added</dt><dd class="ours">Removing beam squint from a model-based null, and the measurement that this leaves calibration as its only error: the most calibration-sensitive method we have.</dd>
+    </dl>
+  </div>
+
+  <div class="alg closed" id="lcmv">
+    <div class="head"><span class="sw" style="background:var(--ink3)"></span><h3>LCMV tracker</h3><span class="status st-ref">Superseded</span></div>
+    <p class="what">The milestone's first loop: a recursive covariance with a distortionless constraint on the signal and a hard null on the estimated jammer. Became max SINR once the hard null proved unnecessary.</p>
+    <dl><dt>Textbook</dt><dd>LCMV (Frost 1972).</dd><dt>What we added</dt><dd>The batch-averaged forgetting fix that every later loop inherits.</dd></dl>
+  </div>
+
+  <div class="alg closed" id="spsa">
+    <div class="head"><span class="sw" style="background:var(--m-bandit)"></span><h3>SPSA</h3><span class="status st-closed">Closed</span></div>
+    <p class="what">Perturbs all weights at once and follows the change in the quality reading.</p>
+    <dl><dt>Textbook</dt><dd>Spall 1992.</dd><dt>Why closed</dt><dd>About 1,000 readings to converge on 20 elements; 5&ndash;15&nbsp;% availability under drift. The bandit replaced it.</dd></dl>
+  </div>
+
+  <div class="alg closed" id="sel">
+    <div class="head"><span class="sw" style="background:var(--ink3)"></span><h3>Selective null</h3><span class="status st-closed">Closed</span></div>
+    <p class="what">Nulls at full depth every direction above a power threshold and leaves the rest at the plain beam: a set-and-forget alternative to the loading rule.</p>
+    <dl><dt>Why closed</dt><dd>Matches the best loading typically, but 12.8&nbsp;dB short when the jammer is below threshold, and slow when it appears.</dd></dl>
+  </div>
+
+  <div class="alg closed" id="hyb">
+    <div class="head"><span class="sw" style="background:var(--m-hybrid)"></span><h3>Hybrid: measured direction in max SINR</h3><span class="status st-closed">Closed</span></div>
+    <p class="what">Max SINR with the measured signal direction instead of the model's.</p>
+    <dl><dt>Why closed</dt><dd>Still cancels the signal, because the covariance still holds it: 10&nbsp;dB lost with no jammer at all. The fix is to take the signal out of the covariance, not to correct the direction.</dd></dl>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="col">
+    <h2>5. Tools built to judge them</h2>
+    <p>Not deliverables, but each changed a conclusion:</p>
+    <ul class="tight">
+      <li><b>The oracle score.</b> Each condition scored against its own best possible beam, so arrays of 6 and 20 elements compare fairly. It replaced "availability", which could not rank methods.</li>
+      <li><b>Wideband oracles.</b> The best single weight for the whole band and the best weight per subcarrier. Their difference answers whether one weight per packet is enough.</li>
+      <li><b>Closed-form MER predictor.</b> Predicts the Wi-Fi MER under a CW jammer from the beam pattern alone, with no packet simulation.</li>
+      <li><b>The loading window.</b> Null depth and self-cancellation in closed form, which located the closed band before any packet was simulated.</li>
+      <li><b>Calibration-error model and phase-centre estimate.</b> Realistic per-element errors on the CST patterns, and element positions read off the patterns' phase slopes.</li>
+      <li><b>Paired replay.</b> Every new method runs on exactly the packets, noise and jammer of the earlier studies, so differences are the methods, not luck.</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="col">
+  Anti-jam beamforming &middot; generated by <code>approaches_review/build_reviews.m</code> on <span id="created"></span>. Detail: <code>approaches_deep_dive.html</code>. Milestone numbers (notch, Kalman, presence, bandit, SPSA) are output SINR or tracking scores in the pattern simulator, not Wi-Fi MER.
+</footer>
+</div>
+
+<script>window.MathJax = { svg: { fontCache: 'global' } };</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+/*__COMMON_JS__*/
+const DATA = /*__DATA__*/null;
+document.getElementById('created').textContent = DATA.created;
+</script>

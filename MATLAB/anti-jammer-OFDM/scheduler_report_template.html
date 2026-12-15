@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-Jam Re-scan Scheduler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#f7f8fa; --surface:#ffffff; --sunken:#eef1f5;
+  --ink:#10151c; --ink2:#3d4756; --ink3:#6b7688;
+  --rule:#dfe3ea; --rule2:#c9d0da; --grid:#e8ebf0;
+  --accent:#1c5cab;
+  /* methods, fixed order as the earlier OFDM reports: 1 max SINR, 2 no nulling, 3 detect & null, 4 fix 1; s5 max SINR at loading 300 */
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#7c5cd6; --s5:#6aa6ea; --ref:#4a5466;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"IBM Plex Serif",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+    --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+    --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+    --accent:#6da7ec;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --s5:#2a63a8; --ref:#c3cad6;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#0f1319; --surface:#161b23; --sunken:#1c222b;
+  --ink:#eef2f7; --ink2:#b9c2d0; --ink3:#8a94a4;
+  --rule:#262d38; --rule2:#333c49; --grid:#232a35;
+  --accent:#6da7ec;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9a80e8; --s5:#2a63a8; --ref:#c3cad6;
+}
+*{box-sizing:border-box;}
+body{background:var(--ground);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;margin:0;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px 100px;}
+.col{max-width:760px;}
+h1,h2,h3,.eyebrow,.ctl,table,.legend,.note,.pill{font-family:var(--sans);}
+h1{font-size:2.05rem;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;}
+h2{font-size:1.4rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .55em;}
+h3{font-size:1.04rem;font-weight:600;margin:1.6em 0 .5em;}
+p{margin:0 0 1em;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);margin:0 0 .9em;}
+.lede{font-family:var(--sans);font-size:1.1rem;line-height:1.55;color:var(--ink2);}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:.1em .34em;border-radius:3px;}
+header{padding:56px 0 26px;border-bottom:1px solid var(--rule);}
+section{padding:40px 0;border-top:1px solid var(--rule);}
+header + section{border-top:none;}
+a{color:var(--accent);}
+.answer{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);
+  border-radius:5px;padding:18px 22px;margin:22px 0 0;}
+.answer p:last-child{margin-bottom:0;}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;margin:16px 0;}
+.ctlrow{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px;}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.84rem;color:var(--ink2);}
+.ctl .lab{color:var(--ink3);margin-right:2px;}
+.ctl button{font:inherit;font-size:.82rem;padding:5px 11px;border:1px solid var(--rule2);background:var(--surface);
+  color:var(--ink2);border-radius:999px;cursor:pointer;}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);}
+.ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink2);margin:4px 0 8px;}
+.legend span{display:inline-flex;align-items:center;gap:7px;}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block;}
+.note{font-size:.82rem;color:var(--ink3);line-height:1.45;}
+.multiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;}
+@media (max-width:700px){.multiples{grid-template-columns:1fr;}}
+.multiples h4{font-family:var(--sans);font-size:.86rem;font-weight:600;margin:0 0 2px;color:var(--ink);}
+.multiples .sub{font-family:var(--sans);font-size:.76rem;color:var(--ink3);margin:0 0 4px;}
+svg{display:block;width:100%;height:auto;overflow:visible;}
+svg text{font-family:var(--sans);fill:var(--ink3);font-size:11px;}
+svg .gridl{stroke:var(--grid);stroke-width:1;}
+.tablewrap{overflow-x:auto;margin:12px 0;}
+table{border-collapse:collapse;font-size:.84rem;width:100%;min-width:640px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;}
+th{font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule2);vertical-align:bottom;}
+td:first-child,th:first-child,td.l,th.l{text-align:left;}
+td .d{display:block;font-size:.72rem;color:var(--ink3);}
+th .d{display:block;font-size:.72rem;color:var(--ink3);font-weight:400;}
+td .bad{color:var(--s2);font-weight:600;}
+td .good{color:var(--s3);font-weight:600;}
+tbody tr:hover{background:var(--sunken);}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule2);
+  border-radius:5px;padding:8px 10px;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:10;display:none;max-width:300px;}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--rule2);color:var(--ink2);margin-right:6px;}
+.pill.yes{border-color:var(--s3);color:var(--s3);} .pill.no{border-color:var(--s2);color:var(--s2);} .pill.part{border-color:var(--ink3);color:var(--ink3);}
+ul.tight{margin:0 0 1em;padding-left:1.2em;} ul.tight li{margin-bottom:.35em;}
+.limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0;}
+@media (max-width:760px){.limits{grid-template-columns:1fr;}}
+.limits .card{margin:0;font-family:var(--sans);font-size:.88rem;line-height:1.5;}
+.limits .card b.big{display:block;font-size:1.35rem;font-weight:600;color:var(--ink);margin:2px 0 4px;}
+.limits .card .k{font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);}
+footer{font-family:var(--sans);font-size:.8rem;color:var(--ink3);padding-top:30px;border-top:1px solid var(--rule);}
+@media (max-width:600px){.wrap{padding:0 16px 80px;} h1{font-size:1.6rem;} body{font-size:15.5px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Anti-jam beamforming &middot; Wi-Fi OFDM &middot; CW jammer &middot; CST frequency sweeps &middot; client point 4</p>
+  <h1>Re-testing the jammer angle: a scheduler for a jammer that hops</h1>
+  <p class="lede col">The client asked for an option to re-test the jammer angle, periodically or on an event, for a jammer that goes off and comes back somewhere else. We made the jammer hop: 8 hops of 60 packets (5.3&nbsp;ms) each, every new angle in scope and at least 15&deg; from the last, with no gap, a 20-packet gap, or a gap longer than point&nbsp;3's held null (120&ndash;166 packets). Seven schedules ran side by side on the same packets: the delivered scan on every packet, periodic scans, and a trigger that opens a scan burst with three ways of clearing the old memory. Both swept arrays, JNR&nbsp;20 and 40, 8 signal&ndash;jammer pairs &times; 2 seeds: 672 scored hops per array.</p>
+  <div class="answer col">
+    <p><b>Short answer.</b> What decides re-acquisition is <b>the loop's memory</b>, not how often it scans. The delivered loop scans every packet and still misses a hop that comes back before the old null is released. At JNR&nbsp;20 the median hop takes 17&ndash;40 packets to re-acquire, and a third of relocations (up to three quarters at JNR&nbsp;40) are never re-acquired within the 60-packet hop. The fix that works is an event trigger that <b>flushes</b> the memory:</p>
+    <ul class="tight">
+      <li><b>The trigger.</b> The output-power jump we agreed first is blind at JNR&nbsp;20: the wanted signal dominates the beam output, so a hop moves it by 0.4&ndash;1.9&nbsp;dB, and it fired on 0&nbsp;% of the hops. The <b>whitened innovation</b>, the largest eigenvalue of the new packet's covariance whitened by the memory, jumps 13&ndash;46&nbsp;dB at a hop. It fired on 100&nbsp;% of the hops, with no false triggers at 3, 6 or 10&nbsp;dB, on both arrays.</li>
+      <li><b>The action.</b> On a trigger: clear the detector's 30-scan history, replace the covariance with the current packet, and scan for 10 packets. Detect &amp; null and fix&nbsp;1 are then within 3&nbsp;dB of the oracle from the first packet of every hop (track 100&nbsp;% buffered, 98&nbsp;% causal, against 31&ndash;54&nbsp;% delivered at JNR&nbsp;20). Max SINR gains as well, 68&nbsp;&rarr;&nbsp;93&nbsp;% on irregular_array_4 at JNR&nbsp;20 and 70&ndash;91&nbsp;&rarr;&nbsp;100&nbsp;% at JNR&nbsp;40. Clearing only the history, or only shortening &lambda;, is not enough on its own.</li>
+      <li><b>Compute.</b> The flush arm scans only 10 packets per hop: 15&nbsp;% of the delivered scans in this dense test, and in proportion to the hop rate in general. <b>Periodic scanning as built is worse than scanning every packet.</b> The classifier's median counts scans, not packets, so scanning every 10th packet holds the old angle 10&times; longer. Section&nbsp;6 tests what a periodic schedule with a matched window would give. Section&nbsp;5 repeats the key arms on hardware with point&nbsp;2's calibration error: the schedule's verdict holds, the level it reaches drops.</li>
+    </ul>
+    <p>Two limits do not come from the schedule and are not fixed by it. Detect &amp; null at JNR&nbsp;40 misses ~46&nbsp;% of hops even with a flush; that is its narrowband null at the off-centre tone, the reason for fix&nbsp;1, which is at 100&nbsp;% there. Max SINR at a fixed loading misses hops where the loading is wrong for the array.</p>
+    <p><b>With point&nbsp;2's calibration error</b> (section&nbsp;5) the verdict holds. The innovation trigger still fires on every hop with no false triggers, and the flush still re-acquires on the first packet, now 10&ndash;17&nbsp;dB of MER better than the delivered loop. What drops is the level the null settles at: 2&ndash;2.6&nbsp;dB short of the oracle at JNR&nbsp;20 and ~16.5&nbsp;dB short at JNR&nbsp;40 for detect &amp; null and fix&nbsp;1. At high JNR on such hardware, max SINR with an array-matched loading is the better method.</p>
+  </div>
+</header>
+<style>
+.glance-fig{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 10px;margin:14px 0 6px;}
+.glance-fig svg text{font-size:11.5px;}
+.glance-fig svg text.lbl{fill:var(--ink2);font-weight:600;}
+.figcap{font-family:var(--sans);font-size:.8rem;color:var(--ink3);margin:4px 0 18px;line-height:1.45;}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0;}
+@media (max-width:760px){.verdict{grid-template-columns:1fr;}}
+.verdict .card{margin:0;font-family:var(--sans);font-size:.86rem;line-height:1.5;border-top:3px solid var(--rule2);}
+.verdict .card.g{border-top-color:var(--s3);} .verdict .card.w{border-top-color:var(--s4);} .verdict .card.b{border-top-color:var(--s2);}
+.verdict .card h4{margin:0 0 6px;font-size:.95rem;color:var(--ink);}
+.verdict .card ul{margin:0;padding-left:1.1em;} .verdict .card li{margin-bottom:.3em;}
+td.best{background:color-mix(in srgb,var(--s3) 16%,transparent);}
+td.worst{background:color-mix(in srgb,var(--s2) 14%,transparent);}
+tr.grp td{background:var(--sunken);font-weight:600;color:var(--ink);}
+</style>
+
+<section id="glance">
+  <h2>At a glance: the findings in pictures, and what to do with them</h2>
+  <p class="col">Three pictures carry the result. (a) shows one run packet by packet: the delivered loop sticks to the old angle after a hop, and the flushed loop drops to the oracle on the hop's first packet. (b) counts the packets to re-acquire for every schedule. (c) sets protection against compute, because the reason to schedule scans at all is that MUSIC is the expensive step (58&ndash;118&nbsp;ms per full-grid scan on a desktop CPU, against an 88&nbsp;&micro;s packet).</p>
+
+  <h3>a. One run, packet by packet: the delivered loop against a triggered flush</h3>
+  <div class="glance-fig">
+    <div class="ctlrow">
+      <div class="ctl" id="selTrArray"><span class="lab">Array</span></div>
+      <div class="ctl" id="selTrOff"><span class="lab">Off gap</span></div>
+      <div class="ctl" id="selTrLat"><span class="lab">Weights applied</span></div>
+      <div class="ctl" id="selTrMethod"><span class="lab">Method</span></div>
+    </div>
+    <div class="legend" id="legendTr"></div>
+    <div id="chartTrace"></div>
+  </div>
+  <p class="figcap">Gap to the one-weight wideband oracle per packet (lower is better; clipped at 30&nbsp;dB), JNR&nbsp;20, the first pair and seed of each run. Shaded bands are the hops, labelled with the jammer's angle. The trigger is the whitened innovation at 6&nbsp;dB. Hover for values.</p>
+
+  <h3>b. Packets to re-acquire a jammer that has moved</h3>
+  <div class="glance-fig">
+    <div class="ctlrow">
+      <div class="ctl" id="selRaArray"><span class="lab">Array</span></div>
+      <div class="ctl" id="selRaCell"><span class="lab">Cell</span></div>
+      <div class="ctl" id="selRaOff"><span class="lab">Off gap</span></div>
+    </div>
+    <div class="ctlrow">
+      <div class="ctl" id="selRaLat"><span class="lab">Weights applied</span></div>
+      <div class="ctl" id="selRaStat"><span class="lab">Trigger statistic</span></div>
+      <div class="ctl" id="selRaX"><span class="lab">Threshold</span></div>
+    </div>
+    <div id="chartReacq"></div>
+  </div>
+  <p class="figcap">Per arm and method, over 112 hops (8 pairs &times; 2 seeds &times; hops 2&ndash;8): the dot is the median number of packets until the gap is within 3&nbsp;dB and stays there for the rest of the 60-packet hop; the bar runs to the 75th percentile. &ldquo;never&rdquo; = not within the hop. The share of hops never re-acquired is printed on the right. Max SINR has no scan, so only its flush and temporary-&lambda; arms differ from the delivered one.</p>
+
+  <h3>c. Performance against compute</h3>
+  <div class="glance-fig">
+    <div class="ctlrow">
+      <div class="ctl" id="selPcArray"><span class="lab">Array</span></div>
+      <div class="ctl" id="selPcCell"><span class="lab">Cell</span></div>
+      <div class="ctl" id="selPcOff"><span class="lab">Off gap</span></div>
+      <div class="ctl" id="selPcMethod"><span class="lab">Method</span></div>
+    </div>
+    <div class="legend" id="legendPc"></div>
+    <div id="chartPc"></div>
+  </div>
+  <p class="figcap">Track score (share of jammed packets within 3&nbsp;dB of the oracle, hops 2&ndash;8, same-packet weights) against MUSIC scans per second at 88&nbsp;&micro;s per packet (log scale). Every trigger arm at every threshold and both statistics is a point; hover for which. Top-left is better: more protection for less compute.</p>
+
+  <h3>d. Bottom line, and how to treat it</h3>
+  <div class="verdict">
+    <div class="card g"><h4>Settled: tell the client</h4><ul>
+      <li>Re-testing the angle is worth adding, but as an <b>event trigger with a memory flush</b>, not as a timer. With it, detect &amp; null and fix&nbsp;1 re-acquire a hopped jammer on its first packet, on both arrays, at any off gap.</li>
+      <li>The trigger to use is the <b>whitened innovation</b>. The output-power jump is blind whenever the wanted signal is stronger than the residual jammer, which is the normal case at JNR&nbsp;20.</li>
+      <li>The flush costs nothing while the jammer is off: it acts only on a rise, so the held null and its 0.8&nbsp;/&nbsp;1.9&nbsp;dB cost are as in point&nbsp;3.</li>
+      <li>Scanning more often does not fix a stale memory. The delivered every-packet scan is the most expensive schedule and still misses relocations.</li>
+      <li>All of this holds on hardware with point&nbsp;2's calibration error (section&nbsp;5). Only the level reached drops.</li>
+    </ul></div>
+    <div class="card w"><h4>Depends on the system: ask the client</h4><ul>
+      <li><b>How does the real jammer move?</b> Hops are handled. A slow drift between hops was not tested (drift is shelved in this project) and may not raise the innovation; a slow periodic re-scan as a backstop is the safe choice until it is (section&nbsp;6).</li>
+      <li><b>Does the wanted signal itself come and go</b> (bursty traffic, other users)? A new strong source of any kind raises the innovation. In this simulation the signal is continuous, so 0 false triggers is a best case, not a field number. A false trigger is not free: after a flush the memory is one packet, and point&nbsp;3 found that a single packet false-alarms 35&ndash;95&nbsp;% of the time, so a phantom null would follow.</li>
+      <li>Buffered or causal weights: the flush helps both, the causal receiver still loses the hop's first packet (98&nbsp;% instead of 100&nbsp;%).</li>
+    </ul></div>
+    <div class="card b"><h4>Caveats and next steps</h4><ul>
+      <li>Detect &amp; null at JNR&nbsp;40 misses ~46&nbsp;% of hops with or without a scheduler: use fix&nbsp;1 there.</li>
+      <li>Max SINR at a fixed loading has a per-array ceiling (loading 30 on patchs_with_monopoles at JNR&nbsp;20: ~50&nbsp;% of hops; rule loading 53 on irregular_array_4 at JNR&nbsp;20: ~20&nbsp;%), which the scheduler does not remove.</li>
+      <li>The burst was 10 scans; re-acquisition was immediate, so 1&ndash;2 scans may do. Not measured.</li>
+      <li>On miscalibrated hardware, detect &amp; null and fix&nbsp;1 settle ~16.5&nbsp;dB short at JNR&nbsp;40; there, use max SINR with the loading chosen per array (point&nbsp;2's limit, not the schedule's).</li>
+      <li>CW tone, 20&nbsp;MHz, one calibration-error level (point&nbsp;2's combined point), as in points 1&ndash;3.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>1. The question, and what a scheduler can add</h2>
+  <div class="col">
+  <p>Point&nbsp;3 found that the delivered loop's reaction is set by its memory: the covariance (EMA, &lambda;&nbsp;=&nbsp;0.9, a 10-packet horizon) and the detector's classifier, which takes the median angle over the last 30 scans. A jammer that switches off is still nulled for 73&ndash;155 packets. This is a strength against a pulsed jammer, and a weakness against one that comes back <i>somewhere else</i>: the memory still points at the old angle.</p>
+  <p>A scheduler can change two things: <b>when MUSIC runs</b> (the expensive step), and <b>what the loop forgets</b> when something changes. The seven arms below separate those. The trigger arms are cumulative: each adds one action to the one above. Max SINR has no scan and no detector history, so for it only the flush and the temporary &lambda; differ from the delivered loop; it re-solves on every packet in every arm.</p>
+  </div>
+  <div class="tablewrap"><table id="tableArms"></table></div>
+</section>
+
+<section>
+  <h2>2. Re-acquisition in full</h2>
+  <div class="col">
+  <p>The table gives every arm for one cell; the selectors change array, JNR, off gap, latency, trigger statistic and threshold. The pattern is the same in all 12 cells:</p>
+  <ul class="tight">
+    <li><b>With a long gap, the delivered loop is already fine</b> for detect &amp; null and fix&nbsp;1 (track 100&nbsp;%): the old null has been released before the jammer returns, so it is a fresh onset, as in point&nbsp;3. The problem is the short and zero gaps: track 31&ndash;54&nbsp;% at JNR&nbsp;20 and 18&ndash;42&nbsp;% at JNR&nbsp;40, and mean MER 15&ndash;19&nbsp;dB (JNR&nbsp;20) or under 5&nbsp;dB (JNR&nbsp;40) against an oracle of 27&ndash;29&nbsp;dB.</li>
+    <li><b>Flush</b> brings detect &amp; null and fix&nbsp;1 to 100&nbsp;% in every cell where the method itself can null the jammer. MER is within 0.1&nbsp;dB of the oracle. The first-10-packet gap falls from 17&ndash;40&nbsp;dB to 0.0&ndash;0.1&nbsp;dB.</li>
+    <li><b>History reset alone</b> helps detect &amp; null half way (track 48&ndash;54&nbsp;% at JNR&nbsp;20 relocation) and barely helps fix&nbsp;1: the classifier forgets the old angle, but the covariance still holds the old jammer for a horizon, so the first scans still see it.</li>
+    <li><b>Temporary &lambda;&nbsp;0.5</b> is enough when there was an off gap (95&nbsp;% at JNR&nbsp;20, 20-packet gap) but not for a straight relocation (60&nbsp;%), and not at JNR&nbsp;40, where a 40&nbsp;dB jammer takes longer to decay out of a 2-packet horizon.</li>
+    <li><b>Scan burst alone</b> (no memory action) is worse than the delivered loop: 10 fresh scans cannot outvote 20 old ones in the 30-scan median, and between bursts nothing scans.</li>
+    <li><b>Max SINR</b>: flush and temporary &lambda; both help, flush a little more (irregular_array_4, JNR&nbsp;20, relocation: 68&nbsp;&rarr;&nbsp;93&nbsp;% at loading 30; JNR&nbsp;40: 70&ndash;91&nbsp;&rarr;&nbsp;~100&nbsp;%). What remains is the loading ceiling, which is the same in every arm.</li>
+  </ul>
+  <p>Causal weights (&ldquo;next packet&rdquo;) shift everything by one packet: the flushed loop loses the hop's first packet, track 98&nbsp;% instead of 100&nbsp;%.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selFuArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selFuCell"><span class="lab">Cell</span></div>
+    <div class="ctl" id="selFuOff"><span class="lab">Off gap</span></div>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selFuLat"><span class="lab">Weights applied</span></div>
+    <div class="ctl" id="selFuStat"><span class="lab">Trigger statistic</span></div>
+    <div class="ctl" id="selFuX"><span class="lab">Threshold</span></div>
+  </div>
+  <div class="tablewrap"><table id="tableFull"></table></div>
+  <p class="note">Packets to re-acquire: median [75th percentile] &middot; % of hops never re-acquired. First 10: mean gap over the hop's first 10 packets (0.88&nbsp;ms), with a 90&nbsp;% cluster-bootstrap interval over the 8 pairs. Track: share of jammed packets within 3&nbsp;dB, same interval. MER: mean over jammed packets (oracle in the header). Scans/s: MUSIC calls per second. Green / red: best / worst per method in the column.</p>
+</section>
+
+<section>
+  <h2>3. The two triggers: does it fire when the jammer moves, and only then?</h2>
+  <div class="col">
+  <p>Both statistics compare the new packet with the loop's memory. The <b>output power</b> asks whether the beam output rose: |w&#x1D34;R<sub>t</sub>w| against the previous packet. The <b>whitened innovation</b> asks whether the packet contains a direction the memory has not seen: the largest eigenvalue of R<sub>mem</sub><sup>&minus;&frac12;</sup>R<sub>t</sub>R<sub>mem</sub><sup>&minus;&frac12;</sup>, which is ~1 (0&nbsp;dB) for anything the memory already holds.</p>
+  <p>At JNR&nbsp;20 the power trigger never fired: the wanted signal (SNR&nbsp;20 per port, plus the array gain) dominates the output, and a jammer that appears in a sidelobe raises it by 0.4&ndash;1.9&nbsp;dB. At JNR&nbsp;40 it fires on 20&ndash;100&nbsp;% of hops depending on threshold and on the weights of the unit. A blind trigger is worse than none: on a trigger-only schedule detect &amp; null never scans and does not null at all (track 3&nbsp;%, MER 5&ndash;11&nbsp;dB).</p>
+  <p>The innovation rose 13&ndash;26&nbsp;dB at JNR&nbsp;20 hops and 14&ndash;46&nbsp;dB at JNR&nbsp;40, with a steady-state median of 0.4&nbsp;dB. It fired on every scored hop, with 0 triggers outside the hop edges, at all three thresholds. The threshold therefore does not matter in this simulation; <b>use 10&nbsp;dB</b> for margin against what the simulation does not have (bursty wanted signal, multipath, hardware drift).</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selTqArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selTqOff"><span class="lab">Off gap</span></div>
+  </div>
+  <div class="tablewrap"><table id="tableTrig"></table></div>
+  <p class="note">Hit: % of hop edges (hops 2&ndash;8) with a trigger within one horizon (10 packets). False: triggers per second outside two horizons after any edge. Shown for the detect &amp; null unit of each arm (the &ldquo;burst&rdquo; arm, which never changes the memory, is the cleanest read of the statistic itself); other units differ only through their weights (power) or memory (innovation).</p>
+</section>
+
+<section>
+  <h2>4. While the jammer is off: the held null</h2>
+  <div class="col">
+  <p>Between hops the jammer is off and the loop holds its null, as in point&nbsp;3. The flush acts only when the innovation <i>rises</i>, so it leaves the hold untouched: the cost of the held null is the same with and without it, 0.8&nbsp;dB on irregular_array_4 and 1.9&nbsp;dB on patchs_with_monopoles for detect &amp; null. Releasing the null when the jammer leaves (a trigger on a drop) would shorten that, but null release was closed in the 2026-09 campaigns and was not reopened here.</p>
+  </div>
+  <div class="tablewrap"><table id="tableHeld"></table></div>
+  <p class="note">Mean gap to the jammer-free oracle over the off packets between hops (20-packet and long gaps), same-packet weights, JNR&nbsp;20 / 40. &ldquo;No nulling&rdquo; is the quiescent beam's gap there (normally &asymp;&nbsp;0).</p>
+</section>
+
+<section id="hardware">
+  <h2>5. With hardware errors: does the verdict survive point&nbsp;2's calibration error?</h2>
+  <div class="col">
+  <p>The main study runs on clean hardware: the algorithms' model is the truth. Point&nbsp;2 showed that a receiver calibrated on the clean patterns but running on slightly different hardware loses most of its null depth at high JNR. We re-ran the hops on point&nbsp;2's combined error (1&deg; phase and 0.5&nbsp;dB gain RMS per element, &minus;30&nbsp;dB pattern error, the same 3 hardware builds as the loading study). Each hardware run uses the same hops and the same packets as a clean run, so the two are paired. Cells: both arrays, JNR 20 and 40, relocation and 20-packet gap. Arms: the delivered loop, periodic every 10, and the innovation trigger at 10&nbsp;dB with reset, flush or temporary &lambda;. That makes 192 runs, scored against the oracle <i>on the perturbed hardware</i>.</p>
+  <p><b>What holds.</b></p>
+  <ul class="tight">
+    <li><b>The trigger.</b> The innovation fired on 100&nbsp;% of the hops with 0 false triggers in all 8 cells. It compares the packet with the loop's own measured memory and never uses the patterns, so calibration does not touch it.</li>
+    <li><b>The flush still re-acquires on the hop's first packet.</b> The gap over the hop's first 10 packets equals the gap over the remaining 50 (detect &amp; null and fix&nbsp;1: 2.1&ndash;2.6&nbsp;dB at JNR&nbsp;20, 16.3&ndash;16.8&nbsp;dB at JNR&nbsp;40). The delivered loop is 3&ndash;6&nbsp;dB worse early in the hop than late.</li>
+    <li><b>The flush is still the best schedule for every method</b>, or tied with the temporary &lambda; for max SINR. Against the delivered loop it gains 10&ndash;11&nbsp;dB of mean MER for the nulling methods at JNR&nbsp;20 (irregular_array_4: 16.1&nbsp;&rarr;&nbsp;26.6&nbsp;dB) and 13&ndash;17&nbsp;dB at JNR&nbsp;40.</li>
+  </ul>
+  <p><b>What changes: the level the null settles at, and so which method to use.</b></p>
+  <ul class="tight">
+    <li><b>Detect &amp; null and fix&nbsp;1</b> settle 2&ndash;2.6&nbsp;dB short of the oracle at JNR&nbsp;20, just inside the 3&nbsp;dB line on some hops and just outside it on others: track 65&ndash;77&nbsp;% instead of 100&nbsp;%. At JNR&nbsp;40 they settle ~16.5&nbsp;dB short (track &le;&nbsp;2&nbsp;%, MER 10&ndash;13&nbsp;dB against an oracle of 27&ndash;29). That is point&nbsp;2's calibration ceiling. Re-acquisition is still immediate; the null it reaches is not deep enough.</li>
+    <li><b>Max SINR</b> is now decided by its loading, not by the schedule. On irregular_array_4, loading 30 cancels the signal (track 10&nbsp;% or less, as found in [C5]). The rule loading (53) does better and is the best method at JNR&nbsp;40 (flush: 26.6&nbsp;dB MER, track 53&ndash;56&nbsp;%). On patchs_with_monopoles at JNR&nbsp;40, loading 30 is the best method of all (flush: 25.2&nbsp;dB, track 96&nbsp;%).</li>
+  </ul>
+  <p>The scheduler's verdict stands: use the innovation trigger with a flush. On miscalibrated hardware the choice of <i>method</i> matters more than the schedule. Use the nulling methods at moderate JNR, and max SINR with a loading suited to the array at high JNR. The calibration ceiling is point&nbsp;2's limit, and no schedule removes it.</p>
+  </div>
+  <div class="ctlrow">
+    <div class="ctl" id="selHwArray"><span class="lab">Array</span></div>
+    <div class="ctl" id="selHwCell"><span class="lab">Cell</span></div>
+    <div class="ctl" id="selHwOff"><span class="lab">Off gap</span></div>
+    <div class="ctl" id="selHwLat"><span class="lab">Weights applied</span></div>
+  </div>
+  <div class="tablewrap"><table id="tableHw"></table></div>
+  <p class="note">Same hops, same packets: clean = the main study's first-seed run of each pair (8 runs); hardware = 3 builds of the [C2] combined error (24 runs). Track: share of jammed packets (hops 2&ndash;8) within 3&nbsp;dB of the oracle on that run's own hardware; &Delta; with a 90&nbsp;% cluster-bootstrap interval over the 8 pairs. MER: mean over jammed packets. Innovation trigger at 10&nbsp;dB.</p>
+</section>
+
+<section>
+  <h2>6. What this means</h2>
+  <div class="col">
+  <p><b>Is periodic scanning only losing because of the window?</b> Partly. The classifier's median runs over the last 30 <i>scans</i>, so a scan every 10 packets holds an old angle for 300 packets. We checked with a what-if outside the main study: detect &amp; null, JNR&nbsp;20, both arrays, 4 pairs &times; 1 seed, relocation and 20-packet gap, with the window cut to 3 scans (30 packets at a scan every 10th packet). Track score over hops 2&ndash;8:</p>
+  <div class="tablewrap"><table style="min-width:520px">
+    <thead><tr><th class="l">Schedule</th><th>Window 30 scans<span class="d">as delivered</span></th><th>Window 3 scans<span class="d">what-if</span></th></tr></thead>
+    <tbody>
+      <tr><td class="l">Every packet</td><td>49&nbsp;%</td><td>69&nbsp;%</td></tr>
+      <tr><td class="l">Every 10th packet</td><td>15&nbsp;%</td><td>52&nbsp;%</td></tr>
+      <tr><td class="l">Innovation trigger + flush (main study)</td><td colspan="2" style="text-align:center">100&nbsp;%</td></tr>
+    </tbody></table></div>
+  <p>A matched window more than triples the periodic score, but it stays below even the every-packet loop. The covariance still holds the old jammer for a horizon after each hop, and a timer cannot know when to forget it. A shorter window also gives up the protection point&nbsp;3 relied on (a single scan false-alarms 35&ndash;95&nbsp;% of the time), which a triggered reset does not, because it shortens the memory only when the innovation says something new has appeared.</p>
+  <p><b>What to build.</b></p>
+  <ul class="tight">
+    <li><b>Primary:</b> whitened-innovation trigger at 10&nbsp;dB &rarr; reset the detector history, set R to the current packet's covariance, run MUSIC for the next few packets. Compute scales with the hop rate (10 scans per event here) instead of the packet rate.</li>
+    <li><b>Backstop:</b> a slow periodic scan with the window matched to its rate (3 &times; horizon in packets, not in scans), to catch whatever the trigger misses (drift, a weak new jammer). Its rate is a compute choice; it does not need to be fast, because the trigger covers hops.</li>
+    <li><b>Method:</b> fix&nbsp;1 rather than detect &amp; null at high JNR; max SINR with its loading chosen per array.</li>
+  </ul>
+  <p><b>Not measured.</b> Bursty or intermittent wanted signal (false triggers); slow drift; a second jammer; the shortest burst that still works (1&ndash;2 scans looks enough); 40/80&nbsp;MHz; hardware errors (point&nbsp;2) on the innovation statistic.</p>
+  </div>
+</section>
+
+<section>
+  <h2>7. How it was measured</h2>
+  <div class="col">
+  <ul class="tight">
+    <li><b>Hops.</b> <code>make_hop_scenario</code>: 60 jammer-free packets, then 8 hops of 60 packets. Each angle is drawn from the in-scope set (0&ndash;90&deg;, &ge;&nbsp;10&deg; and outside the guard from the signal) at &ge;&nbsp;15&deg; from the previous one. The jammer's power is set per hop so that its port JNR stays 20 or 40&nbsp;dB at every angle. Off gap 0, 20, or the predicted hold plus 3 horizons (123/166 packets on irregular_array_4, 120/164 on patchs_with_monopoles, JNR 20/40).</li>
+    <li><b>Arms on the same packets.</b> <code>run_scheduled_loop</code> simulates each packet once and feeds it to 75 &ldquo;units&rdquo; (memory + scan schedule), each driving its methods. The every-packet unit reproduces <code>run_ofdm_closed_loop</code> to 1e&minus;6&nbsp;dB (<code>test_scheduler</code>, 4/4). The antijam_clear algorithms (<code>detect_jammer</code>, <code>frequency_aware_null</code>, <code>max_sinr_weights</code>) are called unmodified; the jammer angle never reaches them.</li>
+    <li><b>Score.</b> Ideal-channel MER of the ungated CW tone (<code>cw_mer_batch_db</code>, equal to <code>predict_gated_cw_mer_db</code> to 4e&minus;15&nbsp;dB), against the one-weight wideband oracle of each hop. Hops 2&ndash;8 are scored; hop 1 is the cold onset of point&nbsp;3. Re-acquisition is point&nbsp;3's measure: packets until the gap is &le;&nbsp;3&nbsp;dB and stays so for the rest of the hop.</li>
+    <li><b>Design.</b> Port SNR 20, JNR 20 and 40, clean hardware, tone at subcarrier 10.5, 20&nbsp;MHz. Point&nbsp;3's 8 signal&ndash;jammer pairs (the first hop) &times; 2 seeds &times; 3 off gaps &times; 2 arrays: 192 runs, 1,344 scored hops. Max SINR at loading 30 and at the [C5] rule L&nbsp;=&nbsp;&epsilon;&middot;N&middot;SNR (53 and 20). Intervals are 90&nbsp;% cluster bootstraps over the 8 pairs.</li>
+    <li><b>Hardware errors (section&nbsp;5).</b> <code>scheduler_shard(a, c, o, [], 'hardware')</code>: truth = <code>perturb_array_patterns</code> at the [C2] combined point, builds 20261104&ndash;06; the algorithms keep the clean model; packet seed 20260912 and the same hop seeds, so every run pairs with a clean one (checked hop by hop in <code>analyze_scheduler_hw</code>). <code>test_scheduler</code> test 5: with a perturbed truth the every-packet arm equals <code>run_ofdm_closed_loop</code> given the same truth to 1e&minus;6&nbsp;dB.</li>
+    <li><b>Trigger.</b> Upward jump above 3, 6 or 10&nbsp;dB, no re-trigger within the 10-packet burst. Hit = a trigger within 10 packets of a hop edge; false = a trigger more than 20 packets after any edge.</li>
+  </ul>
+  </div>
+</section>
+
+<footer>
+  <p>Client point 4 (meeting 2026-11-02). Code: <code>MATLAB/anti-jammer-OFDM/</code> &mdash; <code>make_hop_scenario</code>, <code>run_scheduled_loop</code>, <code>cw_mer_batch_db</code>, <code>scheduler_design</code>, <code>scheduler_shard</code>, <code>analyze_scheduler</code>, <code>analyze_scheduler_hw</code>, <code>test_scheduler</code> (5/5). The antijam_clear algorithms are called unmodified. Session log: <code>docs/notes.md</code> [C4].</p>
+</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const STUDY = /*__STUDY_JSON__*/;
+const S = STUDY.settings;
+const arr = v => (v === null || v === undefined) ? [] : [].concat(v);
+const ENTRIES = arr(STUDY.entries), TRACES = arr(STUDY.traces);
+const ARRAYS = ['irregular_array_4', 'patchs_with_monopoles'];
+const nEl = a => a.startsWith('patchs') ? 6 : 8;
+const CELLS = [{v:'s20_j20', label:'SNR 20, JNR 20'}, {v:'s20_j40', label:'SNR 20, JNR 40'}];
+const OFFS = [{v:'relocate', label:'0 (relocation)'}, {v:'short', label:'20 packets'}, {v:'long', label:'long'}];
+const LATS = [{v:'same', label:'same packet (buffered)'}, {v:'next', label:'next packet (causal)'}];
+const STATS = [{v:'innovation', label:'whitened innovation'}, {v:'power', label:'output power'}];
+const XS = arr(S.thresholds_db).map(x => ({v:x, label:`${x} dB`}));
+const METHODS = [
+  {key:'detect_and_null',      short:'Detect & null', color:'--s3'},
+  {key:'frequency_aware_null', short:'Fix 1',         color:'--s4'},
+  {key:'max_sinr_l30',         short:'Max SINR 30',   color:'--s1'},
+  {key:'max_sinr_rule',        short:'Max SINR rule', color:'--s5'}];
+const ARMS = [
+  {key:'every',  short:'Every packet (delivered)', trig:false},
+  {key:'p10',    short:'Periodic, every 10',       trig:false},
+  {key:'p100',   short:'Periodic, every 100',      trig:false},
+  {key:'burst',  short:'Trigger → scan burst',     trig:true},
+  {key:'reset',  short:'+ history reset',          trig:true},
+  {key:'flush',  short:'+ covariance flush',       trig:true},
+  {key:'lambda', short:'+ temporary λ 0.5',        trig:true}];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fin = x => x !== null && x !== undefined && isFinite(x);
+const fmt = (x, d=1) => !fin(x) ? '&ndash;' : (x < 0 ? '&minus;' : '') + Math.abs(x).toFixed(d);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = el('text', Object.assign({x, y}, attrs), parent); t.textContent = s; return t; }
+const tip = document.getElementById('tip');
+function showTip(ev, html){ tip.innerHTML = html; tip.style.display = 'block';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+function hover(node, html){ node.addEventListener('mousemove', ev => showTip(ev, html)); node.addEventListener('mouseleave', hideTip); }
+function selector(id, options, onChange, initial=0){
+  const box = document.getElementById(id);
+  options.forEach((o, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = o.label;
+    b.setAttribute('aria-pressed', i === initial ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', 'true'); onChange(o.value); });
+    box.appendChild(b); });
+}
+const arraySel = ARRAYS.map(a => ({v:a, label:`${a} (${nEl(a)} el)`}));
+const entryOf = (a, c, o) => ENTRIES.find(e => e.array === a && e.cell === c && e.off === o);
+const outKey = (m, arm, stat, x) => ARMS.find(z => z.key === arm).trig ? `${m}|${arm}|${stat}|${x}` : `${m}|${arm}||`;
+function outIndex(e, m, arm, stat, x){
+  const k = outKey(m, arm, stat, x); return arr(e.outputs).findIndex(o => o.key === k); }
+function val(e, lat, field, i){ return i < 0 ? null : arr(e[lat][field])[i]; }
+const recTxt = v => !fin(v) ? '&ndash;' : (v < 0 ? 'never' : fmt(v, 0));
+const pktMs = n => (n * S.packet_us / 1000);
+
+/* ── a. trace ── */
+let tr = {a:ARRAYS[0], off:'relocate', lat:'same', m:'detect_and_null'};
+const TR_METHOD = [{v:'detect_and_null', label:'Detect & null'}, {v:'frequency_aware_null', label:'Fix 1'}, {v:'max_sinr', label:'Max SINR (rule L)'}];
+function drawTrace(){
+  const box = document.getElementById('chartTrace'); box.innerHTML = '';
+  const t = TRACES.find(z => z.array === tr.a && z.off === tr.off); if (!t) return;
+  const keys = arr(t.keys), series = arr(t[tr.lat]);
+  const oracle = arr(t.oracle), n = oracle.length;
+  const lines = [];
+  const add = (k, label, color, dash) => { const i = keys.indexOf(k); if (i >= 0) lines.push({label, color, dash, v:arr(series[i])}); };
+  if (tr.m === 'max_sinr'){
+    add('max_sinr|every', 'Delivered (every packet)', '--s1', '');
+    add('max_sinr|trigger|flush', 'Innovation trigger + flush', '--s3', '');
+  } else {
+    add(`${tr.m}|every`, 'Delivered (every packet)', '--s1', '');
+    add(`${tr.m}|periodic|100`, 'Periodic, every 100', '--ink3', '4 3');
+    add(`${tr.m}|trigger|flush`, 'Innovation trigger + flush', '--s3', '');
+  }
+  lines.push({label:'No nulling', color:'--s2', dash:'2 3', v:arr(t.quiescent)});
+  document.getElementById('legendTr').innerHTML = lines.map(L => `<span><svg width="22" height="10" style="display:inline;width:22px"><line x1="0" x2="22" y1="5" y2="5" stroke="${css(L.color)}" stroke-width="2.4" stroke-dasharray="${L.dash}"/></svg>${L.label}</span>`).join('');
+  const W = 1000, H = 280, mg = {l:38, r:10, t:22, b:34}, TOP = 30;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`Gap to oracle per packet, ${tr.a}, ${tr.off}`}, box);
+  const xs = k => mg.l + k / (n - 1) * (W - mg.l - mg.r);
+  const ys = v => mg.t + (1 - Math.min(TOP, Math.max(0, v)) / TOP) * (H - mg.t - mg.b);
+  arr(t.hop_start).forEach((s, h) => {
+    const x0 = xs(s - 1), x1 = xs(s - 1 + t.on_steps - 1);
+    el('rect', {x:x0, y:mg.t, width:Math.max(1, x1 - x0), height:H - mg.t - mg.b, fill:css('--sunken')}, svg);
+    el('line', {x1:x0, x2:x0, y1:mg.t, y2:H - mg.b, stroke:css('--rule2'), 'stroke-width':1}, svg);
+    txt(svg, (x0 + x1) / 2, mg.t - 6, `${arr(t.hop_theta_deg)[h]}°`, {'text-anchor':'middle', class:'lbl'});
+  });
+  for (let v = 0; v <= TOP; v += 10){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 5, ys(v) + 4, String(v), {'text-anchor':'end'}); }
+  el('line', {x1:mg.l, x2:W - mg.r, y1:ys(3), y2:ys(3), stroke:css('--ink3'), 'stroke-dasharray':'3 3'}, svg);
+  txt(svg, 10, (H - mg.b + mg.t) / 2, 'gap to oracle, dB', {'text-anchor':'middle', transform:`rotate(-90 10 ${(H - mg.b + mg.t) / 2})`});
+  const tickStep = n > 1000 ? 200 : 100;
+  for (let k = 0; k < n; k += tickStep) txt(svg, xs(k), H - mg.b + 14, String(k), {'text-anchor':'middle'});
+  txt(svg, (W + mg.l) / 2, H - 4, `packet (88 µs each); signal at ${t.signal_deg}°`, {'text-anchor':'middle', 'font-size':'10.5'});
+  lines.forEach(L => {
+    const pts = L.v.map((m, k) => `${xs(k).toFixed(1)},${ys(oracle[k] - m).toFixed(1)}`).join(' ');
+    el('polyline', {points:pts, fill:'none', stroke:css(L.color), 'stroke-width':1.6, 'stroke-dasharray':L.dash, 'stroke-linejoin':'round'}, svg);
+  });
+  const hit = el('rect', {x:mg.l, y:mg.t, width:W - mg.l - mg.r, height:H - mg.t - mg.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), k = Math.round(((ev.clientX - r.left) / r.width * W - mg.l) / (W - mg.l - mg.r) * (n - 1));
+    if (k < 0 || k >= n) return;
+    showTip(ev, `<b>packet ${k + 1}</b> (${pktMs(k + 1).toFixed(2)} ms)<br>` + lines.map(L => `${L.label}: ${fmt(oracle[k] - L.v[k], 1)} dB`).join('<br>') + `<br>oracle MER ${fmt(oracle[k], 1)} dB`); });
+  hit.addEventListener('mouseleave', hideTip);
+}
+
+/* ── b. re-acquisition dot chart ── */
+let ra = {a:ARRAYS[0], c:'s20_j20', off:'relocate', lat:'same', stat:'innovation', x:6};
+function drawReacq(){
+  const box = document.getElementById('chartReacq'); box.innerHTML = '';
+  const e = entryOf(ra.a, ra.c, ra.off); if (!e) return;
+  const rows = [];
+  METHODS.forEach(m => ARMS.forEach(arm => {
+    const i = outIndex(e, m.key, arm.key, ra.stat, ra.x); if (i < 0) return;
+    rows.push({m, arm, med:val(e, ra.lat, 'rec_med', i), p75:val(e, ra.lat, 'rec_p75', i), nv:val(e, ra.lat, 'never_pct', i), g10:val(e, ra.lat, 'gap10', i), sps:arr(e.scans_ps)[arr(e.outputs)[i].unit]});
+  }));
+  const rowH = 19, groupGap = 12, W = 1000, mg = {l:250, r:120, t:26, b:30}, CAP = S.on_steps;
+  const H = mg.t + mg.b + rows.length * rowH + (METHODS.length - 1) * groupGap;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Packets to re-acquire per arm and method'}, box);
+  const xs = v => mg.l + Math.min(CAP, v) / CAP * (W - mg.l - mg.r);
+  [0, 10, 20, 30, 40, 50].forEach(v => { el('line', {x1:xs(v), x2:xs(v), y1:mg.t - 4, y2:H - mg.b, class:'gridl'}, svg); txt(svg, xs(v), H - mg.b + 14, String(v), {'text-anchor':'middle'}); });
+  txt(svg, xs(CAP), H - mg.b + 14, 'never', {'text-anchor':'middle'});
+  el('line', {x1:xs(CAP), x2:xs(CAP), y1:mg.t - 4, y2:H - mg.b, stroke:css('--rule2')}, svg);
+  txt(svg, (mg.l + W - mg.r) / 2, H - 4, 'packets after the jammer appears at its new angle (1 packet = 88 µs)', {'text-anchor':'middle', 'font-size':'10.5'});
+  txt(svg, W - mg.r + 8, mg.t - 10, 'never re-acq.', {'font-size':'10.5'});
+  let y = mg.t, lastM = null;
+  rows.forEach(r => {
+    if (lastM && lastM !== r.m) y += groupGap;
+    if (lastM !== r.m) txt(svg, 8, y + 12, r.m.short, {class:'lbl'});
+    lastM = r.m;
+    const yc = y + rowH / 2, col = css(r.m.color);
+    txt(svg, mg.l - 8, yc + 4, r.arm.short, {'text-anchor':'end'});
+    const med = r.med < 0 ? CAP : r.med, p75 = r.p75 < 0 ? CAP : r.p75;
+    if (fin(med)){
+      el('line', {x1:xs(med), x2:xs(p75), y1:yc, y2:yc, stroke:col, 'stroke-width':3, 'stroke-linecap':'round', opacity:.45}, svg);
+      const dot = el('circle', {cx:xs(med), cy:yc, r:5, fill:r.med < 0 ? css('--surface') : col, stroke:col, 'stroke-width':2}, svg);
+      hover(dot, `<b>${r.m.short}</b>, ${r.arm.short}<br>median ${recTxt(r.med)} packets${r.med > 0 ? ` (${pktMs(r.med).toFixed(2)} ms)` : ''}, 75th pct ${recTxt(r.p75)}<br>never in ${fmt(r.nv, 0)} % of hops<br>gap over first 10 packets ${fmt(r.g10, 1)} dB<br>${fmt(r.sps, 0)} scans/s`);
+    }
+    txt(svg, W - mg.r + 8, yc + 4, `${fmt(r.nv, 0)} %`, {fill:r.nv >= 25 ? css('--s2') : css('--ink3')});
+    y += rowH;
+  });
+}
+
+/* ── c. performance vs compute ── */
+let pc = {a:ARRAYS[0], c:'s20_j20', off:'relocate', m:'detect_and_null'};
+const PC_GROUPS = [
+  {arm:'every', label:'Every packet (delivered)', color:'--s1', shape:'sq'},
+  {arm:'p10', label:'Periodic 10', color:'--ink3', shape:'sq'},
+  {arm:'p100', label:'Periodic 100', color:'--ink3', shape:'sq'},
+  {arm:'burst', label:'Trigger → burst', color:'--s2', shape:'c'},
+  {arm:'reset', label:'+ history reset', color:'--s4', shape:'c'},
+  {arm:'flush', label:'+ flush', color:'--s3', shape:'c'},
+  {arm:'lambda', label:'+ temporary λ', color:'--s5', shape:'c'}];
+function drawPc(){
+  const box = document.getElementById('chartPc'); box.innerHTML = '';
+  const e = entryOf(pc.a, pc.c, pc.off); if (!e) return;
+  const pts = [];
+  arr(e.outputs).forEach((o, i) => {
+    if (o.method !== pc.m) return;
+    const g = PC_GROUPS.find(z => z.arm === o.arm); if (!g) return;
+    pts.push({g, o, sps:Math.max(1, arr(e.scans_ps)[o.unit]), track:arr(e.same.track)[i], lo:arr(e.same.track_lo)[i], hi:arr(e.same.track_hi)[i]});
+  });
+  const used = PC_GROUPS.filter(g => pts.some(p => p.g === g));
+  document.getElementById('legendPc').innerHTML = used.map(g => `<span><span class="sw" style="background:var(${g.color});${g.shape === 'sq' ? 'border-radius:2px' : ''}"></span>${g.label}</span>`).join('') + '<span class="note">filled: innovation trigger &middot; hollow: output-power trigger &middot; size: threshold (3 / 6 / 10 dB, small → large)</span>';
+  const W = 1000, H = 330, mg = {l:52, r:16, t:14, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Track score against scans per second'}, box);
+  const lmin = 0, lmax = Math.log10(20000);
+  const xs = v => mg.l + (Math.log10(v) - lmin) / (lmax - lmin) * (W - mg.l - mg.r);
+  const ys = v => mg.t + (1 - v) * (H - mg.t - mg.b);
+  [1, 10, 100, 1000, 10000].forEach(v => { el('line', {x1:xs(v), x2:xs(v), y1:mg.t, y2:H - mg.b, class:'gridl'}, svg); txt(svg, xs(v), H - mg.b + 14, v >= 1000 ? `${v / 1000}k` : String(v), {'text-anchor':'middle'}); });
+  for (let v = 0; v <= 1.0001; v += 0.2){ el('line', {x1:mg.l, x2:W - mg.r, y1:ys(v), y2:ys(v), class:'gridl'}, svg); txt(svg, mg.l - 6, ys(v) + 4, `${Math.round(v * 100)} %`, {'text-anchor':'end'}); }
+  txt(svg, (W + mg.l) / 2, H - 4, 'MUSIC scans per second (log; "1" includes none)', {'text-anchor':'middle', 'font-size':'10.5'});
+  pts.forEach(p => {
+    const col = css(p.g.color), x = xs(p.sps), y = ys(p.track);
+    if (fin(p.lo) && fin(p.hi)) el('line', {x1:x, x2:x, y1:ys(p.lo), y2:ys(p.hi), stroke:col, 'stroke-width':1.2, opacity:.5}, svg);
+    const xi = arr(S.thresholds_db).indexOf(p.o.x), rr = p.g.shape === 'sq' ? 6 : 3.5 + 1.5 * Math.max(0, xi);
+    const filled = p.o.statistic !== 'power';
+    const node = p.g.shape === 'sq'
+      ? el('rect', {x:x - rr, y:y - rr, width:2 * rr, height:2 * rr, fill:col, stroke:col}, svg)
+      : el('circle', {cx:x, cy:y, r:rr, fill:filled ? col : css('--surface'), stroke:col, 'stroke-width':1.8}, svg);
+    hover(node, `<b>${p.g.label}</b>${p.o.statistic ? `, ${p.o.statistic} trigger at ${p.o.x} dB` : ''}<br>track ${fmt(100 * p.track, 0)} % [${fmt(100 * p.lo, 0)}&ndash;${fmt(100 * p.hi, 0)}]<br>${fmt(p.sps, 0)} scans/s`);
+  });
+}
+
+/* ── 1. arms table ── */
+function drawArms(){
+  const rows = [
+    ['Every packet (delivered)', 'every packet', '&mdash;', 'nothing', '11,364'],
+    ['Periodic, every 10', 'packets 1, 11, 21, …', '&mdash;', 'nothing', '1,136'],
+    ['Periodic, every 100', 'packets 1, 101, …', '&mdash;', 'nothing', '114'],
+    ['Trigger → scan burst', '10 packets after a trigger', 'jump &gt; X dB', 'opens a burst of scans', 'per trigger'],
+    ['+ history reset', 'same', 'same', '+ clears the detector history (the 30-scan median)', 'per trigger'],
+    ['+ covariance flush', 'same', 'same', '+ R &larr; this packet only', 'per trigger'],
+    ['+ temporary &lambda; 0.5', 'same', 'same', '+ &lambda; = 0.5 for 10 packets (horizon 2)', 'per trigger']];
+  let h = '<thead><tr><th class="l">Arm</th><th class="l">MUSIC scan on</th><th class="l">Trigger</th><th class="l">On trigger</th><th>Scans/s</th></tr></thead><tbody>';
+  rows.forEach(r => h += `<tr><td class="l">${r[0]}</td><td class="l">${r[1]}</td><td class="l">${r[2]}</td><td class="l">${r[3]}</td><td>${r[4]}</td></tr>`);
+  document.getElementById('tableArms').innerHTML = h + '</tbody>';
+}
+
+/* ── 2. full table ── */
+let fu = {a:ARRAYS[0], c:'s20_j20', off:'relocate', lat:'same', stat:'innovation', x:6};
+function drawFull(){
+  const e = entryOf(fu.a, fu.c, fu.off); if (!e) return;
+  const L = e[fu.lat];
+  let h = `<thead><tr><th class="l">Method, arm</th><th>Packets to re-acquire<span class="d">median [p75] · never</span></th><th>First 10 packets<span class="d">mean gap, dB</span></th><th>Track<span class="d">within 3 dB</span></th><th>MER<span class="d">oracle ${fmt(L.oracle, 1)} dB</span></th><th>Scans/s</th></tr></thead><tbody>`;
+  METHODS.forEach(m => {
+    const idx = ARMS.map(arm => ({arm, i:outIndex(e, m.key, arm.key, fu.stat, fu.x)})).filter(z => z.i >= 0);
+    const g10 = idx.map(z => arr(L.gap10)[z.i]), trk = idx.map(z => arr(L.track)[z.i]);
+    const best10 = Math.min(...g10), worst10 = Math.max(...g10), bestT = Math.max(...trk), worstT = Math.min(...trk);
+    h += `<tr class="grp"><td class="l" colspan="6"><span class="sw" style="background:var(${m.color})"></span> ${m.short}${m.key === 'max_sinr_rule' ? ` (L = ${arr(e.loadings)[1]})` : ''}</td></tr>`;
+    idx.forEach(({arm, i}) => {
+      const gv = arr(L.gap10)[i], tv = arr(L.track)[i];
+      h += `<tr><td class="l">&nbsp;&nbsp;${arm.short}</td>` +
+        `<td>${recTxt(arr(L.rec_med)[i])} [${recTxt(arr(L.rec_p75)[i])}] · ${fmt(arr(L.never_pct)[i], 0)} %</td>` +
+        `<td class="${gv === best10 && idx.length > 1 ? 'best' : (gv === worst10 && idx.length > 1 ? 'worst' : '')}">${fmt(gv, 1)} <span class="d">[${fmt(arr(L.gap10_lo)[i], 1)}–${fmt(arr(L.gap10_hi)[i], 1)}]</span></td>` +
+        `<td class="${tv === bestT && idx.length > 1 ? 'best' : (tv === worstT && idx.length > 1 ? 'worst' : '')}">${fmt(100 * tv, 0)} % <span class="d">[${fmt(100 * arr(L.track_lo)[i], 0)}–${fmt(100 * arr(L.track_hi)[i], 0)}]</span></td>` +
+        `<td>${fmt(arr(L.mer)[i], 1)}</td><td>${fmt(arr(e.scans_ps)[arr(e.outputs)[i].unit], 0)}</td></tr>`;
+    });
+  });
+  document.getElementById('tableFull').innerHTML = h + '</tbody>';
+}
+
+/* ── 3. trigger quality ── */
+let tq = {a:ARRAYS[0], off:'relocate'};
+function drawTrig(){
+  let h = '<thead><tr><th class="l">Statistic, threshold</th>' + CELLS.map(c => `<th>${c.label}<span class="d">hit % · false/s</span></th>`).join('') + '</tr></thead><tbody>';
+  STATS.forEach(s => arr(S.thresholds_db).forEach(x => {
+    h += `<tr><td class="l">${s.label}, ${x} dB</td>`;
+    CELLS.forEach(c => {
+      const e = entryOf(tq.a, c.v, tq.off); if (!e) { h += '<td>&ndash;</td>'; return; }
+      const name = `trigger_${s.v}_burst_x${x}_detect_and_null`, u = arr(e.units).indexOf(name);
+      const hit = arr(e.hit_pct)[u], fp = arr(e.false_ps)[u];
+      h += `<td><span class="${hit >= 95 ? 'good' : (hit < 50 ? 'bad' : '')}">${fmt(hit, 0)} %</span> · ${fmt(fp, 2)}</td>`;
+    });
+    h += '</tr>';
+  }));
+  document.getElementById('tableTrig').innerHTML = h + '</tbody>';
+}
+
+/* ── 4. held null ── */
+function drawHeld(){
+  let h = '<thead><tr><th class="l">Array, method, arm</th>' + ['short', 'long'].flatMap(o => CELLS.map(c => `<th>${o === 'short' ? '20-packet gap' : 'long gap'}<span class="d">${c.label}</span></th>`)).join('') + '</tr></thead><tbody>';
+  ARRAYS.forEach(a => {
+    h += `<tr class="grp"><td class="l" colspan="5">${a} (${nEl(a)} el)</td></tr>`;
+    const show = [['detect_and_null', 'every', 'Detect & null, delivered'], ['detect_and_null', 'flush', 'Detect & null, innovation + flush'],
+                  ['frequency_aware_null', 'every', 'Fix 1, delivered'], ['max_sinr_rule', 'every', 'Max SINR rule, delivered'], ['max_sinr_rule', 'flush', 'Max SINR rule, innovation + flush']];
+    show.forEach(([m, arm, label]) => {
+      h += `<tr><td class="l">&nbsp;&nbsp;${label}</td>`;
+      ['short', 'long'].forEach(o => CELLS.forEach(c => {
+        const e = entryOf(a, c.v, o); const i = e ? outIndex(e, m, arm, 'innovation', 6) : -1;
+        h += `<td>${i >= 0 ? fmt(arr(e.same.held)[i], 2) : '&ndash;'} dB</td>`;
+      }));
+      h += '</tr>';
+    });
+    h += '<tr><td class="l">&nbsp;&nbsp;No nulling</td>';
+    ['short', 'long'].forEach(o => CELLS.forEach(c => { const e = entryOf(a, c.v, o); h += `<td>${e ? fmt(e.same.held_quiescent, 2) : '&ndash;'} dB</td>`; }));
+    h += '</tr>';
+  });
+  document.getElementById('tableHeld').innerHTML = h + '</tbody>';
+}
+
+document.querySelectorAll('[data-k]').forEach(n => {
+  const k = n.dataset.k;
+  if (k === 'hops') n.textContent = ENTRIES.reduce((s, e) => s + e.n_hops, 0).toLocaleString('en-US');
+  if (k === 'runs') n.textContent = ENTRIES.reduce((s, e) => s + e.n_runs, 0).toLocaleString('en-US');
+});
+
+
+/* -- 5. hardware errors -- */
+const HW = STUDY.hardware ? arr(STUDY.hardware.entries) : [];
+const HW_OFFS = OFFS.filter(o => o.v !== 'long');
+const HW_ARMS = [['every', 'Every packet (delivered)'], ['p10', 'Periodic, every 10'], ['reset', 'Trigger + history reset'],
+                 ['flush', 'Trigger + covariance flush'], ['lambda', 'Trigger + temporary \u03bb 0.5']];
+let hw = {a:ARRAYS[0], c:'s20_j20', off:'relocate', lat:'same'};
+function drawHw(){
+  const tbl = document.getElementById('tableHw'); if (!tbl) return;
+  const e = HW.find(x => x.array === hw.a && x.cell === hw.c && x.off === hw.off);
+  if (!e) { tbl.innerHTML = '<tbody><tr><td class="l">No hardware data in this build.</td></tr></tbody>'; return; }
+  const L = e[hw.lat], keys = arr(e.arms).map(r => r.key), at = (f, i) => arr(L[f])[i];
+  let h = `<thead><tr><th class="l">Method, arm</th><th>Track, clean</th><th>Track, hardware<span class="d">&Delta; [90 % CI]</span></th><th>MER, clean<span class="d">oracle ${fmt(L.clean_oracle, 1)} dB</span></th><th>MER, hardware<span class="d">oracle ${fmt(L.hw_oracle, 1)} dB</span></th></tr></thead><tbody>`;
+  METHODS.forEach(m => {
+    h += `<tr class="grp"><td class="l" colspan="5"><span class="sw" style="background:var(${m.color})"></span> ${m.short}${m.key === 'max_sinr_rule' ? ` (L = ${arr(e.loadings)[1]})` : ''}</td></tr>`;
+    HW_ARMS.forEach(([arm, label]) => {
+      const i = keys.indexOf(`${m.key}|${arm}`); if (i < 0) return;
+      const d = at('hw_track', i) - at('clean_track', i);
+      h += `<tr><td class="l">&nbsp;&nbsp;${label}</td><td>${fmt(100 * at('clean_track', i), 0)} %</td>` +
+           `<td><span class="${d < -0.1 ? 'bad' : ''}">${fmt(100 * at('hw_track', i), 0)} %</span> <span class="d">${d >= 0 ? '+' : '&minus;'}${fmt(Math.abs(100 * d), 0)} [${fmt(100 * at('diff_lo', i), 0)}, ${fmt(100 * at('diff_hi', i), 0)}]</span></td>` +
+           `<td>${fmt(at('clean_mer', i), 1)}</td><td>${fmt(at('hw_mer', i), 1)}</td></tr>`;
+    });
+  });
+  tbl.innerHTML = h + '</tbody>';
+}
+function drawAll(){ drawTrace(); drawReacq(); drawPc(); drawArms(); drawFull(); drawTrig(); drawHeld(); drawHw(); }
+selector('selTrArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { tr.a = v; drawTrace(); });
+selector('selTrOff', OFFS.map(o => ({label:o.label, value:o.v})), v => { tr.off = v; drawTrace(); });
+selector('selTrLat', LATS.map(o => ({label:o.label, value:o.v})), v => { tr.lat = v; drawTrace(); });
+selector('selTrMethod', TR_METHOD.map(o => ({label:o.label, value:o.v})), v => { tr.m = v; drawTrace(); });
+selector('selRaArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { ra.a = v; drawReacq(); });
+selector('selRaCell', CELLS.map(o => ({label:o.label, value:o.v})), v => { ra.c = v; drawReacq(); });
+selector('selRaOff', OFFS.map(o => ({label:o.label, value:o.v})), v => { ra.off = v; drawReacq(); });
+selector('selRaLat', LATS.map(o => ({label:o.label, value:o.v})), v => { ra.lat = v; drawReacq(); });
+selector('selRaStat', STATS.map(o => ({label:o.label, value:o.v})), v => { ra.stat = v; drawReacq(); });
+selector('selRaX', XS.map(o => ({label:o.label, value:o.v})), v => { ra.x = v; drawReacq(); }, 1);
+selector('selPcArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { pc.a = v; drawPc(); });
+selector('selPcCell', CELLS.map(o => ({label:o.label, value:o.v})), v => { pc.c = v; drawPc(); });
+selector('selPcOff', OFFS.map(o => ({label:o.label, value:o.v})), v => { pc.off = v; drawPc(); });
+selector('selPcMethod', METHODS.slice(0, 2).concat(METHODS.slice(3)).map(m => ({label:m.short, value:m.key})), v => { pc.m = v; drawPc(); });
+selector('selFuArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { fu.a = v; drawFull(); });
+selector('selFuCell', CELLS.map(o => ({label:o.label, value:o.v})), v => { fu.c = v; drawFull(); });
+selector('selFuOff', OFFS.map(o => ({label:o.label, value:o.v})), v => { fu.off = v; drawFull(); });
+selector('selFuLat', LATS.map(o => ({label:o.label, value:o.v})), v => { fu.lat = v; drawFull(); });
+selector('selFuStat', STATS.map(o => ({label:o.label, value:o.v})), v => { fu.stat = v; drawFull(); });
+selector('selFuX', XS.map(o => ({label:o.label, value:o.v})), v => { fu.x = v; drawFull(); }, 1);
+selector('selTqArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { tq.a = v; drawTrig(); });
+selector('selTqOff', OFFS.map(o => ({label:o.label, value:o.v})), v => { tq.off = v; drawTrig(); });
+selector('selHwArray', arraySel.map(o => ({label:o.label, value:o.v})), v => { hw.a = v; drawHw(); });
+selector('selHwCell', CELLS.map(o => ({label:o.label, value:o.v})), v => { hw.c = v; drawHw(); });
+selector('selHwOff', HW_OFFS.map(o => ({label:o.label, value:o.v})), v => { hw.off = v; drawHw(); });
+selector('selHwLat', LATS.map(o => ({label:o.label, value:o.v})), v => { hw.lat = v; drawHw(); });
+drawAll();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>
