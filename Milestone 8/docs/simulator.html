@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The link simulator and how it scores</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html" class="here">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<h1 id="the-link-simulator-and-how-it-scores">The link simulator and how it scores</h1>
+<p>The bench is the simulator behind every number in our reports, behind one configuration file and a GUI. It builds the samples an array receives on an OFDM link with a jammer, hands each packet's buffer to the methods, and scores the weights they return against the best possible weights (the <a class="g" href="glossary.html#oracle">oracle</a>) and against the same link with no jammer. The validated link is 20 MHz Wi-Fi (802.11a/g); any OFDM link can be configured. Wi-Fi is the yardstick, not the scope: the methods see only samples and never use the waveform's structure.</p>
+<p>The code is in <code>source/sim/</code> (the link), <code>source/array/</code> (the arrays and the hardware), <code>source/score/</code> (the score) and <code>source/bench/</code> (runs, statistics, the preview, the sweep).</p>
+<hr>
+<h2 id="the-link-idle-gaps-and-packets-on-one-clock">The link: idle gaps and packets on one clock</h2>
+<p>The link runs on one continuous sample clock at the link's sample rate: 20 MS/s for the validated Wi-Fi link (1 µs = 20 samples). Each <a class="g" href="glossary.html#step">step</a> is an idle <a class="g" href="glossary.html#gap">gap</a> of <code>link.gap_us</code> followed by a <a class="g" href="glossary.html#packet">packet</a>. For the validated link:</p>
+<table><thead><tr><th></th><th>Samples</th><th>Time</th></tr></thead><tbody>
+<tr><td><a class="g" href="glossary.html#ofdm-symbol">OFDM symbol</a>: 64-point FFT + 16-sample <a class="g" href="glossary.html#cyclic-prefix">cyclic prefix</a></td><td>80</td><td>4 µs</td></tr>
+<tr><td>Packet: 2 <a class="g" href="glossary.html#l-ltf">L-LTF</a> symbols + 20 data symbols, 64-QAM</td><td>1760</td><td>88 µs</td></tr>
+<tr><td>Shipped gap</td><td>320</td><td>16 µs</td></tr>
+<tr><td>Step (gap + packet)</td><td>2080</td><td>104 µs</td></tr>
+</tbody></table>
+<p>The packet follows the 802.11a/g <a class="g" href="glossary.html#wi-fi-numerology">Wi-Fi numerology</a>: 52 used <a class="g" href="glossary.html#subcarrier">subcarriers</a> of 312.5 kHz (48 data, 4 pilots), DC and band edges empty. The short training field and the SIGNAL field are left out, because packet timing and frequency synchronisation are assumed perfect. <code>gap_us: 0</code> makes a <a class="g" href="glossary.html#continuous-link">continuous link</a>: packets back to back.</p>
+<p><strong>Another OFDM link.</strong> The link section of the configuration holds the protocol as numbers: the sample rate (the channel's width), the FFT size, the cyclic prefix, the used subcarriers <code>[first, last]</code> on each side of DC, the pilot subcarriers, and the <a class="g" href="glossary.html#rate-table">rate table</a>. The <strong>preset</strong> list of Setup &gt; Link fills them for three links. The QAM order, the packet length and the gaps stay as you set them.</p>
+<table><thead><tr><th>Preset</th><th>Sample rate</th><th>FFT</th><th>Prefix</th><th>Used (data + pilots)</th><th>Rates</th><th>Validated</th></tr></thead><tbody>
+<tr><td>Wi-Fi 20 MHz (802.11a/g)</td><td>20 MS/s</td><td>64</td><td>16</td><td>±1..26 (48 + 4)</td><td>6 to 54 Mb/s</td><td>yes</td></tr>
+<tr><td>Wi-Fi 40 MHz (802.11n, HT40)</td><td>40 MS/s</td><td>128</td><td>32</td><td>±2..58 (108 + 6)</td><td>13.5 to 135 Mb/s</td><td>no</td></tr>
+<tr><td>Wi-Fi 80 MHz (802.11ac, VHT80)</td><td>80 MS/s</td><td>256</td><td>64</td><td>±2..122 (234 + 8)</td><td>29.3 to 390 Mb/s</td><td>no</td></tr>
+</tbody></table>
+<p>The 40 and 80 MHz presets take the standard's subcarriers and pilots. Their rates are MCS 0 to 7 (HT) and 0 to 9 (VHT), one spatial stream, 800 ns guard interval. Each rate's MER threshold is the standard's transmit EVM limit for its modulation and code rate. Any other OFDM protocol (LTE, a military data link) is entered as its own numbers and rate table; the app's note under the fields shows what they give (subcarrier spacing, symbol and packet length, data and pilot subcarriers). A link other than the validated one runs the same methods unchanged, and every result says it is not validated.</p>
+<p>A non-Wi-Fi link's two training symbols carry a fixed BPSK sequence instead of the L-LTF, and its pilots carry +1; neither changes the score. Every time in the configuration must be a whole number of samples at the sample rate, gap MVDR's 4 µs <a class="g" href="glossary.html#block">block</a> included (the error gives the nearest whole number). A channel wider than an array's CST sweep needs a sweep that covers it, or no sweep folder (the <a class="g" href="glossary.html#linear-phase-band">linear-phase band</a>): the geometry check refuses the narrower sweep. Gap MVDR needs idle time before each packet; on a continuous link (minimum idle 0) only max SINR runs.</p>
+<p>What a method receives is the <a class="g" href="glossary.html#buffer">buffer</a>: the gap and the packet of one step, sampled on every element. Everything else the simulator knows (where the packet starts, the jammer's direction, spectrum and timing, the hardware's errors) goes only to the scorer and the oracle.</p>
+<figure><img src="figures/sim_timeline.png" alt="Four steps of the link with a pulsed jammer (period 100 µs, duty 0.5): the gaps (light), the packets (dark) and the jammer&#x27;s gate on the same clock. A period that is not a multiple of the 104 µs step drifts through gaps and packets."><figcaption>Four steps of the link with a pulsed jammer (period 100 µs, duty 0.5): the gaps (light), the packets (dark) and the jammer's gate on the same clock. A period that is not a multiple of the 104 µs step drifts through gaps and packets.</figcaption></figure>
+<hr>
+<h2 id="the-jammer-spectrum-and-gate">The jammer: spectrum and gate</h2>
+<p><strong>Spectrum.</strong> A jammer is a sum of spectral lines, each arriving with its own steering vector, so a wideband jammer is not one direction across the band to the array. This is why one weight vector cannot always null a wideband jammer as deeply as a tone.</p>
+<table><thead><tr><th><code>jammer.spectrum</code></th><th>Lines</th><th>Setting</th></tr></thead><tbody>
+<tr><td><a class="g" href="glossary.html#cw-jammer">cw</a></td><td>one tone</td><td><code>cw_offset_mhz</code>, inside the channel (±10 MHz for Wi-Fi 20)</td></tr>
+<tr><td><a class="g" href="glossary.html#partial-band-jammer">partial_band</a></td><td>lines tiling [low, high], 8 per subcarrier spacing</td><td><code>band_mhz: [low, high]</code> inside the channel</td></tr>
+<tr><td><a class="g" href="glossary.html#barrage-jammer">barrage</a></td><td>lines tiling the whole channel</td><td>none</td></tr>
+</tbody></table>
+<p>The jammer's power is its total in the receiver's channel (the sample rate wide) over the noise in that band: a tone of the same <a class="g" href="glossary.html#jnr">JNR</a> is denser where it sits.</p>
+<p><strong>Gate.</strong> The jammer transmits at sample <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>s</mi></mrow></math> when</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mi>T</mi><mo>=</mo><mo>∞</mo><mspace width="0.278em"/><mtext> or </mtext><mspace width="0.278em"/><mi mathvariant="normal">mod</mi><mo stretchy="false">(</mo><mi>s</mi><mo>−</mo><msub><mi>s</mi><mn>0</mn></msub><mo>,</mo><mspace width="0.167em"/><mi>T</mi><mo stretchy="false">)</mo><mo>&lt;</mo><mtext>duty</mtext><mo>·</mo><mi>T</mi><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mspace width="1em"/><mtext>and</mtext><mspace width="1em"/><msub><mi>s</mi><mrow><mtext>on</mtext></mrow></msub><mo>≤</mo><mi>s</mi><mo>&lt;</mo><msub><mi>s</mi><mrow><mtext>off</mtext></mrow></msub></mrow></math></div>
+<p>with the <a class="g" href="glossary.html#pulse-period">pulse period</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>T</mi></mrow></math> (<code>period_us</code>; <code>null</code> for a continuous jammer), the <a class="g" href="glossary.html#duty">duty</a> (<code>duty</code>), the <a class="g" href="glossary.html#pulse-phase">pulse phase</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>s</mi><mn>0</mn></msub></mrow></math> (<code>phase_us</code>, or <code>random</code>: drawn once per run, uniform over the period) and the switch-on and switch-off times (<code>on_us</code>, <code>off_us</code>). The gate runs through gaps and packets alike, so any period and duty are allowed: pulses drift through the frame, or keep their place in it when the period is a multiple of the step.</p>
+<figure><img src="figures/sim_spectra.png" alt="The three jammer spectra against the 52 used subcarriers (shaded): a CW tone between two subcarriers, a partial-band jammer and a barrage jammer."><figcaption>The three jammer spectra against the 52 used subcarriers (shaded): a CW tone between two subcarriers, a partial-band jammer and a barrage jammer.</figcaption></figure>
+<hr>
+<h2 id="the-array-and-the-hardware">The array and the hardware</h2>
+<p><strong>The <a class="g" href="glossary.html#array-model">array model</a></strong> is read from <a class="g" href="glossary.html#cst-export">CST far-field exports</a>, one file per element (<code>.ffs</code>, or <code>.txt</code> in V/m or gain units), on the CST angle grid (θ from the z axis, φ from the x axis). The <a class="g" href="glossary.html#steering-vector">steering vector</a> toward a direction is the <a class="g" href="glossary.html#element-pattern">elements' complex patterns</a> there, at the component you choose (<code>Copol</code>, <code>Cross</code>, <code>Theta</code> or <code>Phi</code>). A planar array has a <a class="g" href="glossary.html#theta-mirror">theta mirror</a>: it cannot tell θ from 180° − θ.</p>
+<p><strong>The band.</strong> Across the channel (20 MHz for Wi-Fi) the response changes with frequency. Two models:</p>
+<ul><li><strong><a class="g" href="glossary.html#measured-band">measured band</a></strong> (<code>sweep_folder</code> set): CST exports at several frequencies; at each direction the element vectors are interpolated in frequency by the polynomial through all the swept points. Element match, pattern drift and coupling are all in it. Between swept points this matches CST to −79 dB in the worst direction. A frequency outside the sweep is an error: the polynomial is never extrapolated. Both example sweeps cover 2390–2410 MHz.</li><li><strong><a class="g" href="glossary.html#linear-phase-band">linear-phase band</a></strong> (<code>sweep_folder: null</code>): the pattern is held at the carrier and each element gets a true time delay from its fitted <a class="g" href="glossary.html#phase-centre">phase centre</a>. Good for most directions, but it limits a null to about −33 dB at the channel edge.</li></ul>
+<p><strong>The hardware</strong> is not the model. Each run draws one <a class="g" href="glossary.html#hardware-build">hardware build</a> with the <a class="g" href="glossary.html#calibration-error">calibration errors</a> of <code>hardware</code>:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>t</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>θ</mi><mo>,</mo><mi>ϕ</mi><mo>,</mo><mi>f</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>e</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>θ</mi><mo>,</mo><mi>ϕ</mi><mo>,</mo><mi>f</mi><mo stretchy="false">)</mo><mspace width="0.278em"/><msub><mi>g</mi><mi>n</mi></msub><mspace width="0.167em"/><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mn>1</mn><mo>+</mo><mi>σ</mi><mspace width="0.167em"/><msub><mi>z</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>θ</mi><mo>,</mo><mi>ϕ</mi><mo stretchy="false">)</mo><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mspace width="2em"/><msub><mi>g</mi><mi>n</mi></msub><mo>=</mo><msup><mn>10</mn><mrow><msub><mi>b</mi><mi>n</mi></msub><mo>/</mo><mn>20</mn></mrow></msup><mspace width="0.167em"/><msup><mi>e</mi><mrow><mi>j</mi><msub><mi>β</mi><mi>n</mi></msub></mrow></msup></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>b</mi><mi>n</mi></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>β</mi><mi>n</mi></msub></mrow></math> are Gaussian with the <a class="g" href="glossary.html#gain-rms">gain RMS</a> and <a class="g" href="glossary.html#phase-rms">phase RMS</a>; <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>z</mi><mi>n</mi></msub></mrow></math> is a smooth unit-variance random ripple over the sphere with the <a class="g" href="glossary.html#correlation-length">correlation length</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ℓ</mi></mrow></math>, scaled by the <a class="g" href="glossary.html#pattern-noise">pattern noise</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>σ</mi></mrow></math>. The error is frozen for the run and the same across the band. The signal and the jammer reach the elements through this truth; the methods know only the model. Build <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>k</mi></mrow></math> goes with run seed <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>k</mi></mrow></math>, so the same seeds give the same hardware.</p>
+<p><strong>Directions.</strong> The configuration gives the signal and the jammer as full (θ, φ). The bench checks the geometry before it runs: a signal direction the array does not <a class="g" href="glossary.html#illumination">illuminate</a> (more than 40 dB below its best direction) is an error; a jammer inside the <a class="g" href="glossary.html#guard-sector">guard sector</a> (half the wider 3 dB beamwidth around the signal) is a warning, because no method can null it without losing the signal.</p>
+<p><strong>Powers.</strong> The configuration states the <a class="g" href="glossary.html#port-snr">port SNR</a> and the JNR: what one element of this array receives, averaged over its elements. The simulator converts them with the array's mean element gain toward the signal and toward the jammer.</p>
+<hr>
+<h2 id="the-score">The score</h2>
+<p>The score is analytic, computed from the weights and the truth, not measured on demodulated symbols. For each data subcarrier <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>k</mi></mrow></math> of each data symbol, the error-to-signal ratio is</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>r</mi><mi>c</mi></msub><mo>=</mo><mfrac><mrow><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="false" lspace="0" rspace="0">‖</mo><mrow><mi mathvariant="normal">𝐰</mi></mrow><msup><mo stretchy="false" lspace="0" rspace="0">‖</mo><mn>2</mn></msup><mo>+</mo><munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>ℓ</mi></mrow></munder><msub><mi>P</mi><mi>ℓ</mi></msub><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>j</mi></msub><mo stretchy="false">(</mo><msub><mi>f</mi><mi>ℓ</mi></msub><mo stretchy="false">)</mo><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo></mrow><mn>2</mn></msup><mo stretchy="false" lspace="0" rspace="0">|</mo><msub><mi>D</mi><mrow><mi>ℓ</mi><mi>k</mi></mrow></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>2</mn></msup><mo>/</mo><mn>64</mn></mrow><mrow><mo stretchy="false">(</mo><mn>64</mn><mo>/</mo><mn>52</mn><mo stretchy="false">)</mo><mspace width="0.167em"/><msub><mi>P</mi><mi>s</mi></msub><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub><mo stretchy="false">(</mo><msub><mi>f</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo></mrow><mn>2</mn></msup></mrow></mfrac></mrow></math></div>
+<p>(64 is the validated link's FFT size <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math> and 52 its used subcarriers; another link uses its own.) <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>D</mi><mrow><mi>ℓ</mi><mi>k</mi></mrow></msub></mrow></math> is line <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ℓ</mi></mrow></math>'s leakage into subcarrier <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>k</mi></mrow></math> through the receiver's <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math>-sample FFT window, with the jammer's gate inside that window: a pulse that covers part of a window leaks into every subcarrier. For a line <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>δ</mi><mo>=</mo><msub><mi>ν</mi><mi>ℓ</mi></msub><mo>−</mo><mi>k</mi></mrow></math> bins from the subcarrier, on for the samples <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>a</mi></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>b</mi></mrow></math> of the window (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi><mo>=</mo><mi>b</mi><mo>−</mo><mi>a</mi><mo>+</mo><mn>1</mn></mrow></math>), the leakage is a geometric sum, computed in closed form:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>D</mi><mrow><mi>ℓ</mi><mi>k</mi></mrow></msub><mo>=</mo><munderover><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>n</mi><mo>=</mo><mi>a</mi></mrow><mrow><mi>b</mi></mrow></munderover><msup><mi>e</mi><mrow><mspace width="0.167em"/><mi>j</mi><mn>2</mn><mi>π</mi><mi>n</mi><mi>δ</mi><mo>/</mo><mi>N</mi></mrow></msup><mo>=</mo><msup><mi>e</mi><mrow><mspace width="0.167em"/><mi>j</mi><mi>π</mi><mi>δ</mi><mo stretchy="false">(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo stretchy="false">)</mo><mo>/</mo><mi>N</mi></mrow></msup><mspace width="0.167em"/><mfrac><mrow><mrow><mspace width="0.167em"/><mi>sin</mi></mrow><mo stretchy="false">(</mo><mi>π</mi><mi>δ</mi><mi>L</mi><mo>/</mo><mi>N</mi><mo stretchy="false">)</mo></mrow><mrow><mrow><mspace width="0.167em"/><mi>sin</mi></mrow><mo stretchy="false">(</mo><mi>π</mi><mi>δ</mi><mo>/</mo><mi>N</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow></math></div>
+<p>(<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> when <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>δ</mi><mo>=</mo><mn>0</mn></mrow></math>); a window with several on-runs sums them. The memory is then one value per subcarrier and line, whatever the FFT size. Then, per packet,</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>MER</mtext><mo>=</mo><mo>−</mo><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><msub><mi mathvariant="normal">mean</mi><mi>c</mi></msub><mspace width="0.167em"/><msub><mi>r</mi><mi>c</mi></msub><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mspace width="2em"/><mtext>SINR</mtext><mo>=</mo><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><msup><mn>2</mn><mrow><msub><mi mathvariant="normal">mean</mi><mi>c</mi></msub><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mn>2</mn></msub><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mn>1</mn><mo>/</mo><msub><mi>r</mi><mi>c</mi></msub><mo stretchy="false">)</mo></mrow></msup><mo>−</mo><mn>1</mn><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow></mrow></math></div>
+<ul><li><a class="g" href="glossary.html#mer">MER</a> is what an <a class="g" href="glossary.html#evm">EVM</a> meter reads after the receiver: the mean error power.</li><li>The <a class="g" href="glossary.html#output-sinr">output SINR</a> is the capacity-equivalent <a class="g" href="glossary.html#sinr">SINR</a>: the flat SINR with the same Shannon rate as the subcarriers. The two differ when the subcarriers differ: a CW tone that ruins a few subcarriers lowers the MER much more than the SINR.</li><li>The <strong>rate</strong> is the highest rate of the link's <a class="g" href="glossary.html#rate-table">rate table</a> whose MER threshold the packet meets; 0 below the lowest threshold: the packet is lost. The validated link's table is the 802.11a/g one:</li></ul>
+<table><thead><tr><th>MER (dB) ≥</th><th>5</th><th>8</th><th>10</th><th>13</th><th>16</th><th>19</th><th>22</th><th>25</th></tr></thead><tbody>
+<tr><td>Rate (Mb/s)</td><td>6</td><td>9</td><td>12</td><td>18</td><td>24</td><td>36</td><td>48</td><td>54</td></tr>
+</tbody></table>
+<p>The MER is the ideal-channel one: the receiver's own channel-estimate error is not in it. A test demodulates real packets through a receiver and agrees with the analytic MER to 0.02 dB.</p>
+<h3 id="the-references">The references</h3>
+<ul><li><strong>The oracle</strong>: the best single weight vector, computed from the truth (the jammer's direction, spectrum and power, the hardware's errors), with no signal in its covariance. On a packet the jammer touches it is the jammer-on optimum, otherwise the jammer-off one. No method can beat it with one weight vector over the band, so every method's <strong>loss to the oracle</strong> is at least 0 dB.</li><li><strong>No jammer</strong> (<a class="g" href="glossary.html#no-jammer-reference">no-jammer reference</a>): the same link with the jammer off, received with the jammer-off oracle: the best the link can do. The <strong>loss to no jammer</strong> is everything the jammer still costs after mitigation.</li><li><strong>The <a class="g" href="glossary.html#plain-beam">plain beam</a></strong>: the matched beam toward the signal, no nulling: what the jammer costs without mitigation.</li></ul>
+<hr>
+<h2 id="a-run-a-single-run-and-a-sweep">A run, a single run and a sweep</h2>
+<ul><li>A <strong><a class="g" href="glossary.html#run">run</a></strong> is one seed: one hardware build, one random draw of data, noise, jammer phases and pulse phase, <code>settle_packets</code> packets that are not scored (the methods' memory fills), then the scored packets: at least <code>scored_packets_min</code>, and at least <code>jammer_periods_min</code> pulse periods. A run that would need more than <code>packets_max</code> packets is refused before it starts.</li><li><strong>Per run</strong>, over the scored packets: the MER with error powers averaged (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>−</mo><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub></mrow></math> of the mean of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mn>10</mn><mrow><mo>−</mo><mtext>MER</mtext><mo>/</mo><mn>10</mn></mrow></msup></mrow></math>), the capacity-equivalent SINR, the mean per-packet rate and the rate at the median packet MER, and the losses to the oracle and to no jammer. The <strong><a class="g" href="glossary.html#time-to-null">time to null</a></strong>: from the jammer's switch-on, or from the start of the step whose packet it first reaches if that is later, to the end of the first packet from which the loss to the oracle (in MER) stays at or below 1 dB for 5 packets in a row. The settle's packets count.</li><li>A <strong>single run</strong> is the configured pair over every seed; the summary is the median over runs, with the 90th percentile of the loss to the oracle and the mean of the per-packet rate. If half the runs or more never null, the time to null is "never".</li><li>A <strong>sweep</strong> repeats this over a list of SNRs × JNRs (<a class="g" href="glossary.html#cell">cells</a>), for every array and every direction pair. Max SINR's loading is either the one configured, in every cell (what a deployment does), or the rule at each cell's own SNR (<code>sweep.loading: rule</code>).</li></ul>
+<p>The same seeds give the same numbers with a pool of workers or without one.</p>
+<hr>
+<h2 id="the-preview">The preview</h2>
+<p>The sweep's <strong><a class="g" href="glossary.html#preview">preview</a></strong> takes seconds instead of minutes. It treats the jammer as continuous (no pulse, no switch-on) and each covariance as its expected value, with the truth's steering at every subcarrier and jammer line:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>gap</mtext></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">𝐉</mi></mrow><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow><mspace width="2em"/><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>packet</mtext></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">𝐒</mi></mrow><mo>+</mo><mrow><mi mathvariant="normal">𝐉</mi></mrow><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow></mrow></math></div>
+<p>Max SINR uses the gap and the packet in proportion to their lengths; gap MVDR uses the gap (and the head's packet samples if the minimum idle time is longer than the gap), with a perfect detector; the per-packet check compares the two methods' expected output power per block type. It leaves out the sample covariance's own noise, the detector's mistakes, a pulse's timing and the time to settle. It is always labelled a preview, and its accuracy against the simulation is on the <a href="validation.html">Validation</a> page.</p>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

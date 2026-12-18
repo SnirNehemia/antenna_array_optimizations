@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Validation</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html" class="here">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<h1 id="validation">Validation</h1>
+<p>Two kinds of evidence back the package. The <strong>tests</strong> check the physics and the contract of every part, in about 10 minutes. The <strong>reproduction</strong> re-runs the cases behind the measured numbers on the other pages, on the same seeds, and shows that the bench gives the same numbers as the studies that produced them. Both run on base MATLAB R2020a; the <a class="g" href="glossary.html#preview">preview</a>'s accuracy is measured on the same cases.</p>
+<hr>
+<h2 id="the-tests">The tests</h2>
+<p><code>run_all_tests(&#x27;../../examples&#x27;)</code> from <code>source/tests</code> (the <a href="user_guide.html">User guide</a>). On MATLAB R2020a: <strong>54 passed, 0 failed</strong>, and one skipped: G6, the theme switch, which needs MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s on R2026a).</p>
+<table><thead><tr><th>Suite</th><th>Check</th><th>What it shows</th><th>Measured</th></tr></thead><tbody>
+<tr><td>Configuration</td><td>C1</td><td>the shipped and example configurations validate</td><td>0 warnings</td></tr>
+<tr><td></td><td>C2</td><td>every key is required, and the error names it</td><td>75 keys removed one at a time</td></tr>
+<tr><td></td><td>C3</td><td>an unknown key is an error</td><td></td></tr>
+<tr><td></td><td>C4</td><td>save to another folder and reload gives the same configuration</td><td></td></tr>
+<tr><td></td><td>C5</td><td>both example arrays load with their sweeps</td><td>sweep −10 to +10 MHz from the carrier</td></tr>
+<tr><td></td><td>C6</td><td>the link presets: each validates, with its standard's data and pilot subcarriers and an 88 µs packet; only Wi-Fi 20 MHz is the validated link, and its generic numbers are exactly the Wi-Fi ones</td><td>48 + 4, 108 + 6, 234 + 8</td></tr>
+<tr><td></td><td>C7</td><td>a wrong link is an error naming its key (prefix, subcarriers, pilots, QAM order, rate table, a time that is not a whole number of samples, a tone outside the channel)</td><td>8 cases</td></tr>
+<tr><td>Loading</td><td>L1</td><td>the calculator's <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math> formula reproduces the calibration-accuracy study</td><td>to 0.01 dB over 100 directions</td></tr>
+<tr><td></td><td>L2</td><td>a loading value is used as given</td><td></td></tr>
+<tr><td></td><td>L3</td><td>the formula's median against the studies' Monte-Carlo <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math></td><td>−0.44 dB (irregular_array_4), −0.92 dB (patchs_with_monopoles)</td></tr>
+<tr><td>Gap MVDR, on built cases</td><td>S1</td><td>a steady jammer: the <a class="g" href="glossary.html#per-packet-check">per-packet check</a> never switches</td><td>0 switches</td></tr>
+<tr><td></td><td>S2</td><td>a pulse in the gap's last half is learned through the head</td><td>0.02 dB</td></tr>
+<tr><td></td><td>S3</td><td>a jammer only in the packets: the check switches and recovers</td><td>19 of 19 packets switched; 23.6 dB lost without the check, 0.83 dB with it</td></tr>
+<tr><td></td><td>S4</td><td>the check never changes <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math>; a switch gives max SINR's weights exactly</td><td>difference 0</td></tr>
+<tr><td></td><td>S5</td><td>no silent defaults: every missing parameter is an error</td><td>11 cases</td></tr>
+<tr><td>Physics</td><td>P1</td><td>the <a class="g" href="glossary.html#oracle">oracle</a> bounds every method</td><td>CW and barrage</td></tr>
+<tr><td></td><td>P2</td><td>no jammer: the plain beam is the optimum, and both methods stay within 0.3 dB of it</td><td>within 0.001 dB</td></tr>
+<tr><td></td><td>P3</td><td>gap MVDR holds a 40 dB CW jammer below the noise</td><td>residual −32.6 dB (worst packet)</td></tr>
+<tr><td></td><td>P4</td><td>gap MVDR learns no signal: the same loss at SNR 5 and 20</td><td>0.03 / 0.03 dB</td></tr>
+<tr><td></td><td>P5</td><td>the analytic <a class="g" href="glossary.html#mer">MER</a> is what a receiver demodulating the packets measures</td><td>within 0.02 dB (CW, partial band)</td></tr>
+<tr><td></td><td>P6</td><td>the methods run unchanged on the wider presets: the oracle bounds them, gap MVDR stays within 1 dB of it, and the rate follows the link's table</td><td>802.11ac 80 MHz barrage: 0.01 dB; 802.11n 40 MHz pulsed CW at 12 MHz: 0.00 dB</td></tr>
+<tr><td></td><td>P7</td><td>the leakage's closed form equals the sum it replaces</td><td>within 4.9·10⁻¹⁶ N² over 100 random gates</td></tr>
+<tr><td>Reproduction</td><td></td><td>28 steady runs: MER over the scored packets</td><td>largest difference 2.2·10⁻⁷ dB; check switches identical</td></tr>
+<tr><td></td><td></td><td>SNR 25 and 30: the check never switches</td><td>4 cases</td></tr>
+<tr><td></td><td></td><td>8 cells of new jammer settings (below)</td><td>every packet within 10⁻⁶ dB</td></tr>
+<tr><td>GUI</td><td>G1–G5</td><td>the window built and driven through its own actions: an invalid edit, the geometry check (and from the Run menu, which opens its result), the calculator and its Monte-Carlo check (verdict and table), a single run with its tiles, its table, its seed menu naming each build and the three beam views, its exports, a preview sweep with its loading stated in words and numbers</td><td></td></tr>
+<tr><td></td><td>G6</td><td>the theme switch draws the plots again in its colours</td><td>R2025a+ (skipped on R2020a)</td></tr>
+<tr><td></td><td>G7</td><td>save as and reload: the same configuration, old results cleared; Ctrl+S saves</td><td></td></tr>
+<tr><td></td><td>G8</td><td>the sections and their summaries; an error opens its section, marks its field and says where</td><td>56 fields, each with a tooltip</td></tr>
+<tr><td></td><td>G9</td><td>every jammer preset gives a valid configuration</td><td>6 presets</td></tr>
+<tr><td></td><td>G10</td><td>a missing array folder: located, marked, fixed with Change folder</td><td></td></tr>
+<tr><td></td><td>G11</td><td>every help link opens an existing page and section; every page of the Help menu exists; every plot's <strong>?</strong> opens its own page, and the pairs' <strong>?</strong> its section</td><td>13 links, 8 pages, 9 plot and pair pages</td></tr>
+<tr><td></td><td>G12</td><td>the section titles carry their group's colour in both themes, with the key above them</td><td>4 groups</td></tr>
+<tr><td></td><td>G13</td><td>a link preset fills the Link section: 802.11n is valid and marked not validated in the warnings, the title and the note; Wi-Fi 20 MHz is the validated link again</td><td>3 presets</td></tr>
+<tr><td></td><td>G14</td><td>the plots' interactions: the beam map spans θ 0–180° only; hovering reads the packet's and the pattern's values; a click on the map opens the cut through that point; the sweep's colour scale takes a chosen min and max (a min above the max is refused), kept apart for dB and Mb/s, and returns to automatic; the sweep report holds every map; a click on a cell runs it as a single run</td><td></td></tr>
+<tr><td></td><td>G15</td><td>the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows</td><td>0 problems at 1280 × 627</td></tr>
+<tr><td></td><td>G16</td><td>a sweep list from a range: a step or a number of points gives the expected list; a max below the min, more than 50 values, one point between two ends and a zero step are refused; the range dialog lays out with nothing cut off</td><td>4 refusals</td></tr>
+<tr><td></td><td>G17</td><td><strong>Help &gt; Search</strong>: a question typed in words, about the Run menu's geometry item, finds the user guide's Run menu section among the first three; opening a result opens its page at its section; the search window lays out with nothing cut off</td><td></td></tr>
+</tbody></table>
+<hr>
+<h2 id="the-measured-numbers-reproduced">The measured numbers, reproduced</h2>
+<p><code>validation_report(&#x27;../../examples&#x27;, 4)</code> from <code>source/tests</code> re-runs every case of the studies' steady replay through the bench: both example arrays, port SNR 5 and 20, a CW jammer at +3.28 MHz, JNR −5 to 40, 12 direction pairs, and per pair 3 noise seeds on clean hardware and 3 hardware builds with the calibration errors (1°, 0.5 dB, −30 dB): <strong>1728 runs in 48 cells</strong>. Max SINR uses the loading the studies used (the Monte-Carlo <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> = 53.5 and 19.9 at SNR 20). It compares each cell's median loss to the oracle with the stored one.</p>
+<p>In all 48 cells the bench's median equals the stored one: the largest difference is 4·10⁻⁸ dB for gap MVDR, 3·10⁻⁸ dB for max SINR and 2·10⁻⁷ dB for the plain beam. Gap MVDR is within 0.30 dB of the oracle in <strong>48 of 48 cells</strong> (the largest, 0.30 dB, on patchs_with_monopoles at JNR 0). The run took 320 s on 4 workers.</p>
+<p>Max SINR's loading assumes the calibration errors on both hardware classes, as a deployment configured for them would; on clean hardware it is therefore heavier than needed, which is why max SINR also loses up to 4.1 dB on clean irregular_array_4 at SNR 20 (the report's CSV).</p>
+<p>The headline cells (median loss to the oracle over 36 runs, dB):</p>
+<p><strong>irregular_array_4</strong>, port SNR 20, calibration errors:</p>
+<table><thead><tr><th>JNR (dB)</th><th>gap MVDR: studies</th><th>bench</th><th>preview</th><th>max SINR: studies</th><th>bench</th><th>preview</th><th>plain beam</th></tr></thead><tbody>
+<tr><td>-5</td><td>0.09</td><td>0.09</td><td>0.09</td><td>2.95</td><td>2.95</td><td>2.92</td><td>0.82</td></tr>
+<tr><td>0</td><td>0.08</td><td>0.08</td><td>0.08</td><td>3.79</td><td>3.79</td><td>3.76</td><td>2.50</td></tr>
+<tr><td>5</td><td>0.05</td><td>0.05</td><td>0.05</td><td>5.66</td><td>5.66</td><td>5.60</td><td>5.58</td></tr>
+<tr><td>10</td><td>0.03</td><td>0.03</td><td>0.03</td><td>6.39</td><td>6.39</td><td>6.38</td><td>9.75</td></tr>
+<tr><td>20</td><td>0.02</td><td>0.02</td><td>0.02</td><td>3.45</td><td>3.45</td><td>3.47</td><td>19.35</td></tr>
+<tr><td>40</td><td>0.02</td><td>0.02</td><td>0.02</td><td>2.27</td><td>2.27</td><td>2.22</td><td>39.31</td></tr>
+</tbody></table>
+<p><strong>patchs_with_monopoles</strong>, port SNR 20, calibration errors:</p>
+<table><thead><tr><th>JNR (dB)</th><th>gap MVDR: studies</th><th>bench</th><th>preview</th><th>max SINR: studies</th><th>bench</th><th>preview</th><th>plain beam</th></tr></thead><tbody>
+<tr><td>-5</td><td>0.24</td><td>0.24</td><td>0.24</td><td>2.76</td><td>2.76</td><td>2.77</td><td>1.37</td></tr>
+<tr><td>0</td><td>0.30</td><td>0.30</td><td>0.31</td><td>3.44</td><td>3.44</td><td>3.45</td><td>3.96</td></tr>
+<tr><td>5</td><td>0.19</td><td>0.19</td><td>0.20</td><td>5.35</td><td>5.35</td><td>5.35</td><td>7.90</td></tr>
+<tr><td>10</td><td>0.08</td><td>0.08</td><td>0.09</td><td>5.83</td><td>5.83</td><td>5.83</td><td>12.51</td></tr>
+<tr><td>20</td><td>0.02</td><td>0.02</td><td>0.02</td><td>3.27</td><td>3.27</td><td>3.30</td><td>22.34</td></tr>
+<tr><td>40</td><td>0.01</td><td>0.01</td><td>0.01</td><td>1.65</td><td>1.65</td><td>1.65</td><td>42.32</td></tr>
+</tbody></table>
+<p>The report also writes every cell to a CSV file.</p>
+<h3 id="the-new-jammer-settings">The new jammer settings</h3>
+<p>Eight cells of the validation grid for the jammer settings the package adds (both arrays, SNR 20, JNR 20, calibration errors, one run each) are reproduced packet by packet by the tests: a partial-band jammer, a pulse every 8 µs, a pulse locked to the packet step, and a 10 ms pulse with duty 0.1 (321 packets). Every packet's MER and output SINR, the no-jammer reference, the pulse phase drawn and every switch of the per-packet check are the same as the study's, to 10⁻⁶ dB. Together with the steady cells, this ties the bench to every number quoted on the <a href="gap_mvdr.html">Gap MVDR</a> and <a href="max_sinr.html">Max SINR</a> pages: they were measured by the code the bench reproduces.</p>
+<hr>
+<h2 id="the-preview-s-accuracy">The preview's accuracy</h2>
+<p>The same 1728 runs were also previewed (the steady state of each method's covariance, a perfect detector, scored by the same formulas). Against the simulation, per cell:</p>
+<table><thead><tr><th></th><th>Gap MVDR</th><th>Max SINR</th><th>Plain beam</th></tr></thead><tbody>
+<tr><td>Median |preview − simulation| over the 48 cells</td><td>0.00 dB</td><td>0.01 dB</td><td>0.00 dB</td></tr>
+<tr><td>Largest</td><td>0.02 dB</td><td>0.22 dB</td><td>0.00 dB</td></tr>
+</tbody></table>
+<p>The largest differences are on patchs_with_monopoles, clean, SNR 5, JNR 0 for gap MVDR (0.31 against 0.29 dB), and on irregular_array_4, clean, SNR 20, JNR 20 for max SINR (1.45 against 1.67 dB). Where they differ, the preview is mostly the optimistic one: it uses each covariance's expected value, without the sample estimate's own noise.</p>
+<p>The preview is meant for this case: a continuous jammer at steady state. It does not model pulses, a jammer switching on, the detector's mistakes or the estimate's own noise, so on a pulsed jammer its numbers are those of a continuous one. Use it to choose the cells worth simulating, and quote the simulation.</p>
+<hr>
+<h2 id="matlab-versions">MATLAB versions</h2>
+<p>The source runs on base MATLAB R2020a with no toolbox: the tests, the reproduction and a headless build of the whole window pass there, and the validation report run there without a pool gives the same numbers as on R2026a with 4 workers, to 2·10⁻¹² dB (994 s on one core). The app is compiled with MATLAB R2026a and runs on the MATLAB Runtime R2026a. With the Parallel Computing Toolbox, runs use a pool of workers; every run has its own seed, so the numbers are the same with or without a pool.</p>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

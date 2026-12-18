@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The estimated loss</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html" class="here">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<p class="crumb"><a href="figures.html">Reading the figures</a> &rsaquo; The estimated loss</p>
+<h1 id="the-estimated-loss">The estimated loss</h1>
+<figure><img src="figures/plot_loss.png" alt="The estimated loss of both methods against the JNR, at the loading of the rule."><figcaption>The estimated loss of both methods against the JNR, at the loading of the rule.</figcaption></figure>
+<h2 id="what-it-is-for">What it is for</h2>
+<p>A rough idea of what the loading costs, before any simulation: where in JNR max SINR loses, and how much.</p>
+<h2 id="what-it-shows">What it shows</h2>
+<p>The estimated loss to the <a class="g" href="glossary.html#oracle">oracle</a> (dB) against the JNR per port, at the <strong>actual SNR</strong>, for max SINR at the loading <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> (orange) and for gap MVDR (blue, loading 1, no signal learned). The estimate puts the jammer in an average sidelobe (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>/</mo><mi>N</mi></mrow></math> of the beam's gain):</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>loss</mtext><mo>=</mo><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mfrac><mrow><mn>1</mn><mo>+</mo><msup><mi>ε</mi><mn>2</mn></msup><mo stretchy="false">(</mo><mn>2</mn><mi>y</mi><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo stretchy="false">)</mo><mo>+</mo><mtext>JNR</mtext><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mi>L</mi></mrow><mrow><mn>1</mn><mo>+</mo><mi>L</mi><mo>+</mo><mi>N</mi><mspace width="0.167em"/><mtext>JNR</mtext></mrow></mfrac><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mn>2</mn></msup></mrow><mrow><mn>1</mn><mo>−</mo><msup><mi>ε</mi><mn>2</mn></msup></mrow></mfrac><mo>,</mo><mspace width="2em"/><mi>y</mi><mo>=</mo><mfrac><mrow><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow><mrow><mn>1</mn><mo>+</mo><mi>L</mi></mrow></mfrac></mrow></math></div>
+<p>The <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math> term is the signal <a class="g" href="glossary.html#self-cancellation">self-cancellation</a> (max SINR only); the JNR term is the jammer the loading lets through.</p>
+<h2 id="how-to-read-it">How to read it</h2>
+<ul><li><strong>The bump</strong> sits where the jammer crosses the loading (the window's edge): a jammer just strong enough to hurt, not strong enough to be nulled through the loading.</li><li><strong>On the right</strong>, the jammer is nulled and the loss settles at the self-cancellation level.</li><li><strong>Gap MVDR's line</strong> stays near 0: it learns no signal, so it can load lightly.</li><li><strong>At the SNR top</strong>, the right-hand level is about 3 dB: the rule puts the loading on the leak, where the self-cancellation term alone costs 3 dB. That is the price of nulling weak jammers; a heavier loading lowers it but nulls them less.</li><li>It is a <strong>schematic</strong>, not a prediction for your array: a real jammer sits in a particular sidelobe, not an average one, and does better or worse. The measured max SINR losses on irregular_array_4 at SNR 20 are 2.3–6.4 dB (<a href="max_sinr.html#measured-performance">Max SINR</a>). The <a href="figure_packets.html">single run</a> and the <a href="figure_sweep.html">sweep</a> give the real numbers.</li></ul>
+<h2 id="definitions">Definitions</h2>
+<p><a class="g" href="glossary.html#diagonal-loading">diagonal loading</a>, <a class="g" href="glossary.html#self-cancellation">self-cancellation</a>, <a class="g" href="glossary.html#steering-mismatch">steering mismatch</a>, <a class="g" href="glossary.html#loading-window">loading window</a>, <a class="g" href="glossary.html#oracle">oracle</a>, <a class="g" href="glossary.html#jnr">JNR</a>. The model behind it: <a href="max_sinr.html">Max SINR</a>.</p>
+<div class="pager"><a href="figure_window.html">&larr; The loading window</a><a href="figure_monte_carlo.html">The Monte-Carlo check &rarr;</a></div>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

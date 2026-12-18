@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gap MVDR</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html" class="here">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<h1 id="gap-mvdr">Gap MVDR</h1>
+<p>Gap MVDR learns the jammer in the link's idle time, when the wanted transmitter is silent and the jammer is not, and nulls it during the packet. Its estimate never contains the signal, so an error in the array model cannot make it cancel the signal: the most it costs is a little beam gain. It runs on any link that leaves idle time before its packets. A link that never goes quiet uses <a href="max_sinr.html">Max SINR</a> instead.</p>
+<p>The code is <code>methods/gap_mvdr_init.m</code> and <code>methods/gap_mvdr_step.m</code>. One call per packet:</p>
+<pre><code>state = gap_mvdr_init(model, params)
+[weights, state, info] = gap_mvdr_step(state, buffer, model, params)</code></pre>
+<table><thead><tr><th>What it needs</th><th></th></tr></thead><tbody>
+<tr><td>The <a class="g" href="glossary.html#array-model">array model</a> (your CST exports)</td><td>yes</td></tr>
+<tr><td>The direction of the wanted signal</td><td>yes</td></tr>
+<tr><td>Idle time before each packet, with the jammer still on</td><td>yes: the <a class="g" href="glossary.html#minimum-idle-time">minimum idle time</a></td></tr>
+<tr><td>The top of the expected SNR range, the calibration accuracy</td><td>only for the <a class="g" href="glossary.html#per-packet-check">per-packet check</a></td></tr>
+<tr><td>The jammer's direction, power or spectrum</td><td>no</td></tr>
+</tbody></table>
+<hr>
+<h2 id="why-learn-in-the-gap">Why learn in the gap</h2>
+<p>An adaptive array combines its <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math> element signals <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐱</mi></mrow></mrow></math> with complex <a class="g" href="glossary.html#weights">weights</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐰</mi></mrow></mrow></math> into one output <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>y</mi><mo>=</mo><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><mrow><mi mathvariant="normal">𝐱</mi></mrow></mrow></math>. The <a class="g" href="glossary.html#mvdr">MVDR</a> beamformer picks the weights that make the output power as small as possible while passing the look direction unchanged:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><munder><mrow><mspace width="0.167em"/><mi>min</mi></mrow><mrow><mrow><mi mathvariant="normal">𝐰</mi></mrow></mrow></munder><mspace width="0.278em"/><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><mrow><mi mathvariant="normal">𝐑</mi></mrow><mspace width="0.167em"/><mrow><mi mathvariant="normal">𝐰</mi></mrow><mspace width="1em"/><mtext>subject to</mtext><mspace width="1em"/><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub><mo>=</mo><mn>1</mn><mspace width="2em"/><mo>⇒</mo><mspace width="2em"/><mrow><mi mathvariant="normal">𝐰</mi></mrow><mo>=</mo><mfrac><mrow><msup><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow><mrow><msubsup><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi><mrow><mi>H</mi></mrow></msubsup><msup><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></mfrac></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐑</mi></mrow></mrow></math> is the <a class="g" href="glossary.html#covariance">covariance</a> of what the array receives and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> the <a class="g" href="glossary.html#steering-vector">steering vector</a> toward the signal, taken from the array model.</p>
+<p>Which samples go into <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐑</mi></mrow></mrow></math> decides everything:</p>
+<ul><li><strong>Samples that contain the signal</strong> (what <a href="max_sinr.html">Max SINR</a> uses). The true steering of the hardware, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub></mrow></math>, is never exactly <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> (calibration error). The part of the signal along <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub><mo>−</mo><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> looks to the solver like interference arriving from just beside the look direction, and it cancels it: the <a class="g" href="glossary.html#self-cancellation">self-cancellation</a> of the signal. A <a class="g" href="glossary.html#diagonal-loading">diagonal loading</a> limits it, and the right loading depends on the SNR and the calibration (the <a class="g" href="glossary.html#loading-window">loading window</a>).</li><li><strong>Samples with jammer and noise only.</strong> Then $\mathbf{R}_{\text{in}} = \mathbf{J} + \sigma^2\mathbf{I}$ holds nothing of the signal, and minimising the output power minimises the jammer and the noise alone. A model error now only points the beam slightly off <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub></mrow></math>: a small loss of gain, never a cancellation. The weights need no loading to protect the signal, only a light one (<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>L</mi><mrow><mtext>gap</mtext></mrow></msub><mo>=</mo><mn>1</mn></mrow></math>) for the estimate's own noise.</li></ul>
+<p>Any half-duplex or bursty radio leaves such samples: Wi-Fi waits at least 16 µs before each transmission, and time-slotted links have guard times. A jammer that transmits through those gaps is in them; the wanted transmitter is not. That is all gap MVDR relies on. It is not tied to Wi-Fi: it uses no preamble, no pilot and no frame structure, only the idle time.</p>
+<hr>
+<h2 id="the-buffer-the-head-and-the-tail">The buffer, the head and the tail</h2>
+<p>Each call receives the <a class="g" href="glossary.html#buffer">buffer</a>: every sample since the end of the previous packet, up to the end of this one. The method is told the <a class="g" href="glossary.html#minimum-idle-time">minimum idle time</a> the link guarantees before each packet (<code>link.min_idle_us</code>, 16 µs in the shipped configuration), and nothing else about the timing: not the actual gap length, not where this packet starts, nothing about the jammer. This is the <a class="g" href="glossary.html#information-rule">information rule</a>: a method sees the buffer, the array model, its configured settings and its own memory.</p>
+<p>The first <code>min_idle_us</code> of the buffer is the <a class="g" href="glossary.html#head-and-tail">head</a>: by the link's guarantee it holds no signal. The rest is the <strong>tail</strong>: any extra idle time, then the packet.</p>
+<figure><img src="figures/gap_buffer.png" alt="The detector on one buffer of a settled run on irregular_array_4 (SNR 20, JNR 20, a jammer pulsed every 100 µs). Top: the output power of each 4 µs block at the previous packet&#x27;s gap weights, against the quietest block; blocks within 3 dB of it are quiet. Bottom: what the buffer actually held, which the method is not told. The jammer is on from 12 to 62 µs, but the weights already null it: the jammed gap blocks stay quiet, and the packet stands about 29 dB above them whether the jammer is on or not."><figcaption>The detector on one buffer of a settled run on irregular_array_4 (SNR 20, JNR 20, a jammer pulsed every 100 µs). Top: the output power of each 4 µs block at the previous packet's gap weights, against the quietest block; blocks within 3 dB of it are quiet. Bottom: what the buffer actually held, which the method is not told. The jammer is on from 12 to 62 µs, but the weights already null it: the jammed gap blocks stay quiet, and the packet stands about 29 dB above them whether the jammer is on or not.</figcaption></figure>
+<hr>
+<h2 id="the-five-steps-once-per-packet">The five steps, once per packet</h2>
+<p><strong>1. Quiet blocks.</strong> The buffer is cut into <a class="g" href="glossary.html#block">blocks</a> of 80 samples (4 µs, one OFDM symbol at 20 MS/s). Each block's power is measured at the output of the <em>previous</em> packet's gap weights <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>prev</mtext></mrow></msub></mrow></math>:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>P</mi><mi>b</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>80</mn></mrow></mfrac><munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>n</mi><mo>∈</mo><mi>b</mi></mrow></munder><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo><msubsup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>prev</mtext></mrow><mrow><mi>H</mi></mrow></msubsup><msub><mrow><mi mathvariant="normal">𝐱</mi></mrow><mi>n</mi></msub><mo stretchy="true" fence="true" lspace="0" rspace="0">|</mo></mrow><mn>2</mn></msup></mrow></math></div>
+<p>Once the jammer is nulled, the output holds noise in the gap and signal plus noise in the packet, so the packet stands out by about the array's output SNR. A block is <a class="g" href="glossary.html#quiet-block">quiet</a> if <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mo stretchy="false">(</mo><msub><mi>P</mi><mi>b</mi></msub><mo>/</mo><msub><mrow><mspace width="0.167em"/><mi>min</mi></mrow><mrow><mi>b</mi><mo>′</mo></mrow></msub><msub><mi>P</mi><mrow><mi>b</mi><mo>′</mo></mrow></msub><mo stretchy="false">)</mo><mo>&lt;</mo><mn>3</mn></mrow></math> dB (the <a class="g" href="glossary.html#quiet-threshold">quiet threshold</a>). Every block before the last quiet one is counted as quiet too: the packet is the buffer's final busy stretch, so a jammer pulse inside the gap is still learned.</p>
+<p><strong>2. The head always goes in</strong> (named F3 in the studies). The head holds no signal by the link's guarantee, so it is learned even when the detector would call it busy, for instance when a pulse covers only the end of the gap.</p>
+<p><strong>3. Suspicious packet.</strong> If more than half of the tail's blocks come out quiet, the detector could not see the packet. That happens on the first packet after a jammer switches on: the un-nulled jammer swamps the output, and the whole buffer looks equally loud. Learning all of it would put the signal into <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math>. A <a class="g" href="glossary.html#suspicious-packet">suspicious packet</a> is learned from the head only; the next packet, with the jammer nulled, is seen normally.</p>
+<p><strong>4. Update and weights.</strong> With <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐗</mi></mrow><mi>q</mi></msub></mrow></math> the <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>n</mi><mi>q</mi></msub></mrow></math> samples taken as quiet and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi></mrow></math> the <a class="g" href="glossary.html#forgetting-factor">forgetting factor</a>:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub><mo>←</mo><mi>λ</mi><mspace width="0.167em"/><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>λ</mi><mo stretchy="false">)</mo><mspace width="0.167em"/><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>n</mi><mi>q</mi></msub></mrow></mfrac><msub><mrow><mi mathvariant="normal">𝐗</mi></mrow><mi>q</mi></msub><msubsup><mrow><mi mathvariant="normal">𝐗</mi></mrow><mi>q</mi><mrow><mi>H</mi></mrow></msubsup><mspace width="2em"/><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>gap</mtext></mrow></msub><mo>=</mo><mfrac><mrow><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub><mo>+</mo><msub><mi>L</mi><mrow><mtext>gap</mtext></mrow></msub><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow><msup><mo stretchy="false">)</mo><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow><mrow><msubsup><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi><mrow><mi>H</mi></mrow></msubsup><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub><mo>+</mo><msub><mi>L</mi><mrow><mtext>gap</mtext></mrow></msub><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow><msup><mo stretchy="false">)</mo><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></mfrac></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>σ</mi><mn>2</mn></msup></mrow></math> is the <a class="g" href="glossary.html#noise-floor">noise floor</a> read off <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math> (the median of the lower half of its eigenvalues), so <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>L</mi><mrow><mtext>gap</mtext></mrow></msub><mo>=</mo><mn>1</mn></mrow></math> means one noise floor whatever the receiver gain. <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi><mo>=</mo><mn>0.9</mn></mrow></math> gives a memory of about <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>/</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>λ</mi><mo stretchy="false">)</mo><mo>=</mo><mn>10</mn></mrow></math> packets.</p>
+<p><strong>5. The per-packet check</strong> (named F1 in the studies). Max SINR runs alongside on the whole buffer, with its own covariance, the configured <a class="g" href="glossary.html#loading-rule">loading</a> and the same <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi></mrow></math>, giving <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>ms</mtext></mrow></msub></mrow></math>. Both weight vectors pass <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> undistorted, so in any block of the tail their output powers differ only by what each leaves of the jammer. If</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><munder><mrow><mspace width="0.167em"/><mi>max</mi></mrow><mrow><mi>b</mi><mspace width="0.167em"/><mo>∈</mo><mspace width="0.167em"/><mtext>tail</mtext></mrow></munder><mspace width="0.278em"/><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mfrac><mrow><msub><mi>P</mi><mi>b</mi></msub><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>gap</mtext></mrow></msub><mo stretchy="false">)</mo></mrow><mrow><msub><mi>P</mi><mi>b</mi></msub><mo stretchy="false">(</mo><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>ms</mtext></mrow></msub><mo stretchy="false">)</mo></mrow></mfrac><mo>&gt;</mo><msub><mi>T</mi><mn>1</mn></msub><mo>=</mo><mn>2</mn><mspace width="0.25em"/><mtext>dB</mtext></mrow></math></div>
+<p>this packet is received with <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mtext>ms</mtext></mrow></msub></mrow></math>. A jammer that stays out of the idle time never reaches <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math>, but max SINR sees it in the packet. The detector and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math> keep using the gap weights whatever the packet got, so one switch does not change what gap MVDR learns.</p>
+<p><code>info</code> reports each step's decision: the quiet blocks, <code>suspicious</code>, the largest block ratio <code>f1_ratio_db</code>, <code>f1_switched</code> and which weights the packet <code>used</code>. The Single run tab draws them under the packets.</p>
+<hr>
+<h2 id="how-the-check-s-threshold-was-set">How the check's threshold was set</h2>
+<p>The ratio in step 5 is <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo stretchy="false">(</mo><mi>S</mi><mo>+</mo><mi>N</mi><mo>+</mo><msub><mi>J</mi><mi>r</mi></msub><mo stretchy="false">)</mo><mo>/</mo><mo stretchy="false">(</mo><mi>S</mi><mo>+</mo><mi>N</mi><mo stretchy="false">)</mo></mrow></math> at the output, with <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>J</mi><mi>r</mi></msub></mrow></math> the jammer the gap weights leave. It exceeds <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>T</mi><mn>1</mn></msub><mo>=</mo><mn>2</mn></mrow></math> dB when <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>&gt;</mo><mn>0.58</mn><mspace width="0.167em"/><mo stretchy="false">(</mo><mi>S</mi><mo>+</mo><mi>N</mi><mo stretchy="false">)</mo></mrow></math>: the check fires only when the left-over jammer pulls some 4 µs block's output SINR below about 2.3 dB.</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>T</mi><mn>1</mn></msub></mrow></math> was set once, from a measuring pass, as the smallest threshold with a margin over every packet that must not switch (packets whose jammer gap MVDR had already nulled):</p>
+<ul><li>at port SNR 0–20 dB the largest ratio among 322,272 such packets is 1.26 dB, so 2 dB leaves a margin of 0.74 dB;</li><li>at port SNR 25 and 30 dB the largest values are 1.26 and 1.24 dB, and none of 147,744 packets at each SNR switches.</li></ul>
+<p>The ratio of a nulled packet is not 0 dB because max SINR, with the signal in its covariance, cancels a little of the signal and so has a slightly lower output. That floor levels off above SNR 20, because the loading rule's <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> grows with the SNR.</p>
+<p>Two consequences:</p>
+<ul><li>Gap MVDR's own weights take no loading to tune, but the check runs max SINR, so a packet link is configured with the top of its SNR range and its calibration figures too (the <a href="max_sinr.html">Max SINR</a> page explains them).</li><li>On a strong link the signal dominates the output, so a weak jammer that gap MVDR has missed barely moves the ratio: see the limits below.</li></ul>
+<hr>
+<h2 id="memory-onset-and-release">Memory, onset and release</h2>
+<ul><li><strong><a class="g" href="glossary.html#onset">Onset</a>.</strong> When a jammer switches on, the first jammed buffer is suspicious and its head goes into <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math> before that packet's weights are computed, so the first jammed packet is already nulled when the jammer was on in its head. A jammer strong enough to matter dominates <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math> even at the weight <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>−</mo><mi>λ</mi><mo>=</mo><mn>0.1</mn></mrow></math> of one update. On irregular_array_4 at port SNR 20 with calibration errors, the mean loss over the jammed packets of the switch-on runs is 0.02 dB at JNR 30, 40 and 50.</li><li><strong>Release: the <a class="g" href="glossary.html#held-null">held null</a>.</strong> When the jammer stops, its part of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐑</mi></mrow><mrow><mtext>in</mtext></mrow></msub></mrow></math> shrinks by <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi></mrow></math> per packet, 0.46 dB each: a jammer 40 dB above the noise takes about 87 packets (9 ms) to fade to the noise level. Until then the array keeps a null that is no longer needed. This is deliberate insurance against the jammer's return; a fix that dropped the null as soon as the head came back clean (named F2) was measured and rejected, because intermittent jammers came back into an un-nulled beam (up to 19.8 dB lost).</li></ul>
+<hr>
+<h2 id="measured-performance">Measured performance</h2>
+<p>Median loss against the <a class="g" href="glossary.html#oracle">oracle</a> over runs, from the studies the package reproduces (the <a href="validation.html">Validation</a> page). Port SNR and JNR per element. "Calibration errors" is the shipped hardware: 1° phase, 0.5 dB gain, −30 dB pattern noise.</p>
+<table><thead><tr><th>Case</th><th>Result</th></tr></thead><tbody>
+<tr><td>Continuous CW jammer, 2 arrays × 12 direction pairs × 3 seeds or builds, SNR 5 and 20, JNR −5 to 40, clean and calibration errors</td><td>within 0.30 dB in 48 of 48 cells (SNR 0: 24 of 24)</td></tr>
+<tr><td>The same at SNR 25 and 30</td><td>within 0.3 dB; the check never switched</td></tr>
+<tr><td>Jammer spectrum: CW between and on subcarriers, CW outside the occupied band, partial band (centre, edge), barrage</td><td>within 0.07 dB in every cell</td></tr>
+<tr><td>Actual gap twice the configured minimum idle time</td><td>within 0.07 dB</td></tr>
+<tr><td>Pulses 8 µs and 100 µs apart, any duty</td><td>at most 0.68 dB (100 µs, duty 0.1: 0.17 / 0.34 dB on the two arrays)</td></tr>
+<tr><td>Pulse over the end of the gap and the start of the packet</td><td>0.04–0.09 dB</td></tr>
+<tr><td>Duty 0.9 at any period</td><td>at most 0.21 dB</td></tr>
+<tr><td>Jammer switching on (onset), SNR 20, JNR 30–50</td><td>0.02 dB over the jammed packets</td></tr>
+</tbody></table>
+<p>Gap MVDR's loss is the same at SNR 5 and SNR 20 wherever the check does not switch (276 cell pairs, difference 0.00 dB): its weights never see the signal.</p>
+<hr>
+<h2 id="where-it-fails">Where it fails</h2>
+<ul><li><strong>No idle time.</strong> On a continuous link the gap holds signal. Gap MVDR without idle time lost 27.5 dB (irregular_array_4) and 18.1 dB (patchs_with_monopoles) at SNR 20. Set <code>min_idle_us: 0</code>: the bench then runs max SINR only.</li><li><strong>A minimum idle time longer than the link guarantees.</strong> The head then holds part of the packet, and gap MVDR learns the signal like max SINR without its loading. The configuration warns when <code>min_idle_us</code> exceeds the simulated <code>gap_us</code>. Set it to what the link guarantees, not to what it usually leaves.</li><li><strong>A jammer that stays out of the idle time on a strong link.</strong> A <a class="g" href="glossary.html#frame-locked-pulse">frame-locked pulse</a> (period equal to the 104 µs packet step) or a <a class="g" href="glossary.html#reactive-jammer">reactive jammer</a> keyed by the packets never reaches the gap. At SNR 20 and JNR 10–20 the check cannot see it (above): 1.4–16.6 dB lost, where max SINR loses 2.0–6.4 dB. From JNR 40, or at SNR 5 from JNR 20, the check catches it and the loss is max SINR's or less (0.00–1.45 dB). A reactive jammer at JNR 20 costs 17.5–20.6 dB.</li><li><strong>Slow pulses on a strong link.</strong> A 10 ms period with duty 0.1 is forgotten between pulses: at SNR 20, JNR 20, 2.24 dB (irregular_array_4) and 3.04–3.75 dB (patchs_with_monopoles); max SINR loses about as much or more.</li><li><strong>The held null</strong> (above): on patchs_with_monopoles, a jammer pulsed every 1 ms with duty 0.1 costs 1.56–1.65 dB in every cell; the rate at SNR 20 stays within 2 % of the oracle's.</li><li><strong>A jammer inside the main beam</strong> (<a class="g" href="glossary.html#guard-sector">guard sector</a>): no method can null it without losing the signal. The bench warns and runs.</li><li><strong>Not tested:</strong> several jammers, frequency-hopping jammers, jammers outside the link's channel, links with less than 16 µs of idle time, and links other than 20 MHz Wi-Fi beyond the two checks of the <a href="validation.html">Validation</a> page (P6).</li></ul>
+<hr>
+<h2 id="settings">Settings</h2>
+<table><thead><tr><th>Key</th><th>Shipped</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>link.min_idle_us</code></td><td>16</td><td>the guaranteed idle time before each packet; 0 for a continuous link</td></tr>
+<tr><td><code>advanced.forgetting_lambda</code></td><td>0.9</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi></mrow></math>, both methods' memory</td></tr>
+<tr><td><code>advanced.block_us</code></td><td>4</td><td>the detector's block</td></tr>
+<tr><td><code>advanced.quiet_threshold_db</code></td><td>3</td><td>a block is quiet within this of the quietest</td></tr>
+<tr><td><code>advanced.gap_mvdr_loading</code></td><td>1</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>L</mi><mrow><mtext>gap</mtext></mrow></msub></mrow></math>, in noise floors</td></tr>
+<tr><td><code>advanced.f1_threshold_db</code></td><td>2</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>T</mi><mn>1</mn></msub></mrow></math>, the per-packet check</td></tr>
+</tbody></table>
+<p>The <code>advanced</code> values are the <a class="g" href="glossary.html#validated-settings">validated settings</a>: any other value is accepted, and every result it produces is flagged as outside them.</p>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

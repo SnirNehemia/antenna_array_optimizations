@@ -2,4 +2,10 @@ results/
 venv/
 __pycache__/
 .mcp.json
-*.asvdist/
+*.asv
+dist/
+
+# Milestone 8: the exe build folder
+Milestone 8/source/build/
+# Milestone 8: the example arrays, copied from data/ (make_delivery.ps1 copies them from data/)
+Milestone 8/examples/*/

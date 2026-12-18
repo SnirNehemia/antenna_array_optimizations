@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Max SINR and its loading</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html" class="here">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<h1 id="max-sinr-and-its-loading">Max SINR and its loading</h1>
+<p>Max SINR learns from everything the array receives, signal included, so it works on any link, also one that never goes quiet. Because the signal is in its estimate, an error in the array model makes it cancel part of the signal. A <a class="g" href="glossary.html#diagonal-loading">diagonal loading</a> prevents that, and the right loading depends on the link's SNR and on how well the units are calibrated. This page explains the method, why the loading sits in a window, the rule that sets it, and what it costs to set it wrong. The bench runs max SINR on its own (<code>methods.max_sinr</code>) and inside <a href="gap_mvdr.html">Gap MVDR</a>'s <a class="g" href="glossary.html#per-packet-check">per-packet check</a>.</p>
+<p>The code is <code>methods/max_sinr_init.m</code>, <code>methods/max_sinr_step.m</code> and <code>methods/loading_rule.m</code>:</p>
+<pre><code>state = max_sinr_init(model, params)
+[weights, state, info] = max_sinr_step(state, buffer, model, params)
+[L, eps2] = loading_rule(n_elements, element_spread, assumed, snr_top_db)</code></pre>
+<hr>
+<h2 id="the-method">The method</h2>
+<p>Every sample of the <a class="g" href="glossary.html#buffer">buffer</a> (the idle time and the packet) goes into the <a class="g" href="glossary.html#covariance">covariance</a>, with the <a class="g" href="glossary.html#forgetting-factor">forgetting factor</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi></mrow></math>:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mrow><mi mathvariant="normal">𝐑</mi></mrow><mo>←</mo><mi>λ</mi><mspace width="0.167em"/><mrow><mi mathvariant="normal">𝐑</mi></mrow><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>λ</mi><mo stretchy="false">)</mo><mspace width="0.167em"/><mfrac><mrow><mn>1</mn></mrow><mrow><mi>n</mi></mrow></mfrac><mrow><mi mathvariant="normal">𝐗</mi></mrow><msup><mrow><mi mathvariant="normal">𝐗</mi></mrow><mrow><mi>H</mi></mrow></msup><mspace width="2em"/><mrow><mi mathvariant="normal">𝐰</mi></mrow><mo>=</mo><mfrac><mrow><mo stretchy="false">(</mo><mrow><mi mathvariant="normal">𝐑</mi></mrow><mo>+</mo><mi>L</mi><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow><msup><mo stretchy="false">)</mo><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow><mrow><msubsup><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi><mrow><mi>H</mi></mrow></msubsup><mo stretchy="false">(</mo><mrow><mi mathvariant="normal">𝐑</mi></mrow><mo>+</mo><mi>L</mi><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow><msup><mo stretchy="false">)</mo><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></mfrac></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> is the model's <a class="g" href="glossary.html#steering-vector">steering vector</a> toward the signal, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>σ</mi><mn>2</mn></msup></mrow></math> the <a class="g" href="glossary.html#noise-floor">noise floor</a> of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐑</mi></mrow></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> the loading in noise floors. With a perfect model this is the <a class="g" href="glossary.html#mvdr">MVDR</a> solution on the full covariance (also called MPDR), and it gives the highest output SINR of any weight vector: hence the name.</p>
+<hr>
+<h2 id="why-the-loading-is-mandatory-self-cancellation">Why the loading is mandatory: self-cancellation</h2>
+<p>The hardware's true steering <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub></mrow></math> differs a little from the model's <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math>: every unit has its own phase, gain and pattern errors (<a class="g" href="glossary.html#calibration-error">calibration error</a>). The <a class="g" href="glossary.html#steering-mismatch">steering mismatch</a></p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msup><mi>ε</mi><mn>2</mn></msup><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mo stretchy="false" lspace="0" rspace="0">|</mo><msubsup><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi><mrow><mi>H</mi></mrow></msubsup><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>2</mn></msup></mrow><mrow><mo stretchy="false" lspace="0" rspace="0">‖</mo><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">‖</mo><mn>2</mn></msup><mspace width="0.167em"/><mo stretchy="false" lspace="0" rspace="0">‖</mo><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">‖</mo><mn>2</mn></msup></mrow></mfrac></mrow></math></div>
+<p>is the share of the signal that arrives outside the look direction. The solver cannot tell it from interference arriving beside the signal, so it cancels it, and with it part of the signal: the <a class="g" href="glossary.html#self-cancellation">self-cancellation</a> described by Cox for a mismatched MVDR. With <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>y</mi><mo>=</mo><mi>N</mi><mo>·</mo><mtext>SNR</mtext><mo>/</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>L</mi><mo stretchy="false">)</mo></mrow></math>, the signal's SINR loss is about</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mn>10</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mn>1</mn><mo>+</mo><msup><mi>ε</mi><mn>2</mn></msup><msup><mi>y</mi><mn>2</mn></msup><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mspace width="0.25em"/><mtext>dB</mtext></mrow></math></div>
+<p>It grows with the SNR: the stronger the signal, the more of it the solver sees as interference. The loading raises a floor of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>L</mi><mo stretchy="false">)</mo><mspace width="0.167em"/><msup><mi>σ</mi><mn>2</mn></msup></mrow></math> under every direction: whatever is weaker than the floor is left alone, whatever is stronger is nulled.</p>
+<hr>
+<h2 id="the-loading-window">The loading window</h2>
+<p>Two things sit on either side of that floor, in noise-floor units:</p>
+<ul><li>the <strong>signal leak</strong>, about <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math>: the loss above reaches 3 dB when <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>+</mo><mi>L</mi><mo>=</mo><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math>, half-way in dB between the signal <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math> and its leak <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math>;</li><li>the <strong>jammer</strong>, at about <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi><mspace width="0.167em"/><mtext>JNR</mtext></mrow></math> (its eigenvalue). Its null depth is <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>−</mo><mn>20</mn><msub><mrow><mspace width="0.167em"/><mi>log</mi></mrow><mrow><mn>10</mn></mrow></msub><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mn>1</mn><mo>+</mo><mi>N</mi><mspace width="0.167em"/><mtext>JNR</mtext><mo>/</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>L</mi><mo stretchy="false">)</mo><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow></mrow></math> dB, so every 10 dB of extra loading costs about 20 dB of null depth.</li></ul>
+<p>The loading must sit in the <a class="g" href="glossary.html#loading-window">loading window</a>, above the leak and below the jammer. When the leak and the jammer are at the same level (strong link, weak jammer, calibration errors) the window is closed and no loading avoids a loss.</p>
+<figure><img src="figures/max_sinr_window.png" alt="The loading window for irregular_array_4 with the signal at θ = 30°, φ = 0°, at the shipped calibration errors and SNR 20 dB (the Loading calculator tab draws the same plot). The loading set by the rule sits on the leak; the window, shaded, is open wherever the jammer is above it."><figcaption>The loading window for irregular_array_4 with the signal at θ = 30°, φ = 0°, at the shipped calibration errors and SNR 20 dB (the Loading calculator tab draws the same plot). The loading set by the rule sits on the leak; the window, shaded, is open wherever the jammer is above it.</figcaption></figure>
+<figure><img src="figures/max_sinr_loading.png" alt="The loss against the oracle as a function of the loading L, computed exactly on irregular_array_4 with one simulated hardware build (signal θ = 30°, jammer θ = 75°, CW jammer at the carrier). Too little loading cancels the signal, too much lets the jammer through; the best loading moves with the SNR and the JNR. The dot marks the rule&#x27;s L for each SNR."><figcaption>The loss against the oracle as a function of the loading L, computed exactly on irregular_array_4 with one simulated hardware build (signal θ = 30°, jammer θ = 75°, CW jammer at the carrier). Too little loading cancels the signal, too much lets the jammer through; the best loading moves with the SNR and the JNR. The dot marks the rule's L for each SNR.</figcaption></figure>
+<hr>
+<h2 id="the-loading-rule">The loading rule</h2>
+<p>The bench sets <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> on the window's lower edge for the highest SNR the link expects:</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>L</mi><mo>=</mo><mi>ε</mi><mspace width="0.167em"/><mi>N</mi><mspace width="0.167em"/><msub><mtext>SNR</mtext><mrow><mtext>top</mtext></mrow></msub></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi></mrow></math> comes from the calibration accuracy of the units, with no fitted constant. For independent per-element errors of RMS phase <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ϕ</mi></mrow></math> (radians), RMS gain <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>g</mi></mrow></math> (dB) and pattern noise <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>σ</mi><mi>p</mi></msub></mrow></math> (dB), the expected mismatch toward the signal is</p>
+<div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msup><mi>ε</mi><mn>2</mn></msup><mo>=</mo><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mi>s</mi></mrow><mrow><mi>N</mi></mrow></mfrac><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><msup><mi>ϕ</mi><mn>2</mn></msup><mo>+</mo><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><mfrac><mrow><mrow><mspace width="0.167em"/><mi>ln</mi></mrow><mn>10</mn></mrow><mrow><mn>20</mn></mrow></mfrac><mspace width="0.167em"/><mi>g</mi><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mn>10</mn><mrow><msub><mi>σ</mi><mi>p</mi></msub><mo>/</mo><mn>10</mn></mrow></msup><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mspace width="2em"/><mi>s</mi><mo>=</mo><mfrac><mrow><mi>N</mi><munder><mo largeop="true" movablelimits="false">∑</mo><mi>n</mi></munder><mo stretchy="false" lspace="0" rspace="0">|</mo><msub><mi>e</mi><mi>n</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>4</mn></msup></mrow><mrow><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><munder><mo largeop="true" movablelimits="false">∑</mo><mi>n</mi></munder><mo stretchy="false" lspace="0" rspace="0">|</mo><msub><mi>e</mi><mi>n</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>2</mn></msup><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mn>2</mn></msup></mrow></mfrac></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>s</mi></mrow></math> is the <a class="g" href="glossary.html#element-spread">element spread</a> toward the signal: 1 when every element receives the direction equally, up to <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math> when one element does all the receiving. An error common to all elements is no mismatch, so the more unequal the elements, the less of the error counts.</p>
+<table><thead><tr><th></th><th>irregular_array_4</th><th>patchs_with_monopoles</th></tr></thead><tbody>
+<tr><td>Elements <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math></td><td>8</td><td>6</td></tr>
+<tr><td>Element spread <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>s</mi></mrow></math></td><td>1.0</td><td>4.9 (one or two elements dominate)</td></tr>
+<tr><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math> at the shipped errors, formula, median over directions</td><td>−23.9 dB</td><td>−30.5 dB</td></tr>
+<tr><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math>, Monte Carlo over simulated builds (the studies)</td><td>−23.5 dB</td><td>−29.6 dB</td></tr>
+<tr><td><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math> at <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mtext>SNR</mtext><mrow><mtext>top</mtext></mrow></msub><mo>=</mo><mn>20</mn></mrow></math> dB, formula / studies</td><td>51 / 53.5</td><td>18 / 19.9</td></tr>
+</tbody></table>
+<p>Over 7 arrays at half, one and two times these errors, the formula is within 0.13–0.51 dB (median over directions) and 0.35–0.76 dB (90th percentile) of the mismatch averaged over 20 simulated builds. One build can differ much more: a real unit's mismatch is a draw, the formula its expected value. The Loading calculator runs this Monte-Carlo check on your array.</p>
+<p><strong>Why the lower edge.</strong> The best loading sits inside the window and rises with the JNR, which the rule cannot know in advance. The edge keeps the deepest null for the weakest jammer worth nulling, at the price of a small, one-sided regret. Measured against the best loading in each SNR × JNR cell (2026-11 loading study, 7 arrays, packet covariance): the rule's median cell is within 1.6 dB of the best loading and its worst within 4.2 dB; at half or twice the calibration error, within 3.5–3.9 dB in the worst cell, where a single fixed constant lost up to 7.8 dB. On irregular_array_4 the rule was below the best loading in 23 of 24 packet cells (median regret 1.3 dB); on patchs_with_monopoles it was centred (0.1 dB).</p>
+<p><strong>No assumed error, no rule.</strong> With all assumed errors zero the rule gives <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi><mo>=</mo><mn>0</mn></mrow></math>, which leaves max SINR unprotected; the bench refuses it and asks for a loading value (<code>methods.max_sinr_loading.source: value</code>).</p>
+<hr>
+<h2 id="what-a-wrong-setting-costs">What a wrong setting costs</h2>
+<p>From the same loading study (packet covariance; the delivered whole-buffer version was not re-run on this grid, so read these as the relative cost of a wrong setting):</p>
+<table><thead><tr><th>Setting</th><th>Median cell</th><th>Worst cell</th></tr></thead><tbody>
+<tr><td>SNR configured 10 dB too <strong>low</strong>: loading too light, the signal is cancelled</td><td>8–15 dB</td><td>17–30 dB</td></tr>
+<tr><td>SNR configured 10 dB too <strong>high</strong>: loading too heavy, weak jammers are nulled less</td><td>0.1–1.1 dB</td><td>11–18 dB</td></tr>
+<tr><td>The top of a 10 dB SNR range, link anywhere in it</td><td>0.3–0.4 dB</td><td>3.8–5.8 dB (top 20 dB); 12 dB (top 30 dB)</td></tr>
+<tr><td>Loading set for calibration errors, hardware in fact perfect</td><td>0.1 dB</td><td>17.5 dB</td></tr>
+<tr><td>Hardware with twice the assumed error</td><td>4.1 dB</td><td></td></tr>
+</tbody></table>
+<p>Under-estimating the SNR is the expensive mistake, so <strong>configure the top of the expected SNR range</strong> (<code>snr_top_db</code>). The calibration figures matter as much: ask for the units' phase and gain spread and pattern error.</p>
+<hr>
+<h2 id="measured-performance">Measured performance</h2>
+<p>Median loss against the <a class="g" href="glossary.html#oracle">oracle</a>, the delivered method (whole buffer, the rule's exact <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math>):</p>
+<table><thead><tr><th>Case</th><th>Loss</th></tr></thead><tbody>
+<tr><td>irregular_array_4, SNR 20, calibration errors, CW jammer, JNR −5 / 0 / 5 / 10 / 20 / 40</td><td>2.95 / 3.79 / 5.66 / 6.39 / 3.45 / 2.27 dB</td></tr>
+<tr><td>Both arrays, continuous jammers of every spectrum, calibration errors, SNR 5</td><td>0.2–1.2 dB</td></tr>
+<tr><td>The same at SNR 20</td><td>1.2–6.6 dB</td></tr>
+<tr><td>Continuous CW jammer at SNR 25 and 30</td><td>up to 9.6 and 15 dB</td></tr>
+</tbody></table>
+<p>On clean hardware the lightest loading is always the best one (loading study): the loss above is the price of calibration error at high SNR, where <a href="gap_mvdr.html">Gap MVDR</a> holds 0.3 dB.</p>
+<h2 id="where-it-fails">Where it fails</h2>
+<ul><li><strong>Strong links on imperfect hardware</strong>, above: the loss grows with the SNR.</li><li><strong>A wrong SNR or calibration figure</strong>, above.</li><li><strong>The closed window</strong>: SNR 20 and JNR 5–10 with calibration errors, where every loading lost 5–7 dB in the loading study.</li><li><strong>Memory.</strong> Like gap MVDR it forgets with <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>λ</mi><mo>=</mo><mn>0.9</mn></mrow></math>; a jammer that switches on is nulled as its eigenvalue rises above the loading floor in <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐑</mi></mrow></mrow></math>.</li></ul>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

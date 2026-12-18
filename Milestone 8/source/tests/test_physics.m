@@ -1,0 +1,198 @@
+function checks = test_physics(example_configs)
+% ══════════════════════════════════════════════════════════════════
+% TEST_PHYSICS
+% What must hold whatever the numbers: on the first example array.
+%
+% Part of: not_my_jam -- Milestone 8 anti-jam bench (tests)
+% ══════════════════════════════════════════════════════════════════
+%
+%   checks = TEST_PHYSICS(example_configs)
+%
+%   P1  The oracle bounds every method (steady CW and barrage jammers,
+%       combined hardware): median MER over the scored packets.
+%   P2  No jammer, clean hardware: the plain beam is the no-jammer optimum
+%       (white noise), and both methods come within 0.3 dB of it.
+%   P3  The null: a steady CW jammer at JNR 40, clean hardware, is held below
+%       the output noise by gap MVDR on every scored packet.
+%   P4  Gap MVDR's estimate holds no signal on a gapped link: its loss to the
+%       oracle at SNR 5 and SNR 20 agrees within 0.5 dB (combined hardware,
+%       steady CW, JNR 20) and the per-packet check does not switch.
+%   P5  The analytic score is what a receiver measures: the packets
+%       demodulated (ideal channel) through gap MVDR's weights give the
+%       pooled MER the scorer predicts, within 0.2 dB (CW and partial band).
+%   P6  Another link runs: 802.11ac at 80 MHz, a steady barrage at JNR 40
+%       and 802.11n at 40 MHz, a pulsed CW tone at 12 MHz (outside a 20 MHz
+%       channel), on the linear-phase band (the example sweep covers only
+%       +-10 MHz): finite scores, the oracle bounds every method on the
+%       steady jammer, gap MVDR within 1 dB of the oracle there, and every
+%       packet's rate is its link's rate for its MER.
+%   P7  The scorer's closed-form leakage is the sum it replaces: random
+%       gates over 64- and 256-sample windows, to 1e-12 of N^2.
+%   Every run asserts finite weights and w' e_s = 1 inside the methods.
+%
+%   Inputs:
+%       example_configs : cell of config paths; the first is used.
+%
+%   Outputs:
+%       checks : struct array (name, ok, detail).
+
+path = example_configs{1};
+base = validate_config(read_config(path), fileparts(path));
+model = array_load(base.arrays(1), base.carrier_hz);
+pair = base.geometry.pairs(1, :);
+seed = base.run.seeds(1);
+combined = hardware_build(model, base.hardware, base.hardware.build_seeds(1));
+profile = array_profile(model, pair(1), pair(2));
+loading = bench_loading(base, model, profile, base.loading.snr_top_db);
+steady_cw = {'jammer.spectrum', 'cw', 'jammer.band_mhz', [], 'jammer.period_us', [], 'jammer.duty', [], ...
+             'jammer.phase_us', [], 'jammer.on_us', 0, 'jammer.off_us', []};
+checks = struct('name', {}, 'ok', {}, 'detail', {});
+
+% ── P1 ──
+barrage = [steady_cw, {'jammer.spectrum', 'barrage', 'jammer.cw_offset_mhz', []}];
+details = {};
+ok = true;
+for c = {steady_cw, barrage}
+    cfg = case_config(path, [c{1}, {'power.snr_port_db', 20, 'power.jnr_port_db', 40}]);
+    run = bench_run(cfg, model, combined, pair, seed, loading);
+    scored = cfg.run.settle_packets + 1:cfg.run.n_steps;
+    med = median(run.mer_db(scored, :), 1);
+    oracle = med(strcmp(run.methods, 'oracle'));
+    ok = ok && all(med <= oracle + 0.05);
+    details{end + 1} = sprintf('%s: oracle %.2f, %s', cfg.jammer.spectrum, oracle, ...
+        strjoin(cellfun(@(n, v) sprintf('%s %.2f', n, v), run.methods, num2cell(med), 'UniformOutput', false), ', ')); %#ok<AGROW>
+end
+checks(end + 1) = check('P1 the oracle bounds every method', ok, strjoin(details, '; '));
+
+% ── P2 ──
+cfg = case_config(path, [steady_cw, {'power.snr_port_db', 20, 'power.jnr_port_db', -200}]);
+run = bench_run(cfg, model, model, pair, seed, loading);
+scored = cfg.run.settle_packets + 1:cfg.run.n_steps;
+med = median(run.mer_db(scored, :), 1);
+plain = med(strcmp(run.methods, 'plain'));
+gaps = abs(med(1:end - 2) - plain);
+checks(end + 1) = check('P2 no jammer: plain beam = optimum; the methods within 0.3 dB of it', ...
+    abs(plain - run.nojam_mer_db) < 0.01 && all(gaps < 0.3), ...
+    sprintf('plain %.3f, no-jammer reference %.3f dB; gap MVDR, max SINR off by %s dB', plain, ...
+    run.nojam_mer_db, mat2str(gaps, 2)));
+
+% ── P3 ──
+cfg = case_config(path, [steady_cw, {'power.snr_port_db', 20, 'power.jnr_port_db', 40}]);
+run = bench_run(cfg, model, model, pair, seed, loading);
+[~, jammer_power] = link_powers(model, pair, 20, 40);
+jammer_steering = band_steering(model, pair(3), pair(4), cfg.jammer.spec_hz);
+residual_db = zeros(numel(scored), 1);
+for k = 1:numel(scored)
+    w = run.weights(:, scored(k), 1);
+    residual_db(k) = 10 * log10(jammer_power * abs(w' * jammer_steering) ^ 2 / norm(w) ^ 2);
+end
+checks(end + 1) = check('P3 gap MVDR holds a steady CW jammer at JNR 40 below the noise', all(residual_db < 0), ...
+    sprintf('residual jammer over output noise: worst %.1f dB, median %.1f dB', max(residual_db), median(residual_db)));
+
+% ── P4 ──
+loss = zeros(1, 2);
+switches = 0;
+snrs = [5, 20];
+for s = 1:2
+    cfg = case_config(path, [steady_cw, {'power.snr_port_db', snrs(s), 'power.jnr_port_db', 20}]);
+    run = bench_run(cfg, model, combined, pair, seed, loading);
+    loss(s) = median(run.mer_db(scored, strcmp(run.methods, 'oracle')) - run.mer_db(scored, 1));
+    switches = switches + sum(run.info.f1_switched(scored));
+end
+checks(end + 1) = check('P4 gap MVDR learns no signal: the same loss at SNR 5 and 20', ...
+    abs(loss(1) - loss(2)) < 0.5 && switches == 0, ...
+    sprintf('loss to the oracle %.2f dB at SNR 5, %.2f dB at SNR 20; %d switches', loss(1), loss(2), switches));
+
+% ── P5 ──
+details = {};
+ok = true;
+partial = [steady_cw, {'jammer.spectrum', 'partial_band', 'jammer.cw_offset_mhz', [], ...
+                      'jammer.band_mhz', [-2.5, 2.5]}];        % later keys override earlier ones
+for c = {steady_cw, partial}
+    cfg = case_config(path, [c{1}, {'power.snr_port_db', 20, 'power.jnr_port_db', 20}]);
+    run = bench_run(cfg, model, combined, pair, seed, loading);
+    link = link_timeline(cfg, model, combined, pair, seed);     % the same seed: the same samples
+    ofdm = link.ofdm;
+    signal_response = band_steering(combined, pair(1), pair(2), ofdm.used_bins(:).' * ofdm.subcarrier_spacing_hz);
+    measured = zeros(numel(scored), 1);
+    for k = 1:cfg.run.n_steps
+        step = link.next();
+        if k <= cfg.run.settle_packets
+            continue
+        end
+        w = run.weights(:, k, 1);
+        output = w' * step.buffer(:, link.gap_samples + 1:end);
+        known = sqrt(link.scenario.signal_power) * (w' * signal_response);
+        equalised = ofdm_demodulate(output, ofdm, known);
+        measured(k - cfg.run.settle_packets) = mean(abs(equalised(:) - step.data_symbols(:)) .^ 2);
+    end
+    measured_db = -10 * log10(mean(measured));
+    predicted_db = -10 * log10(mean(10 .^ (-run.mer_db(scored, 1) / 10)));
+    ok = ok && abs(measured_db - predicted_db) < 0.2;
+    details{end + 1} = sprintf('%s: measured %.2f, predicted %.2f dB', cfg.jammer.spectrum, measured_db, ...
+                               predicted_db); %#ok<AGROW>
+end
+checks(end + 1) = check('P5 the analytic MER is what a receiver measures', ok, strjoin(details, '; '));
+
+% ── P6 ──
+presets = link_presets();
+link_keys = @(p) {'link.name', p.name, 'link.sample_rate_mhz', p.sample_rate_mhz, 'link.fft_size', p.fft_size, ...
+    'link.cp_samples', p.cp_samples, 'link.subcarriers', p.subcarriers, 'link.pilots', p.pilots, ...
+    'link.rate_table', p.rate_table};
+cases = {presets(3), [steady_cw, {'jammer.spectrum', 'barrage', 'jammer.cw_offset_mhz', []}], true; ...
+         presets(2), [steady_cw, {'jammer.cw_offset_mhz', 12, 'jammer.period_us', 40, 'jammer.duty', 0.5, ...
+                                  'jammer.phase_us', 'random'}], false};
+linear_array = base.arrays(1);
+linear_array.sweep_folder = '';                     % the CST sweep covers +-10 MHz only
+linear = array_load(linear_array, base.carrier_hz);
+details = {};
+ok = true;
+for c = 1:size(cases, 1)
+    p = cases{c, 1};
+    cfg = case_config(path, [link_keys(p), cases{c, 2}, {'power.snr_port_db', 20, 'power.jnr_port_db', 40, ...
+                                                         'run.settle_packets', 30, 'run.scored_packets_min', 20}]);
+    clock_start = tic;
+    run = bench_run(cfg, linear, linear, pair, seed, loading);
+    scored = cfg.run.settle_packets + 1:cfg.run.n_steps;
+    med = median(run.mer_db(scored, :), 1);
+    oracle = med(strcmp(run.methods, 'oracle'));
+    gap_loss = oracle - med(strcmp(run.methods, 'gap_mvdr'));
+    rates_ok = isequal(run.rate_mbps, rate_table(run.mer_db, cfg.link.rate_table));
+    ok = ok && all(isfinite(run.mer_db(:))) && rates_ok;
+    if cases{c, 3}
+        ok = ok && all(med <= oracle + 0.05) && gap_loss < 1;
+    end
+    details{end + 1} = sprintf('%s, %s: oracle %.2f dB, gap MVDR %.2f dB below, rates %g..%g Mb/s, %.0f s', ...
+        p.name, cfg.jammer.spectrum, oracle, gap_loss, min(run.rate_mbps(:)), max(run.rate_mbps(:)), ...
+        toc(clock_start)); %#ok<AGROW>
+end
+checks(end + 1) = check('P6 another link runs: 802.11ac 80 MHz and 802.11n 40 MHz', ok, strjoin(details, '; '));
+
+% ── P7 ──
+worst = 0;
+stream = RandStream('mt19937ar', 'Seed', 7);
+for N = [64, 256]
+    delta = (rand(stream, 1, 2000) - 0.5) * 0.98 * N;
+    delta(1:20) = round(delta(1:20));                  % lines on bins, the jammer's own bin included
+    delta(21) = 0;
+    phasor = exp(1i * 2 * pi * (0:N - 1).' * delta / N);
+    for trial = 1:50
+        on = rand(stream, N, 1) < 0.5;
+        direct = abs(double(on).' * phasor) .^ 2;
+        edges = diff([false; on; false]);
+        first = find(edges == 1) - 1;
+        last = find(edges == -1) - 2;
+        closed = zeros(size(delta));
+        for r = 1:numel(first)
+            closed = closed + window_leakage(delta, first(r), last(r), N);
+        end
+        worst = max(worst, max(abs(abs(closed) .^ 2 - direct)) / N ^ 2);
+    end
+end
+checks(end + 1) = check('P7 the closed-form leakage is the sum it replaces', worst < 1e-12, ...
+    sprintf('largest difference %.1e of N^2 over 100 random gates', worst));
+end
+
+function c = check(name, ok, detail)
+c = struct('name', name, 'ok', logical(ok), 'detail', detail);
+end

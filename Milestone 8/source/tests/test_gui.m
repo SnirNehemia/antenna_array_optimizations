@@ -1,0 +1,537 @@
+function checks = test_gui(example_configs)
+% ══════════════════════════════════════════════════════════════════
+% TEST_GUI
+% The window built for real and driven through its own actions: edits, the
+% geometry check, the calculator, a single run, a preview sweep, the
+% exports, save and reload; the sections, presets, error marks, help links,
+% shortcuts and theme. Opened in test mode: the user's remembered window
+% is neither read nor changed, and no browser opens.
+%
+% Part of: not_my_jam -- Milestone 8 anti-jam bench (tests)
+% ══════════════════════════════════════════════════════════════════
+%
+%   checks = TEST_GUI(example_configs)
+%
+%   G1  The example config opens valid; an invalid edit shows the error and
+%       turns the run buttons off; undoing it turns them on again.
+%   G2  The geometry check reports the guard sector; a jammer moved into
+%       the main beam is a warning in the status bar. Run > Check the
+%       geometry opens the Directions section on its result, and the closed
+%       section's title then says what the check found.
+%   G3  The calculator computes eps^2 and L; the Monte-Carlo check gives a
+%       verdict and fills its table; "use this loading" sets the loading as
+%       a value.
+%   G4  A single run (short) fills the plots, the tiles, every row of the
+%       summary, the seed menu with each run's build, and the beam display in
+%       each of its views (the map, a cut at
+%       constant theta through the jammer, at constant phi through the
+%       signal, at a typed angle); the CSV and HTML exports are written.
+%   G5  A preview sweep fills the heatmaps; every view toggle draws. The
+%       loading choices read 'as in Setup' and 'rule at each SNR' (stored
+%       as fixed and rule), the line under them gives L in numbers once the
+%       array is loaded, and the pairs table names its columns.
+%   G6  The theme switches and the plots are drawn again in its colours
+%       (R2025a+; skipped before).
+%   G7  Save as, then reload: the same configuration, and the old results
+%       cleared; Ctrl+S saves.
+%   G8  The sections: Arrays and Directions open at start, the others show
+%       their settings; an error in a closed section opens it and marks its
+%       field, and the run buttons say why they are off; every field has a
+%       tooltip.
+%   G9  Every jammer preset gives a valid configuration, and the Jammer
+%       summary says what it set.
+%   G10 An array folder that does not exist: the error names Setup > Arrays,
+%       marks the table cell and says how to fix it; Change folder fixes it.
+%   G11 Every section's and tab's help opens an existing page at an
+%       existing section; every page of the Help menu exists; every plot's
+%       "?" opens its own page.
+%   G12 The sections are grouped and tinted: every section has a group, its
+%       header the group's tint (redone by the theme switch, R2025a+), and
+%       the key names the four groups and the error colour.
+%   G13 The link presets: 802.11n 40 MHz gives a valid configuration that is
+%       warned and summarized as not validated, and the Link section shows
+%       its numbers (the example array's +-10 MHz sweep is then reported as
+%       too narrow); Wi-Fi 20 MHz is the validated link again.
+%   G14 The plots' interactions: the beam map spans the grid only (theta
+%       0-180); hovering reads the packet's and the pattern's values into
+%       the titles; a click on the map opens the cut through that point; the
+%       sweep's colour scale takes a chosen min and max (a min above the max
+%       is refused), kept apart for the dB and the Mb/s views, and goes back
+%       to automatic; the sweep's HTML report has every map; a click on a
+%       sweep cell runs it as a single run.
+%   G15 The layout, on a visible maximized window with every section open
+%       and every tab filled: no text cut off or wider than its control, no
+%       table hiding rows (tests/layout_problems). Skipped on a screen
+%       smaller than 1280 x 720.
+%   G16 A sweep list from a range: a step and a number of points give the
+%       expected lists in the configuration; a max below the min, too many
+%       points and one point between two ends are refused; the range dialog
+%       lays out with nothing cut off.
+%   G17 Help > Search: a question in words finds the user guide's Run menu
+%       section among the first results; opening a result opens its page at
+%       its section; the search window lays out with nothing cut off.
+%
+%   G14 and G15 run after G5, while every tab holds results; the checks are
+%   reported in their numbered order.
+%
+%   Inputs:
+%       example_configs : cell of config paths; the first is used.
+%
+%   Outputs:
+%       checks : struct array (name, ok, detail, skipped).
+
+checks = struct('name', {}, 'ok', {}, 'detail', {}, 'skipped', {});
+folder = tempname;
+mkdir(folder);
+cleanup_folder = onCleanup(@() rmdir(folder, 's'));
+copy = fullfile(folder, 'start.yaml');
+raw = read_config(example_configs{1});
+raw.run.seeds = raw.run.seeds(1);                   % one seed, a short run: a GUI test, not physics
+if ~isempty(raw.hardware.build_seeds)
+    raw.hardware.build_seeds = raw.hardware.build_seeds(1);
+end
+raw.run.settle_packets = 30;
+raw.run.scored_packets_min = 10;
+raw.sweep.snr_port_db = [5, 20];
+raw.sweep.jnr_port_db = [10, 40];
+write_config(raw, copy, fileparts(example_configs{1}));
+
+app = NotMyJamApp(copy, 'test', true);
+cleanup_app = onCleanup(@() delete(app.fig));
+drawnow;
+
+t = app.test_access();
+start_open = {t.sections([t.sections.open]).key};
+start_headers = {t.sections(~[t.sections.open]).header};
+
+% ── G1 ──
+valid_at_start = isempty(t.cfg_error) && all(strcmp(get(t.run_buttons, 'Enable'), 'on'));
+app.test_do('edit', {'link', 'min_idle_us'}, 6);           % not a multiple of the 4 us block
+t = app.test_access();
+error_shown = ~isempty(t.cfg_error) && contains(t.status, 'min_idle_us') && ...
+              all(strcmp(get(t.run_buttons, 'Enable'), 'off'));
+app.test_do('edit', {'link', 'min_idle_us'}, 16);
+t = app.test_access();
+checks(end + 1) = check('G1 an invalid edit shows its error and stops the runs; undoing it restores them', ...
+    valid_at_start && error_shown && isempty(t.cfg_error) && all(strcmp(get(t.run_buttons, 'Enable'), 'on')), ...
+    'link.min_idle_us 6 -> 16');
+
+% ── G2 ──
+app.test_do('check_geometry');
+t = app.test_access();
+reported = contains(t.geometry, 'guard sector');
+signal = t.raw.geometry.signal;
+app.test_do('edit', {'geometry', 'jammer', 'theta_deg'}, double(signal.theta_deg) + 2);
+t = app.test_access();
+warned = contains(t.status, 'main beam');
+app.test_do('edit', {'geometry', 'jammer', 'theta_deg'}, raw.geometry.jammer.theta_deg);
+app.test_do('section', 'directions', false);
+menu = findall(app.fig, 'Type', 'uimenu', 'Text', 'Check the geometry');
+menu.MenuSelectedFcn(menu, []);                            % from the Run menu: the section opens
+t = app.test_access();
+revealed = t.sections(strcmp({t.sections.key}, 'directions')).open && t.tabs.SelectedTab == t.tabs.Children(1);
+app.test_do('section', 'directions', false);
+header = app.test_access().sections(strcmp({t.sections.key}, 'directions')).header;
+app.test_do('section', 'directions', true);
+checks(end + 1) = check('G2 the geometry check; a jammer in the main beam is warned; the Run menu shows the result', ...
+    reported && warned && revealed && contains(header, 'checked: outside the main beam'), ...
+    sprintf('%s | closed: %s', t.geometry, header));
+
+% ── G3 ──
+app.test_do('compute');
+t = app.test_access();
+computed = ~isempty(t.calc) && t.calc.loading > 0 && isfinite(t.calc.eps2);
+app.test_do('mc');
+t = app.test_access();
+verdict = regexp(t.mc_verdict, '^(Agrees|Close|Disagrees):', 'once');
+table_filled = size(t.mc_table, 1) == 4 && ~any(strcmp(t.mc_table(:, 2), '-'));
+app.test_do('use_loading');
+t = app.test_access();
+checks(end + 1) = check('G3 the calculator, the Monte-Carlo check, and "use this loading"', computed && ...
+    ~isempty(verdict) && table_filled && strcmp(t.raw.methods.max_sinr_loading.source, 'value') && ...
+    t.raw.methods.max_sinr_loading.value == round(t.calc.loading, 4, 'significant'), ...
+    sprintf('%s | %s', t.calc_out, t.mc_verdict));
+
+% ── G4 ──
+app.test_do('single_run');
+t = app.test_access();
+r = t.single_result;
+ran = ~isempty(r) && size(r.mer_db, 2) == 40 && all(isfinite(r.mer_db(:)));
+app.test_do('beam', 'max SINR', 35);
+app.test_do('beam', 'oracle', 40);
+app.test_do('beam', 'plain beam', 1);
+app.test_do('beam', 'gap MVDR', 40);
+t = app.test_access();
+map_ok = strcmp(t.beam_controls, 'off');
+app.test_do('beam_view', 'cut at constant theta', 'the jammer');
+t = app.test_access();
+cut_jammer = any(startsWith(t.beam_legend, 'jammer at')) && t.beam_angle == raw.geometry.jammer.theta_deg && ...
+             strcmp(t.beam_controls, 'on');
+app.test_do('beam_view', 'cut at constant phi', 'the signal');
+t = app.test_access();
+cut_signal = any(startsWith(t.beam_legend, 'signal at')) && t.beam_angle == raw.geometry.signal.phi_deg;
+app.test_do('beam_view', 'cut at constant phi', 'the jammer', 123);
+t = app.test_access();
+cut_value = t.beam_angle == 123 && contains(strjoin(cellstr(t.beam_title), ' '), '123');
+app.test_do('beam_view', '2D map (theta, phi)', 'the jammer');
+views_ok = map_ok && cut_jammer && cut_signal && cut_value;
+csv = fullfile(folder, 'single.csv');
+html = fullfile(folder, 'single.html');
+app.test_do('export_single', 'csv', csv);
+app.test_do('export_single', 'html', html);
+lines = strsplit(strtrim(fileread(csv)), newline);
+page = fileread(html);
+tiles = t.tiles;
+checks(end + 1) = check('G4 a single run: plots, tiles, summary, beam views, CSV and HTML', ran && ...
+    numel(lines) == 41 && numel(strfind(page, 'data:image/png;base64')) >= 5 && ...
+    isequal(t.seed_items, {sprintf('seed %d, build %d', raw.run.seeds(1), raw.hardware.build_seeds(1))}) && ...
+    numel(tiles) == numel(r.methods) && contains(tiles{1}, 'loss to the oracle') && t.table_rows == 10 && ...
+    views_ok, sprintf('%d CSV rows, %d embedded plots, %d tiles, %d summary rows; beam views %d %d %d %d; %.1f s', ...
+    numel(lines) - 1, numel(strfind(page, 'data:image/png;base64')), numel(tiles), t.table_rows, map_ok, ...
+    cut_jammer, cut_signal, cut_value, r.seconds));
+
+% ── G5 ──
+app.test_do('sweep', 'preview');
+views = {'oracle', 'MER', 'mean per-packet rate'; 'no jammer', 'SINR', 'mean per-packet rate'; ...
+         'oracle', 'rate', 'rate at the median MER'};
+for v = 1:size(views, 1)
+    app.test_do('sweep_view', views{v, :});
+end
+t = app.test_access();
+s = t.sweep_result;
+loading_shown = isequal(t.loading_items, {'as in Setup', 'rule at each SNR'}) && ...
+    ~isempty(regexp(t.sweep_loading, 'L = \d', 'once')) && strcmp(t.pairs_columns{1}, sprintf('signal %s', char(952)));
+checks(end + 1) = check('G5 a preview sweep and every view; the loading in words and numbers', ~isempty(s) && ...
+    strcmp(s.engine, 'preview') && all(isfinite(s.arrays(1).mer_db(:))) && contains(t.sweep_hover, 'PREVIEW') && ...
+    loading_shown, sprintf('%d x %d cells in %.1f s; %s', numel(s.snr_port_db), numel(s.jnr_port_db), s.seconds, ...
+    t.sweep_loading));
+
+% ── G14 ── (here, while every tab holds results)
+app.test_do('beam', 'gap MVDR', 40);
+app.test_do('beam_view', 'cut at constant theta', 'the jammer');   % a click opens the cut last shown
+app.test_do('beam_view', '2D map (theta, phi)', 'the jammer');
+t = app.test_access();
+grid_limits = [min(t.single_model.phi_deg), max(t.single_model.phi_deg), min(t.single_model.theta_deg), ...
+               max(t.single_model.theta_deg)];
+tight = isequal(t.beam_limits, grid_limits) && grid_limits(3) >= 0 && grid_limits(4) <= 180;
+app.test_do('hover', 'beam', 100, 60);                     % phi, theta: the map's x and y
+beam_read = app.test_access().readouts{2};
+app.test_do('hover', 'packets', mean(t.packets_limits(1:2)), mean(t.packets_limits(3:4)));
+packet_read = app.test_access().readouts{1};
+read = startsWith(packet_read, 'packet ') && contains(packet_read, 'no jammer') && ...
+       contains(beam_read, '100') && endsWith(beam_read, 'dB');
+app.test_do('map_click', 60, 100);                         % theta, phi
+t = app.test_access();
+clicked = strcmp(t.beam_view, 'cut at constant theta') && strcmp(t.beam_through, 'the clicked point') && ...
+          t.beam_angle == 60;
+app.test_do('beam_view', 'cut at constant phi', 'the clicked point');
+t = app.test_access();
+clicked = clicked && t.beam_angle == 100 && t.beam_limits(3) == -60;
+app.test_do('beam_view', '2D map (theta, phi)', 'the jammer');
+
+app.test_do('sweep_view', 'oracle', 'MER', 'mean per-packet rate');
+automatic = app.test_access().sweep_clim;
+app.test_do('scale', 'chosen');
+app.test_do('scale_field', 'max', 3);
+app.test_do('scale_field', 'min', 5);                      % above the max: refused
+t = app.test_access();
+chosen = isequal(t.sweep_clim, [0, 3]) && isequal(t.sweep_limits.dB, [0, 3]) && ~t.sweep_auto && ...
+         t.sweep_scale(1) == 0 && contains(t.sweep_hover, 'must be below');
+app.test_do('sweep_view', 'oracle', 'rate', 'mean per-packet rate');
+t = app.test_access();
+apart = t.sweep_auto && isempty(t.sweep_limits.Mbps);      % the Mb/s view keeps its own, automatic
+app.test_do('sweep_view', 'oracle', 'MER', 'mean per-packet rate');
+apart = apart && isequal(app.test_access().sweep_clim, [0, 3]);
+report = fullfile(folder, 'sweep.html');
+app.test_do('export_sweep', report);
+report_maps = numel(strfind(fileread(report), 'data:image/png;base64'));
+app.test_do('scale', 'auto');
+t = app.test_access();
+scale_ok = chosen && apart && isequal(t.sweep_clim, automatic) && isempty(t.sweep_limits.dB) && ...
+           report_maps == 3 * numel(s.arrays);
+
+app.test_do('sweep_cell', 2, 1, 1);                        % SNR 20, JNR 10, the Setup pair
+t = app.test_access();
+cell_run = t.raw.power.snr_port_db == s.snr_port_db(2) && t.raw.power.jnr_port_db == s.jnr_port_db(1) && ...
+           ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
+app.test_do('edit', {'power', 'snr_port_db'}, raw.power.snr_port_db);
+app.test_do('edit', {'power', 'jnr_port_db'}, raw.power.jnr_port_db);
+interactions = check('G14 hover readouts, a click on the map, the sweep''s colour scale and report, a cell to a single run', ...
+    tight && read && clicked && scale_ok && cell_run, sprintf(['map %s; readouts "%s" / "%s"; click %d; ' ...
+    'scale %d %d (auto %s), %d maps in the report; cell run %d'], mat2str(grid_limits), packet_read, beam_read, ...
+    clicked, chosen, apart, mat2str(automatic, 3), report_maps, cell_run));
+
+% ── G15 ── (here, while every tab holds results)
+screen = get(0, 'ScreenSize');
+if screen(3) < 1280 || screen(4) < 720
+    layout = skip('G15 the layout: nothing cut off on a maximized window', ...
+                  sprintf('the screen is %d x %d; the layout is checked from 1280 x 720', screen(3), screen(4)));
+else
+    t = app.test_access();
+    for k = 1:numel(t.sections)
+        app.test_do('section', t.sections(k).key, true);
+    end
+    app.fig.WindowState = 'maximized';
+    drawnow;
+    pause(2);
+    problems = {};
+    places = {};
+    for tab = t.tabs.Children.'
+        t.tabs.SelectedTab = tab;
+        views = findobj(tab, 'Type', 'uitabgroup');        % tabs inside: the whole tab with each
+        inner = {[]};
+        if ~isempty(views)
+            inner = num2cell(views(1).Children.');
+        end
+        for view = inner
+            name = tab.Title;
+            if ~isempty(view{1})
+                views(1).SelectedTab = view{1};
+                name = sprintf('%s > %s', tab.Title, view{1}.Title);
+            end
+            drawnow;
+            pause(1);
+            problems = [problems, layout_problems(tab)]; %#ok<AGROW>
+            places{end + 1} = name; %#ok<AGROW>
+        end
+    end
+    problems = unique(problems, 'stable');
+    t.tabs.SelectedTab = t.tabs.Children(1);
+    app.fig.WindowState = 'normal';
+    for k = 1:numel(t.sections)
+        app.test_do('section', t.sections(k).key, t.sections(k).open);
+    end
+    drawnow;
+    layout = check('G15 the layout: nothing cut off on a maximized window', isempty(problems), ...
+        sprintf('%s at %s; %d problems%s', strjoin(places, ', '), mat2str(app.fig.Position(3:4)), ...
+        numel(problems), pick_text(isempty(problems), '', [': ', strjoin(problems, ' | ')])));
+end
+
+% ── G6 ──
+if ~isprop(app.fig, 'Theme')                                 % [MATLAB] themes: R2025a+
+    checks(end + 1) = skip('G6 the theme switch redraws the plots', 'MATLAB themes need R2025a or newer');
+else
+    colours = struct();
+    for name = {'light', 'dark'}
+        app.test_do('theme', name{1});
+        oracle = findobj(app.fig, 'Type', 'line', 'LineStyle', ':', 'LineWidth', 1.5);
+        colours.(name{1}) = oracle(1).Color;
+    end
+    checks(end + 1) = check('G6 the theme switch redraws the plots', strcmp(app.test_access().theme, 'dark') && ...
+        mean(colours.dark) > 0.8 && mean(colours.light) < 0.3, sprintf('oracle line: light %s, dark %s', ...
+        mat2str(colours.light, 2), mat2str(colours.dark, 2)));
+end
+% ── G7 ──
+before = app.test_access().cfg;
+saved = fullfile(folder, 'saved.yaml');
+app.test_do('save_as', saved);
+t = app.test_access();
+reloaded = isequaln(t.cfg, before) && ~t.modified && isempty(t.single_result) && isempty(t.tiles);
+app.test_do('edit', {'power', 'jnr_port_db'}, 25);
+modified = app.test_access().modified;
+app.test_do('key', 's', {'control'});
+t = app.test_access();
+saved_jnr = read_config(saved).power.jnr_port_db;
+checks(end + 1) = check('G7 save as and reload: the same configuration, results cleared; Ctrl+S saves', ...
+    reloaded && modified && ~t.modified && saved_jnr == 25, saved);
+app.test_do('edit', {'power', 'jnr_port_db'}, raw.power.jnr_port_db);
+
+% ── G8 ──
+t = app.test_access();
+keys = {t.sections.key};
+start_ok = isequal(sort(start_open), {'arrays', 'directions'}) && all(cellfun(@(h) contains(h, ':'), start_headers));
+app.test_do('section', 'run', false);
+app.test_do('edit', {'run', 'settle_packets'}, -1);
+t = app.test_access();
+run_open = t.sections(strcmp({t.sections.key}, 'run')).open;
+marked = isequal(t.marked, {'run.settle_packets'}) && contains(t.status, 'Setup > Run length and seeds > settle packets') ...
+    && startsWith(t.run_tooltip, 'Fix the configuration first');
+app.test_do('edit', {'run', 'settle_packets'}, raw.run.settle_packets);
+t = app.test_access();
+cleared = isempty(t.marked) && isempty(t.cfg_error) && ~startsWith(t.run_tooltip, 'Fix');
+untipped = arrayfun(@(b) isempty(b.widget.Tooltip), t.bindings);
+checks(end + 1) = check('G8 sections, summaries, an error opens its section and marks its field, tooltips', ...
+    start_ok && run_open && marked && cleared && ~any(untipped), ...
+    sprintf('%d sections; %d fields, %d without a tooltip', numel(keys), numel(t.bindings), sum(untipped)));
+app.test_do('section', 'run', false);
+
+% ── G9 ──
+items = t.raw.jammer;                                       % continuous CW, as the first preset
+presets = {'CW tone at +3.28 MHz, continuous', 'continuous'; ...
+           'Partial band -2.5 to 2.5 MHz, continuous', 'partial band -2.5 to 2.5'; ...
+           'Barrage (the whole channel), continuous', 'barrage'; ...
+           'CW pulses: 8 us period, duty 0.5', 'period 8 us, duty 0.5'; ...
+           'CW pulses locked to the packets: 104 us, duty 0.5 (a known limit)', 'period 104 us'; ...
+           'CW pulses: 10 ms period, duty 0.1', 'period 10000 us, duty 0.1'};
+app.test_do('section', 'jammer', false);
+good = false(1, size(presets, 1));
+for k = 1:size(presets, 1)
+    app.test_do('preset', presets{k, 1});
+    t = app.test_access();
+    header = t.sections(strcmp({t.sections.key}, 'jammer')).header;
+    good(k) = isempty(t.cfg_error) && contains(header, presets{k, 2});
+end
+app.test_do('preset', presets{1, 1});                       % the example's own jammer
+checks(end + 1) = check('G9 every jammer preset is valid and summarized', all(good) && ...
+    isequaln(app.test_access().raw.jammer, items), sprintf('%d of %d presets', sum(good), numel(good)));
+
+% ── G10 ──
+folder_before = t.raw.arrays{1}.folder;
+app.test_do('change_folder', 1, fullfile(folder, 'no_such_array'));
+t = app.test_access();
+shown = contains(t.status, 'Setup > Arrays > array 1 folder') && contains(t.status, 'Change folder') && ...
+    isequal(t.marked, {'arrays[1].folder'}) && all(strcmp(get(t.run_buttons, 'Enable'), 'off'));
+app.test_do('change_folder', 1, folder_before);
+t = app.test_access();
+checks(end + 1) = check('G10 a missing array folder: located, marked, fixed with Change folder', ...
+    shown && isempty(t.cfg_error) && isempty(t.marked), 'arrays[1].folder');
+
+% ── G11 ──
+targets = {t.sections.help};
+for tab = t.tabs.Children.'
+    t.tabs.SelectedTab = tab;
+    targets{end + 1} = app.test_access().tab_help; %#ok<AGROW>
+end
+t.tabs.SelectedTab = t.tabs.Children(1);
+missing = {};
+for k = 1:numel(targets)
+    app.test_do('help', targets{k});
+    url = app.test_access().last_help;
+    parts = strsplit(targets{k}, '#');
+    page = fullfile(t.home, 'docs', parts{1});
+    if isempty(url) || ~isfile(page) || ~contains(fileread(page), sprintf('id="%s"', parts{2}))
+        missing{end + 1} = targets{k}; %#ok<AGROW>
+    end
+end
+help_menu = findobj(app.fig, 'Type', 'uimenu', 'Text', 'Help');
+pages = 0;
+for item = flipud(help_menu.Children).'                  % every page of the Help menu
+    if isempty(regexp(item.Text, '^This tab|^Search|shortcuts|^About', 'once'))   % (Search: G17)
+        item.MenuSelectedFcn(item, []);
+        pages = pages + 1;
+        if isempty(app.test_access().last_help)
+            missing{end + 1} = item.Text; %#ok<AGROW>
+        end
+    end
+end
+plot_pages = {};
+buttons = [findall(app.fig, 'Tag', 'plot_help'); findall(app.fig, 'Tag', 'help_link')];
+for button = buttons.'                                     % the "?" of every plot, and other "?" links
+    button.ButtonPushedFcn(button, []);
+    plot_pages{end + 1} = button.UserData; %#ok<AGROW>
+    parts = strsplit(button.UserData, '#');
+    page = fullfile(t.home, 'docs', parts{1});
+    if ~endsWith(app.test_access().last_help, ['/', button.UserData]) || (numel(parts) > 1 && ...
+            ~contains(fileread(page), sprintf('id="%s"', parts{2})))
+        missing{end + 1} = button.UserData; %#ok<AGROW>
+    end
+end
+plot_pages = unique(plot_pages);
+expected = {'figure_beam.html', 'figure_jammer.html', 'figure_loss.html', 'figure_monte_carlo.html', ...
+            'figure_packets.html', 'figure_sweep.html', 'figure_window.html', ...
+            'user_guide.html#direction-pairs'};                                 % the tiles' "?" comes with a run
+checks(end + 1) = check('G11 every help link opens an existing page and section', isempty(missing) && pages == 8 && ...
+    all(ismember(expected, plot_pages)), sprintf('%d links, %d pages of the Help menu, %d plot pages; missing: %s', ...
+    numel(targets), pages, numel(plot_pages), strjoin(missing, ', ')));
+
+% ── G12 ──
+t = app.test_access();
+groups = {'array', 'array', 'scene', 'scene', 'scene', 'scene', 'methods', 'methods', 'run'};
+grouped = isequal(t.groups, groups) && numel(t.key) == 5 && contains(t.key{end}, 'error');
+tints = cellfun(@(c) mat2str(c, 3), t.header_colours, 'UniformOutput', false);
+tinted = numel(unique(tints)) == 4 && strcmp(tints{1}, tints{2}) && ~strcmp(tints{1}, tints{3});
+retinted = true;
+if isprop(app.fig, 'Theme')                                  % [MATLAB] themes: R2025a+
+    app.test_do('theme', 'light');
+    light = app.test_access().header_colours;
+    app.test_do('theme', 'dark');
+    retinted = mean(light{1}) > mean(app.test_access().header_colours{1});
+end
+checks(end + 1) = check('G12 the sections are grouped, tinted by group, with a key', grouped && tinted && retinted, ...
+    sprintf('groups %s; %d tints; key: %s', strjoin(t.groups, ' '), numel(unique(tints)), strjoin(t.key, ' | ')));
+
+% ── G13 ──
+presets = link_presets();
+app.test_do('section', 'link', false);                     % closed: its header is the summary
+app.test_do('link_preset', presets(2).name);
+t = app.test_access();
+header = t.sections(strcmp({t.sections.key}, 'link')).header;
+wide = [isempty(t.cfg_error), ~isempty(t.cfg) && ~t.cfg.link.validated, contains(t.status, 'not the validated'), ...
+        contains(header, 'not validated'), contains(t.link_note, '108 data and 6 pilot'), ...
+        t.raw.link.data_symbols == raw.link.data_symbols];
+wide_status = t.status;
+app.test_do('link_preset', presets(1).name);
+t = app.test_access();
+back = [isempty(t.cfg_error), ~isempty(t.cfg) && t.cfg.link.validated, contains(t.link_note, 'The validated link'), ...
+        isequaln(t.raw.link, raw.link)];
+checks(end + 1) = check('G13 the link presets: 802.11n warned as not validated, Wi-Fi 20 validated again', ...
+    all(wide) && all(back), sprintf('%d presets; checks %s / %s; %s', numel(presets), mat2str(wide), mat2str(back), ...
+    pick_text(all(wide), t.link_note, wide_status)));
+checks(end + 1) = interactions;
+checks(end + 1) = layout;
+
+% ── G16 ──
+before_lists = {t.raw.sweep.snr_port_db, t.raw.sweep.jnr_port_db};
+app.test_do('range', 'snr', 0, 20, 'step', 5);
+app.test_do('range', 'jnr', -5, 40, 'points', 4);
+t = app.test_access();
+lists_ok = isequal(t.raw.sweep.snr_port_db, [0, 5, 10, 15, 20]) && isequal(t.raw.sweep.jnr_port_db, [-5, 10, 25, 40]) ...
+    && isempty(t.cfg_error) && isequal(range_values(0, 1, 'step', 0.1), round((0:10) / 10 * 1e6) / 1e6);
+refused = {};
+for bad = {{10, 0, 'step', 5}, {0, 1000, 'step', 1}, {0, 10, 'points', 1}, {0, 10, 'step', 0}}
+    try
+        range_values(bad{1}{:});
+    catch err
+        refused{end + 1} = err.identifier; %#ok<AGROW>
+    end
+end
+app.test_do('range_open', 'snr');
+dialog = app.test_access().range_dialog;
+drawnow;
+pause(1);
+dialog_problems = layout_problems(dialog);
+delete(dialog);
+app.test_do('edit', {'sweep', 'snr_port_db'}, to_list(before_lists{1}));
+app.test_do('edit', {'sweep', 'jnr_port_db'}, to_list(before_lists{2}));
+checks(end + 1) = check('G16 a sweep list from a range: a step or a number of points; mistakes refused', ...
+    lists_ok && numel(refused) == 4 && isempty(dialog_problems), sprintf('refused: %s; dialog: %d problems %s', ...
+    strjoin(refused, ', '), numel(dialog_problems), strjoin(dialog_problems, ' | ')));
+
+% ── G17 ──
+app.test_do('search', 'what does check the geometry do');
+t = app.test_access();
+titles = {t.search_found.title};
+targets = arrayfun(@(f) [f.page, '#', f.anchor], t.search_found, 'UniformOutput', false);
+found_menu = any(strcmp(targets(1:min(3, end)), 'user_guide.html#the-run-menu'));
+app.test_do('search_open', 1);
+opened = ~isempty(t.search_found) && endsWith(app.test_access().last_help, ['/', targets{1}]);
+drawnow;
+pause(1);
+search_problems = layout_problems(t.search_window);
+delete(t.search_window);
+checks(end + 1) = check('G17 Help > Search finds the Run menu''s section and opens a result at its section', ...
+    found_menu && opened && isempty(search_problems), sprintf('%d results; first: %s; window: %d problems %s', ...
+    numel(titles), strjoin(titles(1:min(3, end)), ' | '), numel(search_problems), strjoin(search_problems, ' | ')));
+
+end
+
+function text = to_list(values)
+% A list as typed in its field.
+text = strjoin(arrayfun(@(v) sprintf('%g', v), values, 'UniformOutput', false), ', ');
+end
+
+function c = check(name, ok, detail)
+c = struct('name', name, 'ok', logical(ok), 'detail', detail, 'skipped', false);
+end
+
+function text = pick_text(condition, if_true, if_false)
+if condition
+    text = if_true;
+else
+    text = if_false;
+end
+end
+
+function c = skip(name, detail)
+c = struct('name', name, 'ok', true, 'detail', detail, 'skipped', true);
+end

@@ -216,6 +216,171 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-16 — [M8-PRE] Fixes F1–F3 for `gap_guard`: F3 and F1 adopted, F2 dropped
+
+The packaging session relayed the user's decisions:
+- `gap_guard` ships;
+- no automatic fallback (a minimum idle time of 0 configures a continuous link, which uses max
+  SINR);
+- implement and verify F1 + F2 + F3 (`docs/milestone8/fixes_prompt.md`).
+
+The user approved the design ("Approve as proposed") and chose to pick the F1 statistic from the
+measured run. Nothing is committed. The code is in `m8_prework/` (`fx_*`, `analyze_fx`,
+`check_fx_live`, `test_fx`). The one change outside it is the options `f1` / `f2` / `f3` and a
+fix log in `agnostic_pilot/agnostic_beamformer.m`, made with no run in flight. Tests:
+`test_fx` 7/7, `test_agnostic_beamformer` 9/9, `test_gating` 3/3, `test_w12` 12/12. Every
+table, with the thresholds and margins, is in `m8_prework/README.md`, "F1–F3", and plan §8 has
+the reference numbers.
+- **Method:**
+  - F1 and F2 never change R_in, because the detector reads the previous packet's gap weights.
+  - So one measuring pass (guard+F3, F1 and F2 logging only) plus the stored max SINR and plain
+    beam columns gives every variant exactly, packet by packet.
+  - 178 shards, all paired with the stored runs (`gap_guard` to 1e-4 dB per packet), took
+    2 h 36 min on four chains.
+  - A live pass with the switches acting checks the selection.
+- **Thresholds, set once:**
+  - F1 uses `block_max` (the largest 80-sample block of the tail ratio), T1 = 2 dB: 0.74 dB above
+    the largest of 322,272 packets that must not switch. `tail_mean` had a similar margin (0.89)
+    but sat much closer to the targets: irr4 SNR 20 J40 onset median 1.5–1.9 against 3.2–3.5 dB.
+  - F2: T2 = 2 dB, inside the empty window between 1.13 dB (largest clean head) and 2.71 dB
+    (smallest jammed head).
+- **F3 adopted.**
+  - No regression anywhere.
+  - The new gap-tail pulse at duty 0.5 goes from 37–39 to 0.04–0.09 dB.
+  - The 100 µs pulse (duty 0.1) halves.
+  - The d10 gap-tail cells read as "worse" only because that pulse hits the unscored preamble.
+- **F1 adopted.**
+  - It switches on 0 steady packets, and no cell regresses.
+  - W5 failing cells drop from 80 to 45 of 504.
+  - The locked and 10 ms onset settings come within 0.9 dB of max SINR's loss, or beat it, at
+    SNR 5 from J20 and at J40.
+  - Sparse q = 0 at J40 goes from 40–42 to 0.06–2.28 dB.
+  - Limit: F1 sees a jammer only when it pulls a block's output SINR below about 2.3 dB. At
+    SNR 20, J10–J20 stay missed (locked: 1.4–16.6 dB).
+  - With F1, the gap's SNR independence holds only where F1 does not switch (39 of 276 pairs
+    differ).
+- **F2 dropped.**
+  - It worked on its target at SNR 5 (patchs p20000_d10: J40 1.34 → 0.04, J20 1.46 → 0.15).
+  - But it failed acceptance: 100 µs pulses up to +13.5 dB, duty 0.9 +7.7 dB, sparse q > 0
+    +19.8 dB. At SNR 20 it made its own target worse (1.46 → 10.56 dB).
+  - The held null is insurance against the jammer coming back. A clean head does not mean the
+    jammer has gone, and at SNR 20 F1 cannot catch the return.
+  - Documented as a limit (patchs p20000_d10 1.56–1.65 dB). Not re-tuned.
+- **Addendum, same day: F1 above SNR 20.**
+  - The user asked, through the planning session, to measure F1's no-switch margin at port
+    SNR 25 and 30, because the bench allows an SNR top above 20. The user approved the approach
+    with the targets included.
+  - Only measuring code changed:
+    - `fx_design.high_snr_port_db`;
+    - `fx_w5_shard` and `fx_steady_shard` run these SNRs unpaired, scoring max SINR, the oracle
+      and the plain beam themselves; the paired paths are re-checked and unchanged;
+    - the new `analyze_fx_snr`.
+  - 44 shards, about 1 h on four chains, all exit 0.
+  - Result: the margin holds. The largest `block_max` is 1.26 / 1.24 dB at SNR 25 / 30, a margin
+    of 0.74 / 0.76 dB, the same as at SNR 20, and 0 of 147,744 packets switch at each SNR. The
+    ratio levels off above SNR 20 (the rule's L grows with the signal), so the README's "margin
+    shrinks with SNR" limit was an extrapolation and is withdrawn.
+  - Detection keeps weakening: at 25 / 30 F1 acts only at J40 (locked 0.4–10.1 dB, max SINR
+    0.5–9.7). Max SINR's own loss grows too (worst 15.05 dB on the no-switch cells at SNR 30).
+  - No threshold or code of the method changed, and no option needs deciding.
+
+### 2026-12-16 — [M8-PRE] Milestone 8 pre-work W0–W6: `gap_guard`, fallback, timeline, scorer, W5 grid, ε formula
+
+A side session opened by the Milestone 8 packaging session did the pre-work as written in
+`docs/milestone8/prework_prompt.md`. The user approved the W2, W3 and W5 designs and the commit
+of the research code (`1102a30`); nothing since is committed. New code is in
+`MATLAB/anti-jammer-OFDM/m8_prework/` only. The one change outside it is two options in
+`agnostic_pilot/agnostic_beamformer.m` (`gap_guard`, the fallback, a decision log); its tests
+still pass, 9/9 and gating 3/3. No algorithm file was edited while a run was in flight. Compute:
+W1+W2 3 h 44 min, W5 1 h 42 min, W6 57 min, on four batch MATLABs. Every table is in
+`m8_prework/README.md`, and plan §8 carries the new ground truth.
+- **W0:** the compiled pool works. `mcc` exe of 1.3 MB; the pool starts in 22 s for 2 workers;
+  progress arrives live from `parfor` and `parfeval`; cancel acts at once. The customer's Runtime
+  needs the PCT add-on 35180.
+- **W3 / W4:**
+  - `link_timeline` + `m8_loop` reproduce E2 bit for bit (9/9).
+  - `m8_score` (MER, SINR, rate for any jammer and gate) is within 0.15 dB of demodulation (8/8).
+- **W1 + W2:**
+  - `gap_guard` is within 0.30 dB in 48 of 48 steady cells. Onset is 0.02 dB and sparse
+    ≤ 0.03 dB. `gap_edge` reproduces the pilot's 47 of 48.
+  - The fallback (T = 3 dB, contrast at the previous weights) saves a continuous link: max
+    SINR's 2.3–5.0 dB instead of 18–28 dB lost.
+  - As built, the fallback fails on the sparse jammer (37–42 dB). Traced cycle: on a fallback
+    R_in is not updated, so the next clean-gap packet runs MVDR without the jammer.
+  - Recommended: `gap_guard`, and either (a) a configured continuous-link setting or (b) the
+    contrast measured at the max SINR output. T stays 3 dB (margin 0.79 / 3.78 dB).
+- **Max SINR vs the visual page:**
+  - The whole-buffer max SINR at the exact L_rule gives 2.95 / 3.79 / 5.66 / 6.39 / 3.45 /
+    2.27 dB (irr4, SNR 20, combined, J−5…40).
+  - E2 recorded 4.2 / 4.9 / 6.2 / 6.9 / 5.2 / 3.5 dB on the same cells.
+  - Not separated: covariance (packet vs buffer) or the log-L interpolation.
+- **W5 (84 shards, 12,096 runs):**
+  - `gap_guard` is within 0.07 dB of the oracle on all six spectrum settings and the long gap,
+    and within 0.68 dB on fast pulses.
+  - Fails, every gap variant alike: the frame-locked pulse, i.e. the reactive limit, missed in
+    the 2 of 3 phases that never reach a gap (1.4–36.5 dB). Also slow pulses (1–10 ms), for two
+    traced reasons: λ = 0.9 forgets the jammer before the next onset, and holds the null in
+    jammer-free packets (1.3–13.6 dB; mean rate only −1 % at SNR 20).
+  - The `_fb` variants hit the sparse cycle again on 1 ms duty 0.1.
+  - Fixes F1–F3 proposed, not implemented.
+  - `gap_guard`'s loss to the oracle is identical at SNR 5 and SNR 20 (252 pairs, 0.00 dB),
+    which makes a check for the rewrite.
+- **W6:** the formula ε² = (1 − s/N)·v is within 0.13–0.51 dB (median per direction) of the
+  20-build Monte Carlo on 7 arrays. It gives irr4 −23.9 against −23.5 and patchs −30.5 against
+  −29.6, i.e. L × 0.95 / × 0.90. The +0.5–1.4 dB offsets against `leak_probe` come from its
+  3 builds.
+- **My own corrections:**
+  - The first threshold midpoint (0.41 dB) mixed in unnulled sparse / onset packets; fixed to
+    2.28 dB (not adopted).
+  - The W6 L ratio was first written as ε², not ε.
+- **Open:** the decisions are listed in this session's closing report to the packaging session:
+  the gap variant ± fallback, T, the W5 limits and fixes, and plan §7.
+
+### 2026-12-14 — [PRE] Gap MVDR: R_in flush after a suspicious packet (`gap_flush`)
+
+The user asked to add the flush proposed on 12-13 and re-run. New mode `gap_flush` in
+`agnostic_pilot/agnostic_beamformer.m` (`gap_edge` + a packet with > 50 % of its blocks silent is
+suspicious; the next non-suspicious packet rebuilds R_in from its own silent blocks alone). All 56
+gating shards re-run (v1 kept in `results/gating_v1/`), ~2.2 h; a ~15 min stall mid-run looked like
+the machine, not the code. Details: `agnostic_pilot/README.md`, "The flush".
+- **Onset fixed:** combined, SNR 20, JNR >= 30, on-segment median irr4 0.55-0.95 -> 0.11-0.15 dB,
+  patchs 0.21 -> 0.05 dB; settles after 1 packet. The pilot's open cell (irr4 J40 combined,
+  jammer from packet 1) 0.34-0.62 -> 0.02 dB = ideal timing. Pulse unchanged (no false flush).
+- **New failure, sparse jammer at J40, q = 0.1-0.5: 37-42 dB lost (plain beam)**, `gap_edge`
+  <= 0.37. Traced: a packet after a jammer-free gap triggers the rebuild from noise-only blocks,
+  the null is erased, the next packet is all jammer, suspicious again: a two-packet loop. The flush
+  assumes the rebuilding packet's quiet blocks hold the jammer.
+- Not adopted as is. Proposed (no code yet): on a suspicious packet, update R_in from its gap
+  blocks only and never discard R_in.
+
+### 2026-12-13 — [PRE] Gap MVDR stress study: sparse / pulsed jammer, strong-jammer onset
+
+The user asked what gap MVDR does when (1) the jammer is not cleanly in the quiet blocks and
+(2) the jammer is strong enough that quietest + 3 dB takes in signal blocks; then asked to run
+both. Code in `MATLAB/anti-jammer-OFDM/agnostic_pilot/` only (nothing outside changed):
+`scheduled_gap_source`, `gating_design`, `gating_shard`, `analyze_gating`, `test_gating` (3/3),
+two detector modes added to `agnostic_beamformer` (pilot tests still 9/9). 56 shards, 2,688
+runs, ~1.5 h on 4 chains. Full numbers: `agnostic_pilot/README.md`, `results/gating_summary.*`.
+- **Correction of my own answer.** I had said an absolute threshold would let jammer-on gap
+  blocks count as silent. Wrong: before the null forms the jammer is above the noise at the
+  output too. `gap_abs` loses as much as no nulling even against a continuous jammer.
+- **Pulsed jammer (period = gap, duty 0.1-0.75):** the pilot's detector deadlocks (plain beam,
+  9-41 dB lost). New `gap_edge` (every block before the last quiet block is silent; the packet
+  is the final busy stretch) equals ideal timing, <= 0.03 dB.
+- **Jammer in only a fraction q of gaps:** memory holds the null; q >= 0.25 <= 0.25 dB; q = 0.1
+  up to 1.5 dB at J20 (patchs). **q = 0 (reactive): every gap method is the plain beam**; max
+  SINR / detect & null are unaffected and remain the fallback.
+- **Strong-jammer onset (SNR 5/20 x JNR 20-50):** always settles. Loss only on combined
+  hardware at SNR 20, JNR >= 30 (irr4 2.5-3.9 dB first 10 packets, 4-8 to settle; patchs
+  ~1 dB). Mechanism traced: only the first jammed packet is mislabelled (91 % of its blocks),
+  but the signal it puts into R_in fades at 0.45 dB/packet. **This explains the pilot's open
+  0.76 dB cell** (jammer on from packet 1; scoring from packet 30 is inside the tail).
+- Bug in my own chain script fixed: it logged `exit $?` after `$(date)`, so every job showed
+  exit 0; the 20 sparse shards had failed on a too-strict length guard and were re-run (90
+  packets, 60 scored).
+- Open, no code: flush R_in after a suspicious packet (done 12-14, see above); longer gap memory; fallback trigger for
+  a reactive jammer. Multipath is not in the simulator (discussed, not tested).
+
 ### 2026-12-12 — [BUG-CST][C2][C5][O] Fix double-checked from raw data; affected studies re-run
 
 The user asked to double-check the square error before any re-run ("it seems very weird we missed
@@ -4699,3 +4864,213 @@ A beam over an element row (option 1 of five). `MATLAB/assets/` holds the SVG ma
 `make_icon.ps1`, which draws the PNG and the multi-size ICO. The ICO is embedded in the exe
 with `mcc -r`; `apply_app_icon.m` sets the window icon on R2020b and newer (R2020a keeps
 MATLAB's). Details: `docs/Optimizer/tuner_sparams_log.md`, Stage 15.
+
+### 2026-12-14 — [C5] Rule loading simulated directly on one cell; visual page caveat
+
+- `anti_jam_visual.html`: the "top of a 10 dB range" bar now says top ≤ 20 dB, and the text
+  notes E1's 12.3 dB worst case at a quoted top of 25–30 dB.
+- The "Max SINR, rule" bars of the review pages are interpolated in log L between E2 grid
+  loadings (`analyze_preamble_pilot.m`), not simulated. Checked on irregular_array_4, SNR 5,
+  JNR −5 (L_rule = 1.69) with `loading_window/probes/rule_cell_probe.m`: replays E2 with the
+  same seeds (L = 1 and 3 reproduce E2 exactly), median gap simulated / interpolated:
+  clean 0.14 / 0.16 dB, calibration error 1.75 / 1.85 dB (no nulling 0.82, best L = 10: 0.70).
+- So the rule losing ~1 dB to no nulling there is real: the jammer is below the noise, and
+  L_rule sits at the window's lower edge with a mismatch (−22 dB) above the rule's ε² (−23.5).
+  Result: `loading_window/results/rule_cell_probe_irregular_array_4_snr5_jnr-5.mat`.
+
+### 2026-12-16 — [M8] Build: GUI done, full suite green; description started
+
+- `Milestone 8/source/gui/NotMyJamApp.m` and `source/not_my_jam.m`: four tabs (Setup with the
+  live geometry check and a collapsed advanced section; loading calculator with the Monte-Carlo
+  check and "use this L"; single run with packets, strip, beam map, cuts, summary and CSV/HTML
+  export; sweep with preview/simulate, cancel, shared-scale heatmaps and hover). Light theme
+  forced on R2025a+ so the exe looks like R2020a. Hidden `test_access`/`test_do` hooks.
+- `tests/test_gui.m` (G1–G6) added to `run_all_tests`: **39 passed, 0 failed, 1 skipped** in
+  R2020a (239 s; the skip is the shipped config, whose examples folder is not populated yet).
+- Fixes found by the GUI: `write_config` now writes the fewest digits (15–17) that read back
+  exactly; the beam display shows the oracle the run scored (`oracle_weights` kept in
+  `bench_run` / `bench_single`) instead of one recomputed on the clean model; display names
+  ("gap MVDR", "max SINR") via `gui_plots('label', name)`, also in the HTML report.
+- `interface.md` §1, §5, §9 updated for the files and result fields as built.
+- Description: `docs/milestone8/tools/build_docs.py` (multi-page Markdown + LaTeX → HTML +
+  PDF via Edge, checked glossary links); `docs/Optimizer/tools/texmathml.py` extended
+  additively (the tuner's equations page rebuilds byte-identical). Pages not yet written.
+- Next: pages (index, gap_mvdr, max_sinr, simulator, user_guide, validation, glossary) in
+  `docs/milestone8/pages/`; `Milestone 8/docs/figures/make_figures.m`; validation table with
+  the preview's accuracy; exe build and packaging. Nothing committed since `1102a30`.
+
+### 2026-12-16 — [M8] Validation, exe, packaging
+
+- Pages written (`docs/milestone8/pages/`), figures by `Milestone 8/docs/figures/make_figures.m`
+  (GUI screenshots need R2020b+ `exportapp`; on R2020a it draws the 5 others). HTML + 7 PDFs
+  built.
+- `tests/validation_report.m`: replays the studies' steady grid (`prework_reference.mat`,
+  `steady_grid`, now saved by `m8_prework/m8_reference.m`), 1728 runs in 48 cells. Bench =
+  studies to 2·10⁻⁷ dB; gap MVDR within 0.30 dB in 48/48 cells; preview vs simulation median
+  0.00 / 0.01 dB, largest 0.02 (gap) / 0.22 dB (max SINR, clean irr4 SNR 20 JNR 20). 320 s on
+  R2026a with 4 workers; R2020a with no pool gives the same numbers to 2·10⁻¹² dB (994 s).
+- Exe: `docs/milestone8/tools/build_app.m` (R2026a, `mcc`, into the ignored `source/build/`,
+  copied to `app/`). Runtime products 35000/35002/35003/35010/35180. The compiled app has no
+  Java: `java.io.File` path calls replaced by `io/full_path.m` (plain MATLAB).
+  `not_my_jam(config, 'check', out)` / `not_my_jam.exe config check out` is an installation
+  self-check (geometry, calculator, single run on the pool, preview sweep, tab pictures,
+  `check.log` ending CHECK PASSED). Passes in R2026a deployed and R2020a source.
+- `docs/milestone8/tools/make_delivery.ps1`: copies the package and the four example data
+  folders (607 MB), zips to `dist/`; refuses a stale exe or uncommitted shipped files;
+  `-Draft <folder>` builds an unzipped trial package without the commit check. The trial
+  package: exe check PASSED on the shipped config; its suite on R2020a 40 passed, 0 failed.
+- Test output and the geometry note no longer use internal study labels (W5/W6).
+- Open for the user: commit (packaging needs it), the "Clean copy of MATLAB/..." provenance
+  lines in the shipped source, `.gitignore`'s broken `*.asvdist/` line.
+
+### 2026-12-17 — [M8] Window: dark theme, sections, fix-it guidance, help, tiles
+
+User answers (2026-12-16): provenance lines removed from the shipped source (every
+"Clean copy of MATLAB/...", "Replaces ...", "(clean copy of ...)" line, and the W5/W6/pre-work
+labels in the test comments); the .bat opening the shipped configuration is OK; `.gitignore`'s
+`*.asvdist/` split into `*.asv` and `dist/`.
+
+- The loading error the user saw: `Milestone 8/examples/` held only the .yaml files (the arrays
+  were copied only at packaging). The four data folders are now copied in (601 MB, ignored by
+  git: `Milestone 8/examples/*/`); `make_delivery.ps1` still copies them from `data/`. The
+  missing-folder message now shows the resolved path.
+- `NotMyJamApp` (user-approved, all four UX bundles):
+  - dark theme on R2025a+ (MATLAB themes) by default, View > Dark theme switches; plot colours
+    from a theme-aware palette in `gui_plots`; exports (`export_html`) always light;
+  - Setup in 9 collapsible sections; a closed one shows its settings in one line; Arrays and
+    Directions open at first start;
+  - fix-it: an error names where it is (Setup > Jammer > duty), opens its section, marks its
+    field (table cells via `uistyle`), run buttons' tooltips say why they are off; Change
+    folder re-points an array;
+  - tooltips on all 48 bound fields (meaning, unit, validated value); "?" per section and
+    Help menu open the docs at the section (through a redirect page: `winopen` drops `#`);
+  - File/View/Run/Help menus, Open example / Open recent, Ctrl+O/S/R and F1
+    (`WindowKeyPressFcn`), six jammer presets from the measured settings;
+  - result tiles on Single run; opening a configuration clears old plots and tiles;
+  - remembers theme, size, tab, open sections, recent files (preferences group `not_my_jam`);
+    `'test', true` (tests, figures, the exe's self-check) neither reads nor writes them.
+- `Run_not_my_jam.bat` sets `NOT_MY_JAM_HOME` so the exe finds `docs/` and `examples/`.
+- `test_gui` G1–G11 (G6 theme, R2025a+). R2020a: 44 passed, 0 failed, 1 skipped (G6);
+  R2026a test_gui 11/11. Screenshots retaken dark. Exe rebuilt.
+
+### 2026-12-17 — [M8] Second review round: maximized window, colour groups, pattern views, MC display, configurable OFDM link, figures page
+
+User requests (seven points) and answers: colours "Tinted header"; pattern "One plot, you
+choose"; protocols "Configurable OFDM link" with "Wi-Fi 20/40/80 + custom" presets; Monte Carlo
+"Verdict, table and plot". The user's primary screen is 1280x720 logical (1920x1080 at 150 %):
+the maximized client area is 1280x627, the size every tab was checked at.
+
+- Window opens maximized (prefs `maximized`, default true; the normal size fits the screen and is
+  remembered only in the normal state). Hidden test windows lay out at a different size from a
+  visible one on this display, so layout was checked on a visible maximized window.
+- Setup: section titles tinted by group (teal array + hardware, violet scene = directions, power,
+  jammer, link; pink methods + advanced; grey run), sections reordered by group, colour key on
+  top; red stays for errors.
+- Single run: the beam view chooser (2D map, cut at constant theta, cut at constant phi; through
+  the jammer, the signal or a typed angle; signal/jammer level in the legend). The summary table
+  moved to a "Summary table" tab beside the beam pattern: all 10 rows and 5 columns fit at
+  1280x627; "time to null (us)" with the definition in the tooltip.
+- Loading calculator: Monte-Carlo check shows a verdict (Agrees <= 1 dB / Close <= 2 dB /
+  Disagrees), a table (formula, average +- standard error, difference, single-build range; each
+  as eps^2 and L) and a plot (builds, running average, formula). Shipped config: formula 0.35 dB
+  above the average, which is itself +-0.35 dB: they agree; L from the average -4 %. Layout: the
+  two plots side by side above, the check (plot | verdict + table) below.
+- Configurable OFDM link: `link` gains name, sample_rate_mhz, fft_size, cp_samples, subcarriers,
+  pilots, rate_table{mer_db, rate_mbps} (75 required keys). Presets in `sim/link_presets.m`:
+  Wi-Fi 20 (validated; reproduces every earlier number exactly, through `wifi_numerology`),
+  802.11n HT40 and 802.11ac VHT80 (standard subcarriers/pilots, MCS rates, EVM limits as MER
+  thresholds; checked against secondary sources only). Other links: a warning and "not
+  validated" in every result. No toolbox needed. Leakage in closed form
+  (`score/window_leakage.m`), so memory no longer grows with N^2. The example arrays' CST sweeps
+  cover +-10 MHz only, so 40/80 MHz needs a wider sweep or `sweep_folder: null`.
+- New docs page "Reading the figures" (`pages/figures.md`, Help menu, nav): goal, content and
+  reading of every plot, with light-theme plots exported by `make_figures` (`plot_*.png`);
+  user guide, simulator, glossary, index and validation updated.
+- Self-check fix: it looked up the tabs with `findobj(..., 'uitabgroup')`, which now also finds
+  the single run's inner tab group; it uses `test_access().tabs`.
+- Tests: C6, C7 (link presets and errors), P6 (40/80 MHz runs), P7 (closed-form leakage), G12
+  (groups), G13 (link presets); G3/G4/G11 extended. R2020a: 50 passed, 0 failed, 1 skipped
+  (G6), 561 s; R2026a test_gui 13/13. Exe rebuilt; self-check passed. Nothing committed.
+
+### 2026-12-18 — [M8] Third review round: layout check, per-plot help pages, sweep colour scale, click-throughs, docs review
+
+User requests (six points) and answers: figure help "Own page per plot"; colour scale "Auto, or
+min/max per unit"; UX ideas to implement "Sweep cell -> single run", "Click the beam map to
+cut", "Sweep HTML report" ("Compare with previous run" not chosen).
+
+- Cut-off Link note (point 1): section heights were hand-set; they now come from their rows
+  (`fit_sections`; every section row a fixed height, panel border 2 px). Labels shortened where
+  they overflowed (tooltips keep the full text); Arrays table and buttons, calculator layout and
+  Sweep controls rebuilt. New `source/tests/layout_problems.m` measures every visible label,
+  button, check box, drop-down, field, text area and table against its room (text widths from an
+  invisible figure, +3 %; 'fit' columns skipped; buttons lower than their text; tables hiding
+  rows unless Tag 'scrolls'). Test G15 runs it on a visible maximized window, every section open,
+  every tab and inner tab filled: 0 problems at 1280x627. It missed the last tile's "?" (16 px
+  high, its dot clipped), seen on a screenshot: tile rows now 20 px, and the checker flags a
+  button lower than 1.17 x font size + 4 px.
+- Single run map (point 2): limits are the grid's (phi 0-359, theta 0-180) instead of
+  `axis tight` with markers; markers drawn unclipped so a direction on the edge stays whole.
+- Sweep colour scale (point 3): "automatic" or min/max, kept apart for dB and Mb/s views, for
+  the session only (not in the config); a min not below the max is refused with a message.
+- Per-plot help (point 4): nine pages `docs/milestone8/pages/figure_*.md` (tiles, packets, jammer
+  strip, summary table, beam, loading window, estimated loss, Monte-Carlo check, sweep maps),
+  each: purpose, content, controls, reading, questions, definitions. "Reading the figures" is
+  now their thumbnail index (builder: `::: thumb` grid, breadcrumb, prev/next). A "?" on every
+  plot opens its page (Tag 'plot_help'; G11 checks every target).
+- Docs review (point 5), corrections: time to null was said to be measured only after the
+  settle; it starts at the switch-on or the step of the first jammed packet, settle included
+  (glossary, simulator, figures, table tooltip aligned to `bench_run_stats`). Jammer presets were
+  described as pulse lengths (they are periods: 8 us/104 us duty 0.5, 10 ms duty 0.1). User
+  guide's Single run list was broken and its Sweep section predated the layout; "jammers outside
+  the 20 MHz channel" now "outside the link's channel"; block/packet glossary entries tied to the
+  validated link; overview lists the figures page.
+- UX (point 6): click a sweep cell -> confirm -> its SNR, JNR and pair go to Setup and run as a
+  single run (one button per pair up to 4); click the beam map -> the cut through that point
+  (the kind last shown; "through: the clicked point"); hover readouts in the titles of the packet
+  plot and the beam; sweep Export HTML (also written by `run_bench` preview/simulate).
+- Tests: G14 (interactions), G15 (layout), G11 extended to the plots' help. Hooks `scale`
+  ('auto'|'chosen') and `scale_field`. R2020a caught `UIAxes.Colorbar` (R2021b+) in the sweep's
+  new unit label: now `colorbar(ax)`, which replaces the bar (one bar, checked). R2020a: 52
+  passed, 0 failed, 1 skipped (G6), 649 s, G15 0 problems there too; R2026a test_gui 15/15
+  (215 s). Figures regenerated (`gui_single_table.png` new), docs built (17 pages, HTML + PDF;
+  print keeps each thumbnail card whole, two a row). Exe rebuilt, self-check passed. Nothing
+  committed.
+
+### 2026-12-18 — [M8] Fourth round: docs search, sweep ranges and pairs help, geometry check, seeds, sweep loading
+
+User questions and answers: search "Both" (box on every page + Help > Search); range input "Range
+button + dialog"; pairs help "note above the table", "clearer column names", "a ? to the guide";
+fixes "geometry check shows itself", "seed menu names the build", "sweep loading made explicit",
+"Run menu in the user guide".
+
+- Run > Check the geometry did run (the Directions section's Check: load the array, check the
+  pair), but its result lands in the Directions note, closed for the user. It now opens and
+  scrolls to Directions (scroll to a component is R2022a+; R2020a scrolls to the top), and the
+  closed header adds "checked: outside the main beam" (or INSIDE / refused) once checked.
+- Seeds: not a mismatch. run.seeds (data, noise, jammer timing) and hardware.build_seeds (the
+  errors) pair run k with build k. The seed menu now reads "seed 20260912, build 20261104".
+- Sweep loading: 'fixed' takes Setup > Methods (rule at the SNR top, or the value): L = 50.83 for
+  irregular_array_4 at the shipped pair, in every cell; 'rule' re-evaluates the rule at each
+  cell's SNR (assumed errors still from Setup; a Setup value is then unused). Choices now read
+  "as in Setup" / "rule at each SNR" (ItemsData keeps fixed/rule in the file); a line under them
+  gives L once the array is loaded; the cell hover and the sweep HTML report give it too.
+- Sweep: "range..." beside each list opens a dialog (min, max, a step or a number of points,
+  preview of the list, at most 50 values; `gui/range_values.m`). Pairs: a note above the table,
+  columns "signal θ / signal φ / jammer θ / jammer φ", a "?" to user_guide.html#direction-pairs.
+  The left column widened to 470 px and tightened to stay without scrolling at 1280x627.
+- Docs search: build_docs.py writes search_index.js (pages; a script loads from file:// where a
+  JSON fetch would not) and search_index.json (app); a search box in every page's top bar
+  (hidden in print), every word in the same section, heading words and the typed phrase rank
+  highest, filler words skipped. The app's Help > Search the documentation (Ctrl+F) uses
+  `gui/search_docs.m` on the same index and opens the browser at the section. The browser pane
+  of this IDE loads pages under a pseudo URL, so the index script does not load there; checked
+  in headless Edge from file:// instead ("guard sector" -> Glossary first).
+- User guide: The Run menu (table), Search, Directions (the geometry check), seeds, Sweep lists
+  and range, "#### Direction pairs", "#### Max SINR's loading in a sweep" (table of the four
+  cases). Figure pages for packets, jammer and sweep updated.
+- Tests: G2 (menu check), G4 (seed names build), G5 (loading words and L), G11 (help links with
+  anchors), G16 (range), G17 (search). R2020a caught a modal uifigure (not before R2020b): the
+  range dialog is modal only where supported. R2020a: 54 passed, 0 failed, 1 skipped (G6), 600 s;
+  R2026a test_gui 17/17 (231 s). Figures regenerated, docs built (HTML + PDF, 205 search
+  sections). Exe built and self-check passed from source/build; copied to app/ once the user
+  closed their running copy, and the self-check passed again from app/. Nothing committed.

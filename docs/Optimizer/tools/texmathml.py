@@ -11,12 +11,22 @@ import re
 GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "eta": "η",
          "theta": "θ", "lambda": "λ", "mu": "μ", "pi": "π", "rho": "ρ", "sigma": "σ",
          "tau": "τ", "varphi": "φ", "phi": "ϕ", "omega": "ω", "Gamma": "Γ", "Delta": "Δ",
-         "Sigma": "Σ", "Omega": "Ω", "Phi": "Φ"}
+         "Sigma": "Σ", "Omega": "Ω", "Phi": "Φ",
+         # added for the Milestone 8 pages
+         "varepsilon": "ε", "xi": "ξ", "nu": "ν", "kappa": "κ", "chi": "χ", "psi": "ψ",
+         "Lambda": "Λ", "Theta": "Θ", "Psi": "Ψ"}
 OPS = {"le": "≤", "ge": "≥", "ne": "≠", "to": "→", "pm": "±", "times": "×", "cdot": "·",
        "dots": "…", "ldots": "…", "propto": "∝", "Longleftrightarrow": "⟺", "approx": "≈",
        "infty": "∞", "lvert": "|", "rvert": "|", "lVert": "‖", "rVert": "‖", "%": "%",
-       "angle": "∠", "in": "∈", "Rightarrow": "⇒"}
-FUNCS = {"log", "max", "min", "arg", "sin", "cos", "exp"}
+       "angle": "∠", "in": "∈", "Rightarrow": "⇒",
+       # added for the Milestone 8 pages
+       "leftarrow": "←", "gets": "←", "gg": "≫", "ll": "≪", "sim": "∼", "mid": "∣",
+       "cdots": "⋯", "geq": "≥", "leq": "≤", "neq": "≠", "|": "‖", "ast": "∗",
+       "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉", "forall": "∀"}
+FUNCS = {"log", "max", "min", "arg", "sin", "cos", "exp",
+         "ln", "det", "mod", "asin", "arccos", "median", "mean"}   # the last seven added for Milestone 8
+ACCENTS = {"hat": "^", "tilde": "~", "bar": "¯"}     # added for Milestone 8
+LETTERS = {"ell": "ℓ"}                                # added for Milestone 8
 BIG = {"sum": "∑"}
 SPACES = {",": "0.167em", "quad": "1em", "qquad": "2em", ";": "0.278em", " ": "0.25em"}
 TOKEN = re.compile(r"\\[a-zA-Z]+|\\.|[{}^_]|\d+(?:\.\d+)?|[a-zA-Z]|\s+|.", re.S)
@@ -116,6 +126,13 @@ class Parser:
                 return f"<mtext>{html.escape(self.raw_group())}</mtext>"
             if name in ("mathbf", "mathsf"):
                 return self.atom("bold" if name == "mathbf" else "sans")
+            if name in ACCENTS:
+                return (f'<mover accent="true">{self.atom(style)}'
+                        f'<mo stretchy="false">{ACCENTS[name]}</mo></mover>')
+            if name in ("mathrm", "operatorname"):
+                return f'<mi mathvariant="normal">{html.escape(self.raw_group())}</mi>'
+            if name in LETTERS:
+                return f"<mi>{LETTERS[name]}</mi>"
             if name == "left":
                 # \left X ... \right Y in its own mrow, so the fences stretch to
                 # the enclosed content only.
