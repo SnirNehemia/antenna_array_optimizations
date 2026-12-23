@@ -413,6 +413,77 @@ performance vs compute budget, not just a winner.
 scheduler may reset the covariance (it is a change of behaviour of the delivered
 method); the compute budget, if the client has one.
 
+**Decisions (confirmed 2026-12-02, all as recommended):**
+
+- **Hops.** T_on = 60 packets, 8 hops per run. Each new angle is drawn in scope, at least 15° from the
+  previous one. T_off ∈ {0 (instant relocation), 20 packets (inside the hold), long (derived: predicted
+  hold + 3 horizons)}. No drift.
+- **Port JNR is constant at every hop angle** (point 1's port convention). The jammer's power is
+  rescaled per hop.
+- **Memory reset allowed, as separate arms**, in a new wrapper loop (antijam_clear unmodified):
+  - baseline: scan every packet, the delivered loop;
+  - periodic: T = 10 / 100;
+  - trigger → scan burst (one horizon);
+  - + detector-history reset;
+  - + history reset + covariance flush (R ← this packet's block);
+  - + history reset + temporary λ = 0.5 for one horizon.
+  - The false-trigger rate is reported for every arm.
+- **Trigger:** an output-power jump with the weights in use held fixed, w'R_t w / w'R_{t−1} w > X dB,
+  X ∈ {3, 6, 10}. Upward jumps only (no release).
+- **Scope:** port SNR 20 at JNR 20 / 40; clean hardware; max SINR at loading 30 and at the rule
+  L = ε·N·SNR (≈ 53 irr4, ≈ 20 patchs); both latencies; the 8 pairs of point 3 × 2 seeds. No
+  compute budget was given, so scans per second is reported as an axis.
+- **Trigger, amended (2026-12-02, user's choice "run both as arms").** The output-power jump proved
+  blind at JNR 20: hop edges moved it by only 0.4–1.9 dB, because the signal dominates the output. The
+  whitened innovation λmax(R_mem^−½ R_t R_mem^−½) runs beside it as its own arms. It reads 13–46 dB at
+  edges and has a 0.4 dB steady median.
+
+**Status: done 2026-12-02.** Report: `docs/anti-jammer-OFDM/rescan_scheduler.html`. Log: `notes.md` `[C4]`.
+192 runs, 1,344 scored hops. Code: `make_hop_scenario`, `run_scheduled_loop`, `cw_mer_batch_db`,
+`scheduler_design` / `_shard`, `analyze_scheduler`, `test_scheduler` (4/4).
+- **The memory decides, not the scan rate.**
+  - The delivered every-packet loop misses relocations that arrive inside the hold. At JNR 20 its
+    track is 31–54 %, and a third of relocations are never re-acquired within 60 packets (up to three
+    quarters at JNR 40).
+  - With a long gap the delivered loop is already at 100 % (d&n, fix 1).
+- **Innovation trigger + flush** (history reset, R ← current block, 10-packet scan burst):
+  - d&n and fix 1 re-acquire on the hop's first packet: track 100 % buffered, 98 % causal, in every
+    cell the method can null. MER is within 0.1 dB of the oracle.
+  - It uses 10 scans per hop: 15 % of the delivered scans at this dense hop rate.
+  - Max SINR also gains: 68 → 93 % (irr4 J20 L30); 70–91 → ~100 % at J40.
+- **The other arms fall short.**
+  - Reset alone gives d&n about half; temporary λ 0.5 is fine only with an off gap at J20.
+  - A scan burst alone, and periodic 10 / 100, are worse than the delivered loop. The classifier's
+    30-scan median counts scans, so a slower schedule stretches the old angle's hold.
+- **Triggers.**
+  - The power trigger had 0 % hit at J20. On a trigger-only schedule it then never scans, giving no
+    null at all.
+  - The innovation trigger had 100 % hit and 0 false/s at 3 / 6 / 10 dB. Recommend 10 dB for margin.
+  - Caveat: a false trigger + flush would act on one packet (35–95 % false alarm per point 3).
+    Bursty-signal false triggers were not tested.
+- **The held null is unchanged**, because the flush acts on rises only: 0.8 dB on irr4, 1.9 dB on
+  patchs.
+- **Limits the scheduler does not remove.**
+  - d&n at J40 misses ~46 % of hops in any arm (narrowband null at the off-centre tone). Use fix 1.
+  - Max SINR has a fixed-loading ceiling: L30 on patchs at J20 ~50 % never; rule L53 on irr4 at J20
+    ~20 % never.
+- **Follow-up 2026-12-03 (user: "go ahead"): hardware errors.** The run used the [C2] combined point
+  and C5's 3 builds, with the same hops and packets as the clean seed-1 runs (paired). It covered
+  relocation + 20-packet gap and these arms: every, p10, and innovation at 10 dB with reset / flush /
+  λ. 192 runs; report section 5. `scheduler_shard(..., 'hardware')`, `analyze_scheduler_hw`,
+  `test_scheduler` 5/5.
+  - **Holds.**
+    - The trigger had 100 % hit and 0 false/s in all 8 cells.
+    - The flush still re-acquires on the first packet: the first-10 gap equals the rest of the hop.
+    - It is still the best arm for every method (tied with λ for max SINR).
+    - Its gain over the delivered loop is 10–11 dB MER at J20 and 13–17 dB at J40.
+  - **Changes: the ceiling.**
+    - d&n / fix 1 settle 2–2.6 dB short at J20 (track 65–77 %) and ~16.5 dB short at J40
+      (track ≤ 2 %).
+    - Max SINR is decided by its loading: irr4 L30 collapses; the rule L53 is the best method on irr4
+      at J40; L30 is the best method on patchs at J40 (96 %).
+    - Method choice on miscalibrated hardware: nulls at J20, max SINR (array-matched L) at J40.
+
 ---
 
 ## Sessions: how to split the work

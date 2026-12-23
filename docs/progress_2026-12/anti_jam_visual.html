@@ -99,7 +99,7 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 <header>
 <div class="in">
 <div>
-<p class="meta">Anti-jam beamforming · visual companion to the December progress report</p>
+<p class="meta">Anti-jam beamforming · visual companion to the December progress report · revised 16 December 2026</p>
 <h1>Point the beam at the signal, put a null on the jammer, and learn the jammer when the signal is silent</h1>
 <p class="lede">We propose to deliver <b>two methods</b>, their descriptions, and a <b>link test bench</b> by <b>28 December</b>. <b>Gap MVDR</b> learns the jammer in the quiet time between transmissions. <b>Max SINR</b> covers links that never go quiet. This page shows the ideas; the progress report and the study reports carry the full numbers.</p>
 </div>
@@ -136,9 +136,21 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 </div>
 </header>
 
-<nav class="in scroll" aria-label="Sections"><a href="#learn">Two ways to learn the jammer</a><a href="#choose">Which one</a><a href="#measured">Measured</a><a href="#settings">Settings</a><a href="#deliver">The deliverable</a><a href="#plan">Plan</a></nav>
+<nav class="in scroll" aria-label="Sections"><a href="#revised">What changed</a><a href="#learn">Two ways to learn the jammer</a><a href="#choose">Which one</a><a href="#measured">Measured</a><a href="#settings">Settings</a><a href="#deliver">The deliverable</a><a href="#plan">Plan</a></nav>
 
 <main>
+<section id="revised"><div class="in">
+<div class="ask col" style="margin-top:0">
+<h2 style="font-size:1.25rem">What changed since you approved this page on 15 December</h2>
+<ul style="margin-bottom:0">
+<li><b>The measured bars are updated.</b> Max SINR now learns from the whole buffer, the quiet time and the packet, at the loading rule's exact value, as the delivered code does. The first version learned from the packet only, and its bars were interpolated between the loadings we had tested. At SNR 20 on hardware with calibration errors, max SINR loses 0.4&ndash;1.8 dB less than first shown: the quiet time holds no signal, so less of the signal is cancelled. At SNR 5, and on calibrated hardware, the bars move by about 0.5 dB or less.</li>
+<li><b>Gap MVDR's detector is revised.</b> On the first jammed packet, before the null has formed, the whole packet looks as quiet as the gap, and the first detector learned all of it, signal included. The revised detector learns only from the guaranteed quiet time before such a packet. It also always learns from all of that guaranteed quiet time, so a pulse that starts near the end of the gap is learned too. Its outliers against a 40 dB jammer, 0.76 and 0.11 dB, are now 0.02 and 0.01 dB; no other bar moves by more than 0.01 dB.</li>
+<li><b>No automatic fallback: the link's quiet time is a setting, and gap MVDR checks every packet.</b> The check in the first flow chart (&ldquo;quiet blocks in this buffer?&rdquo;) failed in testing on a jammer that is present in some quiet gaps and absent from others: it locked into a cycle that never nulled the jammer, losing up to 42 dB. The bench now takes the link's minimum quiet time as a setting. Zero means a continuous link, which runs max SINR, as before. On packet links a new check gives a packet max SINR's weights when gap MVDR leaves part of a jammer in it (flow chart below). The check runs max SINR alongside, so a packet link also takes the SNR range and calibration figures that set its loading.</li>
+<li><b>Your notes of 15 December are in the package</b>: any jammer frequency and type inside the channel, any pulse period and duty cycle; a calculator that shows the loading the rule sets; and a sweep over SNR and JNR against &ldquo;no jammer&rdquo; and against the oracle, in dB and in Mb/s. We ran the jammer types of your notes through both methods before building; what holds and where gap MVDR is still weak is at the end of the deliverable section.</li>
+</ul>
+</div>
+</div></section>
+
 <section id="learn"><div class="in">
 <div class="col">
 <h2>Both methods steer the same way; they differ in where they learn the jammer</h2>
@@ -194,7 +206,7 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 <span class="tag t-gap">Gap MVDR</span>
 <h3>Learns only in the quiet, so it has nothing of the signal to cancel</h3>
 <div class="stackbar" role="img" aria-label="Covariance contents: jammer and noise only"><span class="s-jam" style="flex:4">jammer</span><span class="s-noise" style="flex:1.4">noise</span><span style="flex:3;background:var(--sunken);color:var(--ink3)">no signal</span></div>
-<p>An error in the array model now costs only a little beam gain: it cannot make the method cancel the signal. So there is <b>no loading to tune</b>, and no SNR or calibration figure to supply.</p>
+<p>An error in the array model now costs only a little beam gain: it cannot make the method cancel the signal. So its weights have <b>no loading to tune</b>. (The per-packet check below compares it with max SINR, so the package still asks for the SNR range and calibration figures.)</p>
 <p class="k">Needs idle time on the link, with the jammer still on during it.</p>
 </div>
 </div>
@@ -202,22 +214,22 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 
 <section id="choose"><div class="in">
 <div class="col">
-<h2>Which method runs is decided by the link, and the receiver falls back by itself</h2>
-<p>Most packet links (Wi-Fi, any half-duplex or time-slotted radio) leave idle time between transmissions. Continuous links, such as broadcast or a continuously keyed carrier, do not.</p>
+<h2>Which method runs is set by the link, and gap MVDR checks every packet</h2>
+<p>Most packet links (Wi-Fi, any half-duplex or time-slotted radio) leave idle time between transmissions. Continuous links, such as broadcast or a continuously keyed carrier, do not. The bench takes the link's minimum quiet time before each packet as a setting. It must not exceed what the link guarantees, because gap MVDR learns from that stretch without checking it.</p>
 </div>
 <figure>
 <div class="scroll">
-<svg viewBox="0 0 900 330" style="min-width:620px" role="img" aria-label="Decision flow: a link with idle time uses gap MVDR, which falls back to max SINR when it finds no quiet block; a continuous link uses max SINR with its loading set from the SNR range and calibration accuracy">
+<svg viewBox="0 0 900 330" style="min-width:620px" role="img" aria-label="Decision flow: the link's minimum quiet time is a setting. Above zero, gap MVDR runs and checks every packet: if it leaves part of a jammer in the packet, that packet gets max SINR's weights. Zero means a continuous link, which uses max SINR with its loading set from the SNR range and calibration accuracy">
   <defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
   <g font-family="IBM Plex Sans,sans-serif" fill="currentColor" font-size="13">
     <rect x="10" y="140" width="120" height="50" rx="25" fill="var(--surface)" stroke="currentColor"/>
     <text x="70" y="170" text-anchor="middle" font-weight="600">Your link</text>
     <path d="M250 105L370 165L250 225L130 165Z" transform="translate(40 0)" fill="var(--surface)" stroke="currentColor"/>
-    <text x="290" y="157" text-anchor="middle">Idle time, with the</text><text x="290" y="175" text-anchor="middle">jammer still on?</text>
+    <text x="290" y="157" text-anchor="middle">Minimum quiet time</text><text x="290" y="175" text-anchor="middle">before each packet &gt; 0?</text>
     <rect x="470" y="30" width="190" height="64" rx="8" fill="var(--gapbg)" stroke="var(--gap)" stroke-width="2"/>
-    <text x="565" y="58" text-anchor="middle" font-weight="600">Gap MVDR</text><text x="565" y="77" text-anchor="middle" font-size="12" fill="var(--ink2)">no loading to set</text>
+    <text x="565" y="58" text-anchor="middle" font-weight="600">Gap MVDR</text><text x="565" y="77" text-anchor="middle" font-size="12" fill="var(--ink2)">learns in the quiet time</text>
     <path d="M760 22L850 62L760 102L670 62Z" fill="var(--surface)" stroke="currentColor"/>
-    <text x="760" y="58" text-anchor="middle" font-size="12">Quiet blocks</text><text x="760" y="74" text-anchor="middle" font-size="12">in this buffer?</text>
+    <text x="760" y="58" text-anchor="middle" font-size="12">Jammer left</text><text x="760" y="74" text-anchor="middle" font-size="12">in this packet?</text>
     <rect x="470" y="236" width="230" height="64" rx="8" fill="color-mix(in srgb,var(--ms) 14%,var(--surface))" stroke="var(--ms)" stroke-width="2"/>
     <text x="585" y="263" text-anchor="middle" font-weight="600">Max SINR</text><text x="585" y="282" text-anchor="middle" font-size="12" fill="var(--ink2)">loading from SNR range + calibration</text>
   </g>
@@ -231,19 +243,19 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
   </g>
   <g font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--ink2)">
     <text x="298" y="86">yes: packet links</text><text x="298" y="252">no: continuous links</text>
-    <text x="768" y="190">no: fall back</text><text x="768" y="206">for this packet</text>
-    <text x="800" y="16">yes</text>
+    <text x="768" y="190">yes: max SINR's</text><text x="768" y="206">weights, this packet</text>
+    <text x="854" y="50">no</text>
   </g>
 </svg>
 </div>
-<figcaption>The fallback check is the one piece of logic the package adds to what we have measured. Without it, a link with no quiet time would let the signal into gap MVDR's estimate and the method would cancel part of it.</figcaption>
+<figcaption>Gap MVDR checks every packet against max SINR, which runs alongside it at the loading rule's value. Both keep the wanted direction undistorted, so if gap MVDR's output is more than 2 dB above max SINR's in any 4 µs block, part of a jammer is not nulled: typically one that stays out of the quiet time. That packet then gets max SINR's weights, and gap MVDR keeps learning from the quiet time. In testing, the check never fired on a packet whose jammer gap MVDR had already nulled (618,000 packets at SNR 0&ndash;30 dB).</figcaption>
 </figure>
 </div></section>
 
 <section id="measured"><div class="in">
 <div class="col">
-<h2>Measured: gap MVDR stays within 0.3 dB of the ideal where max SINR loses up to 7 dB</h2>
-<p>Median loss against the ideal beamformer (the oracle, which knows the jammer exactly), over 36 cases per bar: 12 signal and jammer directions × 3 noise seeds or hardware builds, Wi-Fi packets, a CW jammer. Pick the SNR and the hardware.</p>
+<h2>Measured: gap MVDR stays within 0.3 dB of the ideal where max SINR loses up to 6.4 dB</h2>
+<p>Median loss against the ideal beamformer (the oracle, which knows the jammer exactly), over 36 cases per bar: 12 signal and jammer directions × 3 noise seeds or hardware builds, Wi-Fi packets, a CW jammer. Max SINR learns from the whole buffer, the quiet time and the packet, at the loading rule's value. Pick the SNR and the hardware.</p>
 </div>
 <div class="ctl" role="group" aria-label="SNR"><span class="k" style="align-self:center;margin-right:4px">SNR</span><button id="snr5" type="button" aria-pressed="false">5 dB</button><button id="snr20" type="button" aria-pressed="true">20 dB</button></div>
 <div class="ctl" role="group" aria-label="Hardware"><span class="k" style="align-self:center;margin-right:4px">Hardware</span><button id="hwc" type="button" aria-pressed="false">accurately calibrated</button><button id="hwe" type="button" aria-pressed="true">with calibration errors</button></div>
@@ -274,9 +286,9 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 <div class="bars" id="lossbars" style="max-width:640px"></div>
 </div>
 <h3>What the measured packet runs say about a wrong setting</h3>
-<p class="k">Max SINR, all 7 arrays in the loading study. Dark bar: the median case over the SNR × JNR grid. Light bar: the worst case. Source: the weak-signal report, sections 8.3 and 8.4.</p>
+<p class="k">Max SINR, all 7 arrays in the loading study. Dark bar: the median case over the SNR × JNR grid. Light bar: the worst case. Source: the weak-signal report, sections 8.3 and 8.4. These runs predate the change to whole-buffer learning and were not repeated; they show the relative cost of a wrong setting, not the delivered code's exact losses.</p>
 <div class="range" id="ranges"></div>
-<p class="col">Under-estimating the SNR is the expensive mistake, so we configure the top of the expected range. Calibration accuracy matters as much: a loading set for calibration errors on hardware that is in fact perfect loses up to 17.5 dB in the worst case, and hardware with twice the assumed error loses 4.1 dB in the median case. Gap MVDR has neither setting.</p>
+<p class="col">Under-estimating the SNR is the expensive mistake, so we configure the top of the expected range. The top-of-range bar holds for a quoted top up to 20 dB, which covers typical Wi-Fi links. For a quoted top of 25–30 dB, a link at the bottom of its range is loaded 10 dB too heavily at high SNR, and its worst case reaches 12.3 dB, close to the &ldquo;10 dB too high&rdquo; bar. Calibration accuracy matters as much: a loading set for calibration errors on hardware that is in fact perfect loses up to 17.5 dB in the worst case, and hardware with twice the assumed error loses 4.1 dB in the median case. Gap MVDR has neither setting.</p>
 </div></section>
 
 <section id="deliver"><div class="in">
@@ -291,7 +303,7 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
   <g font-family="IBM Plex Sans,sans-serif" fill="currentColor">
     <rect x="10" y="30" width="220" height="240" rx="8" fill="var(--surface)" stroke="var(--rule)"/>
     <text x="26" y="58" font-weight="600" font-size="14">Your configuration</text>
-    <g font-size="12.5" fill="var(--ink2)"><text x="26" y="86">CST exports of your array</text><text x="26" y="110">signal and jammer directions</text><text x="26" y="134">SNR and JNR</text><text x="26" y="158">calibration error</text><text x="26" y="182">link with or without gaps</text><text x="26" y="206">jammer switch-on time</text><text x="26" y="230">SNR range for max SINR</text></g>
+    <g font-size="12.5" fill="var(--ink2)"><text x="26" y="86">CST exports of your array</text><text x="26" y="110">signal and jammer directions</text><text x="26" y="134">SNR and JNR</text><text x="26" y="158">calibration error</text><text x="26" y="182">link with or without gaps</text><text x="26" y="206">jammer switch-on time</text><text x="26" y="230">SNR range for max SINR</text><text x="26" y="254">jammer frequency and duty cycle</text></g>
     <rect x="280" y="100" width="190" height="100" rx="8" fill="var(--surface)" stroke="currentColor"/>
     <text x="375" y="135" text-anchor="middle" font-weight="600" font-size="14">Link simulator</text>
     <text x="375" y="156" text-anchor="middle" font-size="12" fill="var(--ink2)">Wi-Fi packets through</text><text x="375" y="172" text-anchor="middle" font-size="12" fill="var(--ink2)">your array's patterns</text>
@@ -313,7 +325,7 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
   </g>
 </svg>
 </div>
-<figcaption>The bench is the simulator behind every number in our reports, behind one configuration file. Base MATLAB R2020a, no toolboxes.</figcaption>
+<figcaption>The bench is the simulator behind every number in our reports, behind one configuration file and a GUI. The source runs on base MATLAB R2020a with no toolboxes; the standalone app runs on the free MATLAB Runtime.</figcaption>
 </figure>
 <div class="scroll" style="margin-top:20px">
 <table>
@@ -329,7 +341,7 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 </div>
 <div class="two" style="margin-top:22px">
 <div class="card"><h3>In the package</h3><ul>
-<li><b>Algorithm code</b>: one function per method, one interface (samples and array model in, weights out), with the fallback.</li>
+<li><b>Algorithm code</b>: one function per method, one interface (samples and array model in, weights out), with the link's minimum quiet time as a setting.</li>
 <li><b>Algorithm description</b>: what each does, what it needs, how to set it, where it fails, the measured performance.</li>
 <li><b>Link test bench</b>: the flow above.</li>
 <li><b>Validation and user guide</b>: tests, a table showing the bench reproduces our headline numbers, and how to load your exports.</li>
@@ -337,9 +349,10 @@ ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
 <div class="card"><h3>Not in the package</h3><ul>
 <li>Real-time or hardware implementation.</li>
 <li>Packet timing and frequency synchronisation (assumed perfect, as in all our studies).</li>
-<li>Several jammers, wideband or frequency-hopping jammers.</li>
+<li>Several jammers, frequency-hopping jammers, and jammers outside the 20 MHz channel.</li>
 <li>The methods studied but not chosen: detect &amp; null, fix 1, preamble training, RF notch, spectral MVDR, the scalar-SINR mode.</li>
-</ul><p class="k">Gap MVDR's stated results hold for what we tested: a quiet time of at least 16 µs before each packet, a CW jammer, the two swept arrays.</p></div>
+</ul><p class="k">Gap MVDR's stated results hold for what we tested: a quiet time of at least 16 µs before each packet, the two swept arrays, link SNR 0&ndash;20 dB, and jammers inside the 20 MHz channel, from a single tone to the whole band, continuous or pulsed (8 µs to 10 ms apart). We also tested continuous jammers at SNR 25 and 30. There gap MVDR stays within 0.3 dB of the oracle, while max SINR at the rule's loading loses up to 9.6 and 15 dB, and the per-packet check never switched on a packet whose jammer was already nulled.</p>
+<p class="k">Gap MVDR's weak spot is a jammer that stays out of the quiet time, such as one keyed by the packets. At about 20 dB above the noise on a strong link (SNR 20), the per-packet check does not see it, and gap MVDR loses 7&ndash;21 dB where max SINR loses 2&ndash;6.4 dB. From 40 dB, or at SNR 5 from 20 dB, the check catches it and the loss is about max SINR's or less. At SNR 25 and 30 the check catches it only from 40 dB, and max SINR's own loss grows, so the two methods end up close: at SNR 30, up to 16.6 dB for gap MVDR and 14.5 dB for max SINR. Slow pulses (1&ndash;10 ms apart) cost gap MVDR up to 3.8 dB at SNR 20 and below; max SINR loses about as much on them, or more.</p></div>
 </div>
 </div></section>
 
@@ -390,19 +403,20 @@ function polar(pat) {
 $('beam').setAttribute('d', polar(pattern(wAdapt)));
 $('plain').setAttribute('d', polar(pattern(wPlain)));
 
-// ---------- measured bars (agnostic pilot, E2 cases, median gap to the oracle, dB) ----------
+// ---------- measured bars (E2 cases replayed packet for packet by m8_prework/w12_steady_shard, median gap to the oracle, dB;
+//            max SINR: whole-buffer covariance at the exact L_rule; gap MVDR: gap_guard. Revised 2026-12-16) ----------
 const JNR = [-5, 0, 5, 10, 20, 40];
 const M = {
-  irr: {'5c': [[.16,.17,.11,.05,.01,.01],[.07,.06,.03,.01,0,0]], '5e': [[1.85,1.82,1.76,1.65,1.58,1.57],[.09,.08,.05,.03,.02,.03]],
-        '20c': [[.74,1.99,3.51,4.14,2.19,.15],[.07,.06,.03,.01,0,0]], '20e': [[4.22,4.94,6.18,6.93,5.24,3.53],[.09,.08,.05,.03,.02,.76]]},
-  pat: {'5c': [[.25,.31,.19,.08,.01,0],[.24,.29,.17,.07,.01,0]], '5e': [[.61,.67,.59,.43,.35,.34],[.24,.3,.19,.08,.02,.01]],
-        '20c': [[1.24,3.15,4.9,5.15,2.15,.08],[.24,.29,.17,.07,.01,0]], '20e': [[3.92,4.39,5.74,6.47,4.38,2.6],[.24,.3,.19,.08,.02,.11]]}
+  irr: {'5c': [[.14,.14,.07,.03,.01,0],[.07,.06,.03,.01,0,0]], '5e': [[1.37,1.34,1.28,1.19,1.15,1.14],[.09,.08,.05,.03,.02,.02]],
+        '20c': [[.74,2.03,3.59,4.09,1.67,.10],[.07,.06,.03,.01,0,0]], '20e': [[2.95,3.79,5.66,6.39,3.45,2.27],[.09,.08,.05,.03,.02,.02]]},
+  pat: {'5c': [[.15,.17,.10,.04,.01,0],[.24,.29,.17,.07,.01,0]], '5e': [[.60,.59,.49,.42,.37,.36],[.24,.30,.19,.08,.02,.01]],
+        '20c': [[1.26,3.23,5.00,5.08,1.72,.06],[.24,.29,.17,.07,.01,0]], '20e': [[2.76,3.44,5.35,5.83,3.27,1.65],[.24,.30,.19,.08,.02,.01]]}
 };
 const CAP = {
   '5c': 'At low SNR on calibrated hardware both methods are close to the ideal: the loading rule gives a light loading here.',
-  '5e': 'At low SNR the signal leak is small, so calibration errors cost max SINR only 0.3–1.9 dB.',
-  '20c': 'Max SINR’s loading here is set for the calibration error we tested, so on hardware that is in fact perfect it is too heavy and hides weak jammers (3.5–5.2 dB at JNR 5–10). Gap MVDR has no such setting.',
-  '20e': 'The hard case for max SINR: a strong link on imperfect hardware. No loading value fixes it. Gap MVDR’s one outlier, 0.76 dB against a 40 dB jammer, comes from its detector needing a few packets to start; with exact timing it is 0.02 dB.'
+  '5e': 'At low SNR the signal leak is small, so calibration errors cost max SINR only 0.4–1.4 dB.',
+  '20c': 'Max SINR’s loading here is set for the calibration error we tested, so on hardware that is in fact perfect it is too heavy and hides weak jammers (3.6–5.1 dB at JNR 5–10). Gap MVDR has no such setting.',
+  '20e': 'The hard case for max SINR: a strong link on imperfect hardware, 1.7–6.4 dB lost. No loading value fixes it. Gap MVDR stays within 0.3 dB at every JNR; the revised detector removed the first version’s 0.76 dB outlier against a 40 dB jammer (see What changed).'
 };
 const S = {snr: '20', hw: 'e'};
 const fmt = v => v < 0.05 ? '<0.05' : v.toFixed(v < 1 ? 2 : 1);
@@ -468,7 +482,7 @@ $('pHigh').onclick = () => preset(10, 20);
 drawLadder();
 
 // ---------- measured cost of a wrong setting (weak-signal report 8.3-8.4) ----------
-const R = [['SNR set to the top of a 10 dB range', [0.3, 0.4], [3.8, 5.8]], ['SNR set 10 dB too high', [0.1, 1.1], [11, 18]], ['SNR set 10 dB too low', [8, 15], [17, 30]]];
+const R = [['SNR set to the top of a 10 dB range (top ≤ 20 dB)',[0.3, 0.4], [3.8, 5.8]], ['SNR set 10 dB too high', [0.1, 1.1], [11, 18]], ['SNR set 10 dB too low', [8, 15], [17, 30]]];
 const px = v => (v / 30 * 100).toFixed(2) + '%';
 $('ranges').innerHTML = R.map(([n, m, w]) => '<div class="row"><span>' + n + '<br><span class="k">median ' + m[0] + '\u2013' + m[1] + ' dB \u00b7 worst ' + w[0] + '\u2013' + w[1] + ' dB</span></span><div class="ax">' +
   '<div class="seg m" style="left:' + px(m[0]) + ';width:max(4px,' + px(m[1] - m[0]) + ')"></div>' +

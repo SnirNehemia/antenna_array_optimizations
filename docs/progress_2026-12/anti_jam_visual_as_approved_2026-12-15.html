@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-jam in pictures</title>
+<meta name="claude:search" content="A visual companion to an antenna-array progress report: how an adaptive array places a null on a jammer, two ways it can learn the jammer (from whole packets or from the quiet gaps between them), a flow chart for choosing between them, measured results as bar charts, a small interactive model of what a wrong SNR setting costs, and the proposed deliverable drawn as a test-bench flow and a timeline. Diagrams, illustrated explainer, briefing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f8fa,#0f1319);--surface:light-dark(#fff,#161b23);--sunken:light-dark(#eef1f5,#1c222b);
+  --ink:light-dark(#10151c,#eef2f7);--ink2:light-dark(#3d4756,#b9c2d0);--ink3:light-dark(#6b7688,#8a94a4);
+  --rule:light-dark(#dfe3ea,#262d38);--accent:light-dark(#1c5cab,#6da7ec);
+  --ms:light-dark(#2a78d6,#3987e5);--gap:light-dark(#d49a00,#f0bb35);--gapbg:light-dark(#fbf1d6,#33290c);
+  --sig:light-dark(#2b7a4b,#5cc48a);--sigbg:light-dark(#e3f1e8,#16301f);
+  --jam:light-dark(#c8432f,#ec6b60);--jambg:light-dark(#f6e0de,#3a1a17);
+  --hero:light-dark(#10203a,#0a1424);--heroink:#eef2f7;--heroink2:#b9c6da;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--serif);overflow-x:clip}
+html{scroll-padding-top:72px}
+h1,h2,h3,nav,.lede,.meta,figcaption,.k,.ctl,.flow,table,button,.tag{font-family:var(--sans)}
+h1{font-size:clamp(2rem,4.4vw,3rem);line-height:1.06;font-weight:600;letter-spacing:-.02em;margin:0 0 .45em;color:var(--heroink)}
+h2{font-size:clamp(1.35rem,2.4vw,1.7rem);font-weight:600;margin:0 0 .5em;line-height:1.2}
+h3{font-size:1.05rem;font-weight:600;margin:1.4em 0 .4em}
+p{margin:0 0 1em}a{color:var(--accent)}
+.in{max-width:1180px;margin:0 auto;padding-inline:max(20px,env(safe-area-inset-left))}
+.col{max-width:720px}
+header{background:var(--hero);color:var(--heroink);padding:44px 0 30px}
+header .in{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center}
+@media(min-width:900px){header .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.meta{font-size:.85rem;color:var(--heroink2);margin-bottom:1.1em}
+.lede{font-size:1.1rem;line-height:1.55;color:var(--heroink2)}
+.lede b{color:var(--heroink)}
+.hero svg{width:100%;height:auto;display:block}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:.9rem;padding:12px 0;border-bottom:1px solid var(--rule);background:var(--bg)}
+nav a{text-decoration:none}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+section{padding:46px 0;border-bottom:1px solid var(--rule)}
+figure{margin:22px 0 8px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:.85rem;color:var(--ink3);line-height:1.45;margin-top:8px;max-width:760px}
+.scroll{overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:18px 20px}
+.card h3{margin-top:0}
+.tag{display:inline-block;font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:999px}
+.t-ms{background:color-mix(in srgb,var(--ms) 16%,transparent);color:var(--ms)}
+.t-gap{background:var(--gapbg);color:light-dark(#8a6300,#f0bb35)}
+.stackbar{display:flex;height:30px;border-radius:5px;overflow:hidden;font-family:var(--sans);font-size:.8rem;font-weight:600;margin:10px 0}
+.stackbar span{display:flex;align-items:center;justify-content:center;color:#fff}
+.s-sig{background:var(--sig)}.s-jam{background:var(--jam)}.s-noise{background:#7b8596}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font-size:.9rem;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.k{font-size:.82rem;color:var(--ink3)}
+.bars{font-family:var(--sans);font-size:.85rem}
+.bars .g{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:4px 10px;align-items:center;margin:7px 0}
+.bars .lab{color:var(--ink2);grid-row:span 2}
+.bars .r{display:grid;grid-template-columns:minmax(0,1fr) 3.4em;gap:8px;align-items:center}
+.bars .tr{background:var(--sunken);border-radius:3px;height:13px}
+.bars .f{height:100%;border-radius:3px}
+.bars .v{font-family:var(--mono);font-size:.78rem;text-align:right;color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--sans);font-size:.85rem;color:var(--ink2);margin:6px 0 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--rule)}
+th{font-size:.82rem;color:var(--ink2);font-weight:600}
+td.c{text-align:center;font-weight:600}
+.yes{color:var(--sig)}.no{color:var(--ink3);font-weight:400}
+.slider{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-family:var(--sans);font-size:.9rem;margin:6px 0}
+.slider input{width:100%;height:44px;accent-color:var(--accent)}
+.slider output{font-family:var(--mono);font-size:.85rem;text-align:right}
+.verdict{font-family:var(--sans);font-size:1rem;font-weight:500;padding:12px 16px;border-radius:6px;margin:10px 0}
+.v-good{background:var(--sigbg)}.v-bad{background:var(--jambg)}.v-mid{background:var(--gapbg)}
+.range .row{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:10px;align-items:center;margin:12px 0;font-family:var(--sans);font-size:.88rem}
+.range .ax{position:relative;height:34px;background:var(--sunken);border-radius:4px}
+.range .seg{position:absolute;height:12px;border-radius:3px}
+.range .seg.m{top:4px;background:var(--ms)}.range .seg.w{top:18px;background:color-mix(in srgb,var(--ms) 40%,transparent)}
+.range .seg span{position:absolute;left:100%;margin-left:6px;top:-3px;font-family:var(--mono);font-size:.74rem;white-space:nowrap;color:var(--ink2)}
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:20px 0;font-family:var(--sans)}
+@media(min-width:760px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.step{border-top:4px solid var(--rule);padding:12px 14px 4px 0}
+.step.end{border-top-color:var(--accent)}
+.step b{display:block;font-size:.95rem}.step span{font-size:.88rem;color:var(--ink2)}
+.step .d{font-size:.8rem;color:var(--ink3);font-weight:600}
+.ask{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:6px;padding:16px 20px;margin:22px 0 0}
+ul{padding-left:1.2em;margin:0 0 1em}li{margin:.25em 0}
+@media(max-width:600px){.slider{grid-template-columns:minmax(0,1fr) 4em}.slider label{grid-column:1/-1}.range .row{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.bars .f,.range .seg{transition:width .25s}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="in">
+<div>
+<p class="meta">Anti-jam beamforming · visual companion to the December progress report</p>
+<h1>Point the beam at the signal, put a null on the jammer, and learn the jammer when the signal is silent</h1>
+<p class="lede">We propose to deliver <b>two methods</b>, their descriptions, and a <b>link test bench</b> by <b>28 December</b>. <b>Gap MVDR</b> learns the jammer in the quiet time between transmissions. <b>Max SINR</b> covers links that never go quiet. This page shows the ideas; the progress report and the study reports carry the full numbers.</p>
+</div>
+<figure class="hero" style="margin:0">
+<svg id="hero" viewBox="0 0 520 340" role="img" aria-label="An 8-element line array forms a beam toward the wanted signal and a deep null toward the jammer">
+  <defs>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5cc48a"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ec6b60"/></marker>
+  </defs>
+  <g stroke="#3a4a66" stroke-width="1" fill="none">
+    <path d="M30 300A230 230 0 0 1 490 300"/><path d="M107 300A153 153 0 0 1 413 300"/><path d="M183 300A77 77 0 0 1 337 300"/>
+    <line x1="260" y1="300" x2="260" y2="70"/>
+  </g>
+  <text x="494" y="296" fill="#7f8fa8" font-size="11" font-family="IBM Plex Sans,sans-serif">0 dB</text>
+  <text x="416" y="296" fill="#7f8fa8" font-size="11" font-family="IBM Plex Sans,sans-serif">−13</text>
+  <text x="340" y="296" fill="#7f8fa8" font-size="11" font-family="IBM Plex Sans,sans-serif">−27</text>
+  <path id="plain" fill="none" stroke="#8aa0c0" stroke-width="1.4" stroke-dasharray="4 4"/>
+  <path id="beam" fill="rgba(57,135,229,.28)" stroke="#5ea2ef" stroke-width="2.2"/>
+  <line x1="384" y1="21" x2="320" y2="166" stroke="#5cc48a" stroke-width="3" marker-end="url(#ahg)"/>
+  <g stroke="#5cc48a" stroke-width="2" opacity=".7"><line x1="350" y1="40" x2="392" y2="58"/><line x1="342" y1="58" x2="384" y2="76"/></g>
+  <text x="396" y="26" fill="#5cc48a" font-size="14" font-weight="600" font-family="IBM Plex Sans,sans-serif">wanted signal</text>
+  <line x1="30" y1="107" x2="137" y2="197" stroke="#ec6b60" stroke-width="3" marker-end="url(#ahr)"/>
+  <g stroke="#ec6b60" stroke-width="2" opacity=".7"><path d="M40 136l26-31"/><path d="M58 151l26-31"/></g>
+  <text x="14" y="92" fill="#ec6b60" font-size="14" font-weight="600" font-family="IBM Plex Sans,sans-serif">jammer</text>
+  <text x="96" y="232" fill="#ec6b60" font-size="12" font-family="IBM Plex Sans,sans-serif">null</text>
+  <rect x="150" y="304" width="220" height="16" rx="3" fill="#2a3b57" stroke="#4a5d7e"/>
+  <g fill="#d6dde8">
+    <rect x="161" y="290" width="6" height="14" rx="1"/><rect x="190" y="290" width="6" height="14" rx="1"/><rect x="219" y="290" width="6" height="14" rx="1"/><rect x="248" y="290" width="6" height="14" rx="1"/>
+    <rect x="277" y="290" width="6" height="14" rx="1"/><rect x="306" y="290" width="6" height="14" rx="1"/><rect x="335" y="290" width="6" height="14" rx="1"/><rect x="364" y="290" width="6" height="14" rx="1"/>
+  </g>
+  <text x="260" y="336" fill="#b9c6da" font-size="12" text-anchor="middle" font-family="IBM Plex Sans,sans-serif">8 antenna elements, one complex weight each</text>
+</svg>
+<figcaption style="color:#9fb0c8">Illustration on an ideal 8-element line array. Solid: the adapted pattern, with a null deeper than 40 dB toward the jammer. Dashed: the plain beam, which would let the jammer in through a sidelobe.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="in scroll" aria-label="Sections"><a href="#learn">Two ways to learn the jammer</a><a href="#choose">Which one</a><a href="#measured">Measured</a><a href="#settings">Settings</a><a href="#deliver">The deliverable</a><a href="#plan">Plan</a></nav>
+
+<main>
+<section id="learn"><div class="in">
+<div class="col">
+<h2>Both methods steer the same way; they differ in where they learn the jammer</h2>
+<p>An adaptive array estimates what arrives at its elements (the covariance) and computes weights that keep the wanted direction while cancelling everything else. The question is which samples go into that estimate. A packet link gives two kinds: samples during a transmission, which hold signal, jammer and noise, and samples in the quiet gaps between transmissions, which hold only jammer and noise.</p>
+</div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1040 330" style="min-width:680px" role="img" aria-label="Timeline: packets alternate with quiet gaps while the jammer is on throughout; the power after the beamformer drops in the gaps; max SINR learns from all samples, gap MVDR only from the quiet blocks">
+  <g font-family="IBM Plex Sans,sans-serif" font-size="13" fill="currentColor">
+    <text x="0" y="40">wanted signal</text><text x="0" y="90">jammer</text><text x="0" y="150">power after</text><text x="0" y="166">the beamformer</text>
+    <text x="0" y="250">max SINR</text><text x="0" y="266" fill="var(--ink3)" font-size="12">learns from</text>
+    <text x="0" y="300">gap MVDR</text><text x="0" y="316" fill="var(--ink3)" font-size="12">learns from</text>
+  </g>
+  <g fill="var(--sig)">
+    <rect x="200" y="22" width="190" height="28" rx="3"/><rect x="460" y="22" width="190" height="28" rx="3"/><rect x="720" y="22" width="190" height="28" rx="3"/>
+  </g>
+  <g font-family="IBM Plex Sans,sans-serif" font-size="12" fill="#fff" text-anchor="middle"><text x="295" y="41">packet</text><text x="555" y="41">packet</text><text x="815" y="41">packet</text></g>
+  <g fill="var(--sunken)" stroke="var(--rule)"><rect x="140" y="22" width="60" height="28"/><rect x="390" y="22" width="70" height="28"/><rect x="650" y="22" width="70" height="28"/></g>
+  <g font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--ink3)" text-anchor="middle"><text x="170" y="41">quiet</text><text x="425" y="41">quiet</text><text x="685" y="41">quiet</text></g>
+  <path d="M140 90q10-12 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" fill="none" stroke="var(--jam)" stroke-width="2.5"/>
+  <text x="915" y="94" font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--jam)">on throughout</text>
+  <g fill="var(--ink3)">
+    <rect x="144" y="168" width="22" height="16"/><rect x="172" y="170" width="22" height="14"/>
+    <rect x="394" y="169" width="18" height="15"/><rect x="415" y="167" width="18" height="17"/><rect x="436" y="170" width="18" height="14"/>
+    <rect x="654" y="168" width="18" height="16"/><rect x="675" y="170" width="18" height="14"/><rect x="696" y="169" width="18" height="15"/>
+  </g>
+  <g fill="var(--sig)" opacity=".75">
+    <rect x="204" y="130" width="34" height="54"/><rect x="242" y="126" width="34" height="58"/><rect x="280" y="132" width="34" height="52"/><rect x="318" y="128" width="34" height="56"/><rect x="356" y="131" width="30" height="53"/>
+    <rect x="464" y="129" width="34" height="55"/><rect x="502" y="127" width="34" height="57"/><rect x="540" y="132" width="34" height="52"/><rect x="578" y="128" width="34" height="56"/><rect x="616" y="130" width="30" height="54"/>
+    <rect x="724" y="128" width="34" height="56"/><rect x="762" y="131" width="34" height="53"/><rect x="800" y="127" width="34" height="57"/><rect x="838" y="130" width="34" height="54"/><rect x="876" y="129" width="30" height="55"/>
+  </g>
+  <line x1="140" y1="160" x2="910" y2="160" stroke="var(--gap)" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="915" y="164" font-family="IBM Plex Sans,sans-serif" font-size="12" fill="currentColor">quietest + 3 dB</text>
+  <line x1="140" y1="186" x2="910" y2="186" stroke="var(--rule)"/>
+  <rect x="140" y="238" width="770" height="22" rx="3" fill="var(--ms)" opacity=".85"/>
+  <text x="525" y="254" font-family="IBM Plex Sans,sans-serif" font-size="12" fill="#fff" text-anchor="middle">every sample: signal + jammer + noise</text>
+  <g fill="var(--gap)"><rect x="140" y="288" width="60" height="22" rx="3"/><rect x="390" y="288" width="70" height="22" rx="3"/><rect x="650" y="288" width="70" height="22" rx="3"/></g>
+  <text x="555" y="304" font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--ink3)" text-anchor="middle">quiet blocks only: jammer + noise</text>
+</svg>
+</div>
+<figcaption>Gap MVDR finds the quiet blocks by itself: it measures the power at its own output, block by block (80 samples, 4 µs), and takes every block within 3 dB of the quietest as quiet. Once the jammer is nulled, the signal stands well above the quiet blocks. The wanted signal never enters its estimate.</figcaption>
+</figure>
+
+<div class="two" style="margin-top:26px">
+<div class="card">
+<span class="tag t-ms">Max SINR</span>
+<h3>Learns from everything, so it must be told how cautious to be</h3>
+<div class="stackbar" role="img" aria-label="Covariance contents: signal, jammer, noise"><span class="s-sig" style="flex:3">signal</span><span class="s-jam" style="flex:4">jammer</span><span class="s-noise" style="flex:1.4">noise</span></div>
+<p>The signal is in its estimate. If the array model is slightly off, the method sees part of the signal as interference and cancels it. A <b>loading</b> setting prevents that, but loading too heavy also hides a weak jammer. The right value depends on the link's SNR and on how well the units are calibrated.</p>
+<p class="k">Works on any link, including links that never go quiet.</p>
+</div>
+<div class="card">
+<span class="tag t-gap">Gap MVDR</span>
+<h3>Learns only in the quiet, so it has nothing of the signal to cancel</h3>
+<div class="stackbar" role="img" aria-label="Covariance contents: jammer and noise only"><span class="s-jam" style="flex:4">jammer</span><span class="s-noise" style="flex:1.4">noise</span><span style="flex:3;background:var(--sunken);color:var(--ink3)">no signal</span></div>
+<p>An error in the array model now costs only a little beam gain: it cannot make the method cancel the signal. So there is <b>no loading to tune</b>, and no SNR or calibration figure to supply.</p>
+<p class="k">Needs idle time on the link, with the jammer still on during it.</p>
+</div>
+</div>
+</div></section>
+
+<section id="choose"><div class="in">
+<div class="col">
+<h2>Which method runs is decided by the link, and the receiver falls back by itself</h2>
+<p>Most packet links (Wi-Fi, any half-duplex or time-slotted radio) leave idle time between transmissions. Continuous links, such as broadcast or a continuously keyed carrier, do not.</p>
+</div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 900 330" style="min-width:620px" role="img" aria-label="Decision flow: a link with idle time uses gap MVDR, which falls back to max SINR when it finds no quiet block; a continuous link uses max SINR with its loading set from the SNR range and calibration accuracy">
+  <defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <g font-family="IBM Plex Sans,sans-serif" fill="currentColor" font-size="13">
+    <rect x="10" y="140" width="120" height="50" rx="25" fill="var(--surface)" stroke="currentColor"/>
+    <text x="70" y="170" text-anchor="middle" font-weight="600">Your link</text>
+    <path d="M250 105L370 165L250 225L130 165Z" transform="translate(40 0)" fill="var(--surface)" stroke="currentColor"/>
+    <text x="290" y="157" text-anchor="middle">Idle time, with the</text><text x="290" y="175" text-anchor="middle">jammer still on?</text>
+    <rect x="470" y="30" width="190" height="64" rx="8" fill="var(--gapbg)" stroke="var(--gap)" stroke-width="2"/>
+    <text x="565" y="58" text-anchor="middle" font-weight="600">Gap MVDR</text><text x="565" y="77" text-anchor="middle" font-size="12" fill="var(--ink2)">no loading to set</text>
+    <path d="M760 22L850 62L760 102L670 62Z" fill="var(--surface)" stroke="currentColor"/>
+    <text x="760" y="58" text-anchor="middle" font-size="12">Quiet blocks</text><text x="760" y="74" text-anchor="middle" font-size="12">in this buffer?</text>
+    <rect x="470" y="236" width="230" height="64" rx="8" fill="color-mix(in srgb,var(--ms) 14%,var(--surface))" stroke="var(--ms)" stroke-width="2"/>
+    <text x="585" y="263" text-anchor="middle" font-weight="600">Max SINR</text><text x="585" y="282" text-anchor="middle" font-size="12" fill="var(--ink2)">loading from SNR range + calibration</text>
+  </g>
+  <g stroke="currentColor" stroke-width="1.6" fill="none" color="currentColor">
+    <line x1="130" y1="165" x2="166" y2="165" marker-end="url(#fa)"/>
+    <polyline points="290,105 290,62 466,62" marker-end="url(#fa)"/>
+    <polyline points="290,225 290,268 466,268" marker-end="url(#fa)"/>
+    <line x1="660" y1="62" x2="668" y2="62" marker-end="url(#fa)"/>
+    <polyline points="760,102 760,268 704,268" marker-end="url(#fa)"/>
+    <path d="M850 62 q30 0 30 -30 q0 -22 -120 -22 h-200 q-20 0 -15 18" marker-end="url(#fa)"/>
+  </g>
+  <g font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--ink2)">
+    <text x="298" y="86">yes: packet links</text><text x="298" y="252">no: continuous links</text>
+    <text x="768" y="190">no: fall back</text><text x="768" y="206">for this packet</text>
+    <text x="800" y="16">yes</text>
+  </g>
+</svg>
+</div>
+<figcaption>The fallback check is the one piece of logic the package adds to what we have measured. Without it, a link with no quiet time would let the signal into gap MVDR's estimate and the method would cancel part of it.</figcaption>
+</figure>
+</div></section>
+
+<section id="measured"><div class="in">
+<div class="col">
+<h2>Measured: gap MVDR stays within 0.3 dB of the ideal where max SINR loses up to 7 dB</h2>
+<p>Median loss against the ideal beamformer (the oracle, which knows the jammer exactly), over 36 cases per bar: 12 signal and jammer directions × 3 noise seeds or hardware builds, Wi-Fi packets, a CW jammer. Pick the SNR and the hardware.</p>
+</div>
+<div class="ctl" role="group" aria-label="SNR"><span class="k" style="align-self:center;margin-right:4px">SNR</span><button id="snr5" type="button" aria-pressed="false">5 dB</button><button id="snr20" type="button" aria-pressed="true">20 dB</button></div>
+<div class="ctl" role="group" aria-label="Hardware"><span class="k" style="align-self:center;margin-right:4px">Hardware</span><button id="hwc" type="button" aria-pressed="false">accurately calibrated</button><button id="hwe" type="button" aria-pressed="true">with calibration errors</button></div>
+<div class="legend"><span><i style="background:var(--ms)"></i>max SINR, per-deployment loading</span><span><i style="background:var(--gap)"></i>gap MVDR</span></div>
+<div class="two" style="margin-top:10px">
+<div><h3 style="margin-top:6px">irregular_array_4 <span class="k">(8 elements)</span></h3><div class="bars" id="b1"></div></div>
+<div><h3 style="margin-top:6px">patchs_with_monopoles <span class="k">(6 elements)</span></h3><div class="bars" id="b2"></div></div>
+</div>
+<p class="k" style="margin-top:4px">Rows are the jammer-to-noise ratio per element (JNR), dB. Bars are drawn to 8 dB.</p>
+<figcaption id="mcap"></figcaption>
+</div></section>
+
+<section id="settings"><div class="in">
+<div class="col">
+<h2>Max SINR's loading must sit in a window, and a wrong SNR moves it out</h2>
+<p>Max SINR needs two figures per deployment: the <b>top of the expected SNR range</b> and the <b>calibration accuracy</b> of the units. It does not need the jammer's power. The loading acts as a threshold: everything stronger than it is nulled, everything weaker is left alone. It must sit <b>above</b> the part of the signal that calibration errors leak out of the beam, and <b>below</b> the jammer.</p>
+<p>Move the sliders. This is a simplified model of an 8-element array at the calibration error we tested; it shows the mechanism, not a prediction for a particular array or direction.</p>
+</div>
+<div class="card" style="margin-top:16px">
+<div class="ctl" role="group" aria-label="Presets"><button id="pOk" type="button">SNR set correctly</button><button id="pLow" type="button">SNR set 10 dB too low</button><button id="pHigh" type="button">SNR set 10 dB too high</button></div>
+<div class="slider"><label for="sReal">Actual SNR</label><input id="sReal" type="range" min="0" max="30" step="1" value="20"><output id="oReal"></output></div>
+<div class="slider"><label for="sConf">SNR you configured</label><input id="sConf" type="range" min="0" max="30" step="1" value="20"><output id="oConf"></output></div>
+<div class="slider"><label for="sJnr">Jammer (JNR)</label><input id="sJnr" type="range" min="-5" max="40" step="1" value="20"><output id="oJnr"></output></div>
+<figure style="margin:14px 0 4px">
+<svg id="ladder" viewBox="0 0 900 150" role="img" aria-label="Power scale showing the signal leak, the loading threshold and the jammer"></svg>
+</figure>
+<div id="verdict" class="verdict"></div>
+<div class="bars" id="lossbars" style="max-width:640px"></div>
+</div>
+<h3>What the measured packet runs say about a wrong setting</h3>
+<p class="k">Max SINR, all 7 arrays in the loading study. Dark bar: the median case over the SNR × JNR grid. Light bar: the worst case. Source: the weak-signal report, sections 8.3 and 8.4.</p>
+<div class="range" id="ranges"></div>
+<p class="col">Under-estimating the SNR is the expensive mistake, so we configure the top of the expected range. The top-of-range bar holds for a quoted top up to 20 dB, which covers typical Wi-Fi links. For a quoted top of 25–30 dB, a link at the bottom of its range is loaded 10 dB too heavily at high SNR, and its worst case reaches 12.3 dB, close to the &ldquo;10 dB too high&rdquo; bar. Calibration accuracy matters as much: a loading set for calibration errors on hardware that is in fact perfect loses up to 17.5 dB in the worst case, and hardware with twice the assumed error loses 4.1 dB in the median case. Gap MVDR has neither setting.</p>
+</div></section>
+
+<section id="deliver"><div class="in">
+<div class="col">
+<h2>The deliverable: two methods, their descriptions, and a bench to test them on your arrays</h2>
+<p>Everything in the package has already been measured; no new research goes into it. The test bench lets you put your own CST exports and scenarios through both methods and see which suits your link.</p>
+</div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 300" style="min-width:680px" role="img" aria-label="Test bench flow: your configuration feeds a link simulator, which runs gap MVDR, max SINR and the oracle, and produces a report of MER, EVM and loss against the oracle">
+  <defs><marker id="fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <g font-family="IBM Plex Sans,sans-serif" fill="currentColor">
+    <rect x="10" y="30" width="220" height="240" rx="8" fill="var(--surface)" stroke="var(--rule)"/>
+    <text x="26" y="58" font-weight="600" font-size="14">Your configuration</text>
+    <g font-size="12.5" fill="var(--ink2)"><text x="26" y="86">CST exports of your array</text><text x="26" y="110">signal and jammer directions</text><text x="26" y="134">SNR and JNR</text><text x="26" y="158">calibration error</text><text x="26" y="182">link with or without gaps</text><text x="26" y="206">jammer switch-on time</text><text x="26" y="230">SNR range for max SINR</text></g>
+    <rect x="280" y="100" width="190" height="100" rx="8" fill="var(--surface)" stroke="currentColor"/>
+    <text x="375" y="135" text-anchor="middle" font-weight="600" font-size="14">Link simulator</text>
+    <text x="375" y="156" text-anchor="middle" font-size="12" fill="var(--ink2)">Wi-Fi packets through</text><text x="375" y="172" text-anchor="middle" font-size="12" fill="var(--ink2)">your array's patterns</text>
+    <rect x="520" y="30" width="190" height="64" rx="8" fill="var(--gapbg)" stroke="var(--gap)" stroke-width="2"/><text x="615" y="67" text-anchor="middle" font-weight="600" font-size="14">Gap MVDR</text>
+    <rect x="520" y="118" width="190" height="64" rx="8" fill="color-mix(in srgb,var(--ms) 14%,var(--surface))" stroke="var(--ms)" stroke-width="2"/><text x="615" y="155" text-anchor="middle" font-weight="600" font-size="14">Max SINR</text>
+    <rect x="520" y="206" width="190" height="64" rx="8" fill="var(--sunken)" stroke="var(--rule)"/><text x="615" y="235" text-anchor="middle" font-weight="600" font-size="14">Oracle</text><text x="615" y="254" text-anchor="middle" font-size="12" fill="var(--ink2)">the yardstick</text>
+    <rect x="760" y="70" width="190" height="160" rx="8" fill="var(--surface)" stroke="currentColor"/>
+    <text x="776" y="98" font-weight="600" font-size="14">Report</text>
+    <g font-size="12.5" fill="var(--ink2)"><text x="776" y="126">MER and EVM per packet</text><text x="776" y="150">loss against the oracle</text><text x="776" y="174">time to null after switch-on</text><text x="776" y="198">which method suits</text><text x="776" y="214">this link</text></g>
+  </g>
+  <g stroke="currentColor" stroke-width="1.6" fill="none">
+    <line x1="230" y1="150" x2="276" y2="150" marker-end="url(#fb)"/>
+    <polyline points="470,150 495,150 495,62 516,62" marker-end="url(#fb)"/>
+    <line x1="495" y1="150" x2="516" y2="150" marker-end="url(#fb)"/>
+    <polyline points="495,150 495,238 516,238" marker-end="url(#fb)"/>
+    <polyline points="710,62 735,62 735,150 756,150" marker-end="url(#fb)"/>
+    <line x1="710" y1="150" x2="756" y2="150"/>
+    <polyline points="710,238 735,238 735,150"/>
+  </g>
+</svg>
+</div>
+<figcaption>The bench is the simulator behind every number in our reports, behind one configuration file. Base MATLAB R2020a, no toolboxes.</figcaption>
+</figure>
+<div class="scroll" style="margin-top:20px">
+<table>
+<thead><tr><th>What each method needs to know</th><th style="text-align:center">Gap MVDR</th><th style="text-align:center">Max SINR</th></tr></thead>
+<tbody>
+<tr><td>Array model (your CST exports)</td><td class="c yes">needed</td><td class="c yes">needed</td></tr>
+<tr><td>Direction of the wanted signal</td><td class="c yes">needed</td><td class="c yes">needed</td></tr>
+<tr><td>Idle time on the link, jammer still on</td><td class="c yes">needed</td><td class="c no">no</td></tr>
+<tr><td>Top of the expected SNR range</td><td class="c no">no</td><td class="c yes">needed</td></tr>
+<tr><td>Calibration accuracy of the units</td><td class="c no">no</td><td class="c yes">needed</td></tr>
+<tr><td>Jammer direction or power</td><td class="c no">no</td><td class="c no">no</td></tr>
+</tbody></table>
+</div>
+<div class="two" style="margin-top:22px">
+<div class="card"><h3>In the package</h3><ul>
+<li><b>Algorithm code</b>: one function per method, one interface (samples and array model in, weights out), with the fallback.</li>
+<li><b>Algorithm description</b>: what each does, what it needs, how to set it, where it fails, the measured performance.</li>
+<li><b>Link test bench</b>: the flow above.</li>
+<li><b>Validation and user guide</b>: tests, a table showing the bench reproduces our headline numbers, and how to load your exports.</li>
+</ul></div>
+<div class="card"><h3>Not in the package</h3><ul>
+<li>Real-time or hardware implementation.</li>
+<li>Packet timing and frequency synchronisation (assumed perfect, as in all our studies).</li>
+<li>Several jammers, wideband or frequency-hopping jammers.</li>
+<li>The methods studied but not chosen: detect &amp; null, fix 1, preamble training, RF notch, spectral MVDR, the scalar-SINR mode.</li>
+</ul><p class="k">Gap MVDR's stated results hold for what we tested: a quiet time of at least 16 µs before each packet, a CW jammer, the two swept arrays.</p></div>
+</div>
+</div></section>
+
+<section id="plan" style="border-bottom:0"><div class="in">
+<div class="col"><h2>Three steps to 28 December</h2></div>
+<div class="steps">
+<div class="step"><span class="d">This meeting</span><b>Scope agreed</b><span>The two methods, the four parts, the out-of-scope list.</span></div>
+<div class="step"><span class="d">Week of 14 December</span><b>Interface fixed</b><span>Function interface, bench configuration and the description's outline.</span></div>
+<div class="step"><span class="d">Week of 21 December</span><b>Code and bench frozen</b><span>Validation runs; description drafted.</span></div>
+<div class="step end"><span class="d">28 December</span><b>Delivery</b><span>Package, description, user guide.</span></div>
+</div>
+<div class="ask col"><p style="margin:0"><b>From you at the meeting:</b> confirm the scope above. If any of your links transmit continuously, or you know their SNR range and the calibration accuracy of your units, tell us: they decide which method leads on each link and how max SINR is set.</p></div>
+</div></section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+// ---------- hero: ideal 8-element lambda/2 line array, MVDR toward signal with one jammer ----------
+const N = 8, deg = Math.PI / 180;
+const sigA = 20 * deg, jamA = -50 * deg, J = 1000;
+const ph = (n, a) => Math.PI * n * Math.sin(a);
+// Sherman-Morrison: w = a_s - (J g / (1 + J N)) a_j, g = a_j^H a_s
+let gr = 0, gi = 0;
+for (let n = 0; n < N; n++) { gr += Math.cos(ph(n, sigA) - ph(n, jamA)); gi += Math.sin(ph(n, sigA) - ph(n, jamA)); }
+const cr = J * gr / (1 + J * N), ci = J * gi / (1 + J * N);
+const wAdapt = [], wPlain = [];
+for (let n = 0; n < N; n++) {
+  const sr = Math.cos(ph(n, sigA)), si = Math.sin(ph(n, sigA));
+  const jr = Math.cos(ph(n, jamA)), ji = Math.sin(ph(n, jamA));
+  wAdapt.push([sr - (cr * jr - ci * ji), si - (cr * ji + ci * jr)]);
+  wPlain.push([sr, si]);
+}
+function pattern(w) {
+  const out = [];
+  for (let d = -90; d <= 90; d += 0.5) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) { const p = ph(n, d * deg); re += w[n][0] * Math.cos(p) + w[n][1] * Math.sin(p); im += w[n][0] * Math.sin(p) - w[n][1] * Math.cos(p); }
+    out.push([d, re * re + im * im]);
+  }
+  const mx = Math.max(...out.map(o => o[1]));
+  return out.map(([d, p]) => [d, 10 * Math.log10(Math.max(p / mx, 1e-6))]);
+}
+function polar(pat) {
+  const cx = 260, cy = 300, R = 230, floor = -40;
+  return pat.map(([d, db], i) => { const r = R * Math.max(db - floor, 0) / -floor; return (i ? 'L' : 'M') + (cx + r * Math.sin(d * deg)).toFixed(1) + ' ' + (cy - r * Math.cos(d * deg)).toFixed(1); }).join('') + 'Z';
+}
+$('beam').setAttribute('d', polar(pattern(wAdapt)));
+$('plain').setAttribute('d', polar(pattern(wPlain)));
+
+// ---------- measured bars (agnostic pilot, E2 cases, median gap to the oracle, dB) ----------
+const JNR = [-5, 0, 5, 10, 20, 40];
+const M = {
+  irr: {'5c': [[.16,.17,.11,.05,.01,.01],[.07,.06,.03,.01,0,0]], '5e': [[1.85,1.82,1.76,1.65,1.58,1.57],[.09,.08,.05,.03,.02,.03]],
+        '20c': [[.74,1.99,3.51,4.14,2.19,.15],[.07,.06,.03,.01,0,0]], '20e': [[4.22,4.94,6.18,6.93,5.24,3.53],[.09,.08,.05,.03,.02,.76]]},
+  pat: {'5c': [[.25,.31,.19,.08,.01,0],[.24,.29,.17,.07,.01,0]], '5e': [[.61,.67,.59,.43,.35,.34],[.24,.3,.19,.08,.02,.01]],
+        '20c': [[1.24,3.15,4.9,5.15,2.15,.08],[.24,.29,.17,.07,.01,0]], '20e': [[3.92,4.39,5.74,6.47,4.38,2.6],[.24,.3,.19,.08,.02,.11]]}
+};
+const CAP = {
+  '5c': 'At low SNR on calibrated hardware both methods are close to the ideal: the loading rule gives a light loading here.',
+  '5e': 'At low SNR the signal leak is small, so calibration errors cost max SINR only 0.3–1.9 dB.',
+  '20c': 'Max SINR’s loading here is set for the calibration error we tested, so on hardware that is in fact perfect it is too heavy and hides weak jammers (3.5–5.2 dB at JNR 5–10). Gap MVDR has no such setting.',
+  '20e': 'The hard case for max SINR: a strong link on imperfect hardware. No loading value fixes it. Gap MVDR’s one outlier, 0.76 dB against a 40 dB jammer, comes from its detector needing a few packets to start; with exact timing it is 0.02 dB.'
+};
+const S = {snr: '20', hw: 'e'};
+const fmt = v => v < 0.05 ? '<0.05' : v.toFixed(v < 1 ? 2 : 1);
+function bars(id, data) {
+  $(id).innerHTML = JNR.map((j, k) => '<div class="g"><span class="lab">' + j + ' dB</span>' +
+    [[data[0][k], 'var(--ms)'], [data[1][k], 'var(--gap)']].map(([v, c]) =>
+      '<div class="r"><div class="tr"><div class="f" style="width:' + Math.min(v / 8 * 100, 100).toFixed(1) + '%;background:' + c + '"></div></div><span class="v">' + fmt(v) + '</span></div>').join('') + '</div>').join('');
+}
+function drawMeasured() {
+  const key = S.snr + S.hw;
+  bars('b1', M.irr[key]); bars('b2', M.pat[key]);
+  $('mcap').textContent = CAP[key];
+  $('snr5').setAttribute('aria-pressed', S.snr === '5'); $('snr20').setAttribute('aria-pressed', S.snr === '20');
+  $('hwc').setAttribute('aria-pressed', S.hw === 'c'); $('hwe').setAttribute('aria-pressed', S.hw === 'e');
+}
+$('snr5').onclick = () => { S.snr = '5'; drawMeasured(); };
+$('snr20').onclick = () => { S.snr = '20'; drawMeasured(); };
+$('hwc').onclick = () => { S.hw = 'c'; drawMeasured(); };
+$('hwe').onclick = () => { S.hw = 'e'; drawMeasured(); };
+drawMeasured();
+
+// ---------- loading window model (weak-signal report, section 8.1) ----------
+const lin = d => Math.pow(10, d / 10), ldb = x => 10 * Math.log10(x);
+// eps^2: the part of the tested calibration error (1 deg, 0.5 dB, -30 dB pattern noise) outside the look direction
+const EPS2 = (1 - 1 / N) * (Math.pow(deg, 2) + Math.pow(0.5 * Math.LN10 / 20, 2) + 1e-3), EPS = Math.sqrt(EPS2);
+function loss(L, snrReal, jnr, withSignal) {
+  const s = EPS2, y = N * lin(snrReal) / (1 + L), Jl = lin(jnr);
+  const self = withSignal ? s * (2 * y + y * y) : 0;
+  const jres = Jl * Math.pow((1 + L) / (1 + L + N * Jl), 2);
+  return {total: ldb((1 + self + jres) / (1 - s)), self: ldb(1 + self), jam: ldb(1 + jres)};
+}
+function drawLadder() {
+  const real = +$('sReal').value, conf = +$('sConf').value, jnr = +$('sJnr').value;
+  $('oReal').textContent = real + ' dB'; $('oConf').textContent = conf + ' dB'; $('oJnr').textContent = jnr + ' dB';
+  const L = Math.max(EPS * N * lin(conf), 1);
+  const leak = ldb(EPS * N * lin(real)), thr = ldb(1 + L), jam = ldb(N * lin(jnr));
+  const x0 = -5, x1 = 60, W = 900, l = 20, r = 20, xs = v => l + (Math.min(Math.max(v, x0), x1) - x0) / (x1 - x0) * (W - l - r);
+  const lo = Math.min(leak, jam), hi = Math.max(leak, jam);
+  const open = jam > leak;
+  let s = '<line x1="' + l + '" y1="80" x2="' + (W - r) + '" y2="80" stroke="var(--rule)" stroke-width="2"/>';
+  s += '<rect x="' + xs(lo) + '" y="66" width="' + Math.max(xs(hi) - xs(lo), 0) + '" height="28" fill="' + (open ? 'var(--sigbg)' : 'var(--jambg)') + '"/>';
+  for (let t = 0; t <= 60; t += 10) s += '<line x1="' + xs(t) + '" y1="94" x2="' + xs(t) + '" y2="100" stroke="var(--ink3)"/><text x="' + xs(t) + '" y="116" font-size="12" text-anchor="middle" fill="var(--ink3)" font-family="IBM Plex Sans,sans-serif">' + t + ' dB</text>';
+  const mark = (v, c, label, up, dash, anc) => '<line x1="' + xs(v) + '" y1="' + (up ? 30 : 60) + '" x2="' + xs(v) + '" y2="' + (up ? 100 : 130) + '" stroke="' + c + '" stroke-width="3"' + (dash ? ' stroke-dasharray="5 3"' : '') + '/>' +
+    '<text x="' + xs(v) + '" y="' + (up ? 22 : 146) + '" font-size="13" font-weight="600" text-anchor="' + (anc || 'middle') + '" fill="' + c + '" font-family="IBM Plex Sans,sans-serif">' + label + '</text>';
+  s += mark(leak, 'var(--sig)', 'signal leak', true, false, leak <= jam ? 'end' : 'start') + mark(jam, 'var(--jam)', 'jammer', true, false, leak <= jam ? 'start' : 'end') + mark(thr, 'var(--ms)', 'max SINR loading', false, true);
+  $('ladder').innerHTML = s;
+  const msL = loss(L, real, jnr, true), gapL = loss(1, real, jnr, false);
+  let v, cls;
+  if (!open) { v = 'The jammer is no stronger than the signal leak: no loading can null it without also cancelling part of the signal.'; cls = 'v-mid'; }
+  else if (thr < leak - 3) { v = 'The loading is too light for the actual signal: max SINR cancels part of the wanted signal. This is the expensive mistake.'; cls = 'v-bad'; }
+  else if (thr > jam - 3) { v = 'The loading is too close to the jammer, or above it: max SINR nulls the jammer only partly.'; cls = 'v-bad'; }
+  else { v = 'The loading sits between the signal leak and the jammer: max SINR nulls the jammer and keeps the signal.'; cls = 'v-good'; }
+  const vd = $('verdict'); vd.textContent = v; vd.className = 'verdict ' + cls;
+  $('lossbars').innerHTML = [['max SINR', msL.total, 'var(--ms)'], ['gap MVDR', gapL.total, 'var(--gap)']].map(([n, x, c]) =>
+    '<div class="g" style="grid-template-columns:6.5em minmax(0,1fr)"><span class="lab" style="grid-row:auto">' + n + '</span><div class="r"><div class="tr"><div class="f" style="width:' + Math.min(x / 20 * 100, 100).toFixed(1) + '%;background:' + c + '"></div></div><span class="v">' + x.toFixed(1) + ' dB</span></div></div>').join('') +
+    '<p class="k" style="margin:4px 0 0">Estimated loss against the oracle from the model, bars drawn to 20 dB. The model is pessimistic at the window\u2019s lower edge, where the rule places the loading (about 3 dB by construction); in the measured packet runs the rule\u2019s median case is within 1.6 dB of the best loading.</p>';
+}
+['sReal', 'sConf', 'sJnr'].forEach(id => $(id).addEventListener('input', drawLadder));
+const preset = (a, b) => { $('sReal').value = a; $('sConf').value = b; drawLadder(); };
+$('pOk').onclick = () => preset(20, 20);
+$('pLow').onclick = () => preset(20, 10);
+$('pHigh').onclick = () => preset(10, 20);
+drawLadder();
+
+// ---------- measured cost of a wrong setting (weak-signal report 8.3-8.4) ----------
+const R = [['SNR set to the top of a 10 dB range (top ≤ 20 dB)',[0.3, 0.4], [3.8, 5.8]], ['SNR set 10 dB too high', [0.1, 1.1], [11, 18]], ['SNR set 10 dB too low', [8, 15], [17, 30]]];
+const px = v => (v / 30 * 100).toFixed(2) + '%';
+$('ranges').innerHTML = R.map(([n, m, w]) => '<div class="row"><span>' + n + '<br><span class="k">median ' + m[0] + '\u2013' + m[1] + ' dB \u00b7 worst ' + w[0] + '\u2013' + w[1] + ' dB</span></span><div class="ax">' +
+  '<div class="seg m" style="left:' + px(m[0]) + ';width:max(4px,' + px(m[1] - m[0]) + ')"></div>' +
+  '<div class="seg w" style="left:' + px(w[0]) + ';width:max(4px,' + px(w[1] - w[0]) + ')"></div></div></div>').join('') +
+  '<div class="row"><span></span><div class="k" style="position:relative;height:1.4em">' + [0, 10, 20, 30].map(t => '<span style="position:absolute;white-space:nowrap;left:' + px(t) + ';transform:translateX(' + (t ? (t === 30 ? '-100%' : '-50%') : '0') + ')">' + t + ' dB</span>').join('') + '</div></div>';
+}
+</script>
+</body>
+</html>
