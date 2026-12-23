@@ -37,6 +37,10 @@ colours.
 
 ::: thumb figure_sweep | figures/plot_sweep_max.png | The SNR × JNR maps | The methods over every SNR and JNR at once.
 
+## Jammer map
+
+::: thumb figure_jammer_map | figures/plot_map_gap.png | The jammer map | The loss for a jammer at every direction, and how much of the sky is safe.
+
 ---
 
 ## The reports

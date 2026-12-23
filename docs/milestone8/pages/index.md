@@ -26,7 +26,8 @@ familiar yardstick; any other OFDM link can be configured (wider Wi-Fi channels 
 | [Gap MVDR](gap_mvdr.html) | Why learning in the gap works, the detector step by step, the per-packet check, measured performance, where it fails |
 | [Max SINR](max_sinr.html) | The method, self-cancellation, the loading window, the loading rule, the cost of a wrong setting, measured performance |
 | [The simulator](simulator.html) | The link, the jammer, the array and hardware models, the score (MER, output SINR, rate), the references, the preview |
-| [User guide](user_guide.html) | Starting the app, the four tabs, the configuration file, your own CST exports, running from a script |
+| [User guide](user_guide.html) | Starting the app, the five tabs, the configuration file, your own CST exports, running from a script |
+| [Preparing your arrays](inputs.html) | What to export from CST, the file names and folders, what the bench checks, why no S-parameters |
 | [Reading the figures](figures.html) | Every plot of the app, one page each: what it is for, its controls, how to read it |
 | [Validation](validation.html) | The tests, and the table showing that the bench reproduces our measured numbers |
 | [Glossary](glossary.html) | Every term, symbol and unit |

@@ -26,7 +26,14 @@ z axis, φ from the x axis, as in CST.
 
 The far-field files the bench reads: one file per element, either `.ffs` (CST's far-field source
 format) or `.txt` (the far-field table, with the field in V/m or in gain units). A frequency
-sweep is a folder of exports at several frequencies.
+sweep is the same at several frequencies, in the array's folder or in one of its own
+([Preparing your arrays](inputs.html)).
+
+### Embedded element pattern
+
+One element's far field with the whole array in place and the other ports terminated, as CST
+computes it when each port is excited in turn. It holds the coupling to the neighbours and the
+port's own mismatch, so it is what the element receives inside the array.
 
 ### Steering vector
 
@@ -425,6 +432,14 @@ From the jammer's switch-on, or from the start of the step whose packet it first
 is later, to the end of the first packet from which the loss to the oracle (in MER) stays at or
 below 1 dB for 5 packets in a row. The settle's packets count. "never": the method did not get
 there in half the runs or more.
+
+### Jammer map
+
+The loss for a jammer at every direction of a grid over the sky, the signal held at one
+direction, one [[preview]] per direction. Summarized per array by the share of the sky within
+1 dB and 3 dB and by the median and worst-10 % loss, each direction weighted by its solid
+angle: (cos(θ − h) − cos(θ + h))·Δφ for a step Δφ = 2h, clipped at the poles, so the weights sum
+to 4π over the sphere.
 
 ### Preview
 

@@ -54,12 +54,12 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 }
 </style></head>
 <body>
-<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html" class="here">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html">Your arrays</a><a href="figures.html">Reading the figures</a><a href="validation.html" class="here">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
 <h1 id="validation">Validation</h1>
 <p>Two kinds of evidence back the package. The <strong>tests</strong> check the physics and the contract of every part, in about 10 minutes. The <strong>reproduction</strong> re-runs the cases behind the measured numbers on the other pages, on the same seeds, and shows that the bench gives the same numbers as the studies that produced them. Both run on base MATLAB R2020a; the <a class="g" href="glossary.html#preview">preview</a>'s accuracy is measured on the same cases.</p>
 <hr>
 <h2 id="the-tests">The tests</h2>
-<p><code>run_all_tests(&#x27;../../examples&#x27;)</code> from <code>source/tests</code> (the <a href="user_guide.html">User guide</a>). On MATLAB R2020a: <strong>54 passed, 0 failed</strong>, and one skipped: G6, the theme switch, which needs MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s on R2026a).</p>
+<p><code>run_all_tests(&#x27;../../examples&#x27;)</code> from <code>source/tests</code> (the <a href="user_guide.html">User guide</a>). On MATLAB R2020a: <strong>59 passed, 0 failed</strong>, and one skipped: G6, the theme switch, which needs MATLAB R2025a or newer and passes on R2026a (about 10 minutes; the GUI suite alone, about 5).</p>
 <table><thead><tr><th>Suite</th><th>Check</th><th>What it shows</th><th>Measured</th></tr></thead><tbody>
 <tr><td>Configuration</td><td>C1</td><td>the shipped and example configurations validate</td><td>0 warnings</td></tr>
 <tr><td></td><td>C2</td><td>every key is required, and the error names it</td><td>75 keys removed one at a time</td></tr>
@@ -68,6 +68,8 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <tr><td></td><td>C5</td><td>both example arrays load with their sweeps</td><td>sweep −10 to +10 MHz from the carrier</td></tr>
 <tr><td></td><td>C6</td><td>the link presets: each validates, with its standard's data and pilot subcarriers and an 88 µs packet; only Wi-Fi 20 MHz is the validated link, and its generic numbers are exactly the Wi-Fi ones</td><td>48 + 4, 108 + 6, 234 + 8</td></tr>
 <tr><td></td><td>C7</td><td>a wrong link is an error naming its key (prefix, subcarriers, pilots, QAM order, rate table, a time that is not a whole number of samples, a tone outside the channel)</td><td>8 cases</td></tr>
+<tr><td></td><td>C8</td><td>one folder holding every frequency loads exactly as the two-folder layout; a second sweep folder beside it, and a folder without the carrier, are refused</td><td>both arrays identical</td></tr>
+<tr><td></td><td>C9</td><td>the folder against the sweep folder: another array's sweep, one frequency as a sweep, a wrong carrier and a narrow sweep are reported from the names; two elements' files swapped are refused from the patterns</td><td>5 faults</td></tr>
 <tr><td>Loading</td><td>L1</td><td>the calculator's <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math> formula reproduces the calibration-accuracy study</td><td>to 0.01 dB over 100 directions</td></tr>
 <tr><td></td><td>L2</td><td>a loading value is used as given</td><td></td></tr>
 <tr><td></td><td>L3</td><td>the formula's median against the studies' Monte-Carlo <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi>ε</mi><mn>2</mn></msup></mrow></math></td><td>−0.44 dB (irregular_array_4), −0.92 dB (patchs_with_monopoles)</td></tr>
@@ -83,6 +85,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <tr><td></td><td>P5</td><td>the analytic <a class="g" href="glossary.html#mer">MER</a> is what a receiver demodulating the packets measures</td><td>within 0.02 dB (CW, partial band)</td></tr>
 <tr><td></td><td>P6</td><td>the methods run unchanged on the wider presets: the oracle bounds them, gap MVDR stays within 1 dB of it, and the rate follows the link's table</td><td>802.11ac 80 MHz barrage: 0.01 dB; 802.11n 40 MHz pulsed CW at 12 MHz: 0.00 dB</td></tr>
 <tr><td></td><td>P7</td><td>the leakage's closed form equals the sum it replaces</td><td>within 4.9·10⁻¹⁶ N² over 100 random gates</td></tr>
+<tr><td></td><td>P8</td><td>the <a class="g" href="glossary.html#jammer-map">jammer map</a>: its weights cover the sphere; at three directions it equals the sweep's preview to the last digit; the guard flag holds the signal and not its opposite; θ's own weighted median over the sphere is 90° and its 90 % point the grid row the cap's area gives</td><td>4π sr to 10⁻⁹; identical at 3 of 3 directions; 90° and 150°</td></tr>
 <tr><td>Reproduction</td><td></td><td>28 steady runs: MER over the scored packets</td><td>largest difference 2.2·10⁻⁷ dB; check switches identical</td></tr>
 <tr><td></td><td></td><td>SNR 25 and 30: the check never switches</td><td>4 cases</td></tr>
 <tr><td></td><td></td><td>8 cells of new jammer settings (below)</td><td>every packet within 10⁻⁶ dB</td></tr>
@@ -92,13 +95,15 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <tr><td></td><td>G8</td><td>the sections and their summaries; an error opens its section, marks its field and says where</td><td>56 fields, each with a tooltip</td></tr>
 <tr><td></td><td>G9</td><td>every jammer preset gives a valid configuration</td><td>6 presets</td></tr>
 <tr><td></td><td>G10</td><td>a missing array folder: located, marked, fixed with Change folder</td><td></td></tr>
-<tr><td></td><td>G11</td><td>every help link opens an existing page and section; every page of the Help menu exists; every plot's <strong>?</strong> opens its own page, and the pairs' <strong>?</strong> its section</td><td>13 links, 8 pages, 9 plot and pair pages</td></tr>
+<tr><td></td><td>G11</td><td>every help link opens an existing page and section; every page of the Help menu exists; every plot's <strong>?</strong> opens its own page, and the pairs' <strong>?</strong> its section</td><td>14 links, 9 pages, 10 plot and pair pages</td></tr>
 <tr><td></td><td>G12</td><td>the section titles carry their group's colour in both themes, with the key above them</td><td>4 groups</td></tr>
 <tr><td></td><td>G13</td><td>a link preset fills the Link section: 802.11n is valid and marked not validated in the warnings, the title and the note; Wi-Fi 20 MHz is the validated link again</td><td>3 presets</td></tr>
 <tr><td></td><td>G14</td><td>the plots' interactions: the beam map spans θ 0–180° only; hovering reads the packet's and the pattern's values; a click on the map opens the cut through that point; the sweep's colour scale takes a chosen min and max (a min above the max is refused), kept apart for dB and Mb/s, and returns to automatic; the sweep report holds every map; a click on a cell runs it as a single run</td><td></td></tr>
-<tr><td></td><td>G15</td><td>the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows</td><td>0 problems at 1280 × 627</td></tr>
+<tr><td></td><td>G15</td><td>the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows</td><td>0 problems at 1280 × 627, the Jammer map tab included</td></tr>
 <tr><td></td><td>G16</td><td>a sweep list from a range: a step or a number of points gives the expected list; a max below the min, more than 50 values, one point between two ends and a zero step are refused; the range dialog lays out with nothing cut off</td><td>4 refusals</td></tr>
 <tr><td></td><td>G17</td><td><strong>Help &gt; Search</strong>: a question typed in words, about the Run menu's geometry item, finds the user guide's Run menu section among the first three; opening a result opens its page at its section; the search window lays out with nothing cut off</td><td></td></tr>
+<tr><td></td><td>G18</td><td>the jammer map: a coarse map fills four maps and the summary (the whole sphere); every view redraws and retitles the table; leaving out the guard sector says so; hovering names the direction, its angle to the signal and the guard sector; the CSV has a row per direction and the report every map; a wrong step names Jammer map; a direction runs as a single run with the jammer there</td><td>84 directions in 4 s</td></tr>
+<tr><td></td><td>G19</td><td>two arrays: both listed before any map, a map and its table of both; a sweep folder of another array is an error in Setup and in the status bar; <strong>Check files</strong> confirms both; a map made before Setup's arrays changed says so</td><td></td></tr>
 </tbody></table>
 <hr>
 <h2 id="the-measured-numbers-reproduced">The measured numbers, reproduced</h2>

@@ -20,8 +20,14 @@ function export_csv(result, file_path)
 %   SINR, and per column the medians over runs (MER, SINR, the gaps to the
 %   oracle and to no jammer, the p90 gap to the oracle, both rates).
 %
+%   JAMMER MAP (bench_jammer_map): per array x jammer direction: theta,
+%   phi, its solid angle, the angle to the signal, the guard and mirror
+%   flags, n_runs, the no-jammer MER, max SINR's loading, and per column the
+%   medians over the builds (MER, SINR, the gaps to the oracle and to no
+%   jammer, the rate).
+%
 %   Inputs:
-%       result    : struct from bench_single or bench_sweep.
+%       result    : struct from bench_single, bench_sweep or bench_jammer_map.
 %       file_path : the .csv to write.
 
 file = fopen(file_path, 'w');
@@ -29,7 +35,9 @@ if file < 0
     error('export_csv:Open', 'Cannot write %s.', file_path);
 end
 closer = onCleanup(@() fclose(file));
-if isfield(result, 'engine')
+if isfield(result, 'weights_sr')
+    write_map(file, result);
+elseif isfield(result, 'engine')
     write_sweep(file, result);
 else
     write_single(file, result);
@@ -100,6 +108,40 @@ for a = 1:numel(s.arrays)
             fprintf(file, '%s,%s,%s\n', s.engine, A.name, ...
                     strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
         end
+    end
+end
+end
+
+function write_map(file, m)
+FIELDS = {'mer_db', 'mer_db'; 'sinr_db', 'sinr_db'; 'gap_oracle_mer', 'gap_oracle_mer_db'; ...
+          'gap_nojam_mer', 'gap_nojam_mer_db'; 'gap_oracle_sinr', 'gap_oracle_sinr_db'; ...
+          'gap_nojam_sinr', 'gap_nojam_sinr_db'; 'rate_mean', 'rate_mbps'};
+[PHI, THETA] = meshgrid(m.phi_deg, m.theta_deg);
+for a = 1:numel(m.arrays)
+    A = m.arrays(a);
+    if isempty(A.methods)                               % cancelled before any direction
+        continue
+    end
+    header = {'engine', 'array', 'snr_port_db', 'jnr_port_db', 'signal_theta_deg', 'signal_phi_deg', ...
+              'jammer_theta_deg', 'jammer_phi_deg', 'solid_angle_sr', 'angle_to_signal_deg', 'in_guard', ...
+              'near_mirror', 'n_runs', 'nojam_mer_db', 'loading'};
+    for c = 1:numel(A.methods)
+        header = [header, strcat(A.methods{c}, '_', FIELDS(:, 2).')]; %#ok<AGROW>
+    end
+    if a == 1
+        fprintf(file, '%s\n', strjoin(header, ','));
+    end
+    for d = 1:numel(THETA)
+        row = [m.snr_port_db, m.jnr_port_db, m.signal_deg, THETA(d), PHI(d), m.weights_sr(d), ...
+               m.angle_to_signal_deg(d), A.in_guard(d), A.near_mirror(d), A.n_runs(d), A.nojam_mer_db(d), ...
+               A.loading];
+        [i, j] = ind2sub(size(THETA), d);
+        for c = 1:numel(A.methods)
+            for f = 1:size(FIELDS, 1)
+                row = [row, A.(FIELDS{f, 1})(i, j, c)]; %#ok<AGROW>
+            end
+        end
+        fprintf(file, '%s,%s,%s\n', m.engine, A.name, strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
     end
 end
 end

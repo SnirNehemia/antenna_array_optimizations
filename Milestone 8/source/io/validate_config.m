@@ -52,7 +52,7 @@ SETTLE_MEMORY_LENGTHS = 3;             % settle >= 3 / (1 - lambda) packets
 warnings = {};
 require_struct(config, 'the configuration');
 require_keys(config, '', {'arrays', 'carrier_hz', 'geometry', 'link', 'power', 'jammer', ...
-                          'hardware', 'methods', 'run', 'sweep', 'advanced'});
+                          'hardware', 'methods', 'run', 'sweep', 'jammer_map', 'advanced'});
 cfg = struct();
 
 % ────────────────────────── ARRAYS ────────────────────────────────
@@ -380,6 +380,23 @@ cfg.sweep.snr_port_db = number_list(s.snr_port_db, 'sweep.snr_port_db');
 cfg.sweep.jnr_port_db = number_list(s.jnr_port_db, 'sweep.jnr_port_db');
 cfg.sweep.loading = one_of(s.loading, 'sweep.loading', {'fixed', 'rule'});
 cfg.sweep.workers = integer(s.workers, 'sweep.workers', 0);
+
+% ────────────────────────── JAMMER MAP ────────────────────────────
+
+m = config.jammer_map;
+require_struct(m, 'jammer_map');
+require_keys(m, 'jammer_map', {'theta_deg', 'phi_deg', 'step_deg', 'snr_port_db', 'jnr_port_db'});
+cfg.jammer_map.theta_deg = angle_range(m.theta_deg, 'jammer_map.theta_deg');
+if cfg.jammer_map.theta_deg(1) < 0 || cfg.jammer_map.theta_deg(2) > 180
+    fail('jammer_map.theta_deg', sprintf('must lie in [0, 180]; got [%g, %g]', cfg.jammer_map.theta_deg));
+end
+cfg.jammer_map.phi_deg = angle_range(m.phi_deg, 'jammer_map.phi_deg');
+if diff(cfg.jammer_map.phi_deg) > 360
+    fail('jammer_map.phi_deg', sprintf('must span at most 360 degrees; got [%g, %g]', cfg.jammer_map.phi_deg));
+end
+cfg.jammer_map.step_deg = number(m.step_deg, 'jammer_map.step_deg', @(x) x > 0 && x <= 90, 'in (0, 90]');
+cfg.jammer_map.snr_port_db = number(m.snr_port_db, 'jammer_map.snr_port_db', @(x) true, 'a number');
+cfg.jammer_map.jnr_port_db = number(m.jnr_port_db, 'jammer_map.jnr_port_db', @(x) true, 'a number');
 end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────
@@ -481,6 +498,17 @@ end
 folder = full_path(value);                               % resolve ".." in the path
 if ~exist(folder, 'dir')
     fail(path, sprintf('the folder %s does not exist', folder));
+end
+end
+
+function out = angle_range(value, path)
+% [min, max] in degrees, min <= max.
+if ~(isnumeric(value) && numel(value) == 2 && all(isfinite(value(:))))
+    fail(path, 'must be [min, max], two finite numbers');
+end
+out = double(value(:).');
+if out(1) > out(2)
+    fail(path, sprintf('its min must not be above its max; got [%g, %g]', out));
 end
 end
 

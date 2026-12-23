@@ -10,18 +10,23 @@ function export_html(result, file_path, model, raw_config, limits)
 %
 %   EXPORT_HTML(result, file_path, model, raw_config)          % a single run
 %   EXPORT_HTML(sweep, file_path, [], raw_config, limits)      % a sweep
+%   EXPORT_HTML(map, file_path, [], raw_config, limits)        % a jammer map
 %
 %   Inputs:
-%       result     : struct from bench_single, or from bench_sweep.
+%       result     : struct from bench_single, bench_sweep or bench_jammer_map.
 %       file_path  : the .html to write.
 %       model      : the array (array_load), for the beam display; [] for
 %                    a sweep.
 %       raw_config : the configuration the run used, as read_config returns
 %                    it (the page shows it as the YAML file); [] when it is
 %                    not known (a sweep loaded from a file).
-%       limits     : a sweep's colour scales, struct with fields dB and Mbps,
+%       limits     : a sweep's (or map's) colour scales, struct with fields dB and Mbps,
 %                    each [min, max] or [] for the automatic scale.
 
+if isfield(result, 'weights_sr')
+    write_page(file_path, map_page(result, raw_config, limits));
+    return
+end
 if isfield(result, 'arrays')
     write_page(file_path, sweep_page(result, raw_config, limits));
     return
@@ -123,6 +128,74 @@ end
 html = [html, closing(raw_config)];
 end
 
+% ────────────────────────── THE JAMMER MAP ────────────────────────
+
+function html = map_page(map, raw_config, limits)
+% The settings, the warnings, and for every array the maps and the
+% summary of the loss to no jammer and to the oracle (MER), and the rate.
+MAP_SIZE = [460, 300];
+c = map.config;
+title_text = sprintf('not_my_jam jammer map: %s', strjoin({map.arrays.name}, ', '));
+html = opening(title_text);
+html{end + 1} = ['<p class="warn">A preview at every direction: the steady state of a continuous jammer, from ' ...
+                 'the covariances. The validation page gives its accuracy against the simulation.</p>'];
+if ~map.validated
+    html{end + 1} = '<p class="warn">Advanced values outside the validated settings: see the configuration.</p>';
+end
+for k = 1:numel(map.warnings)
+    html{end + 1} = ['<p class="warn">', escape(map.warnings{k}), '</p>']; %#ok<AGROW>
+end
+if map.cancelled
+    html{end + 1} = '<p class="warn">Cancelled: the directions not computed are blank and not counted.</p>';
+end
+loadings = arrayfun(@(A) sprintf('%s %.4g', escape(A.name), A.loading), map.arrays, 'UniformOutput', false);
+html{end + 1} = '<h2>Settings</h2>';
+html{end + 1} = sprintf(['<p>Signal at &theta; %g&deg;, &phi; %g&deg;. Jammer: &theta; %g to %g&deg;, &phi; %g to ' ...
+    '%g&deg;, every %g&deg; (%d directions). SNR %g dB, JNR %g dB per port. Each direction is the median over ' ...
+    '%d hardware builds. Max SINR loading as in Setup (L = %s). %.0f s.</p>'], map.signal_deg, ...
+    c.jammer_map.theta_deg, c.jammer_map.phi_deg, c.jammer_map.step_deg, numel(map.weights_sr), ...
+    map.snr_port_db, map.jnr_port_db, numel(c.run.seeds), strjoin(loadings, '; '), map.seconds);
+html{end + 1} = ['<p>The line around the signal (o) is its guard sector, half the wider 3 dB beamwidth: no ' ...
+                 'method can null a jammer inside it without losing the signal. A diamond and a dotted line ' ...
+                 'mark the signal''s &theta;-mirror on an array that cannot tell the two apart.</p>'];
+measures = {'mer', 'nojam', 'Loss to no jammer, MER (dB)', 'dB'; ...
+            'mer', 'oracle', 'Loss to the oracle, MER (dB)', 'dB'; ...
+            'rate', 'nojam', 'Rate (Mb/s)', 'Mbps'};
+for m = 1:size(measures, 1)
+    html{end + 1} = sprintf('<h2>%s</h2>', measures{m, 3}); %#ok<AGROW>
+    [rows, columns, note] = bench_map_table(map, measures{m, 1}, measures{m, 2}, false);
+    html{end + 1} = ['<p>', escape(note), '</p>']; %#ok<AGROW>
+    html{end + 1} = table_html(rows, columns); %#ok<AGROW>
+    chosen = limits.(measures{m, 4});
+    for a = 1:numel(map.arrays)
+        n_columns = numel(map.arrays(a).methods);
+        if n_columns == 0
+            continue
+        end
+        grid = [ceil(n_columns / 2), min(2, n_columns)];
+        image = picture(@(axes_list) arrayfun(@(k) gui_plots('jammer_map', axes_list(k), map, a, k, ...
+            measures{m, 1}, measures{m, 2}, chosen), 1:n_columns, 'UniformOutput', false), ...
+            MAP_SIZE .* fliplr(grid), n_columns, grid);
+        scale = 'automatic colour scale';
+        if ~isempty(chosen)
+            scale = sprintf('colour scale %g to %g', chosen);
+        end
+        html{end + 1} = sprintf('<h3>%s (%s)</h3><img alt="%s, %s" src="data:image/png;base64,%s">', ...
+            escape(map.arrays(a).name), scale, escape(map.arrays(a).name), measures{m, 3}, image); %#ok<AGROW>
+    end
+end
+html = [html, closing(raw_config)];
+end
+
+function text = table_html(rows, columns)
+text = ['<table><tr>', sprintf('<th>%s</th>', columns{:}), '</tr>'];
+for r = 1:size(rows, 1)
+    text = [text, '<tr>', sprintf('<td>%s</td>', rows{r, :}), '</tr>']; %#ok<AGROW>
+end
+text = [text, '</table>'];
+text = strrep(text, char(8804), '&le;');
+end
+
 % ────────────────────────── THE PAGE ──────────────────────────────
 
 function html = opening(title_text)
@@ -213,9 +286,9 @@ text = [text, '<tr><td>time to null (within 1 dB of the oracle for 5 packets)</t
         sprintf('<td>%s</td>', times{:}), '</tr></table>'];
 end
 
-function encoded = picture(draw, size_px, n_axes)
+function encoded = picture(draw, size_px, n_axes, grid)
 % Draw into a hidden figure, return the PNG as base64. With n_axes, draw
-% gets that many axes side by side.
+% gets that many axes side by side, or on a grid [rows, columns].
 figure_handle = figure('Visible', 'off', 'Color', 'w', 'Position', [100, 100, size_px]);
 if isprop(figure_handle, 'Theme')                    % [MATLAB] themes: R2025a+; a report is drawn light
     figure_handle.Theme = 'light';
@@ -224,9 +297,12 @@ closer = onCleanup(@() close(figure_handle));
 if nargin < 3
     draw(axes(figure_handle));
 else
+    if nargin < 4
+        grid = [1, n_axes];
+    end
     axes_list = gobjects(1, n_axes);
     for k = 1:n_axes
-        axes_list(k) = subplot(1, n_axes, k, 'Parent', figure_handle);
+        axes_list(k) = subplot(grid(1), grid(2), k, 'Parent', figure_handle);
     end
     draw(axes_list);
 end

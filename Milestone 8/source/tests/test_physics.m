@@ -28,6 +28,12 @@ function checks = test_physics(example_configs)
 %       packet's rate is its link's rate for its MER.
 %   P7  The scorer's closed-form leakage is the sum it replaces: random
 %       gates over 64- and 256-sample windows, to 1e-12 of N^2.
+%   P8  The jammer map: its weights cover the sphere (4 pi) and its phi
+%       range counts 360 once; at three directions it is the sweep's preview
+%       to the last digit; the guard flag holds the signal and not its
+%       opposite; the weighted summary of theta itself over the sphere has
+%       its median at 90 deg and its 90 % point where the cap's area says
+%       (cos(theta) = -0.8, the grid's next row: 150 deg).
 %   Every run asserts finite weights and w' e_s = 1 inside the methods.
 %
 %   Inputs:
@@ -189,8 +195,46 @@ for N = [64, 256]
         worst = max(worst, max(abs(abs(closed) .^ 2 - direct)) / N ^ 2);
     end
 end
-checks(end + 1) = check('P7 the closed-form leakage is the sum it replaces', worst < 1e-12, ...
+p7 = check('P7 the closed-form leakage is the sum it replaces', worst < 1e-12, ...
     sprintf('largest difference %.1e of N^2 over 100 random gates', worst));
+checks(end + 1) = p7;
+
+% ── P8 ──
+cfg = base;
+cfg.jammer_map = struct('theta_deg', [0, 180], 'phi_deg', [0, 360], 'step_deg', 15, ...
+                        'snr_port_db', 20, 'jnr_port_db', 30);
+map = bench_jammer_map(cfg, {}, {model}, []);
+A = map.arrays(1);
+covered = abs(sum(map.weights_sr(:)) - 4 * pi) < 1e-9 && numel(map.theta_deg) == 13 && numel(map.phi_deg) == 24;
+probes = [60, 45; 120, 210; 165, 300];          % on the 15 deg grid
+same = true;
+for k = 1:size(probes, 1)
+    swept = cfg;
+    swept.sweep.snr_port_db = cfg.jammer_map.snr_port_db;
+    swept.sweep.jnr_port_db = cfg.jammer_map.jnr_port_db;
+    swept.sweep.loading = 'fixed';
+    swept.geometry.pairs = [cfg.geometry.signal, probes(k, :)];
+    s = bench_sweep(swept, {}, {model}, 'preview', 0, []);
+    i = find(map.theta_deg == probes(k, 1));
+    j = find(map.phi_deg == probes(k, 2));
+    same = same && isequal(squeeze(A.gap_nojam_mer(i, j, :)).', squeeze(s.arrays(1).gap_nojam_mer(1, 1, :)).') && ...
+           isequal(squeeze(A.mer_db(i, j, :)).', squeeze(s.arrays(1).mer_db(1, 1, :)).');
+end
+signal = cfg.geometry.signal;
+[~, i_s] = min(abs(map.theta_deg - signal(1)));
+[~, j_s] = min(abs(map.phi_deg - signal(2)));
+[~, i_o] = min(abs(map.theta_deg - (180 - signal(1))));
+[~, j_o] = min(abs(map.phi_deg - mod(signal(2) + 180, 360)));
+flags = A.in_guard(i_s, j_s) && ~A.in_guard(i_o, j_o) && ...
+        isequal(A.in_guard, map.angle_to_signal_deg <= A.guard_deg);
+theta_map = repmat(map.theta_deg(:), 1, numel(map.phi_deg));
+summary = bench_map_summary(theta_map, map.weights_sr, true(size(theta_map)), 'loss');
+weighted = abs(summary.median - 90) < 1e-9 && summary.p90 == 150;
+checks(end + 1) = check('P8 the jammer map: the sphere covered, the sweep''s preview, the guard flag, the weighting', ...
+    covered && same && flags && weighted, sprintf(['%d x %d directions, %.6f sr; equal to the sweep at %d ' ...
+    'directions: %d; guard %.1f deg, flags %d; theta''s weighted median %g, 90 %% point %g deg; %.1f s'], ...
+    numel(map.theta_deg), numel(map.phi_deg), sum(map.weights_sr(:)), size(probes, 1), same, A.guard_deg, flags, ...
+    summary.median, summary.p90, map.seconds));
 end
 
 function c = check(name, ok, detail)

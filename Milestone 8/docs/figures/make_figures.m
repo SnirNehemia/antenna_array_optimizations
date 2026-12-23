@@ -16,13 +16,14 @@ function make_figures(examples_folder, with_app)
 %   max_sinr_loading.png  the exact loss against the loading
 %   sim_timeline.png      gaps, packets and a pulsed jammer on one clock
 %   sim_spectra.png       the three jammer spectra against the subcarriers
-%   gui_*.png             the app's four tabs and the single run's summary
+%   gui_*.png             the app's five tabs and the single run's summary
 %                         table (R2020b or newer: exportapp), in the app's
 %                         default theme (dark from R2025a)
 %   plot_*.png            each of the app's plots on its own, in the light
 %                         theme, for the "Reading the figures" page: packets,
 %                         strip, beam_map, beam_cut, window, loss, mc,
-%                         sweep_gap, sweep_max
+%                         sweep_gap, sweep_max, map_gap, map_oracle (the
+%                         jammer map's loss to no jammer, MER)
 %
 %   Uses irregular_array_4.yaml from the examples folder. About a minute,
 %   plus a minute for the app screenshots.
@@ -254,8 +255,8 @@ end
 % ════════════════════════════════════════════════════════════════════
 
 function figure_app(raw, folder, out)
-% The four tabs, after a check, a calculation, a single run with a pulsed
-% jammer and a preview sweep. The configuration is written beside the
+% The five tabs, after a check, a calculation, a single run with a pulsed
+% jammer, a preview sweep and a jammer map. The configuration is written beside the
 % examples, so the array table shows their relative folders.
 raw.jammer.period_us = 1000;
 raw.jammer.duty = 0.3;
@@ -272,10 +273,11 @@ app.test_do('check_geometry');
 app.test_do('compute');
 app.test_do('single_run');
 app.test_do('sweep', 'preview');
+app.test_do('map');
 app.test_do('mc');
 tabs = app.test_access().tabs;
-names = {'gui_setup', 'gui_calc', 'gui_single', 'gui_sweep'};
-for k = 1:4
+names = {'gui_setup', 'gui_calc', 'gui_single', 'gui_sweep', 'gui_map'};
+for k = 1:5
     tabs.SelectedTab = tabs.Children(k);
     drawnow;
     pause(1);
@@ -303,7 +305,9 @@ plots = {'packets', [900, 380], @(ax) gui_plots('packets', ax, r, 1, 'mer'); ...
          'loss', [780, 360], @(ax) gui_plots('loss', ax, t.calc); ...
          'mc', [620, 380], @(ax) gui_plots('mc', ax, t.calc_mc); ...
          'sweep_gap', [600, 500], @(ax) gui_plots('heatmap', ax, t.sweep_result, 1, 1, 'mer', 'oracle', 'mean'); ...
-         'sweep_max', [600, 500], @(ax) gui_plots('heatmap', ax, t.sweep_result, 1, 2, 'mer', 'oracle', 'mean')};
+         'sweep_max', [600, 500], @(ax) gui_plots('heatmap', ax, t.sweep_result, 1, 2, 'mer', 'oracle', 'mean'); ...
+         'map_gap', [820, 440], @(ax) gui_plots('jammer_map', ax, t.map_result, 1, 1, 'mer', 'nojam'); ...
+         'map_oracle', [820, 440], @(ax) gui_plots('jammer_map', ax, t.map_result, 1, 3, 'mer', 'nojam')};   % the methods' scale
 for k = 1:size(plots, 1)
     fig = new_figure([100, 100, plots{k, 2}]);
     plots{k, 3}(axes(fig));

@@ -42,7 +42,8 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 # (file stem, title in the navigation bar), in reading order
 PAGES = [("index", "Overview"), ("gap_mvdr", "Gap MVDR"), ("max_sinr", "Max SINR"),
-         ("simulator", "The simulator"), ("user_guide", "User guide"), ("figures", "Reading the figures"),
+         ("simulator", "The simulator"), ("user_guide", "User guide"), ("inputs", "Your arrays"),
+         ("figures", "Reading the figures"),
          ("validation", "Validation"), ("glossary", "Glossary")]
 # One page per plot of the app, under "Reading the figures" (its index), in the app's order; the
 # app's "?" on each plot opens its page. Not in the navigation bar: each has a breadcrumb and
@@ -51,7 +52,8 @@ PLOT_PAGES = [("figure_tiles", "The result tiles"), ("figure_packets", "The MER 
               ("figure_jammer", "The jammer and gap MVDR's decisions"),
               ("figure_summary", "The summary table"), ("figure_beam", "The beam pattern"),
               ("figure_window", "The loading window"), ("figure_loss", "The estimated loss"),
-              ("figure_monte_carlo", "The Monte-Carlo check"), ("figure_sweep", "The SNR × JNR maps")]
+              ("figure_monte_carlo", "The Monte-Carlo check"), ("figure_sweep", "The SNR × JNR maps"),
+              ("figure_jammer_map", "The jammer map")]
 PLOT_PARENT = ("figures", "Reading the figures")
 ALL_PAGES = PAGES + PLOT_PAGES
 

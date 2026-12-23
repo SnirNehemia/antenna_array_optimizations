@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The jammer map</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html">Your arrays</a><a href="figures.html" class="here">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<p class="crumb"><a href="figures.html">Reading the figures</a> &rsaquo; The jammer map</p>
+<h1 id="the-jammer-map">The jammer map</h1>
+<figure><img src="figures/plot_map_gap.png" alt="Gap MVDR&#x27;s map: the loss to no jammer in MER, for a jammer at every direction, the signal at θ 30°, φ 0°."><figcaption>Gap MVDR's map: the loss to no jammer in MER, for a jammer at every direction, the signal at θ 30°, φ 0°.</figcaption></figure>
+<figure><img src="figures/plot_map_oracle.png" alt="The oracle&#x27;s map on the same scale: the array&#x27;s own limit."><figcaption>The oracle's map on the same scale: the array's own limit.</figcaption></figure>
+<h2 id="what-it-is-for">What it is for</h2>
+<p>Where a jammer hurts, when nobody knows where it will come from. One map per method gives the loss for a jammer at every direction around the array, with the signal where Setup puts it. The summary beside it gives each array a few numbers to compare designs by: how much of the sky is safe, and how bad the rest is.</p>
+<h2 id="what-it-shows">What it shows</h2>
+<p>One map per column (gap MVDR, max SINR, the <a class="g" href="glossary.html#oracle">oracle</a>, the <a class="g" href="glossary.html#plain-beam">plain beam</a>): the jammer's φ (φj) across, its θ (θj) up, in the CST convention. Each square is one jammer direction of the map's grid, coloured by the median over the <a class="g" href="glossary.html#hardware-build">builds</a> of the chosen measure, from a <a class="g" href="glossary.html#preview">preview</a> (the steady state of a continuous jammer). The signal is the circle; the line around it is its <a class="g" href="glossary.html#guard-sector">guard sector</a>, where no method can null a jammer without losing the signal. On an array that cannot tell θ from 180° − θ (the <a class="g" href="glossary.html#theta-mirror">theta mirror</a>), a diamond and a dotted line mark the signal's mirror and its sector too. A blank square was not computed (a cancelled map).</p>
+<p>Near the poles the squares look wide but cover little sky: the whole row at θ = 0° is one direction. The summary weighs each square by the patch of sky it stands for, so the poles count for what they cover.</p>
+<h2 id="the-controls">The controls</h2>
+<ul><li><strong>array:</strong> which array's maps. Before a map it lists Setup's arrays; a map runs all of them, and the summary table lists every one.</li><li><strong>loss to</strong> and <strong>metric:</strong> the loss to the <a class="g" href="glossary.html#no-jammer-reference">no-jammer reference</a> (the default) or to the oracle, in <a class="g" href="glossary.html#mer">MER</a> or <a class="g" href="glossary.html#output-sinr">output SINR</a> (dB); or the rate in Mb/s. The table follows the choice.</li><li><strong>colour scale:</strong> <em>automatic</em> (losses from 0 to the methods' largest outside the guard sector, at least 6 dB; rates from 0 to the link's top rate), or the <strong>min</strong> and <strong>max</strong> typed, kept apart for dB and Mb/s. All the maps share it. The guard sector and the plain beam usually run off the automatic scale (the darkest colour); their numbers are in the panels below.</li><li><strong>Hover</strong> over a square: the panels under the maps show the jammer's direction and its angle to the signal; every method's value, coloured by size (under 1 dB, under 3 dB, more); the <a class="g" href="glossary.html#mer">MER</a> with no jammer; and a note, for example that the direction is inside the guard sector.</li><li><strong>Click</strong> a square: after a confirmation, the map's signal, SNR, JNR and this jammer direction go into Setup and run as a single run, with Setup's jammer, to see the packets behind the number.</li><li><strong>leave out the guard sector:</strong> the summary without each array's guard sector. The maps still show it.</li><li><strong>Export CSV</strong> writes one row per array and direction; <strong>Export HTML</strong> a report with the settings, the summaries and the maps for the loss to no jammer, the loss to the oracle and the rate.</li></ul>
+<h2 id="how-to-read-it">How to read it</h2>
+<ul><li><strong>The oracle's map is the array's own limit</strong> with the loss to no jammer: the best any fixed weights could do knowing the jammer. Where it is dark, the array cannot separate the jammer from the signal there; no algorithm fixes that, the array's design does (a larger aperture narrows the dark patch around the signal; a front-to-back difference breaks the mirror).</li><li><strong>A method's map against the oracle's</strong> shows what the method itself costs. In the pictures (irregular_array_4, SNR 20 dB, JNR 30 dB, a 5° grid) gap MVDR stays within 0.03 dB of the oracle over 90 % of the sky; max SINR pays its loading almost everywhere, 2.6 dB at the median direction.</li><li><strong>The summary compares designs:</strong> the share of the sky within 1 dB and 3 dB of no jammer, the median loss, and the worst 10 % (the loss 90 % of the sky stays under), every number weighted by solid angle. Make the map once per candidate array, at the SNR and JNR you design for, and compare the rows. The two example arrays, with gap MVDR at those settings:</li></ul>
+<table><thead><tr><th>Array</th><th>≤ 1 dB</th><th>≤ 3 dB</th><th>median</th><th>worst 10 %</th><th>guard sector</th></tr></thead><tbody>
+<tr><td>irregular_array_4</td><td>80 %</td><td>97 %</td><td>0.36 dB</td><td>1.52 dB</td><td>0.9 % of the sky</td></tr>
+<tr><td>patchs_with_monopoles</td><td>70 %</td><td>87 %</td><td>0.44 dB</td><td>3.85 dB</td><td>7.8 % of the sky</td></tr>
+</tbody></table>
+<p>The second array's wider beam (a guard sector of 32° against 11°) costs it most of the difference; without the guard sectors the two are 81 % and 76 % within 1 dB.</p>
+<ul><li><strong>One map is one SNR, one JNR and one signal direction.</strong> A stronger jammer widens the dark patches; move the signal to see another part of the coverage.</li><li><strong>A preview</strong> is a continuous jammer at steady state; simulate the directions that matter (click them). Its accuracy is on the <a href="validation.html#the-preview-s-accuracy">Validation</a> page.</li></ul>
+<h2 id="definitions">Definitions</h2>
+<p><a class="g" href="glossary.html#jammer-map">jammer map</a>, <a class="g" href="glossary.html#guard-sector">guard sector</a>, <a class="g" href="glossary.html#theta-mirror">theta mirror</a>, <a class="g" href="glossary.html#preview">preview</a>, <a class="g" href="glossary.html#oracle">oracle</a>, <a class="g" href="glossary.html#no-jammer-reference">no-jammer reference</a>, <a class="g" href="glossary.html#plain-beam">plain beam</a>, <a class="g" href="glossary.html#hardware-build">hardware build</a>, <a class="g" href="glossary.html#mer">MER</a>, <a class="g" href="glossary.html#output-sinr">output SINR</a>.</p>
+<div class="pager"><a href="figure_sweep.html">&larr; The SNR × JNR maps</a><a href="figures.html">Reading the figures &rarr;</a></div>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

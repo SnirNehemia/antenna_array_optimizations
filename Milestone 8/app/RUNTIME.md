@@ -39,7 +39,8 @@ not_my_jam.exe ..\source\bench_config.yaml check C:\temp\not_my_jam_check
 ```
 
 The app opens its window, runs the geometry check, the loading calculator, a single run (on a
-pool of workers) and a preview sweep, saves a picture of each tab and a log, `check.log`, in the
+pool of workers), a preview sweep and a coarse jammer map (a 30° grid), saves a picture of each
+tab and a log, `check.log`, in the
 folder given, and closes. The log ends with `CHECK PASSED`, or `CHECK FAILED` and the reason.
 It takes a few minutes, most of it starting the Runtime and the pool.
 

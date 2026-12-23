@@ -54,7 +54,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 }
 </style></head>
 <body>
-<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html" class="here">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html" class="here">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html">Your arrays</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
 <h1 id="gap-mvdr">Gap MVDR</h1>
 <p>Gap MVDR learns the jammer in the link's idle time, when the wanted transmitter is silent and the jammer is not, and nulls it during the packet. Its estimate never contains the signal, so an error in the array model cannot make it cancel the signal: the most it costs is a little beam gain. It runs on any link that leaves idle time before its packets. A link that never goes quiet uses <a href="max_sinr.html">Max SINR</a> instead.</p>
 <p>The code is <code>methods/gap_mvdr_init.m</code> and <code>methods/gap_mvdr_step.m</code>. One call per packet:</p>

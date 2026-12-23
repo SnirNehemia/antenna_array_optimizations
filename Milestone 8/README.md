@@ -23,7 +23,9 @@ docs/
   index                   overview: the methods, what was measured, the limits
   gap_mvdr, max_sinr      the two methods: the math, the settings, the measured performance
   simulator               the link, the jammer, the array and hardware models, the score
-  user_guide              the app's four tabs, the configuration file, your own exports
+  user_guide              the app's five tabs, the configuration file, running from a script
+  inputs                  preparing your arrays: what to export from CST, file names, folders
+  figures, figure_*       reading each plot of the app, the jammer map among them
   validation              the tests and the reproduction of the measured numbers
   glossary                every term, symbol and unit
   (each as .html and .pdf; figures/ holds the figures and make_figures.m, which draws them)

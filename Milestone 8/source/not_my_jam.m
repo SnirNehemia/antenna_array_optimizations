@@ -15,8 +15,9 @@ function not_my_jam(config_path, mode, out_folder)
 %   not_my_jam.exe config check out_folder
 %       The installation check: opens the window, runs the geometry check,
 %       the loading calculator, a single run and a preview sweep of that
-%       configuration (with its workers), saves a picture of each tab and a
-%       log (check.log) in out_folder, and closes. The log ends with
+%       configuration (with its workers) and a coarse jammer map (a 30 deg
+%       grid: seconds), saves a picture of each tab and a log (check.log)
+%       in out_folder, and closes. The log ends with
 %       "CHECK PASSED", or "CHECK FAILED" and the reason.
 %
 %   Needs base MATLAB R2020a or newer. The Parallel Computing Toolbox, when
@@ -76,7 +77,8 @@ closer = onCleanup(@() fclose(log_file));
 note = @(varargin) log_line(log_file, sprintf(varargin{:}));
 note('not_my_jam installation check, MATLAB %s, deployed %d', version, isdeployed);
 note('configuration: %s', config_path);
-steps = {'check_geometry', 'compute', 'single_run', 'sweep'};
+steps = {'check_geometry', 'compute', 'single_run', 'sweep', 'map'};
+MAP_CHECK_STEP_DEG = 30;                                  % a coarse map: the check, not the result
 app = [];
 try
     clock_start = tic;
@@ -91,6 +93,9 @@ try
         clock_start = tic;
         if strcmp(steps{k}, 'sweep')
             app.test_do('sweep', 'preview');
+        elseif strcmp(steps{k}, 'map')
+            app.test_do('edit', {'jammer_map', 'step_deg'}, MAP_CHECK_STEP_DEG);   % not saved
+            app.test_do('map');
         else
             app.test_do(steps{k});
         end
@@ -115,6 +120,13 @@ try
                 end
                 detail = sprintf('%d x %d cells', numel(t.sweep_result.snr_port_db), ...
                                  numel(t.sweep_result.jnr_port_db));
+            case 'map'
+                if isempty(t.map_result) || isempty(t.map_table)
+                    error('not_my_jam:Check', 'the jammer map gave no result');
+                end
+                detail = sprintf('%d directions (a %g deg grid); %s, %s: %s of the sky within 1 dB', ...
+                                 numel(t.map_result.weights_sr), MAP_CHECK_STEP_DEG, t.map_table{1, 1}, ...
+                                 t.map_table{1, 2}, t.map_table{1, 3});
         end
         note('%s: done (%.1f s). %s', steps{k}, toc(clock_start), detail);
     end

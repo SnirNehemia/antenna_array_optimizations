@@ -11,8 +11,8 @@ is measured on the same cases.
 ## The tests
 
 `run_all_tests('../../examples')` from `source/tests` (the [User guide](user_guide.html)).
-On MATLAB R2020a: **54 passed, 0 failed**, and one skipped: G6, the theme switch, which needs
-MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s on R2026a).
+On MATLAB R2020a: **59 passed, 0 failed**, and one skipped: G6, the theme switch, which needs
+MATLAB R2025a or newer and passes on R2026a (about 10 minutes; the GUI suite alone, about 5).
 
 | Suite | Check | What it shows | Measured |
 |---|---|---|---|
@@ -23,6 +23,8 @@ MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s o
 | | C5 | both example arrays load with their sweeps | sweep −10 to +10 MHz from the carrier |
 | | C6 | the link presets: each validates, with its standard's data and pilot subcarriers and an 88 µs packet; only Wi-Fi 20 MHz is the validated link, and its generic numbers are exactly the Wi-Fi ones | 48 + 4, 108 + 6, 234 + 8 |
 | | C7 | a wrong link is an error naming its key (prefix, subcarriers, pilots, QAM order, rate table, a time that is not a whole number of samples, a tone outside the channel) | 8 cases |
+| | C8 | one folder holding every frequency loads exactly as the two-folder layout; a second sweep folder beside it, and a folder without the carrier, are refused | both arrays identical |
+| | C9 | the folder against the sweep folder: another array's sweep, one frequency as a sweep, a wrong carrier and a narrow sweep are reported from the names; two elements' files swapped are refused from the patterns | 5 faults |
 | Loading | L1 | the calculator's $\varepsilon^2$ formula reproduces the calibration-accuracy study | to 0.01 dB over 100 directions |
 | | L2 | a loading value is used as given | |
 | | L3 | the formula's median against the studies' Monte-Carlo $\varepsilon^2$ | −0.44 dB (irregular_array_4), −0.92 dB (patchs_with_monopoles) |
@@ -38,6 +40,7 @@ MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s o
 | | P5 | the analytic [[MER]] is what a receiver demodulating the packets measures | within 0.02 dB (CW, partial band) |
 | | P6 | the methods run unchanged on the wider presets: the oracle bounds them, gap MVDR stays within 1 dB of it, and the rate follows the link's table | 802.11ac 80 MHz barrage: 0.01 dB; 802.11n 40 MHz pulsed CW at 12 MHz: 0.00 dB |
 | | P7 | the leakage's closed form equals the sum it replaces | within 4.9·10⁻¹⁶ N² over 100 random gates |
+| | P8 | the [[jammer map]]: its weights cover the sphere; at three directions it equals the sweep's preview to the last digit; the guard flag holds the signal and not its opposite; θ's own weighted median over the sphere is 90° and its 90 % point the grid row the cap's area gives | 4π sr to 10⁻⁹; identical at 3 of 3 directions; 90° and 150° |
 | Reproduction | | 28 steady runs: MER over the scored packets | largest difference 2.2·10⁻⁷ dB; check switches identical |
 | | | SNR 25 and 30: the check never switches | 4 cases |
 | | | 8 cells of new jammer settings (below) | every packet within 10⁻⁶ dB |
@@ -47,13 +50,15 @@ MATLAB R2025a or newer and passes on R2026a (600 s; the GUI suite alone, 231 s o
 | | G8 | the sections and their summaries; an error opens its section, marks its field and says where | 56 fields, each with a tooltip |
 | | G9 | every jammer preset gives a valid configuration | 6 presets |
 | | G10 | a missing array folder: located, marked, fixed with Change folder | |
-| | G11 | every help link opens an existing page and section; every page of the Help menu exists; every plot's **?** opens its own page, and the pairs' **?** its section | 13 links, 8 pages, 9 plot and pair pages |
+| | G11 | every help link opens an existing page and section; every page of the Help menu exists; every plot's **?** opens its own page, and the pairs' **?** its section | 14 links, 9 pages, 10 plot and pair pages |
 | | G12 | the section titles carry their group's colour in both themes, with the key above them | 4 groups |
 | | G13 | a link preset fills the Link section: 802.11n is valid and marked not validated in the warnings, the title and the note; Wi-Fi 20 MHz is the validated link again | 3 presets |
 | | G14 | the plots' interactions: the beam map spans θ 0–180° only; hovering reads the packet's and the pattern's values; a click on the map opens the cut through that point; the sweep's colour scale takes a chosen min and max (a min above the max is refused), kept apart for dB and Mb/s, and returns to automatic; the sweep report holds every map; a click on a cell runs it as a single run | |
-| | G15 | the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows | 0 problems at 1280 × 627 |
+| | G15 | the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows | 0 problems at 1280 × 627, the Jammer map tab included |
 | | G16 | a sweep list from a range: a step or a number of points gives the expected list; a max below the min, more than 50 values, one point between two ends and a zero step are refused; the range dialog lays out with nothing cut off | 4 refusals |
 | | G17 | **Help > Search**: a question typed in words, about the Run menu's geometry item, finds the user guide's Run menu section among the first three; opening a result opens its page at its section; the search window lays out with nothing cut off | |
+| | G18 | the jammer map: a coarse map fills four maps and the summary (the whole sphere); every view redraws and retitles the table; leaving out the guard sector says so; hovering names the direction, its angle to the signal and the guard sector; the CSV has a row per direction and the report every map; a wrong step names Jammer map; a direction runs as a single run with the jammer there | 84 directions in 4 s |
+| | G19 | two arrays: both listed before any map, a map and its table of both; a sweep folder of another array is an error in Setup and in the status bar; **Check files** confirms both; a map made before Setup's arrays changed says so | |
 
 ---
 

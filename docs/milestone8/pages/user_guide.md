@@ -29,7 +29,7 @@ check, the calculator, a run), and kept for the session.
 
 ## The window
 
-One configuration sits behind four tabs. **Load config**, **Save** and **Save as** at the top
+One configuration sits behind five tabs. **Load config**, **Save** and **Save as** at the top
 read and write it; a `*` after its name means unsaved changes. Every change is checked at once.
 An error appears in red in the status bar at the bottom, with where to fix it
 (*Setup > Jammer > duty*); its section opens, its field turns red, and the run buttons stay off
@@ -60,7 +60,7 @@ or "what" are skipped); a word in its heading ranks it higher.
 |---|---|
 | Ctrl+O | open a configuration |
 | Ctrl+S | save it |
-| Ctrl+R | run this tab: the single run on Setup and Single run; compute on Loading calculator; the preview on Sweep |
+| Ctrl+R | run this tab: the single run on Setup and Single run; compute on Loading calculator; the preview on Sweep; the map on Jammer map |
 | Ctrl+F | search the documentation |
 | F1 | this tab's help |
 
@@ -75,10 +75,11 @@ size and place), the tab and the open sections, and the recent configurations, b
 
 | Item | What it does |
 |---|---|
-| Run this tab (Ctrl+R) | the action of the tab in front: the single run on Setup and Single run, Compute on the Loading calculator, the preview on Sweep |
+| Run this tab (Ctrl+R) | the action of the tab in front: the single run on Setup and Single run, Compute on the Loading calculator, the preview on Sweep, the map on Jammer map |
 | Single run | runs the single run and shows the Single run tab |
 | Sweep: preview | runs the sweep's preview and shows the Sweep tab |
 | Sweep: simulate | simulates the sweep and shows the Sweep tab |
+| Jammer map | makes the jammer map and shows the Jammer map tab |
 | Loading calculator: compute | computes the loading and shows the Loading calculator tab |
 | Check the geometry | the Directions section's **Check**: loads the array and checks the signal and jammer directions against it, then opens Setup > Directions on the result |
 
@@ -104,11 +105,11 @@ The titles are coloured by what they set, with the key above the sections:
 
 Red is kept for errors only: a field with an error, and the status bar's message.
 
-- **Arrays.** One row per array: a name, the folder of its CST exports, the folder of its CST
-  frequency sweep (optional) and the polarization component to read. **Add array** picks a
-  folder; **Change folder** points the selected row at another (use it when a configuration's
-  folder is not found); **Sweep folder** sets its sweep. With several arrays, the sweep runs
-  them all and the single run uses the one chosen on its tab.
+- **Arrays.** One row per array: a name, its **folder**, its **sweep folder** (often empty) and
+  the polarization component to read. **Add array** picks a folder; **Change folder** points the
+  selected row at another (use it when a configuration's folder is not found); **Sweep folder**
+  sets its sweep; **Check files** reads every array again and compares its two folders. See
+  [Folder and sweep folder](#folder-and-sweep-folder) and [Several arrays](#several-arrays).
 - **Directions.** The signal and the jammer as (θ, φ), CST convention. **Check** (the geometry
   check; also **Run > Check the geometry**) loads the array chosen on the Single run tab and
   reports, in the note under the directions, the
@@ -148,6 +149,50 @@ Red is kept for errors only: a field with an error, and the status bar's message
 - **Advanced settings.** The [[validated settings]], each with its validated value beside it.
   Any other value is accepted and flags every result; the closed section's title then says
   which values changed.
+
+#### Folder and sweep folder
+
+Both hold the same kind of files, from the same CST simulation of the same array. They differ in
+the frequencies:
+
+| | Holds | Used for |
+|---|---|---|
+| **folder** | every element at the carrier | the array's pattern: steering, beams, the geometry check |
+| **sweep folder** | every element at several frequencies, **the carrier included** | how each element changes across the channel, which limits how deep a null can be |
+
+**When to set the sweep folder:** only when the sweep is in a folder of its own. If you exported
+every frequency into one folder, choose it as the **folder** and leave the sweep folder empty: the
+bench finds the frequencies in the file names. With one frequency and no sweep folder there is no
+sweep, and the band is a [[linear-phase band]].
+
+**How they must match.** The note under the table shows the result for every array, and a mismatch
+is an error in red, there and in the status bar:
+
+| Must match | Checked |
+|---|---|
+| the same elements (the numbers in `[ ]`) in the folder and at every sweep frequency | at once, from the file names |
+| the carrier in the folder, and among the sweep's 3 or more frequencies | at once, from the file names |
+| only one of the two holds a sweep | at once, from the file names |
+| the sweep covers the whole channel (a warning; a run is then refused) | at once, from the file names |
+| the same angle grid, and **the same patterns at the carrier** (to 1 part in a million) | by **Check files**, and by any run |
+
+The last row catches two arrays with the same number of elements, or different export settings,
+which the names cannot show. Until then the note says "patterns not compared yet"; afterwards,
+"all matches". An array with an error cannot run; the others still can.
+
+#### Several arrays
+
+Each row of the table is an array of its own, with its own folder, sweep folder and component.
+They are never combined: every array is run separately, on the same signal, jammer, link and
+carrier.
+
+| Tab | With two arrays or more |
+|---|---|
+| Single run, Loading calculator | the one chosen in the tab's **array** list |
+| Setup > Directions, **Check** | the one chosen on the Single run tab |
+| Sweep, Jammer map | **all of them**, so the time adds up; the **array** list then chooses whose maps to show, and the jammer map's table has a row for each |
+
+The names must be different. The carrier is shared, so every array needs files at it.
 
 ### Loading calculator
 
@@ -279,22 +324,61 @@ $L$ depends on the array and on the signal direction (through the [[element spre
 differ between arrays and pairs. The line under the choice gives it once the array is loaded,
 the cell's hover line gives each cell's, and the HTML report lists it.
 
+### Jammer map
+
+![The Jammer map tab.](figures/gui_map.png)
+
+The [[jammer map]] keeps the signal where Setup > Directions puts it and moves the jammer over
+the sky: one [[preview]] per direction, for every array, and [one map per method](figure_jammer_map.html).
+It answers the antenna engineer's question when the jammer's direction is not known: over how
+much of the sky does the array, with each method, keep the link?
+
+- **Jammer θ and φ range** (deg, `[min, max]`) and **step**: the grid of jammer directions, every
+  step in θ and in φ. The whole sphere is θ 0 to 180 and φ 0 to 360 (360 is 0 again, counted
+  once). A 5° step over the sphere is 37 × 72 = 2664 directions; the line above the button
+  estimates the time (about a minute per array with 3 builds, on one core).
+- **SNR and JNR per port** (dB): one of each for the whole map.
+- **Map (preview)** (Ctrl+R) makes it, with progress and **Cancel**. Max SINR's loading is as
+  Setup > Methods sets it (one $L$ per array, as a sweep's *as in Setup*); each direction is the
+  median over the run seeds' [[hardware build|builds]].
+- **Which arrays.** Every array of Setup > Arrays; the note at the top left names them.
+- **Reading the maps.** Above them: the **array**, then the measure: the loss to no jammer (the
+  default; the oracle's map is then the array's own limit), or to the oracle, in MER or output
+  SINR; or the rate. The colour scale works as the sweep's. **Hover** for a direction's numbers, in
+  the panels under the maps;
+  **click** it to run it as a single run (you confirm first; it sets Setup's directions, SNR and
+  JNR, and the single run uses Setup's jammer).
+- **The summary** (left, below the buttons) gives each array and column the share of the sky
+  within 1 dB and 3 dB, the median and the worst 10 %, weighted by solid angle so the poles count
+  for what they cover. **leave out the guard sector** removes the directions inside each array's
+  [[guard sector]], where no method can help. The line above the table says what it covers.
+- **Export CSV** writes one row per array and direction (with its solid angle, its angle to the
+  signal and its flags); **Export HTML** a report with the summaries and the maps.
+
+To compare candidate arrays, add each in Setup > Arrays and make one map: the table lists every
+array, on the same signal, SNR and JNR. The map is a preview: a continuous jammer at steady
+state. Click the directions that matter to simulate them.
+
 ---
 
 ## Your own CST exports
 
-- **One folder per array, one file per element**, all `.ffs` or all `.txt`, with the element
-  index in brackets in the name (`..._[3].ffs`). Elements are ordered by that index.
+[Preparing your arrays](inputs.html) says what to export from CST and how to arrange it, step by
+step. In short:
+
+- **One folder per array, one file per element and frequency**, all `.ffs` or all `.txt`, with the
+  element index in brackets in the name (`..._[3].ffs`). Elements are ordered by that index.
 - `.txt` exports may be in V/m (the input power is then taken as CST's default 0.5 W, and a
   warning says so) or in gain units; `.ffs` files carry their own power and phase reference.
 - **The component.** Choose it explicitly: `Copol` or `Cross` for patch-like arrays, `Theta` or
   `Phi` for dipoles. `.ffs` files give Copol and Cross as Ludwig-3 components referenced to x.
-- **The frequency sweep** (recommended) is one folder with every element at every frequency,
-  the frequency in MHz in the name: `farfield_source_(f=2390)_[3].ffs` or
-  `farfield (f=2390) [3]__name.txt`. It must include the carrier, and its carrier pattern must
-  match the array folder. It should cover the whole channel, carrier ± 10 MHz: a jammer outside
-  the swept band is an error, because the band model never extrapolates. Without a sweep the
-  band is a [[linear-phase band]].
+- **The frequency sweep** (recommended): every element at every frequency, the frequency in MHz
+  in the name: `farfield_source_(f=2390)_[3].ffs` or `farfield (f=2390) [3]__name.txt`. It may
+  share the array's folder (`sweep_folder: null`; the carrier's files are then the pattern) or
+  sit in a folder of its own (`sweep_folder`, with the carrier again). It must include the
+  carrier and cover the whole channel, carrier ± 10 MHz: a jammer outside the swept band is an
+  error, because the band model never extrapolates. Without a sweep the band is a
+  [[linear-phase band]].
 - Every file must use the same angle grid (the examples use 1° steps: θ 0–180°, φ 0–359°).
 
 The two arrays in `examples/` show both formats: irregular_array_4 (`.ffs`, component Copol) and
@@ -311,7 +395,7 @@ to the file's folder; **Save as** in another folder writes them as absolute path
 
 | Section | Keys |
 |---|---|
-| `arrays` | `name`, `folder`, `sweep_folder` (or `null`), `component` per array; `carrier_hz` |
+| `arrays` | `name`, `folder`, `sweep_folder` (`null` when the folder holds the sweep or there is none), `component` per array; `carrier_hz` |
 | `geometry` | `signal` and `jammer` as `{theta_deg, phi_deg}`; `pairs` for the sweep (or `null`) |
 | `link` | `name`, `sample_rate_mhz`, `fft_size`, `cp_samples`, `subcarriers`, `pilots`, `modulation_order`, `data_symbols`, `gap_us`, `min_idle_us`, `rate_table` (`mer_db`, `rate_mbps`) |
 | `power` | `snr_port_db`, `jnr_port_db` (single run) |
@@ -320,6 +404,7 @@ to the file's folder; **Save as** in another folder writes them as absolute path
 | `methods` | `gap_mvdr`, `max_sinr`; `max_sinr_loading`: `source`, `value`, `snr_top_db`, `assumed` errors |
 | `run` | `seeds`, `settle_packets`, `scored_packets_min`, `jammer_periods_min`, `packets_max` |
 | `sweep` | `snr_port_db`, `jnr_port_db` lists, `loading` (`fixed` or `rule`), `workers` |
+| `jammer_map` | `theta_deg` and `phi_deg` as `[min, max]`, `step_deg`, `snr_port_db`, `jnr_port_db` |
 | `advanced` | `forgetting_lambda`, `block_us`, `quiet_threshold_db`, `gap_mvdr_loading`, `f1_threshold_db` |
 
 Checks made before anything runs, besides each key's own range:
@@ -344,7 +429,8 @@ Checks made before anything runs, besides each key's own range:
 
 A single run of 3 seeds × 90 packets takes about 20 s on one core. A sweep's **Simulate** costs
 the same per run, times cells × pairs × seeds × arrays; the Sweep tab estimates it from the
-speed of your last single run. `sweep.workers` sets the pool size (0: no pool). The same seeds
+speed of your last single run. A jammer map costs a few milliseconds per direction and build:
+about a minute for a 5° map of the sphere with 3 builds, on one core. `sweep.workers` sets the pool size (0: no pool). The same seeds
 give the same numbers with or without a pool.
 
 ---

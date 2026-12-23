@@ -30,6 +30,17 @@ function varargout = gui_plots(kind, ax, varargin)
 %       colour scale is shared by the methods, so maps side by side compare:
 %       chosen [min, max], or automatic (losses 0 to the largest, at least
 %       6 dB; rates 0 to the link's top rate). Returns the scale drawn.
+%   limits = GUI_PLOTS('jammer_map', ax, map, array_index, column, metric, reference[, chosen])
+%       One column's loss (or rate) at every jammer direction of a map
+%       (bench_jammer_map), theta against phi: metric and reference as the
+%       heatmap's, the colour scale likewise. The signal (o) and its guard
+%       sector (the line around it) are marked; for an array that cannot
+%       tell theta from 180 - theta, the signal's mirror (diamond) and its
+%       sector too (dotted). Directions not computed are left blank. The
+%       automatic scale: losses from 0 to the methods' largest outside those
+%       sectors (at least 6 dB, at most 30).
+%   [values, label, is_rate] = GUI_PLOTS('map_values', [], map, array_index, column, metric, reference)
+%       The map's values for one column, and the colour bar's label.
 %   GUI_PLOTS('window', ax, calc)
 %       The loading window against the JNR: signal leak, loading, jammer.
 %   GUI_PLOTS('loss', ax, calc)
@@ -57,6 +68,10 @@ switch kind
         plot_cut(ax, varargin{:});
     case 'heatmap'
         varargout{1} = plot_heatmap(ax, varargin{:});
+    case 'jammer_map'
+        varargout{1} = plot_jammer_map(ax, varargin{:});
+    case 'map_values'
+        [varargout{1:3}] = jammer_map_values(varargin{:});
     case 'window'
         plot_window(ax, varargin{:});
     case 'loss'
@@ -444,4 +459,95 @@ title(ax, 'Monte-Carlo check: the builds against the formula', 'FontWeight', 'no
       'FontSize', 9);
 grid(ax, 'on');
 box(ax, 'on');
+end
+
+% ────────────────────────── JAMMER MAP ────────────────────────────
+
+function [values, label, is_rate] = jammer_map_values(map, array_index, column, metric, reference)
+A = map.arrays(array_index);
+is_rate = strcmp(metric, 'rate');
+if is_rate
+    values = A.rate_mean(:, :, column);                % a preview is one packet: the mean is its rate
+    label = 'rate (Mb/s)';
+    return
+end
+values = A.(sprintf('gap_%s_%s', reference, metric))(:, :, column);
+label = sprintf('loss to %s, %s (dB)', pick(strcmp(reference, 'oracle'), 'the oracle', 'no jammer'), upper(metric));
+end
+
+function limits = plot_jammer_map(ax, map, array_index, column, metric, reference, chosen)
+% chosen: the colour scale's [min, max]; empty or absent for the automatic one.
+MARK = [0, 0.72, 1];                                   % seen on white, red and black alike
+A = map.arrays(array_index);
+[values, label, is_rate] = jammer_map_values(map, array_index, column, metric, reference);
+if is_rate
+    limits = [0, max(map.config.link.rate_table.rate_mbps)];
+    colours = parula(256);
+else
+    % The methods' largest loss (as the sweep's), outside the sectors no
+    % method can null: there the loss is large whatever the method.
+    outside = ~A.in_guard;
+    if A.is_mirror_ambiguous
+        outside = outside & ~A.near_mirror;
+    end
+    every = A.(sprintf('gap_%s_%s', reference, metric))(:, :, 1:end - 2);
+    every = every(repmat(outside, 1, 1, size(every, 3)));
+    limits = [0, min(30, max([6; every(:)]))];
+    colours = flipud(hot(256));
+end
+if nargin >= 7 && ~isempty(chosen)
+    limits = chosen;
+end
+step = map.config.jammer_map.step_deg;
+phi0 = map.phi_deg(1);
+cla(ax);
+legend(ax, 'off');
+picture = imagesc(ax, map.phi_deg, map.theta_deg, values);
+picture.AlphaData = double(~isnan(values));            % a direction not computed: blank
+set(ax, 'YDir', 'normal');
+caxis(ax, limits);                                     % [MATLAB] caxis: clim is R2022a+
+colormap(ax, colours);
+bar = colorbar(ax);
+bar.Label.String = label;
+hold(ax, 'on');
+marks = {map.signal_deg, '-', 'o'};
+if A.is_mirror_ambiguous && abs(map.signal_deg(1) - 90) > A.guard_deg
+    marks(end + 1, :) = {A.mirror_deg, ':', 'd'};
+end
+for k = 1:size(marks, 1)
+    [theta, phi] = circle_on_sky(marks{k, 1}, A.guard_deg, phi0);
+    plot(ax, phi, theta, marks{k, 2}, 'Color', MARK, 'LineWidth', 1.4, 'PickableParts', 'none');
+    plot(ax, mod(marks{k, 1}(2) - phi0, 360) + phi0, marks{k, 1}(1), marks{k, 3}, 'Color', MARK, ...
+         'MarkerSize', 9, 'LineWidth', 2, 'PickableParts', 'none', 'Clipping', 'off');
+end
+hold(ax, 'off');
+xlim(ax, [map.phi_deg(1) - step / 2, map.phi_deg(end) + step / 2]);
+ylim(ax, [map.theta_deg(1) - step / 2, map.theta_deg(end) + step / 2]);
+xlabel(ax, '\phi_j (deg)');
+ylabel(ax, '\theta_j (deg)');
+[~, name] = column_style(A.methods{column});
+title(ax, [name, ' (preview)'], 'FontWeight', 'normal');
+end
+
+function [theta, phi] = circle_on_sky(centre, radius_deg, phi0)
+% The directions radius_deg from centre (theta, phi in degrees), as a line
+% on the theta-phi map: phi in [phi0, phi0 + 360), broken where it wraps.
+u = [sind(centre(1)) * cosd(centre(2)), sind(centre(1)) * sind(centre(2)), cosd(centre(1))];
+if abs(u(3)) < 0.9
+    other = [0, 0, 1];
+else
+    other = [1, 0, 0];
+end
+e1 = cross(u, other);
+e1 = e1 / norm(e1);
+e2 = cross(u, e1);
+alpha = linspace(0, 360, 721).';
+p = cosd(radius_deg) * u + sind(radius_deg) * (cosd(alpha) * e1 + sind(alpha) * e2);
+theta = acosd(max(-1, min(1, p(:, 3))));
+phi = mod(atan2d(p(:, 2), p(:, 1)) - phi0, 360) + phi0;
+jumps = find(abs(diff(phi)) > 180);
+for k = numel(jumps):-1:1                              % a gap where the line wraps around phi
+    theta = [theta(1:jumps(k)); NaN; theta(jumps(k) + 1:end)];
+    phi = [phi(1:jumps(k)); NaN; phi(jumps(k) + 1:end)];
+end
 end

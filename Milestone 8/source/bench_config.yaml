@@ -6,7 +6,7 @@
 arrays:                             # one or more; the sweep shows one at a time
   - name: irregular_array_4
     folder: ../examples/irregular_array_4  # CST exports, one file per element (.txt or .ffs)
-    sweep_folder: ../examples/irregular_array_4_sweep  # CST frequency sweep; null: linear-phase band
+    sweep_folder: ../examples/irregular_array_4_sweep  # CST frequency sweep in its own folder; null: the array folder is the sweep if it holds several frequencies, else a linear-phase band
     component: Copol                # polarization component read from the exports
 carrier_hz: 2.4e9                   # the channel's centre frequency
 
@@ -81,6 +81,13 @@ sweep:
   jnr_port_db: [-5, 0, 5, 10, 20, 30, 40]
   loading: fixed                    # fixed: the loading above in every cell; rule: the rule at each cell's SNR
   workers: 4                        # 0: a plain loop. More: a pool, when the Parallel Computing Toolbox is present
+
+jammer_map:                         # the Jammer map tab: a jammer at every direction, the signal at geometry.signal
+  theta_deg: [0, 180]               # the jammer's theta range, [min, max]
+  phi_deg: [0, 360]                 # its phi range; at most 360 degrees (min + 360 is min again, counted once)
+  step_deg: 5                       # one direction every step in theta and in phi
+  snr_port_db: 20
+  jnr_port_db: 30
 
 advanced:                           # [validated value]. Any other value flags every result
   forgetting_lambda: 0.9            # [0.9] both methods' memory, about 1/(1 - lambda) = 10 packets

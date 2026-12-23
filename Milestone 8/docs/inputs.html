@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Preparing your arrays</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html" class="here">Your arrays</a><a href="figures.html">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<h1 id="preparing-your-arrays">Preparing your arrays</h1>
+<p>The bench needs one thing per array: the far field of every element, exported from CST. This page says what to export, how to name and arrange the files, and what the bench checks when it reads them. Nothing else is needed: no element positions, no S-parameters, no CST project.</p>
+<hr>
+<h2 id="what-to-export-from-cst">What to export from CST</h2>
+<ol><li><strong>Simulate the whole array</strong>, with every element in place, and excite each port in turn with the others terminated. Each port's far field is then that element's <a class="g" href="glossary.html#embedded-element-pattern">embedded element pattern</a>: it holds the coupling to its neighbours and its own port mismatch, as the real array has them.</li><li><strong>Add a far-field monitor at each frequency you need</strong> (below). CST names each port's result <code>farfield (f=2400) [3]</code>: the frequency in MHz, then the port.</li><li><strong>Export every result</strong>, for every port at every frequency, in one of two formats: - **far-field source (<code>.ffs</code>)<strong>, recommended: it holds both field components, the frequency, the port's powers and the phase reference, and the bench checks all of them; - </strong>ASCII far-field table (<code>.txt</code>)**: the field in V/m, or the realized gain (<code>Abs(Grlz)</code>), in linear units, not dB. A Gain export leaves out the port's mismatch, a Directivity export the losses too, so prefer the field or the realized gain. A V/m export does not record the power that fed the port: the bench takes CST's default 0.5 W and says so in a warning.</li><li><strong>Keep one angle grid</strong>: θ from 0 to 180° and φ from 0 to 359° (or 360°), in 1° steps, the same in every file. Coarser steps blur the beam and its nulls.</li><li><strong>Keep one phase reference.</strong> The relative phase between the elements is what carries the array's geometry, so every export must use the same far-field origin: leave CST's origin where it is for all ports and frequencies. The bench compares the <code>.ffs</code> files' <code>Position</code> and refuses a sweep where it moves.</li></ol>
+<p><strong>Which frequencies.</strong> The carrier, plus enough points to cover the whole channel: the carrier ± 10 MHz for 20 MHz Wi-Fi (± 20 and ± 40 MHz for the 40 and 80 MHz presets). At least 3 frequencies, carrier included; the examples use 5, every 5 MHz (2390 to 2410 MHz). The bench interpolates between them (<a class="g" href="glossary.html#measured-band">measured band</a>) and never extrapolates past them, so a jammer outside the swept frequencies is an error.</p>
+<p><strong>Which polarization.</strong> The <code>.txt</code> table is exported in one basis: Ludwig-3 (<code>Copol</code>, <code>Cross</code>) or spherical (<code>Theta</code>, <code>Phi</code>). The <code>.ffs</code> file holds the field itself, so all four can be taken from it. You name the component the receiver combines in the configuration (below).</p>
+<hr>
+<h2 id="file-names">File names</h2>
+<ul><li><strong>The element:</strong> the port number in brackets, <code>[3]</code>. Elements are ordered by it.</li><li><strong>The frequency:</strong> in MHz, in <code>(f=...)</code>, before the port: <code>(f=2395)</code>.</li><li>CST's own names already follow both rules, and anything you add after them is ignored:</li></ul>
+<pre><code>farfield_source_(f=2400)_[3].ffs
+farfield (f=2400) [3]__my_array.txt</code></pre>
+<ul><li>All <code>.ffs</code> or all <code>.txt</code> in one folder, one file per element and frequency.</li></ul>
+<hr>
+<h2 id="arranging-the-folders">Arranging the folders</h2>
+<p><strong>One folder per array, with every element at every frequency</strong>, is all it takes. The bench takes the carrier's files as the array's pattern and the whole folder as its frequency sweep.</p>
+<pre><code>my_array/
+  farfield_source_(f=2390)_[1].ffs
+  farfield_source_(f=2390)_[2].ffs
+  ...
+  farfield_source_(f=2400)_[1].ffs      the carrier: the array&#x27;s pattern
+  ...
+  farfield_source_(f=2410)_[8].ffs</code></pre>
+<p>Two other layouts also work:</p>
+<table><thead><tr><th>Layout</th><th>When</th><th><code>folder</code></th><th><code>sweep_folder</code></th></tr></thead><tbody>
+<tr><td>One folder, every frequency</td><td>the usual case</td><td>the folder</td><td><code>null</code></td></tr>
+<tr><td>Two folders: the carrier's files, and the sweep (carrier included) in a folder of its own</td><td>the layout of <code>examples/</code></td><td>the carrier's folder</td><td>the sweep's folder</td></tr>
+<tr><td>The carrier's files only</td><td>a quick look without a sweep</td><td>the folder</td><td><code>null</code></td></tr>
+</tbody></table>
+<p>Without a sweep, the band is a <a class="g" href="glossary.html#linear-phase-band">linear-phase band</a>: each element's pattern is held at the carrier and delayed by its fitted <a class="g" href="glossary.html#phase-centre">phase centre</a>. That limits a null to about −33 dB at the channel's edge, so use it for a first look only.</p>
+<hr>
+<h2 id="telling-the-bench">Telling the bench</h2>
+<p><strong>In the app:</strong> <em>Setup &gt; Arrays</em>, <strong>Add array...</strong>, and choose the folder. Choose the <strong>component</strong>. The section's title says "with sweep" when the folder holds several frequencies. Then <em>Setup &gt; Directions</em>, <strong>Check</strong>: it loads the array and checks it against your directions.</p>
+<p><strong>In the configuration file:</strong></p>
+<pre><code>carrier_hz: 2.4e9
+arrays:
+  - name: my_array
+    folder: D:/arrays/my_array       # every element at every frequency
+    sweep_folder: null               # the folder is its own sweep
+    component: Copol</code></pre>
+<p>A relative path is relative to the configuration file's folder.</p>
+<p>Besides the files, three settings depend on the array: the component, the carrier, and a signal direction the array actually covers: one more than 40 dB below its best direction (<a class="g" href="glossary.html#illumination">illumination</a>) is refused.</p>
+<hr>
+<h2 id="what-the-bench-checks">What the bench checks</h2>
+<p>The file names are checked as soon as the folders are set, in the note under <em>Setup &gt; Arrays</em>; the contents when the array loads, or with <strong>Check files</strong> (<a href="user_guide.html#folder-and-sweep-folder">Folder and sweep folder</a>).</p>
+<p>Loading stops with a message that names the array and what to fix when:</p>
+<table><thead><tr><th>Check</th><th>The message says</th></tr></thead><tbody>
+<tr><td>Every frequency has the same elements and the same angle grid</td><td>which frequency differs</td></tr>
+<tr><td>Each <code>.ffs</code> file's frequency matches the one in its name</td><td>the file</td></tr>
+<tr><td>Every <code>.ffs</code> file has the same phase reference (<code>Position</code>)</td><td>that the reference moved</td></tr>
+<tr><td>The files include the carrier, and at least 3 frequencies</td><td>the frequencies found</td></tr>
+<tr><td>A <code>.txt</code> table is in linear units, of a known kind (field, realized gain, gain, directivity), and its total column agrees with its components</td><td>that the export looks dB-scaled, that its total column is of an unknown kind, or that total and components disagree</td></tr>
+<tr><td>With two folders: the sweep's carrier pattern equals the array folder's</td><td>wrong folder, component or export settings</td></tr>
+<tr><td>With one folder: every file names its frequency, and no second sweep folder is set</td><td>how many files have none</td></tr>
+<tr><td>The sweep covers the channel (the geometry check, before a run)</td><td>the sweep's range and the receiver's</td></tr>
+</tbody></table>
+<hr>
+<h2 id="do-i-need-s-parameters">Do I need S-parameters?</h2>
+<p>No. The bench uses no Touchstone (<code>.snp</code>) file, and adding one to the folder changes nothing.</p>
+<p><strong>Why.</strong> S-parameters matter when ports are driven together: in transmit, or with analog weights, each port sees an active (scan) impedance that depends on the weights, and the scan efficiency follows from it. Here the array receives, and the weights are applied digitally after each element's own receiver. Every port stays terminated in its receiver whatever the weights are, which is exactly how CST computes each embedded element pattern. Those patterns, read as realized gain, already hold each port's own mismatch and the power coupled into its neighbours' loads.</p>
+<p>Two receive effects would need S-parameters, and neither is in this bench: receivers whose input impedance differs from CST's port impedance, and receiver noise coupled between the elements. Both also need the receivers' noise and impedance data. The bench takes the noise as independent from element to element.</p>
+<hr>
+<h2 id="checklist">Checklist</h2>
+<ul><li>The whole array simulated, every port excited in turn.</li><li>Far fields at the carrier and across the channel, at least 3 frequencies; 5 MHz steps for 20 MHz Wi-Fi.</li><li>θ 0–180°, φ 0–359°, 1° steps, the same in every file.</li><li>One far-field origin for every port and frequency.</li><li><code>.ffs</code>, or <code>.txt</code> as field (V/m) or realized gain, in linear units.</li><li>CST's file names kept: <code>(f=...)</code> and <code>[port]</code>.</li><li>One folder per array; added in <em>Setup &gt; Arrays</em>, the component chosen, then <strong>Check</strong>.</li></ul>
+<p>The two arrays in <code>examples/</code> show both formats: irregular_array_4 (<code>.ffs</code>, Copol) and patchs_with_monopoles (V/m <code>.txt</code>, Cross), each with a sweep over 2390–2410 MHz.</p>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

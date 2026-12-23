@@ -54,7 +54,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 }
 </style></head>
 <body>
-<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="figures.html" class="here">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html">Your arrays</a><a href="figures.html" class="here">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
 <h1 id="reading-the-figures">Reading the figures</h1>
 <p>Every plot the app draws has its own page: what it is for, what it shows, its controls, how to read it, and the definitions behind it. In the app, the <strong>?</strong> at a plot's top-left corner (for the tiles, at the last tile's top right) opens its page.</p>
 <p>The colours mean the same thing on every plot, in the app, in the reports and on these pages. The pictures are drawn in the light theme; the dark theme uses lighter shades of the same colours.</p>
@@ -73,6 +73,8 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <div class="thumbs"><a href="figure_window.html"><img src="figures/plot_window.png" alt="The loading window"><b>The loading window</b><span>Whether max SINR's loading sits above the leak and below the jammer.</span></a><a href="figure_loss.html"><img src="figures/plot_loss.png" alt="The estimated loss"><b>The estimated loss</b><span>A rough idea of what the loading costs, before any run.</span></a><a href="figure_monte_carlo.html"><img src="figures/plot_mc.png" alt="The Monte-Carlo check"><b>The Monte-Carlo check</b><span>Whether the loading formula holds on your array.</span></a></div>
 <h2 id="sweep">Sweep</h2>
 <div class="thumbs"><a href="figure_sweep.html"><img src="figures/plot_sweep_max.png" alt="The SNR × JNR maps"><b>The SNR × JNR maps</b><span>The methods over every SNR and JNR at once.</span></a></div>
+<h2 id="jammer-map">Jammer map</h2>
+<div class="thumbs"><a href="figure_jammer_map.html"><img src="figures/plot_map_gap.png" alt="The jammer map"><b>The jammer map</b><span>The loss for a jammer at every direction, and how much of the sky is safe.</span></a></div>
 <hr>
 <h2 id="the-reports">The reports</h2>
 <p><strong>Export HTML</strong> on the Single run tab writes one self-contained page: the summary table, the warnings, the per-packet MER and output SINR, the jammer strip, and each method's beam at the last packet (the map and the cut at constant θ through the jammer), then the configuration. On the Sweep tab it writes the settings, the warnings, and for every array the maps of the loss to the oracle, the loss to no jammer and the mean rate, then the configuration. The plots are the ones described here, drawn in the light theme.</p>

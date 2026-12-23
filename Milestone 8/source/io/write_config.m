@@ -43,7 +43,7 @@ for k = 1:numel(arrays)
         pad(sprintf('    folder: %s', folder_text(a.folder, same_folder, source_folder)), ...
             '# CST exports, one file per element (.txt or .ffs)'), ...
         pad(sprintf('    sweep_folder: %s', folder_text(a.sweep_folder, same_folder, source_folder)), ...
-            '# CST frequency sweep; null: linear-phase band'), ...
+            '# CST frequency sweep in its own folder; null: the array folder is the sweep if it holds several frequencies, else a linear-phase band'), ...
         pad(sprintf('    component: %s', text(a.component)), ...
             '# polarization component read from the exports')}]; %#ok<AGROW>
 end
@@ -147,6 +147,13 @@ pad(['  packets_max: ' v(config.run.packets_max)], '# a run that would need more
 ['  jnr_port_db: ' v(config.sweep.jnr_port_db)]
 pad(['  loading: ' v(config.sweep.loading)], '# fixed: the loading above in every cell; rule: the rule at each cell''s SNR')
 pad(['  workers: ' v(config.sweep.workers)], '# 0: a plain loop. More: a pool, when the Parallel Computing Toolbox is present')
+''
+'jammer_map:                         # the Jammer map tab: a jammer at every direction, the signal at geometry.signal'
+pad(['  theta_deg: ' v(config.jammer_map.theta_deg)], '# the jammer''s theta range, [min, max]')
+pad(['  phi_deg: ' v(config.jammer_map.phi_deg)], '# its phi range; at most 360 degrees (min + 360 is min again, counted once)')
+pad(['  step_deg: ' v(config.jammer_map.step_deg)], '# one direction every step in theta and in phi')
+['  snr_port_db: ' v(config.jammer_map.snr_port_db)]
+['  jnr_port_db: ' v(config.jammer_map.jnr_port_db)]
 ''
 'advanced:                           # [validated value]. Any other value flags every result'
 pad(['  forgetting_lambda: ' v(config.advanced.forgetting_lambda)], '# [0.9] both methods'' memory, about 1/(1 - lambda) = 10 packets')

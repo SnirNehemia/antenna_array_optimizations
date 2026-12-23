@@ -49,6 +49,8 @@ classdef NotMyJamApp < handle
         VALIDATED = struct('forgetting_lambda', 0.9, 'block_us', 4, 'quiet_threshold_db', 3, ...
                            'gap_mvdr_loading', 1, 'f1_threshold_db', 2);
         SECONDS_PER_SAMPLE = 0.045 / 2080;   % measured: a Wi-Fi 20 MHz step (2080 samples), irregular_array_4, one worker
+        SECONDS_PER_PREVIEW = 0.009;         % measured: one direction and build of a jammer map, irregular_array_4, one core
+        PROGRESS_INTERVAL_S = 0.2;           % the progress dialog's redraws, at most this often
         COLOURS = struct('error', [0.75, 0.1, 0.1], 'warning', [0.62, 0.42, 0], 'ok', [0.1, 0.45, 0.1], ...
                          'error_field', [1, 0.85, 0.85], 'muted', [0.35, 0.35, 0.35]);
         COLOURS_DARK = struct('error', [1, 0.45, 0.45], 'warning', [0.98, 0.75, 0.3], 'ok', [0.45, 0.85, 0.45], ...
@@ -155,8 +157,31 @@ classdef NotMyJamApp < handle
         sweep_unit
         sweep_limits = struct('dB', [], 'Mbps', [])   % chosen [min, max] per unit; [] automatic
         sweep_raw = []                       % the configuration the sweep ran with
+        map_tab
+        map_result = []
+        map_raw = []                         % the configuration the map ran with
+        map_array
+        map_reference
+        map_metric
+        map_axes
+        map_panels                           % the panels under the maps (show_map_readout)
+        files_note                           % what the arrays' folders hold, and whether they match
+        array_problems = {}                  % the folders do not match, or a load failed
+        array_warnings = {}
+        load_errors                          % model_key -> why the last load failed
+        map_auto                             % the colour scale: automatic, or min and max
+        map_min
+        map_max
+        map_unit
+        map_limits = struct('dB', [], 'Mbps', [])   % chosen [min, max] per unit; [] automatic
+        map_table
+        map_table_note
+        map_guard_box
+        map_estimate
+        map_signal_note
         single_raw = []                      % the configuration the single run ran with
         run_buttons = gobjects(0)
+        progress_clock = []                  % tic of the progress dialog's last redraw
 
         test_mode = false
         prefs
@@ -191,6 +216,7 @@ classdef NotMyJamApp < handle
             end
             obj.test_mode = options.test;
             obj.models = containers.Map();
+            obj.load_errors = containers.Map();
             obj.seconds_per_sample = NotMyJamApp.SECONDS_PER_SAMPLE;
             obj.prefs = obj.load_prefs();
             obj.theme = 'light';
@@ -262,7 +288,15 @@ classdef NotMyJamApp < handle
                 'search_window', obj.search_window, 'search_found', obj.search_found, ...
                 'seed_items', {obj.single_seed.Items}, 'pairs_columns', {obj.pairs_table.ColumnName}, ...
                 'loading_items', {obj.bindings(arrayfun(@(b) isequal(b.path, {'sweep', 'loading'}), ...
-                    obj.bindings)).widget.Items});
+                    obj.bindings)).widget.Items}, ...
+                'map_result', obj.map_result, 'map_table', {obj.map_table.Data}, ...
+                'map_columns', {obj.map_table.ColumnName}, 'map_note', text(obj.map_table_note), ...
+                'map_hover', obj.map_read_text(), 'map_items', {obj.map_array.Items}, ...
+                'files_note', text(obj.files_note), 'array_problems', {obj.array_problems}, 'map_estimate', text(obj.map_estimate), ...
+                'map_signal', text(obj.map_signal_note), 'map_clim', obj.map_axes(1).CLim, ...
+                'map_titles', {arrayfun(@(ax) strjoin(cellstr(ax.Title.String), ' '), obj.map_axes, ...
+                    'UniformOutput', false)}, 'map_visible', {arrayfun(@(ax) ax.Visible, obj.map_axes, ...
+                    'UniformOutput', false)}, 'map_tab', obj.map_tab);
         end
 
         function test_do(obj, action, varargin)
@@ -329,6 +363,33 @@ classdef NotMyJamApp < handle
                     obj.on_mc();
                 case 'sweep'
                     obj.on_sweep(varargin{1});
+                case 'map'
+                    obj.on_map();
+                case 'map_view'                 % reference item, metric item
+                    obj.map_reference.Value = varargin{1};
+                    obj.map_metric.Value = varargin{2};
+                    obj.draw_map();
+                case 'map_guard'                % true | false: leave out the guard sector
+                    obj.map_guard_box.Value = varargin{1};
+                    obj.fill_map_table();
+                case 'map_hover'                % theta, phi (deg)
+                    obj.show_map_readout(obj.map_readout(varargin{1}, varargin{2}), '');
+                case 'sweep_folder'             % row, folder ([]: none)
+                    obj.raw.arrays{varargin{1}}.sweep_folder = varargin{2};
+                    obj.changed();
+                case 'arrays'                   % the list of arrays (cell of struct)
+                    obj.raw.arrays = varargin{1};
+                    obj.changed();
+                case 'check_files'
+                    obj.on_check_files();
+                case 'map_direction'            % theta, phi (deg): as Run in the click's dialog
+                    obj.run_map_direction(varargin{1}, varargin{2});
+                case 'export_map'               % kind, path
+                    if strcmp(varargin{1}, 'csv')
+                        export_csv(obj.map_result, varargin{2});
+                    else
+                        export_html(obj.map_result, varargin{2}, [], obj.map_raw, obj.map_limits);
+                    end
                 case 'sweep_view'               % reference, metric, rate
                     obj.sweep_reference.Value = varargin{1};
                     obj.sweep_metric.Value = varargin{2};
@@ -413,6 +474,15 @@ classdef NotMyJamApp < handle
             obj.calc_mc_label.Value = '';
             obj.calc_mc_table.Data = {};
             obj.sweep_hover.Value = 'Run a preview or a simulation.';
+            obj.map_result = [];
+            for ax = obj.map_axes
+                cla(ax);
+                colorbar(ax, 'off');
+                title(ax, '');
+            end
+            obj.map_table.Data = {};
+            obj.map_table_note.Value = '';
+            obj.show_map_readout([], obj.map_idle_note());
         end
 
         function populate(obj)
@@ -448,7 +518,15 @@ classdef NotMyJamApp < handle
             if isempty(names)
                 names = {'(no array)'};
             end
-            for dropdown = [obj.single_array, obj.calc_array, obj.sweep_array]
+            % A tab showing results keeps the arrays they were made with.
+            dropdowns = [obj.single_array, obj.calc_array];
+            if isempty(obj.sweep_result)
+                dropdowns(end + 1) = obj.sweep_array;
+            end
+            if isempty(obj.map_result)
+                dropdowns(end + 1) = obj.map_array;
+            end
+            for dropdown = dropdowns
                 previous = dropdown.Value;
                 dropdown.Items = names;
                 if ismember(previous, names)
@@ -504,6 +582,8 @@ classdef NotMyJamApp < handle
                 obj.cfg_warnings = {};
                 obj.cfg_error = err.message;
             end
+            obj.update_array_files();
+            obj.show_map_readout([], obj.map_idle_note());
             obj.update_geometry();
             obj.update_estimates();
             obj.update_sweep_loading();
@@ -542,11 +622,14 @@ classdef NotMyJamApp < handle
             for b = obj.run_buttons(arrayfun(@(x) isa(x, 'matlab.ui.control.Button'), obj.run_buttons))
                 b.Tooltip = b.UserData;
             end
-            notes = [obj.cfg_warnings(:).', obj.geometry_warnings(:).'];
+            notes = [obj.cfg_warnings(:).', obj.array_warnings(:).', obj.geometry_warnings(:).'];
             if ~obj.cfg.validated
                 notes = [{'Advanced values outside the validated settings: every result is flagged.'}, notes];
             end
-            if isempty(notes)
+            if ~isempty(obj.array_problems)                  % the other arrays can still run: no buttons off
+                obj.status_label.Value = ['Array error (Setup > Arrays): ', strjoin(obj.array_problems, '  |  ')];
+                obj.status_label.FontColor = obj.colour('error');
+            elseif isempty(notes)
                 obj.status_label.Value = 'Configuration valid. No warnings.';
                 obj.status_label.FontColor = obj.colour('ok');
             else
@@ -570,6 +653,8 @@ classdef NotMyJamApp < handle
                 where = 'Loading calculator';
             elseif startsWith(key, 'sweep') || startsWith(key, 'geometry.pairs')
                 where = 'Sweep';
+            elseif startsWith(key, 'jammer_map')
+                where = 'Jammer map';
             else
                 where = 'the configuration file';
             end
@@ -743,8 +828,8 @@ classdef NotMyJamApp < handle
             obj.populate_arrays();
             obj.changed();
             uialert(obj.fig, sprintf(['Added %s. Choose its polarization component in the table (Copol / ' ...
-                'Cross for patch arrays, Theta / Phi for dipoles), and its CST sweep folder if there is ' ...
-                'one (Browse sweep).'], name), 'Array added', 'Icon', 'info');
+                'Cross for patch arrays, Theta / Phi for dipoles). If its frequency sweep is in another folder, ' ...
+                'point to it with Sweep folder...'], name), 'Array added', 'Icon', 'info');
         end
 
         function on_browse_sweep(obj)
@@ -815,10 +900,15 @@ classdef NotMyJamApp < handle
             end
         end
 
+        function key = model_key(obj, a)
+            key = sprintf('%s|%s|%s|%.12g', a.folder, a.sweep_folder, a.component, obj.cfg.carrier_hz);
+        end
+
         function model = get_model(obj, index)
         % The array, loaded once per session (its folder, sweep and component).
+        % A load that fails is remembered for the Arrays section's note.
             a = obj.cfg.arrays(index);
-            key = sprintf('%s|%s|%s|%.12g', a.folder, a.sweep_folder, a.component, obj.cfg.carrier_hz);
+            key = obj.model_key(a);
             if isKey(obj.models, key)
                 model = obj.models(key);
                 return
@@ -826,9 +916,89 @@ classdef NotMyJamApp < handle
             dialog = uiprogressdlg(obj.fig, 'Title', 'Loading the array', 'Indeterminate', 'on', ...
                 'Message', sprintf('Reading %s (and its sweep): a few seconds.', a.name));
             closer = onCleanup(@() close(dialog));
-            model = array_load(a, obj.cfg.carrier_hz);
+            try
+                model = array_load(a, obj.cfg.carrier_hz);
+            catch err
+                obj.load_errors(key) = err.message;
+                obj.update_array_files();
+                obj.update_status();
+                rethrow(err);
+            end
+            if isKey(obj.load_errors, key)
+                remove(obj.load_errors, key);
+            end
             obj.models(key) = model;
             obj.update_sweep_loading();                          % its L can now be given in numbers
+            obj.update_array_files();
+            obj.update_status();
+        end
+
+        function update_array_files(obj)
+        % The note under the array table: what each array's folders hold, and
+        % whether they fit together (check_array_files, by the file names;
+        % once loaded, by the patterns too).
+            obj.array_problems = {};
+            obj.array_warnings = {};
+            if isempty(obj.cfg)
+                obj.files_note.Value = 'The folders are checked once the configuration has no error (see the status bar).';
+                obj.files_note.FontColor = obj.colour('muted');
+                return
+            end
+            lines = cell(1, numel(obj.cfg.arrays));
+            for k = 1:numel(obj.cfg.arrays)
+                a = obj.cfg.arrays(k);
+                key = obj.model_key(a);
+                [problems, note, warnings] = check_array_files(a, obj.cfg.carrier_hz, 1e6 * obj.cfg.link.samples_per_us);
+                if isempty(problems) && isKey(obj.load_errors, key)
+                    problems = {strrep(obj.load_errors(key), [a.name, ': '], '')};
+                end
+                named = @(texts) cellfun(@(x) sprintf('%s: %s', a.name, x), texts, 'UniformOutput', false);
+                obj.array_problems = [obj.array_problems, named(problems)];
+                obj.array_warnings = [obj.array_warnings, named(warnings)];
+                if ~isempty(problems)
+                    lines{k} = sprintf('%s: ERROR: %s.', a.name, strjoin(problems, '; '));
+                else
+                    state = 'names match, patterns not compared yet';
+                    if isKey(obj.models, key)
+                        state = 'all matches';
+                    end
+                    lines{k} = sprintf('%s: %s; %s.', a.name, note, state);
+                    if ~isempty(warnings)
+                        lines{k} = sprintf('%s: %s. WARNING: %s.', a.name, note, warnings{1});
+                    end
+                end
+            end
+            obj.files_note.Value = lines;
+            if ~isempty(obj.array_problems)
+                obj.files_note.FontColor = obj.colour('error');
+            elseif ~isempty(obj.array_warnings)
+                obj.files_note.FontColor = obj.colour('warning');
+            else
+                obj.files_note.FontColor = obj.colour('ok');
+            end
+        end
+
+        function failed = on_check_files(obj)
+        % Check files: read every array again and compare its folders.
+            failed = {};
+            if isempty(obj.cfg)
+                uialert(obj.fig, obj.cfg_error, 'Fix the configuration first');
+                return
+            end
+            for k = 1:numel(obj.cfg.arrays)
+                key = obj.model_key(obj.cfg.arrays(k));
+                if isKey(obj.models, key)
+                    remove(obj.models, key);                     % the files may have changed
+                end
+                try
+                    obj.get_model(k);
+                catch err
+                    failed{end + 1} = err.message; %#ok<AGROW>
+                end
+            end
+            if ~isempty(failed)
+                uialert(obj.fig, strjoin(failed, newline), 'The arrays'' files');
+            end
         end
 
         function update_geometry(obj)
@@ -914,6 +1084,8 @@ classdef NotMyJamApp < handle
                 obj.run_label.Value = '';
                 obj.single_estimate.Text = '';
                 obj.sweep_estimate.Value = '';
+                obj.map_estimate.Value = '';
+                obj.map_signal_note.Value = '';
                 return
             end
             r = obj.cfg.run;
@@ -936,6 +1108,14 @@ classdef NotMyJamApp < handle
                 ' Simulate: about %s with %d workers (fewer if no pool). Preview: seconds.'], n_cells, ...
                 size(obj.cfg.geometry.pairs, 1), n_runs, numel(obj.cfg.arrays), n_sweep, r.n_steps, ...
                 duration_text(seconds), obj.cfg.sweep.workers);
+            [theta, phi] = bench_map_directions(obj.cfg.jammer_map);
+            n_previews = numel(theta) * numel(phi) * n_runs * numel(obj.cfg.arrays);
+            obj.map_estimate.Value = sprintf(['%d directions (%d in theta x %d in phi) x %d builds x %d arrays = ' ...
+                '%d previews: about %s.'], numel(theta) * numel(phi), numel(theta), numel(phi), n_runs, ...
+                numel(obj.cfg.arrays), n_previews, duration_text(n_previews * NotMyJamApp.SECONDS_PER_PREVIEW));
+            obj.map_signal_note.Value = { ...
+                sprintf('Runs %s (Setup > Arrays).', strjoin({obj.cfg.arrays.name}, ', ')), ...
+                sprintf('Signal at theta %g, phi %g deg; loading as in Setup.', obj.cfg.geometry.signal)};
         end
 
         function on_pairs_edit(obj)
@@ -1139,14 +1319,31 @@ classdef NotMyJamApp < handle
             end
         end
 
+        function swept = folder_holds_sweep(obj, k)
+        % True when array k's folder holds exports at several frequencies: it is its own sweep.
+            swept = false;
+            try
+                if ~isempty(obj.cfg) && numel(obj.cfg.arrays) >= k
+                    hz = folder_frequencies(obj.cfg.arrays(k).folder);
+                    swept = numel(unique(hz(~isnan(hz)))) > 1;
+                end
+            catch
+            end
+        end
+
         function text = section_summary(obj, key)
         % One line of a section's settings, from the configuration as it is.
             r = obj.raw;
             try
                 switch key
                     case 'arrays'
-                        names = cellfun(@(a) sprintf('%s (%s%s)', to_text(a.name), to_text(a.component), ...
-                            pick(isempty(a.sweep_folder), '', ', with sweep')), r.arrays, 'UniformOutput', false);
+                        names = cell(1, numel(r.arrays));
+                        for k = 1:numel(r.arrays)
+                            a = r.arrays{k};
+                            swept = ~isempty(a.sweep_folder) || obj.folder_holds_sweep(k);
+                            names{k} = sprintf('%s (%s%s)', to_text(a.name), to_text(a.component), ...
+                                pick(swept, ', with sweep', ''));
+                        end
                         text = sprintf('%s; carrier %.4g GHz', strjoin(names, ', '), double(r.carrier_hz) / 1e9);
                     case 'directions'
                         g = r.geometry;
@@ -1399,7 +1596,15 @@ classdef NotMyJamApp < handle
             obj.update_estimates();
         end
 
-        function keep_going = progress(~, dialog, done, total)
+        function keep_going = progress(obj, dialog, done, total)
+        % The dialog redrawn at most every PROGRESS_INTERVAL_S, and at the
+        % end: a redraw costs more than a preview, and a map has thousands.
+            keep_going = true;
+            if done < total && ~isempty(obj.progress_clock) && ...
+                    toc(obj.progress_clock) < NotMyJamApp.PROGRESS_INTERVAL_S
+                return
+            end
+            obj.progress_clock = tic;
             dialog.Value = done / total;
             dialog.Message = sprintf('%d of %d runs done.', done, total);
             drawnow;
@@ -1971,14 +2176,16 @@ classdef NotMyJamApp < handle
             if ~isempty(obj.cfg_error)
                 return
             end
-            obj.single_array.Value = obj.sweep_array.Value;
-            obj.tabs.SelectedTab = obj.single_tab;
-            obj.on_single_run();
+            obj.run_result_array(obj.sweep_array.Value);
         end
 
         function on_mouse_move(obj)
             if obj.tabs.SelectedTab == obj.single_tab && ~isempty(obj.single_result)
                 obj.single_hover();
+                return
+            end
+            if obj.tabs.SelectedTab == obj.map_tab
+                obj.map_hover_move();
                 return
             end
             s = obj.sweep_result;
@@ -2069,6 +2276,314 @@ classdef NotMyJamApp < handle
                             uialert(obj.fig, err.message, 'Export');
                         end
                     end
+            end
+        end
+    end
+
+    % ══════════════════════════════════════════════════════════════
+    % JAMMER MAP
+    % ══════════════════════════════════════════════════════════════
+    methods (Access = private)
+
+        function on_map(obj)
+            if isempty(obj.cfg)
+                return
+            end
+            models = cell(1, numel(obj.cfg.arrays));
+            try
+                for a = 1:numel(obj.cfg.arrays)
+                    models{a} = obj.get_model(a);
+                end
+            catch err
+                uialert(obj.fig, err.message, 'Cannot load an array');
+                return
+            end
+            dialog = uiprogressdlg(obj.fig, 'Title', 'Jammer map (preview)', 'Cancelable', 'on', ...
+                'Message', 'Building the hardware and starting.');
+            closer = onCleanup(@() close(dialog));
+            progress = @(done, total) obj.progress(dialog, done, total);
+            try
+                obj.map_result = bench_jammer_map(obj.cfg, obj.cfg_warnings, models, progress);
+                obj.map_raw = obj.raw;
+            catch err
+                uialert(obj.fig, err.message, 'The map stopped');
+                return
+            end
+            obj.map_array.Items = {obj.map_result.arrays.name};
+            obj.map_array.Value = obj.map_array.Items{1};
+            obj.draw_map();
+            if obj.map_result.cancelled
+                uialert(obj.fig, ['Cancelled: the directions not computed are blank, and the summary leaves ' ...
+                    'them out.'], 'Jammer map', 'Icon', 'warning');
+            end
+        end
+
+        function [metric, reference] = map_measure(obj)
+            metric = lower(obj.map_metric.Value);
+            reference = pick(strcmp(obj.map_reference.Value, 'oracle'), 'oracle', 'nojam');
+        end
+
+        function draw_map(obj)
+            m = obj.map_result;
+            if isempty(m)
+                return
+            end
+            a = find(strcmp({m.arrays.name}, obj.map_array.Value), 1);
+            [metric, reference] = obj.map_measure();
+            unit = pick(strcmp(metric, 'rate'), 'Mbps', 'dB');
+            obj.map_unit.Text = pick(strcmp(metric, 'rate'), 'Mb/s', 'dB');
+            obj.map_auto.Value = isempty(obj.map_limits.(unit));
+            set([obj.map_min, obj.map_max], 'Enable', on_off(~obj.map_auto.Value));
+            columns = m.arrays(a).methods;
+            for k = 1:numel(obj.map_axes)
+                ax = obj.map_axes(k);
+                if k <= numel(columns)
+                    ax.Visible = 'on';
+                    drawn = gui_plots('jammer_map', ax, m, a, k, metric, reference, obj.map_limits.(unit));
+                    obj.map_min.Value = drawn(1);
+                    obj.map_max.Value = drawn(2);
+                    bar = colorbar(ax);                  % the existing one; the menus name the measure
+                    bar.Label.String = obj.map_unit.Text;
+                    image = findobj(ax, 'Type', 'image');
+                    image.ButtonDownFcn = @(~, ~) obj.on_jammer_map_click(ax.CurrentPoint(1, 1:2));
+                else
+                    cla(ax);
+                    ax.Visible = 'off';
+                    colorbar(ax, 'off');
+                    title(ax, '');
+                end
+            end
+            obj.fill_map_table();
+            obj.show_map_readout([], obj.map_idle_note());
+        end
+
+        function fill_map_table(obj)
+            if isempty(obj.map_result)
+                obj.map_table.Data = {};
+                obj.map_table_note.Value = '';
+                return
+            end
+            [metric, reference] = obj.map_measure();
+            [rows, columns, note] = bench_map_table(obj.map_result, metric, reference, obj.map_guard_box.Value);
+            obj.map_table.ColumnName = columns;
+            obj.map_table.Data = rows;
+            obj.map_table_note.Value = note;
+        end
+
+        function on_map_scale(obj, which, previous)
+        % The maps' colour scale: automatic, or the min and max typed (kept
+        % per unit, dB or Mb/s). A min not below the max is refused.
+            unit = pick(strcmp(obj.map_metric.Value, 'rate'), 'Mbps', 'dB');
+            switch which
+                case 'auto'
+                    if obj.map_auto.Value
+                        obj.map_limits.(unit) = [];
+                    else
+                        obj.map_limits.(unit) = [obj.map_min.Value, obj.map_max.Value];
+                    end
+                otherwise
+                    if obj.map_min.Value >= obj.map_max.Value
+                        field = pick(strcmp(which, 'min'), 'map_min', 'map_max');
+                        obj.(field).Value = previous;
+                        obj.show_map_readout([], 'The colour scale''s min must be below its max.');
+                        return
+                    end
+                    obj.map_limits.(unit) = [obj.map_min.Value, obj.map_max.Value];
+            end
+            obj.draw_map();
+        end
+
+        function r = map_readout(obj, theta, phi)
+        % What the panels under the maps show for the direction nearest
+        % (theta, phi), for the array and measure chosen; [] outside the map.
+            m = obj.map_result;
+            r = [];
+            [i, j] = map_index(m, theta, phi);
+            if isempty(i)
+                return
+            end
+            A = m.arrays(find(strcmp({m.arrays.name}, obj.map_array.Value), 1));
+            r = struct('direction', sprintf('%s %g%s,  %s %g%s', char(952), m.theta_deg(i), char(176), char(966), ...
+                       m.phi_deg(j), char(176)), ...
+                       'separation', sprintf('%.1f%s from the signal', m.angle_to_signal_deg(i, j), char(176)), ...
+                       'values', [], 'builds', A.n_runs(i, j), 'nojam', '', 'note', '');
+            if isempty(A.methods) || A.n_runs(i, j) == 0
+                r.note = 'Not computed: the map was cancelled.';
+                return
+            end
+            [metric, reference] = obj.map_measure();
+            for c = 1:numel(A.methods)
+                values = gui_plots('map_values', [], m, a_index(m, A.name), c, metric, reference);
+                r.values(c) = values(i, j);
+            end
+            r.nojam = sprintf('%.2f dB', A.nojam_mer_db(i, j));
+            r.note = 'Outside the guard sector.';
+            if A.in_guard(i, j)
+                r.note = 'Inside the guard sector: a null here also cancels the signal.';
+            elseif A.near_mirror(i, j) && A.is_mirror_ambiguous
+                r.note = sprintf('Near the signal''s theta-mirror (coherence %.2f): hard to tell from it.', ...
+                                 A.mirror_coherence);
+            end
+        end
+
+        function show_map_readout(obj, r, note)
+        % Fill the panels under the maps. r: from map_readout, or [] for no
+        % direction, with a note.
+            p = obj.map_panels;
+            if isempty(r)
+                r = struct('direction', char(8211), 'separation', '', 'values', [], 'builds', 0, 'nojam', '', ...
+                           'note', note);
+            end
+            p.direction.Text = r.direction;
+            p.separation.Text = r.separation;
+            p.nojam.Text = pick(isempty(r.nojam), char(8211), r.nojam);
+            p.note.Value = r.note;
+            methods = {};
+            measure = 'Reading';
+            [metric, reference] = obj.map_measure();
+            if ~isempty(obj.map_result)
+                a = a_index(obj.map_result, obj.map_array.Value);
+                methods = obj.map_result.arrays(a).methods;
+                if ~isempty(methods)
+                    [~, label] = gui_plots('map_values', [], obj.map_result, a, 1, metric, reference);
+                    measure = [upper(label(1)), label(2:end)];
+                end
+            end
+            if r.builds > 0
+                measure = sprintf('%s, median of %d builds', measure, r.builds);
+            end
+            p.measure.Title = measure;
+            dark = strcmp(obj.theme, 'dark');
+            for c = 1:numel(p.names)
+                p.names(c).Text = '';
+                p.values(c).Text = '';
+                if c > numel(methods)
+                    continue
+                end
+                p.names(c).Text = gui_plots('label', methods{c});
+                p.names(c).FontColor = gui_plots('colour', methods{c}, dark);
+                p.values(c).Text = char(8211);
+                p.values(c).FontColor = obj.colour('muted');
+                if c <= numel(r.values)
+                    p.values(c).Text = sprintf(pick(strcmp(metric, 'rate'), '%.1f', '%.2f'), r.values(c));
+                    if ~strcmp(metric, 'rate')               % as the single run's tiles
+                        level = pick(r.values(c) < 1, 'ok', pick(r.values(c) < 3, 'warning', 'error'));
+                        p.values(c).FontColor = obj.colour(level);
+                    end
+                end
+            end
+        end
+
+        function text = map_read_text(obj)
+        % The panels as one text (tests).
+            p = obj.map_panels;
+            text = strjoin([{p.direction.Text, p.separation.Text, p.measure.Title}, ...
+                arrayfun(@(n, v) sprintf('%s %s', n.Text, v.Text), p.names, p.values, 'UniformOutput', false), ...
+                {['no jammer ', p.nojam.Text], strjoin(cellstr(p.note.Value), ' ')}], ' | ');
+        end
+
+        function note = map_idle_note(obj)
+        % The note while no direction is under the mouse.
+            if isempty(obj.map_result)
+                note = 'No map yet: press Map (preview), or Ctrl+R.';
+                return
+            end
+            note = 'Hover over a map to read it. Preview: a continuous jammer, settled.';
+            if ~obj.map_result.validated
+                note = 'Advanced values outside the validated settings.';
+            end
+            names = cellfun(@(a) to_text(a.name), obj.raw.arrays, 'UniformOutput', false);
+            if ~isequal(names(:), reshape({obj.map_result.arrays.name}, [], 1))
+                note = 'Setup > Arrays has changed since this map. Run it again.';
+            end
+        end
+
+        function map_hover_move(obj)
+            if isempty(obj.map_result)
+                return
+            end
+            for ax = obj.map_axes
+                if strcmp(ax.Visible, 'off')
+                    continue
+                end
+                point = ax.CurrentPoint(1, 1:2);
+                if inside(ax, point)
+                    r = obj.map_readout(point(2), point(1));
+                    if ~isempty(r)
+                        obj.show_map_readout(r, '');
+                    end
+                    return
+                end
+            end
+        end
+
+        function on_jammer_map_click(obj, point)
+        % A click on a direction: run it as a single run, once the user
+        % agrees (it changes Setup).
+            m = obj.map_result;
+            if isempty(m)
+                return
+            end
+            [i, j] = map_index(m, point(2), point(1));
+            if isempty(i)
+                return
+            end
+            message = sprintf(['Run the jammer at theta %g, phi %g deg on %s as a single run, SNR %g dB and JNR %g dB ' ...
+                'per port? This sets Setup > Directions (the signal at theta %g, phi %g deg, the jammer here) and ' ...
+                'Setup > Power. The map is a preview of a continuous jammer; the single run simulates the packets ' ...
+                'with Setup > Jammer''s jammer.'], m.theta_deg(i), m.phi_deg(j), obj.map_array.Value, ...
+                m.snr_port_db, m.jnr_port_db, m.signal_deg);
+            choice = uiconfirm(obj.fig, message, 'Run this direction', 'Options', {'Run', 'Cancel'}, ...
+                               'DefaultOption', 1, 'CancelOption', 2);
+            if strcmp(choice, 'Run')
+                obj.run_map_direction(m.theta_deg(i), m.phi_deg(j));
+            end
+        end
+
+        function run_map_direction(obj, theta, phi)
+        % Setup takes the map's signal, SNR, JNR and this jammer direction;
+        % the single run runs it.
+            m = obj.map_result;
+            obj.raw.power.snr_port_db = m.snr_port_db;
+            obj.raw.power.jnr_port_db = m.jnr_port_db;
+            obj.raw.geometry.signal = struct('theta_deg', m.signal_deg(1), 'phi_deg', m.signal_deg(2));
+            obj.raw.geometry.jammer = struct('theta_deg', theta, 'phi_deg', mod(phi, 360));
+            obj.changed();
+            obj.run_result_array(obj.map_array.Value);
+        end
+
+        function run_result_array(obj, name)
+        % The single run of a result's array, if Setup still has it.
+            if ~isempty(obj.cfg_error)
+                return
+            end
+            if ~ismember(name, obj.single_array.Items)
+                uialert(obj.fig, sprintf('Setup > Arrays no longer has %s.', name), 'Not run');
+                return
+            end
+            obj.single_array.Value = name;
+            obj.tabs.SelectedTab = obj.single_tab;
+            obj.on_single_run();
+        end
+
+        function on_map_file(obj, kind)
+            if isempty(obj.map_result)
+                uialert(obj.fig, 'Make a map first.', 'Export');
+                return
+            end
+            [file, folder] = uiputfile(['*.', kind], 'Export the jammer map', ['jammer_map.', kind]);
+            figure(obj.fig);
+            if isequal(file, 0)
+                return
+            end
+            try
+                if strcmp(kind, 'csv')
+                    export_csv(obj.map_result, fullfile(folder, file));
+                else
+                    export_html(obj.map_result, fullfile(folder, file), [], obj.map_raw, obj.map_limits);
+                end
+            catch err
+                uialert(obj.fig, err.message, 'Export');
             end
         end
     end
@@ -2197,6 +2712,7 @@ classdef NotMyJamApp < handle
             obj.fig.Theme = name;
             obj.menu_dark.Checked = on_off(strcmp(name, 'dark'));
             obj.colour_groups();
+            obj.update_array_files();
             obj.update_status();
             obj.redraw_all();
             if ~obj.test_mode
@@ -2221,6 +2737,7 @@ classdef NotMyJamApp < handle
             end
             obj.draw_single();
             obj.draw_sweep();
+            obj.draw_map();
         end
 
         function target = tab_help(obj)
@@ -2231,6 +2748,8 @@ classdef NotMyJamApp < handle
                     target = 'max_sinr.html#the-loading-window';
                 case 'Single run'
                     target = 'user_guide.html#single-run';
+                case 'Jammer map'
+                    target = 'user_guide.html#jammer-map';
                 otherwise
                     target = 'user_guide.html#sweep';
             end
@@ -2390,6 +2909,8 @@ classdef NotMyJamApp < handle
                     obj.run_on_tab(obj.calc_tab, @() obj.on_compute());
                 case 'Sweep'
                     obj.run_on_tab(obj.sweep_tab, @() obj.on_sweep('preview'));
+                case 'Jammer map'
+                    obj.run_on_tab(obj.map_tab, @() obj.on_map());
                 otherwise
                     obj.run_on_tab(obj.single_tab, @() obj.on_single_run());
             end
@@ -2451,6 +2972,7 @@ classdef NotMyJamApp < handle
             obj.calc_tab = uitab(obj.tabs, 'Title', 'Loading calculator');
             obj.single_tab = uitab(obj.tabs, 'Title', 'Single run');
             obj.sweep_tab = uitab(obj.tabs, 'Title', 'Sweep');
+            obj.map_tab = uitab(obj.tabs, 'Title', 'Jammer map');
 
             obj.status_label = note_area(top);
 
@@ -2458,6 +2980,7 @@ classdef NotMyJamApp < handle
             obj.build_single_tab();
             obj.build_calc_tab();
             obj.build_sweep_tab();
+            obj.build_map_tab();
             obj.build_setup_tab();
             obj.build_menus();
             obj.fig.WindowButtonMotionFcn = @(~, ~) obj.on_mouse_move();
@@ -2487,6 +3010,7 @@ classdef NotMyJamApp < handle
                      'Single run', @() obj.run_on_tab(obj.single_tab, @() obj.on_single_run()); ...
                      'Sweep: preview', @() obj.run_on_tab(obj.sweep_tab, @() obj.on_sweep('preview')); ...
                      'Sweep: simulate', @() obj.run_on_tab(obj.sweep_tab, @() obj.on_sweep('simulate')); ...
+                     'Jammer map', @() obj.run_on_tab(obj.map_tab, @() obj.on_map()); ...
                      'Loading calculator: compute', @() obj.run_on_tab(obj.calc_tab, @() obj.on_compute()); ...
                      'Check the geometry', @() obj.run_on_tab(obj.setup_tab, @() obj.on_check_geometry(true))};
             for k = 1:size(items, 1)
@@ -2498,7 +3022,7 @@ classdef NotMyJamApp < handle
             help = uimenu(obj.fig, 'Text', 'Help');
             pages = {'Overview', 'index.html'; 'Gap MVDR', 'gap_mvdr.html'; 'Max SINR', 'max_sinr.html'; ...
                      'The simulator', 'simulator.html'; 'User guide', 'user_guide.html'; ...
-                     'Reading the figures', 'figures.html'; ...
+                     'Preparing your arrays', 'inputs.html'; 'Reading the figures', 'figures.html'; ...
                      'Validation', 'validation.html'; 'Glossary', 'glossary.html'};
             uimenu(help, 'Text', 'This tab    F1', 'MenuSelectedFcn', @(~, ~) obj.open_help(obj.tab_help()));
             uimenu(help, 'Text', 'Search the documentation...    Ctrl+F', 'MenuSelectedFcn', @(~, ~) obj.on_search());
@@ -2509,7 +3033,8 @@ classdef NotMyJamApp < handle
             end
             uimenu(help, 'Text', 'Keyboard shortcuts', 'Separator', 'on', 'MenuSelectedFcn', @(~, ~) uialert(obj.fig, ...
                 sprintf(['Ctrl+O  open a configuration\nCtrl+S  save it\nCtrl+R  run this tab (Setup and ' ...
-                'Single run: the single run; Loading calculator: compute; Sweep: the preview)\nCtrl+F  search ' ...
+                'Single run: the single run; Loading calculator: compute; Sweep: the preview; Jammer map: the map)' ...
+                '\nCtrl+F  search ' ...
                 'the documentation\nF1  this tab''s help\n\nA field''s new value counts once you press Enter or ' ...
                 'leave the field.']), ...
                 'Keyboard shortcuts', 'Icon', 'info'));
@@ -2548,10 +3073,10 @@ classdef NotMyJamApp < handle
             right.Layout.Column = 2;
 
             % ── arrays ──
-            panel = obj.add_section(left, 'arrays', 'Arrays', '(CST exports; the sweep folder is optional)', ...
+            panel = obj.add_section(left, 'arrays', 'Arrays', '(set the sweep folder only if the sweep is not in the folder)', ...
                                     'user_guide.html#your-own-cst-exports', 'array');
-            g = uigridlayout(panel, [2, 1]);
-            g.RowHeight = {96, 26};
+            g = uigridlayout(panel, [3, 1]);
+            g.RowHeight = {96, 26, 72};
             obj.array_table = uitable(g, 'ColumnName', {'name', 'folder', 'sweep folder', 'component'}, ...
                 'ColumnEditable', [true, true, true, true], 'RowName', {}, 'Tag', 'scrolls', ...
                 'ColumnFormat', {'char', 'char', 'char', NotMyJamApp.COMPONENTS}, ...
@@ -2560,9 +3085,10 @@ classdef NotMyJamApp < handle
                 obj.array_table.Tooltip = ['One row per array. Folders: relative to the configuration file, or ' ...
                     'absolute. Component: Copol / Cross for patch arrays, Theta / Phi for dipoles.'];
             end
-            buttons = uigridlayout(g, [1, 5]);
+            buttons = uigridlayout(g, [1, 6]);
             buttons.Padding = [0, 0, 0, 0];
-            buttons.ColumnWidth = {'fit', 'fit', 'fit', 'fit', '1x'};
+            buttons.ColumnWidth = {'fit', 'fit', 'fit', 'fit', 'fit', '1x'};
+            buttons.ColumnSpacing = 5;
             uibutton(buttons, 'Text', 'Add array...', 'Tooltip', ...
                 'Add an array: choose the folder of its CST element exports', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_add_array());
@@ -2570,16 +3096,22 @@ classdef NotMyJamApp < handle
                 'Point the selected array at another folder of CST element exports', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_change_folder());
             uibutton(buttons, 'Text', 'Sweep folder...', 'Tooltip', ...
-                'The selected array''s CST frequency sweep (optional; empty: a linear-phase band)', ...
+                ['The selected array''s CST frequency sweep, if it is in a folder of its own (optional). Empty: ' ...
+                 'the array folder is the sweep when it holds several frequencies, otherwise the band is linear-phase'], ...
                 'ButtonPushedFcn', @(~, ~) obj.on_browse_sweep());
             uibutton(buttons, 'Text', 'Remove', 'Tooltip', 'Remove the selected array', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_remove_array());
+            uibutton(buttons, 'Text', 'Check files', 'Tooltip', ...
+                ['Read every array''s files again and compare the sweep''s carrier pattern with the folder''s: ' ...
+                 'a few seconds each'], 'ButtonPushedFcn', @(~, ~) obj.on_check_files());
             row = uigridlayout(buttons, [1, 3]);
             row.Padding = [0, 0, 0, 0];
-            row.ColumnWidth = {'1x', 'fit', 105};
+            row.ColumnWidth = {'1x', 'fit', 95};
+            row.ColumnSpacing = 4;
             uilabel(row, 'Text', '');
             uilabel(row, 'Text', 'carrier (Hz)', 'HorizontalAlignment', 'right');
             obj.bind(uieditfield(row, 'numeric', 'ValueDisplayFormat', '%.10g'), {'carrier_hz'}, 'number');
+            obj.files_note = note_area(g);
 
             % ── hardware ──
             panel = obj.add_section(left, 'hardware', 'Simulated hardware', '(calibration errors: the truth)', ...
@@ -2972,7 +3504,7 @@ classdef NotMyJamApp < handle
             g.ColumnWidth = {470, '1x'};
             controls = uigridlayout(g, [13, 2]);
             controls.ColumnWidth = {'1x', 230};
-            controls.RowHeight = {24, 24, 24, 36, 24, 54, 56, 26, 54, 30, 28, 28, '1x'};
+            controls.RowHeight = {24, 24, 24, 52, 24, 54, 56, 26, 54, 30, 28, 28, '1x'};
             controls.RowSpacing = 4;
             controls.Padding = [10, 6, 10, 6];
             controls.Scrollable = 'on';
@@ -3080,6 +3612,142 @@ classdef NotMyJamApp < handle
             obj.sweep_axes = [obj.help_axes(maps, 'figure_sweep.html'), obj.help_axes(maps, 'figure_sweep.html')];
             obj.sweep_hover = note_area(right);
             obj.sweep_hover.Value = 'Run a preview or a simulation.';
+        end
+
+        function build_map_tab(obj)
+        % Left: the directions, the SNR and JNR, the actions and the summary.
+        % Right: what the maps show (array, measure, colour scale), the maps
+        % (one per column), and the hovered direction.
+            g = uigridlayout(obj.map_tab, [1, 2]);
+            g.ColumnWidth = {474, '1x'};
+            controls = uigridlayout(g, [11, 2]);
+            controls.ColumnWidth = {'1x', 190};
+            controls.RowHeight = {44, 22, 22, 22, 22, 22, 40, 28, 26, 44, '1x'};
+            controls.RowSpacing = 3;
+            controls.Padding = [10, 6, 10, 6];
+            controls.Scrollable = 'on';
+            obj.map_signal_note = note_area(controls);
+            obj.map_signal_note.Layout.Column = [1, 2];
+            fields = {'theta_deg', sprintf('jammer %s range (deg)', char(952)), 'list'; ...
+                      'phi_deg', sprintf('jammer %s range (deg)', char(966)), 'list'; ...
+                      'step_deg', 'step (deg)', 'number'; ...
+                      'snr_port_db', 'SNR per port (dB)', 'number'; ...
+                      'jnr_port_db', 'JNR per port (dB)', 'number'};
+            for f = 1:size(fields, 1)
+                uilabel(controls, 'Text', fields{f, 2});
+                if strcmp(fields{f, 3}, 'list')
+                    widget = uieditfield(controls, 'text');
+                else
+                    widget = uieditfield(controls, 'numeric');
+                end
+                obj.bind(widget, {'jammer_map', fields{f, 1}}, fields{f, 3});
+            end
+            obj.map_estimate = note_area(controls);
+            obj.map_estimate.Layout.Column = [1, 2];
+            obj.run_buttons(end + 1) = run_button(controls, 'Map (preview)', ...
+                'Every jammer direction, previewed: see the estimate above (Ctrl+R)', @() obj.on_map());
+            obj.run_buttons(end).FontWeight = 'bold';
+            uibutton(controls, 'Text', 'Export CSV...', 'Tooltip', ...
+                'Every direction of every array and method, one row each', ...
+                'ButtonPushedFcn', @(~, ~) obj.on_map_file('csv'));
+            obj.map_guard_box = uicheckbox(controls, 'Text', 'leave out the guard sector', 'Value', false, ...
+                'Tooltip', ['The summary without the directions inside each array''s guard sector, where no ' ...
+                'method can null a jammer without losing the signal. The maps still show them'], ...
+                'ValueChangedFcn', @(~, ~) obj.fill_map_table());
+            uibutton(controls, 'Text', 'Export HTML...', 'Tooltip', ...
+                'A report: the settings, the warnings, the summaries and the maps of every array, in one file', ...
+                'ButtonPushedFcn', @(~, ~) obj.on_map_file('html'));
+            obj.map_table_note = note_area(controls);
+            obj.map_table_note.Layout.Column = [1, 2];
+            obj.map_table = uitable(controls, 'ColumnName', {'array', 'method', [char(8804), ' 1 dB'], ...
+                [char(8804), ' 3 dB'], 'median', 'worst 10 %'}, 'RowName', {}, 'Tag', 'scrolls', ...
+                'ColumnWidth', {98, 74, 60, 60, 62, 82});
+            obj.map_table.Layout.Column = [1, 2];
+
+            right = uigridlayout(g, [4, 1]);
+            right.RowHeight = {26, 26, '1x', 84};
+            right.Padding = [0, 0, 0, 0];
+            toggles = uigridlayout(right, [1, 7]);
+            toggles.Padding = [0, 0, 0, 0];
+            toggles.ColumnWidth = {'fit', 170, 'fit', 110, 'fit', 90, '1x'};
+            uilabel(toggles, 'Text', 'array');
+            obj.map_array = uidropdown(toggles, 'Items', {'(no array)'}, 'Tooltip', 'The array the maps show', ...
+                'ValueChangedFcn', @(~, ~) obj.draw_map());
+            uilabel(toggles, 'Text', 'loss to');
+            obj.map_reference = uidropdown(toggles, 'Items', {'no jammer', 'oracle'}, 'Tooltip', ...
+                ['No jammer: what the jammer costs, against the best beam without it (the oracle''s map is then ' ...
+                 'the array''s own limit). Oracle: the loss to the best fixed weights knowing the jammer'], ...
+                'ValueChangedFcn', @(~, ~) obj.draw_map());
+            uilabel(toggles, 'Text', 'metric');
+            obj.map_metric = uidropdown(toggles, 'Items', {'MER', 'SINR', 'rate'}, 'Tooltip', ...
+                'MER or output SINR: the loss in dB. Rate: the data rate in Mb/s (no loss)', ...
+                'ValueChangedFcn', @(~, ~) obj.draw_map());
+            uilabel(toggles, 'Text', '');
+            scale = uigridlayout(right, [1, 8]);
+            scale.Padding = [0, 0, 0, 0];
+            scale.ColumnWidth = {'fit', 'fit', 'fit', 70, 'fit', 70, 'fit', '1x'};
+            uilabel(scale, 'Text', 'colour scale');
+            obj.map_auto = uicheckbox(scale, 'Text', 'automatic', 'Value', true, 'Tooltip', ...
+                ['Automatic: losses from 0 to the methods'' largest outside the guard sector (at least 6 dB), rates ' ...
+                 'from 0 to the link''s top rate. Off: the min and max beside it, kept apart for dB and Mb/s'], ...
+                'ValueChangedFcn', @(~, ~) obj.on_map_scale('auto'));
+            uilabel(scale, 'Text', 'min');
+            obj.map_min = uieditfield(scale, 'numeric', 'Tooltip', 'The colour scale''s lower end', ...
+                'ValueChangedFcn', @(source, event) obj.on_map_scale('min', event.PreviousValue));
+            uilabel(scale, 'Text', 'max');
+            obj.map_max = uieditfield(scale, 'numeric', 'Tooltip', 'The colour scale''s upper end', ...
+                'ValueChangedFcn', @(source, event) obj.on_map_scale('max', event.PreviousValue));
+            obj.map_unit = uilabel(scale, 'Text', 'dB');
+            uilabel(scale, 'Text', 'click a direction to run it as a single run', 'HorizontalAlignment', 'right', ...
+                'FontAngle', 'italic');
+            set([obj.map_min, obj.map_max], 'Enable', 'off');
+            maps = uigridlayout(right, [2, 2]);
+            maps.Padding = [0, 0, 0, 0];
+            maps.RowSpacing = 4;
+            maps.ColumnSpacing = 6;
+            obj.map_axes = [obj.help_axes(maps, 'figure_jammer_map.html'), obj.help_axes(maps, 'figure_jammer_map.html'), ...
+                            obj.help_axes(maps, 'figure_jammer_map.html'), obj.help_axes(maps, 'figure_jammer_map.html')];
+            obj.build_map_panels(right);
+        end
+
+        function build_map_panels(obj, parent)
+        % The hovered direction, in panels: where, each method's value, the
+        % level with no jammer, and what to know about the direction.
+            row = uigridlayout(parent, [1, 4]);
+            row.Padding = [0, 0, 0, 0];
+            row.ColumnSpacing = 6;
+            row.ColumnWidth = {142, '1x', 84, 184};
+            titles = {'Jammer direction', 'Reading', 'No jammer', 'Note'};
+            grids = cell(1, 4);
+            for k = 1:4
+                panel = uipanel(row, 'Title', titles{k});
+                grids{k} = uigridlayout(panel, [2, 1]);
+                grids{k}.RowHeight = {'1x', 18};
+                grids{k}.RowSpacing = 0;
+                grids{k}.Padding = [6, 2, 6, 2];
+                if k == 2
+                    p.measure = panel;
+                end
+            end
+            p.direction = uilabel(grids{1}, 'Text', '', 'FontSize', 15, 'FontWeight', 'bold');
+            p.separation = uilabel(grids{1}, 'Text', '', 'FontSize', 11);
+            grids{2}.ColumnWidth = repmat({'1x'}, 1, 4);
+            grids{2}.RowHeight = {18, '1x'};
+            grids{2}.ColumnSpacing = 4;
+            for c = 1:4
+                p.names(c) = uilabel(grids{2}, 'Text', '', 'FontSize', 11);
+                p.names(c).Layout.Row = 1;
+                p.names(c).Layout.Column = c;
+                p.values(c) = uilabel(grids{2}, 'Text', '', 'FontSize', 16, 'FontWeight', 'bold');
+                p.values(c).Layout.Row = 2;
+                p.values(c).Layout.Column = c;
+            end
+            p.nojam = uilabel(grids{3}, 'Text', '', 'FontSize', 15, 'FontWeight', 'bold');
+            uilabel(grids{3}, 'Text', 'MER', 'FontSize', 11);
+            grids{4}.RowHeight = {'1x'};
+            grids{4}.Padding = [0, 0, 0, 0];
+            p.note = note_area(grids{4});
+            obj.map_panels = p;
         end
     end
 end
@@ -3216,6 +3884,22 @@ end
 function button = run_button(parent, text, tip, action)
 % A button that needs a valid configuration; UserData keeps its own tooltip.
 button = uibutton(parent, 'Text', text, 'Tooltip', tip, 'UserData', tip, 'ButtonPushedFcn', @(~, ~) action());
+end
+
+function a = a_index(result, name)
+% The array of that name in a sweep or a map.
+a = find(strcmp({result.arrays.name}, name), 1);
+end
+
+function [i, j] = map_index(map, theta, phi)
+% The jammer map's direction nearest (theta, phi) in degrees; empty outside it.
+half = map.config.jammer_map.step_deg / 2;
+[d_theta, i] = min(abs(map.theta_deg - theta));
+[d_phi, j] = min(abs(map.phi_deg - phi));
+if d_theta > half + 1e-9 || d_phi > half + 1e-9
+    i = [];
+    j = [];
+end
 end
 
 function yes = inside(ax, point)
@@ -3376,6 +4060,11 @@ FIELDS = {
  'sweep.snr_port_db', 'SNR list', 'The sweep''s SNR per port values (dB), separated by commas.'
  'sweep.jnr_port_db', 'JNR list', 'The sweep''s JNR per port values (dB), separated by commas.'
  'sweep.loading', 'loading per cell', 'as in Setup (fixed): max SINR''s loading as Setup > Methods sets it (a value, or the rule at the SNR top), the same in every cell, as a deployment would. rule at each SNR (rule): the rule at each cell''s own SNR, as if the SNR were known. The line below gives L.'
+ 'jammer_map.theta_deg', 'jammer theta range', 'The jammer''s theta range on the map: min, max (deg, 0 to 180).'
+ 'jammer_map.phi_deg', 'jammer phi range', 'The jammer''s phi range on the map: min, max (deg; at most 360 apart, and min + 360 is min again).'
+ 'jammer_map.step_deg', 'step', 'One jammer direction every step, in theta and in phi (deg). Halving it makes about four times the directions.'
+ 'jammer_map.snr_port_db', 'SNR', 'The map''s signal-to-noise ratio per port (dB).'
+ 'jammer_map.jnr_port_db', 'JNR', 'The map''s jammer-to-noise ratio per port (dB).'
  'sweep.workers', 'workers', '0: a plain loop. More: a pool of workers (Parallel Computing Toolbox), 20 s or more to start. The same numbers either way.'
  'advanced.forgetting_lambda', 'lambda', 'Both methods'' memory: about 1/(1 - lambda) packets. Validated: 0.9.'
  'advanced.block_us', 'block', ['Gap MVDR''s detector block (us): a whole number of samples at the link''s sample ' ...

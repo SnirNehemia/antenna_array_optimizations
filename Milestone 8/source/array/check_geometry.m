@@ -52,10 +52,14 @@ end
 if strcmp(model.band, 'measured')
     nodes = model.sweep_offsets_hz;
     if nodes(1) > -sample_rate_hz / 2 + RANGE_TOLERANCE_HZ || nodes(end) < sample_rate_hz / 2 - RANGE_TOLERANCE_HZ
+        if strcmp(model.band_source, 'array folder')
+            remedy = 'or keep only the carrier''s files in the array folder for the linear-phase band model.';
+        else
+            remedy = 'or set sweep_folder: null for the linear-phase band model.';
+        end
         error('check_geometry:SweepBand', ['%s: the CST sweep covers %.4g..%.4g MHz from the carrier, ' ...
-              'the receiver %.4g..%.4g MHz. Export a sweep that covers the channel, or set ' ...
-              'sweep_folder: null for the linear-phase band model.'], model.name, nodes(1) / 1e6, ...
-              nodes(end) / 1e6, -sample_rate_hz / 2e6, sample_rate_hz / 2e6);
+              'the receiver %.4g..%.4g MHz. Export a sweep that covers the channel, %s'], model.name, ...
+              nodes(1) / 1e6, nodes(end) / 1e6, -sample_rate_hz / 2e6, sample_rate_hz / 2e6, remedy);
     end
 end
 end

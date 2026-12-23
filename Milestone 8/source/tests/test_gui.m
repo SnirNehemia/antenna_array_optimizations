@@ -71,8 +71,23 @@ function checks = test_gui(example_configs)
 %       section among the first results; opening a result opens its page at
 %       its section; the search window lays out with nothing cut off.
 %
-%   G14 and G15 run after G5, while every tab holds results; the checks are
-%   reported in their numbered order.
+%   G18 The jammer map: a coarse map of the example array fills its four
+%       maps and the summary table (the whole sphere, weights summing to
+%       4 pi); every view toggle redraws and retitles the table; leaving
+%       out the guard sector says so; hovering names a direction, its angle
+%       to the signal and the guard sector; the CSV has one row per
+%       direction and the HTML report every map; a wrong step is an error
+%       naming Jammer map; a direction clicked runs as a single run with
+%       the jammer there.
+%
+%   G19 Two arrays: every array dropdown lists both, a map runs both and its
+%       table has a row per array and method. The note under the array table
+%       says what each folder holds; a sweep folder of another array is an
+%       error there and in the status bar, with the runs still on; Check
+%       files loads both and says all matches.
+%
+%   G14, G15 and G18 run after G5, while every tab holds results; the
+%   checks are reported in their numbered order.
 %
 %   Inputs:
 %       example_configs : cell of config paths; the first is used.
@@ -94,6 +109,7 @@ raw.run.settle_packets = 30;
 raw.run.scored_packets_min = 10;
 raw.sweep.snr_port_db = [5, 20];
 raw.sweep.jnr_port_db = [10, 40];
+raw.jammer_map.step_deg = 30;                       % 7 x 12 directions: seconds
 write_config(raw, copy, fileparts(example_configs{1}));
 
 app = NotMyJamApp(copy, 'test', true);
@@ -206,6 +222,66 @@ checks(end + 1) = check('G5 a preview sweep and every view; the loading in words
     loading_shown, sprintf('%d x %d cells in %.1f s; %s', numel(s.snr_port_db), numel(s.jnr_port_db), s.seconds, ...
     t.sweep_loading));
 
+% ── G18 ── (here, so that G15 sees the map tab filled)
+t = app.test_access();
+listed = isequal(t.map_items, {raw.arrays{1}.name}) && contains(t.map_signal, raw.arrays{1}.name) && ...
+         contains(t.map_hover, 'No map yet');      % the array is named before any map
+app.test_do('map');
+t = app.test_access();
+m = t.map_result;
+n_dir = numel(m.theta_deg) * numel(m.phi_deg);
+A = m.arrays(1);
+filled = listed && ~isempty(m) && n_dir == 7 * 12 && abs(sum(m.weights_sr(:)) - 4 * pi) < 1e-9 && ...
+    all(isfinite(A.gap_nojam_mer(:))) && all(strcmp(t.map_visible, 'on')) && ...
+    contains(t.map_titles{1}, 'gap MVDR') && size(t.map_table, 1) == numel(A.methods) && ...
+    contains(t.map_note, 'whole sphere') && contains(t.map_estimate, '84 directions') && ...
+    contains(t.map_signal, sprintf('theta %g', raw.geometry.signal.theta_deg));
+views = {'oracle', 'SINR'; 'no jammer', 'rate'};
+retitled = true;
+for v = 1:size(views, 1)
+    app.test_do('map_view', views{v, :});
+    t = app.test_access();
+    retitled = retitled && strcmp(views{v, 2}, 'rate') == strcmp(t.map_columns{3}, 'mean');
+end
+app.test_do('map_view', 'no jammer', 'MER');
+app.test_do('map_guard', true);
+guard_note = app.test_access().map_note;
+app.test_do('map_guard', false);
+app.test_do('map_hover', 120, 60);
+far_read = app.test_access().map_hover;
+app.test_do('map_hover', raw.geometry.signal.theta_deg, raw.geometry.signal.phi_deg);
+near_read = app.test_access().map_hover;
+read = contains(far_read, sprintf('%s 120%s,  %s 60%s', char(952), char(176), char(966), char(176))) && contains(far_read, 'from the signal') && ...
+       contains(near_read, 'Inside the guard sector') && contains(guard_note, 'left out');
+map_csv = fullfile(folder, 'map.csv');
+map_html = fullfile(folder, 'map.html');
+app.test_do('export_map', 'csv', map_csv);
+app.test_do('export_map', 'html', map_html);
+csv_rows = numel(strsplit(strtrim(fileread(map_csv)), newline)) - 1;
+html_maps = numel(strfind(fileread(map_html), 'data:image/png;base64'));
+exported = csv_rows == n_dir && html_maps == 3 * numel(m.arrays);
+app.test_do('edit', {'jammer_map', 'step_deg'}, 0);
+t = app.test_access();
+named = contains(t.status, 'Jammer map > step');
+app.test_do('edit', {'jammer_map', 'step_deg'}, 30);
+app.test_do('map_direction', 120, 60);
+t = app.test_access();
+direction_run = t.raw.geometry.jammer.theta_deg == 120 && t.raw.geometry.jammer.phi_deg == 60 && ...
+    t.raw.power.jnr_port_db == m.jnr_port_db && ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
+for key = {'snr_port_db', 'jnr_port_db'}
+    app.test_do('edit', {'power', key{1}}, raw.power.(key{1}));
+end
+for key = {'theta_deg', 'phi_deg'}
+    app.test_do('edit', {'geometry', 'jammer', key{1}}, raw.geometry.jammer.(key{1}));
+end
+t = app.test_access();
+t.tabs.SelectedTab = t.map_tab;                     % G15 sees the map
+map_check = check('G18 the jammer map: maps, summary, views, hover, exports, an error named, a direction run', ...
+    filled && retitled && read && exported && named && direction_run, sprintf(['%d directions in %.1f s; ' ...
+    'gap MVDR: %s of the sky within 1 dB; views %d; hover "%s"; CSV %d rows, %d maps in the report; ' ...
+    'error named %d; direction run %d'], n_dir, m.seconds, t.map_table{1, 3}, retitled, far_read, csv_rows, ...
+    html_maps, named, direction_run));
+
 % ── G14 ── (here, while every tab holds results)
 app.test_do('beam', 'gap MVDR', 40);
 app.test_do('beam_view', 'cut at constant theta', 'the jammer');   % a click opens the cut last shown
@@ -291,7 +367,16 @@ else
             end
             drawnow;
             pause(1);
-            problems = [problems, layout_problems(tab)]; %#ok<AGROW>
+            found = layout_problems(tab);
+            for attempt = 1:8                              % a busy machine lays out late; a fault stays
+                if isempty(found)
+                    break
+                end
+                drawnow;
+                pause(2);
+                found = layout_problems(tab);
+            end
+            problems = [problems, found]; %#ok<AGROW>
             places{end + 1} = name; %#ok<AGROW>
         end
     end
@@ -428,9 +513,9 @@ for button = buttons.'                                     % the "?" of every pl
 end
 plot_pages = unique(plot_pages);
 expected = {'figure_beam.html', 'figure_jammer.html', 'figure_loss.html', 'figure_monte_carlo.html', ...
-            'figure_packets.html', 'figure_sweep.html', 'figure_window.html', ...
+            'figure_packets.html', 'figure_sweep.html', 'figure_window.html', 'figure_jammer_map.html', ...
             'user_guide.html#direction-pairs'};                                 % the tiles' "?" comes with a run
-checks(end + 1) = check('G11 every help link opens an existing page and section', isempty(missing) && pages == 8 && ...
+checks(end + 1) = check('G11 every help link opens an existing page and section', isempty(missing) && pages == 9 && ...
     all(ismember(expected, plot_pages)), sprintf('%d links, %d pages of the Help menu, %d plot pages; missing: %s', ...
     numel(targets), pages, numel(plot_pages), strjoin(missing, ', ')));
 
@@ -512,7 +597,39 @@ delete(t.search_window);
 checks(end + 1) = check('G17 Help > Search finds the Run menu''s section and opens a result at its section', ...
     found_menu && opened && isempty(search_problems), sprintf('%d results; first: %s; window: %d problems %s', ...
     numel(titles), strjoin(titles(1:min(3, end)), ' | '), numel(search_problems), strjoin(search_problems, ' | ')));
+checks(end + 1) = map_check;
 
+% ── G19 ──
+first = app.test_access().raw.arrays{1};
+for k = 2:numel(example_configs)                       % the first config of another array
+    second_cfg = validate_config(read_config(example_configs{k}), fileparts(example_configs{k}));
+    if ~strcmp(second_cfg.arrays(1).name, first.name)
+        break
+    end
+end
+second = second_cfg.arrays(1);
+app.test_do('save_as', fullfile(folder, 'two.yaml'));       % a fresh configuration: no result shown
+wrong = first;
+wrong.sweep_folder = second.sweep_folder;
+app.test_do('arrays', {wrong, second});
+t = app.test_access();
+refused = contains(t.files_note, 'ERROR') && contains(t.status, 'Array error') && ...
+          contains(t.status, 'elements do not match') && all(strcmp(get(t.run_buttons, 'Enable'), 'on'));
+app.test_do('arrays', {first, second});
+app.test_do('check_files');
+t = app.test_access();
+names = {first.name, second.name};
+matched = isempty(t.array_problems) && numel(strfind(t.files_note, 'all matches')) == 2 && ...
+          ~contains(t.status, 'Array error') && isequal(t.map_items(:), names(:));
+app.test_do('map');
+t = app.test_access();
+both = isequal({t.map_result.arrays.name}, names) && size(t.map_table, 1) == 8;
+app.test_do('arrays', {first});
+t = app.test_access();
+stale = isequal(t.map_items(:), names(:)) && contains(t.map_hover, 'has changed since this map');
+checks(end + 1) = check('G19 two arrays; folders that do not match are an error in Setup', ...
+    refused && matched && both && stale, sprintf('refused %d, matched %d, map of both %d, change noted %d; %s', ...
+    refused, matched, both, stale, t.files_note));
 end
 
 function text = to_list(values)

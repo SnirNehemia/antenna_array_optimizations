@@ -5074,3 +5074,93 @@ fixes "geometry check shows itself", "seed menu names the build", "sweep loading
   R2026a test_gui 17/17 (231 s). Figures regenerated, docs built (HTML + PDF, 205 search
   sections). Exe built and self-check passed from source/build; copied to app/ once the user
   closed their running copy, and the self-check passed again from app/. Nothing committed.
+
+### 2026-12-18 — [M8] Committed; delivery-day prep notes and deck
+
+- Committed the Milestone 8 work as f06b6d0 on a new branch `milestone-8` (main untouched): `Milestone 8/`
+  (build folder and copied example arrays git-ignored), `docs/milestone8/`, `m8_prework/` (results/
+  ignored), `agnostic_beamformer.m`, `texmathml.py`, `.gitignore`, this log. Left out as not M8:
+  the client-meeting plan, the visual page and its approved copy, the approaches_*.html pages,
+  `data/Farfield.zip`, `data/WiFi_array_2_on_beast/`.
+- `docs/milestone8/delivery_prep.md` (internal, user's choice: Markdown in the repo): the one-minute
+  story, numbers to know, a demo script, Q&A for antenna and protocol engineers, hard questions,
+  what not to claim, the decisions table, what to ask the customer, where each answer lives.
+- Checked for the demo: packet-locked preset (104 µs, duty 0.5), shipped seeds, SNR 20. JNR 40:
+  the check switches all 60 scored packets in the two runs whose pulse misses the gap (gap MVDR =
+  max SINR, 2.76 / 1.26 dB); seed 101's pulse covers the gap (0.02 dB); median 1.31 vs 2.58 dB.
+  JNR 20: no switch, those two runs lose 17.6 dB (the plain beam), max SINR 3.83 dB.
+- `docs/milestone8/not_my_jam_deck.pptx` (user's choice: PowerPoint, ~10 slides, customer-safe with
+  backup): 11 main + 4 backup slides with speaker notes; built by `docs/milestone8/tools/build_deck.js`
+  (pptxgenjs, installed in the session scratchpad only). Rendered through PowerPoint and checked
+  slide by slide. Open point: the 802.11g "10 µs SIFS + 6 µs signal extension = 16 µs" answer in
+  the prep notes is from memory and is marked to be checked against the standard.
+- Not committed: the prep notes, the deck and its generator.
+
+### 2026-12-19 — [M8] Jammer map, one-folder arrays, the input page, no .snp
+
+User's choices (asked first): a fifth tab, *Jammer map*; its default measure the loss to no
+jammer (the oracle's map is then the array's own limit); one folder per array may hold every
+frequency; no S-parameter support, explained in the docs instead.
+
+- **One folder.** `io/folder_frequencies.m` reads `(f=...)` from the file names; `array_load`
+  takes a folder with more than one frequency as its own sweep (the carrier's files are the
+  pattern), refuses a second sweep folder beside it (`TwoSweeps`), a file without its frequency
+  (`FolderNames`) and a folder without the carrier (`FolderCarrier`); `model.band_source` says
+  which. The two-folder layout is unchanged. Test C8: both examples load identically either way.
+- **Preparing your arrays** (`pages/inputs.md`, in the nav and the Help menu): what to export
+  from CST (whole array, each port excited, one origin, 1° grid, carrier ± 10 MHz with ≥ 3
+  frequencies), names, folders, what the loader checks (each row checked against the loader's
+  error ids), and "Do I need S-parameters?": no, receive DBF keeps every port terminated whatever
+  the weights, and realized-gain embedded patterns hold mismatch and coupling; what `.snp` would
+  add (receiver impedance, coupled noise) needs receiver data too. Glossary: embedded element
+  pattern.
+- **Jammer map.** Config section `jammer_map` (theta/phi `[min, max]`, `step_deg`, SNR, JNR; all
+  required). `bench_jammer_map` previews every (direction, build) with Setup's signal and loading
+  (as a 'fixed' sweep), medians over builds, solid-angle weights (cos(θ−h) − cos(θ+h))·Δφ that sum
+  to 4π, guard and θ-mirror flags per array; `bench_map_summary` (weighted shares ≤ 1 / 3 dB,
+  median, p90; rate: mean, share at top rate, median, p10), `bench_map_table`,
+  `bench_map_directions`. GUI tab: fields, estimate, Map (preview) (Ctrl+R, Run menu), four maps
+  (methods, oracle, plain beam) with the guard circle, the summary table for every array (guard
+  sector optionally left out), loss-to / metric menus, colour scale (automatic = the methods'
+  largest *outside* the guard sector: inside it the main-beam loss swamped the scale), hover,
+  click → single run, CSV and HTML exports. Docs: user guide section, figure page with the two
+  examples compared, glossary, figures index, make_figures (gui_map, plot_map_gap/oracle).
+- Measured (SNR 20, JNR 30, 5°, 2664 directions × 3 builds, about a minute): gap MVDR within
+  1 / 3 dB of no jammer over 80 / 97 % of the sphere on irregular_array_4 and 70 / 87 % on
+  patchs_with_monopoles (guard sectors 0.9 % and 7.8 % of the sphere); within 0.03 dB of the
+  oracle over 90 % of the sky on both; max SINR 1.9–2.6 dB at the median direction.
+- The progress dialog now redraws at most every 0.2 s: a drawnow per job cost ~50 ms, more than
+  a preview (~9 ms), and a 5° map has ~8000 jobs. The exe's self-check adds a 30° map.
+- Tests: C8, P8 (weights 4π, the map equals the sweep's preview at three directions to the last
+  digit, guard flag, θ's weighted median 90° and 90 % point 150°), G18 (the tab end to end), G11
+  (14 links, 9 Help pages, 10 plot pages), G15 covers the new tab. R2020a: 57 passed, 0 failed,
+  1 skipped (G6), 557 s; G15 failed once while the exe was compiling alongside (Setup sections
+  not yet laid out) and passed in the GUI suite rerun alone, after a 2 px table fix; R2026a GUI
+  18/18 (239 s). Figures regenerated; docs built with PDFs; exe rebuilt, self-check passed from
+  app/ (map step included). Deck: a jammer-map slide (10b), test count 57. Prep notes: the map,
+  the input page, the `.snp` answer, new decisions. Nothing committed.
+
+### 2026-12-22 — [M8] Folder checks in Setup, arrays named on the map tab, readout panels
+
+- **Folder against sweep folder.** `io/check_array_files.m` checks the two from the file names on
+  every change of Setup (elements, carrier, >= 3 frequencies, one sweep only; a sweep narrower than
+  the channel is a warning). A note under the array table gives each array's result; a mismatch is
+  red there and in the status bar. The run buttons stay on, because other arrays can still run;
+  `array_load` refuses the bad one. **Check files** re-reads every array and compares the patterns.
+  `array_load` now also refuses a single-frequency folder whose names give another carrier (`.txt`
+  exports were not checked before).
+- **Jammer map.** The array list and the note name Setup's arrays before any map. After a map the
+  list keeps the arrays it was made with, and a note says when Setup's have changed (the sweep's list
+  too: it used to be reset by any edit). The hover line became four panels: direction, each
+  method's value, the level with no jammer, a note.
+- Docs: user guide "Folder and sweep folder" and "Several arrays". Tests C9 and G19.
+
+### 2026-12-22 — [M8] App tour deck for the customer
+
+- `docs/milestone8/not_my_jam_app_tour.pptx` and `.pdf`: 6 slides (overview, Setup, Single run,
+  Sweep, Jammer map, delivery contents + request for feedback). User's choices: a tour of the app,
+  numbers only as examples from a simulated array, PowerPoint + PDF. Separate from
+  `not_my_jam_deck.pptx`, which explains the methods and results.
+- Screenshots retaken from the source as of 2026-12-22 15:20 (Check files on Setup, the readout
+  panels on Jammer map); `Milestone 8/docs/figures/gui_*.png` were not touched.
+- The shipped exe is from 2026-12-19, older than these screens. Nothing committed.

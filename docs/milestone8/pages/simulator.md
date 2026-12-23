@@ -108,12 +108,12 @@ there, at the component you choose (`Copol`, `Cross`, `Theta` or `Phi`). A plana
 
 **The band.** Across the channel (20 MHz for Wi-Fi) the response changes with frequency. Two models:
 
-- **[[measured band]]** (`sweep_folder` set): CST exports at several frequencies; at each
+- **[[measured band]]** (a sweep: the array folder holds several frequencies, or `sweep_folder` names a folder of them): CST exports at several frequencies; at each
   direction the element vectors are interpolated in frequency by the polynomial through all the
   swept points. Element match, pattern drift and coupling are all in it. Between swept points
   this matches CST to −79 dB in the worst direction. A frequency outside the sweep is an error:
   the polynomial is never extrapolated. Both example sweeps cover 2390–2410 MHz.
-- **[[linear-phase band]]** (`sweep_folder: null`): the pattern is held at the carrier and each
+- **[[linear-phase band]]** (the carrier's exports only): the pattern is held at the carrier and each
   element gets a true time delay from its fitted [[phase centre]]. Good for most directions, but
   it limits a null to about −33 dB at the channel edge.
 

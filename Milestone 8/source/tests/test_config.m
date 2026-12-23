@@ -25,6 +25,15 @@ function checks = test_config(example_configs)
 %       subcarriers, a rate table out of order or of unequal lengths, a
 %       prefix longer than the FFT, a jammer outside the channel (and the
 %       same offset accepted in a channel wide enough).
+%   C8  One folder holding every frequency loads exactly as the two-folder
+%       layout (the carrier's files as the pattern, the folder as the
+%       sweep); a second sweep folder beside it, and a folder without the
+%       carrier, are errors.
+%   C9  The folder and the sweep folder checked against each other: by file
+%       names (check_array_files), the example passes, and another array's
+%       sweep, one frequency as a sweep, a wrong carrier and a narrow sweep
+%       are each reported; two elements' files swapped pass by name and are
+%       refused by the patterns (array_load).
 %
 %   Inputs:
 %       example_configs : cell of config paths, one per example array.
@@ -171,6 +180,78 @@ catch err
 end
 checks(end + 1) = check('C7 a wrong link is an error naming its key', isempty(missed), ...
     sprintf('%d cases; wrong: %s', size(cases, 1) + 1, strjoin(missed, ' | ')));
+
+% ── C8: one folder ──
+details = {};
+ok = true;
+for k = 1:numel(example_configs)
+    cfg = validate_config(read_config(example_configs{k}), fileparts(example_configs{k}));
+    two = cfg.arrays(1);
+    one = two;
+    one.folder = two.sweep_folder;
+    one.sweep_folder = '';
+    a = array_load(two, cfg.carrier_hz);
+    b = array_load(one, cfg.carrier_hz);
+    same = isequal(a.element_patterns, b.element_patterns) && isequal(a.sweep_patterns, b.sweep_patterns) && ...
+           isequal(a.sweep_offsets_hz, b.sweep_offsets_hz) && strcmp(b.band, 'measured') && ...
+           strcmp(b.band_source, 'array folder') && strcmp(a.band_source, 'sweep folder');
+    ok = ok && same;
+    details{end + 1} = sprintf('%s: identical %d', two.name, same); %#ok<AGROW>
+end
+refused = {};
+second = one;
+second.sweep_folder = two.folder;                      % a sweep folder beside a folder that is one
+refused{end + 1} = load_error(second, cfg.carrier_hz);
+refused{end + 1} = load_error(one, cfg.carrier_hz + 15e6);   % the carrier not among its files
+ok = ok && isequal(refused, {'array_load:TwoSweeps', 'array_load:FolderCarrier'});
+checks(end + 1) = check('C8 one folder holding every frequency', ok, ...
+    sprintf('%s; refused: %s', strjoin(details, ', '), strjoin(refused, ', ')));
+
+% ── C9: do the two folders match? ──
+cfg = validate_config(read_config(example_configs{1}), fileparts(example_configs{1}));
+for k = 2:numel(example_configs)                       % the first config of another array
+    other = validate_config(read_config(example_configs{k}), fileparts(example_configs{k}));
+    if ~strcmp(other.arrays(1).name, cfg.arrays(1).name)
+        break
+    end
+end
+base = cfg.arrays(1);
+fs = cfg.link.sample_rate_hz;
+[clean, ~, no_warnings] = check_array_files(base, cfg.carrier_hz, fs);
+mixed = base;
+mixed.sweep_folder = other.arrays(1).sweep_folder;     % another array's sweep: 6 elements, not 8
+single = base;
+single.sweep_folder = base.folder;
+found = [check_array_files(mixed, cfg.carrier_hz, fs), check_array_files(single, cfg.carrier_hz, fs), ...
+         check_array_files(base, cfg.carrier_hz + 15e6, fs)];
+[wide, ~, narrow] = check_array_files(base, cfg.carrier_hz, 2 * fs);
+swapped = base;
+swapped.folder = tempname;
+copyfile(base.folder, swapped.folder);
+cleanup = onCleanup(@() rmdir(swapped.folder, 's'));
+listing = dir(fullfile(swapped.folder, '*.ffs'));
+files = fullfile(swapped.folder, {listing(1:2).name});
+movefile(files{1}, [files{1}, '.tmp']);
+movefile(files{2}, files{1});
+movefile([files{1}, '.tmp'], files{2});
+by_name = check_array_files(swapped, cfg.carrier_hz, fs);
+by_pattern = load_error(swapped, cfg.carrier_hz);
+ok = isempty(clean) && isempty(no_warnings) && any(contains(found, 'elements do not match')) && ...
+     any(contains(found, 'needs at least 3')) && any(contains(found, 'not the carrier')) && isempty(wide) && ...
+     numel(narrow) == 1 && isempty(by_name) && strcmp(by_pattern, 'array_load:NotTheSameArray');
+checks(end + 1) = check('C9 the folder against the sweep folder: by names, then by patterns', ok, ...
+    sprintf('%s; swapped elements: %s', strjoin(found, ' | '), by_pattern));
+clear cleanup
+end
+
+function identifier = load_error(array_cfg, carrier_hz)
+% The identifier of the error array_load raises, or 'accepted'.
+identifier = 'accepted';
+try
+    array_load(array_cfg, carrier_hz);
+catch err
+    identifier = err.identifier;
+end
 end
 
 function raw = with_link(raw, preset)
