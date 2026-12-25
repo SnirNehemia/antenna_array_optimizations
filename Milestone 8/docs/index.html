@@ -63,7 +63,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <h2 id="the-pages">The pages</h2>
 <table><thead><tr><th>Page</th><th>What it explains</th></tr></thead><tbody>
 <tr><td><a href="gap_mvdr.html">Gap MVDR</a></td><td>Why learning in the gap works, the detector step by step, the per-packet check, measured performance, where it fails</td></tr>
-<tr><td><a href="max_sinr.html">Max SINR</a></td><td>The method, self-cancellation, the loading window, the loading rule, the cost of a wrong setting, measured performance</td></tr>
+<tr><td><a href="max_sinr.html">Max SINR</a></td><td>The method, signal cancellation, the loading window, the loading rule, the cost of a wrong setting, measured performance</td></tr>
 <tr><td><a href="simulator.html">The simulator</a></td><td>The link, the jammer, the array and hardware models, the score (MER, output SINR, rate), the references, the preview</td></tr>
 <tr><td><a href="user_guide.html">User guide</a></td><td>Starting the app, the five tabs, the configuration file, your own CST exports, running from a script</td></tr>
 <tr><td><a href="inputs.html">Preparing your arrays</a></td><td>What to export from CST, the file names and folders, what the bench checks, why no S-parameters</td></tr>
@@ -80,7 +80,8 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
                    bench_config.yaml (the shipped configuration), and one folder per part:
                    io, array, sim, methods, score, bench, gui, tests
   docs/            these pages, in HTML and PDF, and figures/make_figures.m that draws their figures
-  examples/        two arrays with their CST frequency sweeps, and one configuration per array</code></pre>
+  examples/        two arrays with their CST frequency sweeps, three ideal textbook arrays
+                   (computed, carrier only), and one configuration per array</code></pre>
 <p>The source runs on base MATLAB R2020a or newer with no toolboxes; with the Parallel Computing Toolbox, runs and sweeps use a pool of workers. The app runs on the MATLAB Runtime R2026a. The methods themselves are <code>source/methods/gap_mvdr_step.m</code> and <code>source/methods/max_sinr_step.m</code>.</p>
 <hr>
 <h2 id="which-method-for-which-link">Which method for which link</h2>
@@ -95,8 +96,8 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p>Most packet links (Wi-Fi, any half-duplex or time-slotted radio) leave idle time before each transmission: use gap MVDR, and set the link's guaranteed <a class="g" href="glossary.html#minimum-idle-time">minimum idle time</a>. A link that transmits continuously uses max SINR (<code>min_idle_us: 0</code>).</p>
 <hr>
 <h2 id="what-was-measured">What was measured</h2>
-<p>Median loss against the <a class="g" href="glossary.html#oracle">oracle</a> (the best weights possible, computed from the truth), port SNR and JNR per element, the two example arrays, hardware with calibration errors (1° phase, 0.5 dB gain, −30 dB pattern noise) unless stated:</p>
-<ul><li><strong>Continuous jammer:</strong> gap MVDR within 0.30 dB in all 48 cells at SNR 5 and 20 (12 direction pairs × 3 seeds or builds each, JNR −5 to 40), and within 0.3 dB at SNR 25 and 30. Max SINR at its rule's loading loses 2.3–6.4 dB on irregular_array_4 at SNR 20, up to 9.6 and 15 dB at SNR 25 and 30.</li><li><strong>Any jammer spectrum inside the channel</strong> (a tone on or between subcarriers, a partial band, the whole band): gap MVDR within 0.07 dB.</li><li><strong>Pulsed jammers</strong> from 8 µs to 10 ms apart, any duty: gap MVDR within 0.7 dB up to 100 µs apart; slow pulses (1–10 ms apart) cost up to 3.8 dB at SNR 20, about as much as max SINR or less.</li><li><strong>A jammer switching on:</strong> gap MVDR 0.02 dB over the jammed packets.</li></ul>
+<p>Median loss against the <a class="g" href="glossary.html#oracle">oracle</a> (the best weights possible, computed from the truth), port SNR and JNR per element, the two CST example arrays, hardware with calibration errors (1° phase, 0.5 dB gain, −30 dB pattern noise) unless stated:</p>
+<ul><li><strong>Continuous jammer:</strong> gap MVDR within 0.30 dB in all 48 cells at SNR 5 and 20 (12 direction pairs × 3 seeds or builds each, JNR −5 to 40), and within 0.3 dB at SNR 25 and 30. Max SINR at its rule's loading loses 2.3–6.4 dB on irregular_array_4 at SNR 20, up to 9.6 and 15 dB at SNR 25 and 30.</li><li><strong>Any jammer spectrum inside the channel</strong> (a tone on or between subcarriers, a partial band, the whole band): gap MVDR within 0.07 dB.</li><li><strong>A chirp jammer</strong>, a tone that sweeps the channel, as real jammers do: gap MVDR within 0.04 dB for the typical one (20 MHz in 9 µs), and within 0.34 dB for the others from 1 to 27 µs per sweep.</li><li><strong>Pulsed jammers</strong> from 8 µs to 10 ms apart, any duty: gap MVDR within 0.7 dB up to 100 µs apart; slow pulses (1–10 ms apart) cost up to 3.8 dB at SNR 20, about as much as max SINR or less.</li><li><strong>A jammer switching on:</strong> gap MVDR 0.02 dB over the jammed packets.</li></ul>
 <p><strong>Limits.</strong> Gap MVDR's weak spot is a jammer that stays out of the idle time, such as one keyed by the packets: at JNR 10–20 on a strong link (SNR 20) it loses 1.4–16.6 dB where max SINR loses 2.0–6.4 dB; from JNR 40, or at SNR 5 from JNR 20, its per-packet check catches it. Not in scope: several jammers, frequency-hopping jammers, jammers outside the link's channel, packet timing and frequency synchronisation (assumed perfect), and a real-time or hardware implementation.</p>
 <p>The <a href="validation.html">Validation</a> page shows the bench reproducing these numbers.</p>
 <hr>

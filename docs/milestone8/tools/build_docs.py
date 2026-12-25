@@ -50,7 +50,9 @@ PAGES = [("index", "Overview"), ("gap_mvdr", "Gap MVDR"), ("max_sinr", "Max SINR
 # previous / next links.
 PLOT_PAGES = [("figure_tiles", "The result tiles"), ("figure_packets", "The MER of each packet"),
               ("figure_jammer", "The jammer and gap MVDR's decisions"),
-              ("figure_summary", "The summary table"), ("figure_beam", "The beam pattern"),
+              ("figure_spectrogram", "The spectrograms"),
+              ("figure_summary", "The summary table"), ("figure_weights", "The weights"),
+              ("figure_beam", "The beam pattern"),
               ("figure_window", "The loading window"), ("figure_loss", "The estimated loss"),
               ("figure_monte_carlo", "The Monte-Carlo check"), ("figure_sweep", "The SNR × JNR maps"),
               ("figure_jammer_map", "The jammer map")]

@@ -42,9 +42,17 @@ images{end + 1} = {'Per-packet output SINR, first seed', picture(@(ax) gui_plots
                    FIGURE_SIZE)};
 images{end + 1} = {'The jammer and gap MVDR''s decisions, first seed', ...
                    picture(@(ax) gui_plots('strip', ax, result, 1), [900, 260])};
+for c = 1:size(result.weights, 3)
+    w = result.weights(:, :, c, 1);
+    name = gui_plots('label', result.methods{c});
+    for quantity = {'amplitude', 'phase'}
+        images{end + 1} = {sprintf('%s: the %s each element is set to, first seed', name, quantity{1}), ...
+            picture(@(ax) gui_plots('weights', ax, result, w, quantity{1}), [900, 300])}; %#ok<AGROW>
+    end
+end
 last = size(result.weights, 2);
 for c = 1:size(result.weights, 3)
-    w = result.weights(:, last, c);
+    w = result.weights(:, last, c, 1);
     name = gui_plots('label', result.methods{c});
     images{end + 1} = {sprintf('%s: adapted pattern at the last packet (o signal, x jammer)', name), ...
         picture(@(ax) gui_plots('beam_map', ax, model, w, pair, name), FIGURE_SIZE)}; %#ok<AGROW>

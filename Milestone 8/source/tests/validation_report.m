@@ -142,8 +142,10 @@ out = struct('bench', mer(3) - mer([1, 2, 4]), 'preview', look.mer_db(3) - look.
 end
 
 function keep_going = report_progress(done, total, clock_start)
-if mod(done, 50) == 0 || done == total
+persistent last                                       % also called while a job runs: one line per count
+if done > 0 && (mod(done, 50) == 0 || done == total) && ~isequal(last, done)
     fprintf('  %d / %d cases, %.0f s\n', done, total, toc(clock_start));
 end
+last = done;
 keep_going = true;
 end

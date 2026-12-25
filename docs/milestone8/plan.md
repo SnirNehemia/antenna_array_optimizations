@@ -15,7 +15,7 @@ can be built, and how the package is built. Phase tags: `[M8-PRE]` for the pre-w
 |---|---|---|
 | 1 | Gap-MVDR detector | Build the **safer variant**: on a suspicious packet, update R_in from its gap blocks only and never discard R_in. Test it on the gating study. If it fails the sparse or onset cases, ship `gap_edge`. |
 | 2 | Automatic fallback to max SINR | **Build it and validate it**, as the approved flow chart promises. A continuous link must fall back, and a gapped link must not. |
-| 3 | Jammer frequency (customer note 1) | **In-band, any type**: a CW tone at any offset inside the 20 MHz channel, a partial-band jammer [low, high], or barrage. Out-of-channel jammers are out of scope. |
+| 3 | Jammer frequency (customer note 1) | **In-band, any type**: a CW tone at any offset inside the 20 MHz channel, a partial-band jammer [low, high], or barrage. Out-of-channel jammers are out of scope. **Extended 2026-12-24 (user):** a chirp jammer (`chirp_width_mhz`, `chirp_period_us`), which may sweep outside the channel; study in `MATLAB/anti-jammer-OFDM/chirp_study/`. |
 | 4 | Jammer duty cycle (customer note 1) | **Any period, duty and start phase**, on one continuous sample clock that runs through gaps and packets. |
 | 5 | Validation of the new jammer settings | **Measure, document, and recommend a fix if one is needed.** The user decides after seeing the results. Nothing is fixed without that decision. |
 | 6 | Rate in Mb/s (note 3) | The **8-rate 802.11a/g table**, from the standard's EVM limits: MER ≥ 5, 8, 10, 13, 16, 19, 22, 25 dB gives 6, 9, 12, 18, 24, 36, 48, 54 Mb/s. |
@@ -26,7 +26,7 @@ can be built, and how the package is built. Phase tags: `[M8-PRE]` for the pre-w
 | 11 | Parallel runs | **A pool when one is available, a plain loop otherwise.** The exe can always use a pool, because the Parallel Computing Toolbox was installed on the build machine on 2026-12-15. From source, a pool is used only if the user has the toolbox. Every case has its own seed, so both paths give identical results. The GUI has a "workers" setting, and progress and cancel work in both paths. |
 | 12 | Loading calculator (note 2) | Inputs: **RMS phase (deg), RMS gain (dB) and pattern noise (dB)**, plus the top of the SNR range. ε comes from the formula with the loaded array's element spread toward the signal. A Monte-Carlo check on that array runs beside it. |
 | 13 | Description format | **Markdown with LaTeX, built to HTML (MathML, works offline) and PDF** with `docs/Optimizer/tools/md2html.py`. The glossary is its own page, and every term on the method pages links to it. |
-| 14 | Data | **Nothing is compiled into the exe**, and the app starts empty. `examples/` beside it holds irregular_array_4 (.ffs) and patchs_with_monopoles (V/m .txt) **with their CST sweeps** (~0.5 GB), so the customer can re-run our validation table. `irregular_4_on_beast` and `WiFi_array_2_on_beast` are the user's own test data, **not** the customer's, and are not shipped. |
+| 14 | Data | **Nothing is compiled into the exe**, and the app starts empty. `examples/` beside it holds irregular_array_4 (.ffs) and patchs_with_monopoles (V/m .txt) **with their CST sweeps** (~0.5 GB), so the customer can re-run our validation table. `irregular_4_on_beast` and `WiFi_array_2_on_beast` are the user's own test data, **not** the customer's, and are not shipped. **Extended 2026-12-24 (user):** three ideal textbook arrays, carrier only (`synthetic_dipole_line_8`, `synthetic_dipole_ring_8`, `synthetic_patch_4x4`; made by `tools/make_ideal_arrays.m`). |
 | 15 | Folder | **`Milestone 8/` at the repo root, self-contained**: clean copies of every function it needs (CST parser, simulator, methods). Nothing is referenced from `MATLAB/matlab_utils`, `antijam_clear` or `anti-jammer-OFDM`. The zip goes to `dist/`, as for the tuner. |
 
 **Decisions taken on 2026-12-16, after the pre-work** (`MATLAB/anti-jammer-OFDM/m8_prework/README.md`):
@@ -106,7 +106,8 @@ Milestone 8/
     gui/                          the app's tabs
     tests/                        physics assertions and the reproduction tests
   docs/                           HTML + PDF (section 5)
-  examples/                       irregular_array_4 and patchs_with_monopoles, with sweeps
+  examples/                       irregular_array_4 and patchs_with_monopoles, with sweeps;
+                                  three ideal arrays (synthetic_*), carrier only
 ```
 
 **One interface for both methods**, as approved: samples and the array model in, weights out.
@@ -139,7 +140,7 @@ Four tabs. One configuration file drives all of them and can be saved and loaded
    - **methods**: gap MVDR and max SINR, the latter with the loading taken from tab 2.
 2. **Loading calculator** (note 2). It takes the calibration error, the top of the SNR range and
    the signal direction, and gives ε², ε and L = ε·N·SNR_top, with the Monte-Carlo check beside
-   the formula. It draws the window, meaning the signal leak, the loading and the jammer's
+   the formula. It draws the window, meaning the signal cancellation level, the loading and the jammer's
    eigenvalue against JNR, and the estimated loss against JNR for that loading.
    "Use this loading" sends L to Setup.
 3. **Single run.** Per-packet MER or SINR for each method, with the oracle and the no-jammer
@@ -166,7 +167,7 @@ script, `docs/figures/make_figures.m`, so they can be rebuilt.
 |---|---|
 | `index` | What the package is, how the pages connect, what was measured, and the limits |
 | `glossary` | Every term, symbol and unit, each with its definition and the page that uses it (list below) |
-| `max_sinr` | The MPDR form; why loading is mandatory; self-cancellation under steering error (Cox); the loading window [N·SNR·ε, N·JNR]; the rule L = ε·N·SNR_top; ε from the calibration model; the cost of a wrong SNR; measured performance; where it fails |
+| `max_sinr` | The MPDR form; why loading is mandatory; signal cancellation under steering mismatch (Cox); the loading window [N·SNR·ε, N·JNR]; the rule L = ε·N·SNR_top; ε from the calibration model; the cost of a wrong SNR; measured performance; where it fails |
 | `gap_mvdr` | Why a signal-free covariance has nothing to cancel; blocks and the power detector; the `gap_edge` rule and the safer update (W1); the fallback (W2); memory λ; onset; measured performance; where it fails (a reactive jammer that is never on in the gaps; no idle time) |
 | `simulator` | The link test bench: packets and gaps, the jammer's spectrum and gate, the array model (measured band or linear phase), calibration-error injection, the oracle, the scoring (MER, output SINR, rate table, references), and the analytic preview with its accuracy |
 | `user_guide` | The four tabs, the config file, loading your own exports, the workers setting, reading the heatmaps |

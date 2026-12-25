@@ -68,7 +68,7 @@ spectrum and timing, the hardware's errors) goes only to the scorer and the orac
 
 ## The jammer: spectrum and gate
 
-**Spectrum.** A jammer is a sum of spectral lines, each arriving with its own steering vector,
+**Spectrum.** A jammer other than a chirp is a sum of spectral lines, each arriving with its own steering vector,
 so a wideband jammer is not one direction across the band to the array. This is why one weight
 vector cannot always null a wideband jammer as deeply as a tone.
 
@@ -77,9 +77,33 @@ vector cannot always null a wideband jammer as deeply as a tone.
 | [[CW jammer\|cw]] | one tone | `cw_offset_mhz`, inside the channel (±10 MHz for Wi-Fi 20) |
 | [[partial-band jammer\|partial_band]] | lines tiling [low, high], 8 per subcarrier spacing | `band_mhz: [low, high]` inside the channel |
 | [[barrage jammer\|barrage]] | lines tiling the whole channel | none |
+| [[chirp jammer\|chirp]] | not lines: one tone that sweeps, over and over (below) | `chirp_width_mhz`, `chirp_period_us` |
 
 The jammer's power is its total in the receiver's channel (the sample rate wide) over the noise
 in that band: a tone of the same [[JNR]] is denser where it sits.
+
+**The chirp.** One tone starts at the low end of its band, rises steadily to the high end, jumps
+back and starts again. It is the common waveform of real jammers: in a published measurement of
+18 GPS jammers, all swept a tone and most were chirps, with sweeps of 1 to 27 µs (9 µs on average)
+and widths mostly under 20 MHz, a few near 60 MHz (Mitch et al., *Signal Characteristics of Civil
+GPS Jammers*, ION GNSS 2011). With $\tau$ the time since the sweep began, $B$ the width and
+$T_c$ the sweep time, the tone's offset from the carrier is
+
+$$
+f(\tau) = -\frac{B}{2} + B\,\frac{\tau}{T_c}
+$$
+
+- **Setting it.** With nothing better known, use the preset, 20 MHz in 9 µs: the channel's width
+  and the average measured sweep time. No measured table for 2.4 GHz jammers was found, so this
+  carries the GPS numbers over.
+- **Wider than the channel.** The width may exceed the channel. The receiver's channel filter
+  (ideal here) then passes the tone only while it is inside, so the jammer arrives as one short
+  pulse per sweep. Its share of the time is the channel's width over the chirp's.
+- **Its power.** The JNR is the tone's power while it is inside the channel.
+- **Where the sweep starts**, and the tone's phase, are drawn once per run. The gate below
+  applies on top, so a chirp can also be pulsed or switched on during the run.
+
+![Two chirps against the 20 MHz channel (shaded): the typical one, 20 MHz in 9 µs, always inside it, and one of 60 MHz in 27 µs, inside it a third of the time.](figures/sim_chirp.png)
 
 **Gate.** The jammer transmits at sample $s$ when
 
@@ -155,7 +179,8 @@ $$
 (64 is the validated link's FFT size $N$ and 52 its used subcarriers; another link uses its own.)
 $D_{\ell k}$ is line $\ell$'s leakage into subcarrier $k$ through the receiver's $N$-sample FFT
 window, with the jammer's gate inside that window: a pulse that covers part of a window leaks
-into every subcarrier. For a line $\delta = \nu_\ell - k$ bins from the subcarrier, on for the
+into every subcarrier. (A [[chirp jammer]] is not made of steady lines. Its term is the
+receiver's FFT of the beamformed jammer samples of that packet, $\lvert J_k\rvert^2/64$.) For a line $\delta = \nu_\ell - k$ bins from the subcarrier, on for the
 samples $a$ to $b$ of the window ($L = b - a + 1$), the leakage is a geometric sum, computed in
 closed form:
 
@@ -186,13 +211,19 @@ $$
 | Rate (Mb/s) | 6 | 9 | 12 | 18 | 24 | 36 | 48 | 54 |
 
 The MER is the ideal-channel one: the receiver's own channel-estimate error is not in it. A test
-demodulates real packets through a receiver and agrees with the analytic MER to 0.02 dB.
+demodulates the simulated packets with an ideal receiver and compares. The two agree within
+0.02 dB on irregular_array_4. On patchs_with_monopoles the analytic MER is the better one, by 0.13
+to 0.18 dB in the test and by up to 0.25 dB in a wider check, with or without a jammer. The cause
+has not been traced. It shifts every line of a plot by about the same amount, so the losses to the
+oracle are little affected.
 
 ### The references
 
 - **The oracle**: the best single weight vector, computed from the truth (the jammer's
   direction, spectrum and power, the hardware's errors), with no signal in its covariance. On a
-  packet the jammer touches it is the jammer-on optimum, otherwise the jammer-off one. No method
+  packet the jammer touches it is the jammer-on optimum, otherwise the jammer-off one. For a chirp,
+  which is elsewhere in the channel in each packet, it is the optimum for that packet's own jammer
+  samples. No method
   can beat it with one weight vector over the band, so every method's **loss to the oracle** is
   at least 0 dB.
 - **No jammer** ([[no-jammer reference]]): the same link with the jammer off, received with the jammer-off oracle: the
@@ -208,7 +239,7 @@ demodulates real packets through a receiver and agrees with the analytic MER to 
 - A **[[run]]** is one seed: one hardware build, one random draw of data, noise, jammer phases
   and pulse phase, `settle_packets` packets that are not scored (the methods' memory fills),
   then the scored packets: at least `scored_packets_min`, and at least `jammer_periods_min`
-  pulse periods. A run that would need more than `packets_max` packets is refused before it
+  pulse periods (or sweeps, for a chirp). A run that would need more than `packets_max` packets is refused before it
   starts.
 - **Per run**, over the scored packets: the MER with error powers averaged
   ($-10\log_{10}$ of the mean of $10^{-\text{MER}/10}$), the capacity-equivalent SINR, the mean

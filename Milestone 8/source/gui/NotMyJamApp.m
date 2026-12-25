@@ -26,6 +26,13 @@ classdef NotMyJamApp < handle
 %   marks its field. Every field has a tooltip (meaning, unit, validated
 %   value) and every section a "?" that opens its documentation.
 %
+%   A RUN DOES NOT LOCK THE WINDOW. Its progress and a Cancel button are in
+%   the top bar (begin_run, progress, end_run); progress lets the window
+%   handle its events, so results stay open to browse. A run works on the
+%   configuration it started with. Until it ends nothing else can run and
+%   no other configuration opens (refuse_busy); closing the window stops
+%   it first. Reading an array's files still holds the window.
+%
 %   THE WINDOW REMEMBERS (MATLAB preferences, group not_my_jam): its
 %   theme, size and place (maximized the first time), tab, open sections
 %   and recent configurations. In test mode it opens at FIG_SIZE.
@@ -49,17 +56,26 @@ classdef NotMyJamApp < handle
         VALIDATED = struct('forgetting_lambda', 0.9, 'block_us', 4, 'quiet_threshold_db', 3, ...
                            'gap_mvdr_loading', 1, 'f1_threshold_db', 2);
         SECONDS_PER_SAMPLE = 0.045 / 2080;   % measured: a Wi-Fi 20 MHz step (2080 samples), irregular_array_4, one worker
+        SINGLE_SECONDS_PER_SAMPLE = 0.01 / 2080;   % measured: the same step in a single run's loop, 0.008 (CW) to 0.012 (chirp)
+        POOL_WORTH_S = 30;                   % a single run shorter than this does not start the pool: the start takes 20 s or more
         SECONDS_PER_PREVIEW = 0.009;         % measured: one direction and build of a jammer map, irregular_array_4, one core
-        PROGRESS_INTERVAL_S = 0.2;           % the progress dialog's redraws, at most this often
+        PROGRESS_INTERVAL_S = 0.2;           % the progress bar's redraws, at most this often
         COLOURS = struct('error', [0.75, 0.1, 0.1], 'warning', [0.62, 0.42, 0], 'ok', [0.1, 0.45, 0.1], ...
                          'error_field', [1, 0.85, 0.85], 'muted', [0.35, 0.35, 0.35]);
         COLOURS_DARK = struct('error', [1, 0.45, 0.45], 'warning', [0.98, 0.75, 0.3], 'ok', [0.45, 0.85, 0.45], ...
                               'error_field', [0.45, 0.13, 0.13], 'muted', [0.75, 0.75, 0.75]);
         PREFS = 'not_my_jam';                % the MATLAB preference group
         HEADER_HEIGHT = 28;
+        RUN_BAR_WIDTH = 560;                 % the run's label, bar and Cancel in the top bar (px)
+        RUN_BAR_COLOUR = [0.16, 0.53, 0.86];
         PANEL_BORDER = 2;                    % a panel's border, top and bottom (px)
         N_RECENT = 8;
         BEAM_VIEWS = {'2D map (theta, phi)', 'cut at constant theta', 'cut at constant phi'};
+        PLAYER_SPEEDS = {'slow', 3; 'normal', 8; 'fast', 15};     % the player's packets per second
+        WEIGHT_VIEWS = {'lines: over the run', 'dials: the packet shown', 'tiles: the packet shown'};
+        LEFT_PLOTS = {'MER or SINR per packet', 'spectrogram: the jammer alone', ...
+                      'spectrogram: received at element 1', 'spectrogram: after the method shown'};
+        LEFT_SPANS = {'the whole run', 'the packet shown'};       % a spectrogram's time span
         BEAM_THROUGH = {'the jammer', 'the signal', 'a value', 'the clicked point'};
         % The Setup tab's section groups: the header's tint and the key's text,
         % light and dark. Red is kept for errors.
@@ -107,6 +123,7 @@ classdef NotMyJamApp < handle
         sweep_result = []
         calc = []
         seconds_per_sample
+        single_seconds_per_sample
 
         title_label
         status_label
@@ -136,6 +153,25 @@ classdef NotMyJamApp < handle
         single_seed
         single_method
         single_packet
+        single_slider                        % the player: the packet the patterns and the weights show
+        single_play
+        single_speed
+        single_views                         % the tab group: beam pattern, weights, summary table
+        playing = false                      % the player runs (on_play's loop)
+        weight_axes                          % [amplitude, phase]
+        weight_players = {}                  % what gui_plots('weights_at') moves, one per axes
+        weight_view                          % lines, dials or tiles
+        weight_holders                       % the panels of the lines and of the dials and tiles
+        element_ax                           % the dials or the tiles
+        element_player = []                  % what gui_plots('elements_at') moves
+        packet_cursors = gobjects(0)         % the player's packet on the two plots on the left
+        left_plot                            % what the upper plot on the left shows
+        left_span                            % a spectrogram's time span
+        left_help                            % its "?"
+        signals = []                         % the shown run's samples (single_signals)
+        preview_ax                           % Setup > Jammer's spectrogram
+        preview_key = {}                     % the settings it was drawn for
+        ran_lines                            % what each result ran with: single, sweep, map
         single_packets_ax
         single_strip_ax
         single_beam_ax
@@ -181,7 +217,15 @@ classdef NotMyJamApp < handle
         map_signal_note
         single_raw = []                      % the configuration the single run ran with
         run_buttons = gobjects(0)
-        progress_clock = []                  % tic of the progress dialog's last redraw
+        progress_clock = []                  % tic of the progress bar's last redraw
+        busy = false                         % a run is in progress
+        run_title = ''                       % its name in the bar
+        cancel_requested = false
+        close_pending = false                % close the window once the run has stopped
+        run_bar                              % the bar's widgets: label, track, grid, fill, cancel
+        play_looping = false                 % on_play's loop is active, or suspended under a run
+        play_clock = []                      % tic of the player's last packet, during a run
+        during_run = []                      % tests: called at each redraw of the bar
 
         test_mode = false
         prefs
@@ -218,6 +262,7 @@ classdef NotMyJamApp < handle
             obj.models = containers.Map();
             obj.load_errors = containers.Map();
             obj.seconds_per_sample = NotMyJamApp.SECONDS_PER_SAMPLE;
+            obj.single_seconds_per_sample = NotMyJamApp.SINGLE_SECONDS_PER_SAMPLE;
             obj.prefs = obj.load_prefs();
             obj.theme = 'light';
             if themes_supported()
@@ -259,6 +304,7 @@ classdef NotMyJamApp < handle
                 'sweep_limits', obj.sweep_limits, 'sweep_scale', [obj.sweep_min.Value, obj.sweep_max.Value], ...
                 'sweep_auto', obj.sweep_auto.Value, 'sweep_clim', obj.sweep_axes(1).CLim, ...
                 'calc_out', text(obj.calc_out), 'modified', obj.modified, 'bindings', {obj.bindings}, ...
+                'busy', obj.busy, 'run_text', obj.run_bar.label.Text, 'run_bar', obj.run_bar, ...
                 'run_buttons', obj.run_buttons, 'sweep_hover', text(obj.sweep_hover), ...
                 'theme', obj.theme, 'home', obj.home, 'last_help', obj.last_help, ...
                 'sections', struct('key', {obj.sections.key}, 'open', arrayfun(@(x) strcmp(x.panel.Visible, 'on'), ...
@@ -289,6 +335,17 @@ classdef NotMyJamApp < handle
                 'seed_items', {obj.single_seed.Items}, 'pairs_columns', {obj.pairs_table.ColumnName}, ...
                 'loading_items', {obj.bindings(arrayfun(@(b) isequal(b.path, {'sweep', 'loading'}), ...
                     obj.bindings)).widget.Items}, ...
+                'player', struct('packet', obj.single_packet.Value, 'slider', obj.single_slider.Value, ...
+                    'limits', obj.single_slider.Limits, 'button', obj.single_play.Text, 'playing', obj.playing, ...
+                    'axes', obj.weight_axes, 'time_axes', [obj.single_packets_ax, obj.single_strip_ax], ...
+                    'cursors', {arrayfun(@(h) h.XData(1), obj.packet_cursors)}, ...
+                    'legends', {cellfun(@(p) get(p.texts, 'String'), obj.weight_players, 'UniformOutput', false)}, ...
+                    'views', obj.single_views, 'beam_ax', obj.single_beam_ax), ...
+                'left', struct('plot', obj.left_plot.Value, 'span', obj.left_span.Value, 'help', obj.left_help.UserData, ...
+                    'span_on', obj.left_span.Enable, 'signals', obj.signals), ...
+                'left_items', {obj.left_plot.Items}, 'weight_view', obj.weight_view.Value, 'element_player', obj.element_player, ...
+                'element_ax', obj.element_ax, 'preview_ax', obj.preview_ax, ...
+                'ran', structfun(@(x) {x.text.Text, x.changed.Text}, obj.ran_lines, 'UniformOutput', false), ...
                 'map_result', obj.map_result, 'map_table', {obj.map_table.Data}, ...
                 'map_columns', {obj.map_table.ColumnName}, 'map_note', text(obj.map_table_note), ...
                 'map_hover', obj.map_read_text(), 'map_items', {obj.map_array.Items}, ...
@@ -317,8 +374,27 @@ classdef NotMyJamApp < handle
                     obj.on_single_run();
                 case 'beam'                     % method item, packet
                     obj.single_method.Value = varargin{1};
-                    obj.single_packet.Value = varargin{2};
+                    obj.on_shown_weights();
+                    obj.show_packet(varargin{2});
                     obj.draw_beam();
+                case 'view'                     % 'Beam pattern' | 'Weights' | 'Summary table'
+                    titles = get(obj.single_views.Children, 'Title');
+                    obj.single_views.SelectedTab = obj.single_views.Children(strcmp(titles, varargin{1}));
+                    obj.on_single_view();
+                case 'left_plot'                % plot item, span item
+                    obj.left_plot.Value = varargin{1};
+                    obj.left_span.Value = varargin{2};
+                    obj.draw_left();
+                case 'weight_view'              % view item
+                    obj.weight_view.Value = varargin{1};
+                    obj.draw_weights();
+                case 'play'                     % speed item: from the packet shown to the end, or to 'pause'
+                    obj.single_speed.Value = varargin{1};
+                    obj.on_play();
+                case 'pause'
+                    obj.set_playing(false);
+                case 'step'                     % packets, + or -
+                    obj.on_step(varargin{1});
                 case 'beam_view'                % view item, through item[, angle]
                     obj.single_view.Value = varargin{1};
                     obj.single_through.Value = varargin{2};
@@ -380,6 +456,15 @@ classdef NotMyJamApp < handle
                 case 'arrays'                   % the list of arrays (cell of struct)
                     obj.raw.arrays = varargin{1};
                     obj.changed();
+                case 'during'                   % handle f(app), called while a run goes on; [] for none
+                    obj.during_run = varargin{1};
+                case 'cancel'
+                    obj.on_cancel_run();
+                case 'close'
+                    obj.modified = false;
+                    obj.on_close();
+                case 'run_tab'                  % as Ctrl+R
+                    obj.run_this_tab();
                 case 'check_files'
                     obj.on_check_files();
                 case 'map_direction'            % theta, phi (deg): as Run in the click's dialog
@@ -450,21 +535,26 @@ classdef NotMyJamApp < handle
 
         function clear_results(obj)
         % No plot, tile or table left from another configuration.
+            obj.set_playing(false);
             obj.single_result = [];
             obj.sweep_result = [];
             obj.calc = [];
             obj.calc_mc = [];
-            for ax = [obj.single_packets_ax, obj.single_strip_ax, obj.single_beam_ax, ...
+            obj.signals = [];
+            obj.element_player = [];
+            for ax = [obj.single_packets_ax, obj.single_strip_ax, obj.single_beam_ax, obj.weight_axes, obj.element_ax, ...
                       obj.calc_window_ax, obj.calc_loss_ax, obj.calc_mc_ax, obj.sweep_axes]
                 cla(ax);
                 legend(ax, 'off');
                 colorbar(ax, 'off');
                 title(ax, '');
             end
-            title(obj.calc_window_ax, 'The loading window: above the leak, below the jammer');
+            title(obj.calc_window_ax, 'Loading: above cancellation, below the jammer');
             obj.single_table.Data = {};
             obj.single_seed.Items = {'(no run)'};
             obj.single_method.Items = {'(no run)'};
+            obj.weight_players = {};
+            obj.packet_cursors = gobjects(0);
             delete(obj.tiles_grid.Children);
             obj.tiles = struct('name', {}, 'value', {}, 'detail', {});
             obj.tiles_grid.ColumnWidth = {'1x'};
@@ -483,6 +573,7 @@ classdef NotMyJamApp < handle
             obj.map_table.Data = {};
             obj.map_table_note.Value = '';
             obj.show_map_readout([], obj.map_idle_note());
+            obj.update_ran_lines();
         end
 
         function populate(obj)
@@ -590,6 +681,8 @@ classdef NotMyJamApp < handle
             obj.update_link_note();
             obj.update_status();
             obj.update_headers();
+            obj.update_ran_lines();
+            obj.update_jammer_preview();
         end
 
         function update_status(obj)
@@ -600,7 +693,7 @@ classdef NotMyJamApp < handle
             end
             obj.title_label.Text = sprintf('Configuration: %s%s%s', name, ext, mark);
             obj.fig.Name = sprintf('not_my_jam %s %s%s%s', char(8212), name, ext, mark);
-            enable = ~isempty(obj.cfg);
+            enable = ~isempty(obj.cfg) && ~obj.busy;
             set(obj.run_buttons, 'Enable', on_off(enable));
             obj.clear_marks();
             if ~isempty(obj.cfg_error)
@@ -620,7 +713,7 @@ classdef NotMyJamApp < handle
                 return
             end
             for b = obj.run_buttons(arrayfun(@(x) isa(x, 'matlab.ui.control.Button'), obj.run_buttons))
-                b.Tooltip = b.UserData;
+                b.Tooltip = pick(obj.busy, 'A run is in progress: wait for it, or cancel it (top bar).', b.UserData);
             end
             notes = [obj.cfg_warnings(:).', obj.array_warnings(:).', obj.geometry_warnings(:).'];
             if ~obj.cfg.validated
@@ -724,6 +817,9 @@ classdef NotMyJamApp < handle
         end
 
         function on_save(obj, ask)
+            if ask && obj.refuse_busy()              % another name opens another configuration
+                return
+            end
             path = obj.config_path;
             if ask
                 [file, folder] = uiputfile('*.yaml', 'Save the configuration as', path);
@@ -748,7 +844,7 @@ classdef NotMyJamApp < handle
         end
 
         function on_load(obj)
-            if ~obj.may_discard()
+            if obj.refuse_busy() || ~obj.may_discard()
                 return
             end
             [file, folder] = uigetfile('*.yaml', 'Open a configuration', obj.config_folder);
@@ -783,10 +879,16 @@ classdef NotMyJamApp < handle
         end
 
         function on_close(obj)
-            if obj.may_discard()
-                obj.save_prefs();
-                delete(obj.fig);
+            if ~obj.may_discard()
+                return
             end
+            obj.save_prefs();
+            if obj.busy                              % end_run closes it, once the run has let go
+                obj.close_pending = true;
+                obj.on_cancel_run();
+                return
+            end
+            delete(obj.fig);
         end
 
         function close_others(obj)
@@ -913,9 +1015,13 @@ classdef NotMyJamApp < handle
                 model = obj.models(key);
                 return
             end
-            dialog = uiprogressdlg(obj.fig, 'Title', 'Loading the array', 'Indeterminate', 'on', ...
-                'Message', sprintf('Reading %s (and its sweep): a few seconds.', a.name));
-            closer = onCleanup(@() close(dialog));
+            if obj.busy                                          % part of a run: its bar says so
+                obj.show_progress(0, sprintf('%s: reading %s', obj.run_title, a.name));
+                drawnow;
+            else
+                obj.begin_run(sprintf('Reading %s', a.name), false);
+                closer = onCleanup(@() obj.end_run());
+            end
             try
                 model = array_load(a, obj.cfg.carrier_hz);
             catch err
@@ -931,6 +1037,14 @@ classdef NotMyJamApp < handle
             obj.update_sweep_loading();                          % its L can now be given in numbers
             obj.update_array_files();
             obj.update_status();
+        end
+
+        function models = get_models(obj)
+        % Every array of the configuration.
+            models = cell(1, numel(obj.cfg.arrays));
+            for a = 1:numel(models)
+                models{a} = obj.get_model(a);
+            end
         end
 
         function update_array_files(obj)
@@ -981,6 +1095,9 @@ classdef NotMyJamApp < handle
         function failed = on_check_files(obj)
         % Check files: read every array again and compare its folders.
             failed = {};
+            if obj.refuse_busy()
+                return
+            end
             if isempty(obj.cfg)
                 uialert(obj.fig, obj.cfg_error, 'Fix the configuration first');
                 return
@@ -1091,12 +1208,13 @@ classdef NotMyJamApp < handle
             r = obj.cfg.run;
             n_runs = numel(r.seeds);
             per_packet = obj.cfg.link.step_samples * obj.seconds_per_sample;   % the run time grows with the samples
-            seconds = n_runs * r.n_steps * per_packet / max(1, min(n_runs, obj.cfg.sweep.workers));
+            [workers, seconds] = obj.single_workers(obj.cfg);
+            seconds = seconds / max(1, min(n_runs, workers));
             obj.run_label.Value = sprintf(['Run length: %d packets (settle %d + scored %d) = %.1f ms of link. ' ...
                 'A single run: %d seeds.'], r.n_steps, r.settle_packets, r.n_scored, ...
                 r.n_steps * obj.cfg.link.step_samples / obj.cfg.link.samples_per_us / 1e3, n_runs);
             pool_note = '';
-            if obj.cfg.sweep.workers > 0 && ~pool_running()
+            if workers > 0 && ~pool_running()
                 pool_note = ', plus 20 s or more to start the pool';
             end
             obj.single_estimate.Text = sprintf('%d runs x %d packets: about %s%s', n_runs, r.n_steps, ...
@@ -1209,6 +1327,103 @@ classdef NotMyJamApp < handle
                 ofdm.packet_length / per_us, ofdm.n_data_symbols, numel(ofdm.data_bins), numel(ofdm.pilot_bins), ...
                 l.rate_table.rate_mbps(1), l.rate_table.rate_mbps(end), verdict);
         end
+
+        function update_jammer_preview(obj)
+        % Setup > Jammer's spectrogram: the configured jammer, before a run.
+            section = obj.sections(strcmp({obj.sections.key}, 'jammer'));
+            if isempty(section) || isempty(obj.preview_ax) || strcmp(section.panel.Visible, 'off')
+                return
+            end
+            if isempty(obj.cfg)
+                obj.preview_key = {};
+                cla(obj.preview_ax);
+                title(obj.preview_ax, 'the jammer appears here once the configuration is valid', 'FontWeight', 'normal');
+                return
+            end
+            c = obj.cfg;
+            key = {c.jammer, c.link, c.power.jnr_port_db, c.run.n_steps, c.run.seeds(1), obj.theme};
+            if isequaln(key, obj.preview_key)
+                return
+            end
+            [picture, span] = jammer_preview(c);
+            if span.is_silent
+                words = 'no jammer in this stretch';
+            elseif span.n_steps == 1
+                words = 'one gap and one packet';
+            else
+                words = sprintf('the first %d packets', span.n_steps);
+            end
+            if span.first_step > 1
+                words = sprintf('%s, from packet %d', words, span.first_step);
+            end
+            marks = [];
+            if span.n_steps <= 4
+                marks = (0:span.n_steps - 1) * span.step_us + span.gap_us;
+                words = [words, ' (dashed: a packet starts)'];
+            end
+            if c.jammer.phase_random
+                words = [words, '; the pulses start at random in each run'];
+            end
+            gui_plots('spectrogram', obj.preview_ax, picture, [0, max(5 * ceil(max(picture.db(:)) / 5), 20)], words, ...
+                      pick(span.length_us > 1000, 'ms', 'us'), marks);
+            ylabel(obj.preview_ax, 'MHz');                       % a low plot: the full labels do not fit
+            bar = colorbar(obj.preview_ax);
+            bar.Label.String = 'dB';
+            obj.preview_key = key;
+        end
+
+        function update_ran_lines(obj)
+        % What each result ran with, and what has changed in Setup since: a
+        % result stays on screen while Setup is edited.
+            results = struct('single', {obj.single_result}, 'sweep', {obj.sweep_result}, 'map', {obj.map_result});
+            for name = fieldnames(results).'
+                r = results.(name{1});
+                line = obj.ran_lines.(name{1});
+                line.changed.Text = '';
+                if isempty(r)
+                    line.text.Text = 'Nothing run yet: a run takes Setup as it is when you start it.';
+                    line.text.Tooltip = '';
+                    line.detail.Text = '';
+                    continue
+                end
+                c = r.config;
+                jammer = jammer_summary(jammer_entry(c));
+                steady = isinf(c.jammer.period_samples) && c.jammer.window_samples(1) == 0 && ...
+                         isinf(c.jammer.window_samples(2));
+                if ~steady && (strcmp(name{1}, 'map') || (strcmp(name{1}, 'sweep') && strcmp(r.engine, 'preview')))
+                    jammer = [jammer, ' (previewed as always on)'];
+                end
+                detail = '';
+                if strcmp(name{1}, 'single')
+                    detail = sprintf('SNR %g dB, JNR %g dB per port;  signal (%g, %g), jammer (%g, %g) deg;  %s', ...
+                        c.power.snr_port_db, c.power.jnr_port_db, r.pair, r.array);
+                end
+                line.text.Text = sprintf('Ran with:  %s', jammer);
+                line.text.Tooltip = sprintf(['The jammer of the results on this tab (Setup > Jammer when the run ' ...
+                    'started): %s.'], jammer);
+                line.detail.Text = detail;
+                line.detail.Tooltip = detail;
+                if isempty(obj.cfg)
+                    line.changed.Text = 'Setup has changed since, and has an error';
+                    continue
+                end
+                changes = setup_changes(c, obj.cfg, name{1});
+                if strcmp(name{1}, 'single') && ~strcmp(r.array, obj.single_array.Value)
+                    changes = [{'array'}, changes];
+                end
+                if ~isempty(changes)
+                    shown = strjoin(changes(1:min(2, end)), ', ');
+                    if numel(changes) > 2
+                        shown = sprintf('%s and %d more', shown, numel(changes) - 2);
+                    end
+                    line.changed.Text = sprintf('Setup has changed since: %s', shown);
+                    line.changed.Tooltip = sprintf('Changed since this run: %s. Run again to use them.', ...
+                                                   strjoin(changes, ', '));
+                end
+            end
+            set([obj.ran_lines.single.changed, obj.ran_lines.sweep.changed, obj.ran_lines.map.changed], ...
+                'FontColor', obj.colour('warning'));
+        end
     end
 
     % ══════════════════════════════════════════════════════════════
@@ -1299,6 +1514,7 @@ classdef NotMyJamApp < handle
                 x.column.RowHeight{x.row} = 0;
             end
             obj.update_headers();
+            obj.update_jammer_preview();                     % drawn only while its section is open
         end
 
         function set_all_sections(obj, open)
@@ -1518,14 +1734,27 @@ classdef NotMyJamApp < handle
             if isempty(obj.cfg)
                 return
             end
-            dialog = uiprogressdlg(obj.fig, 'Title', 'Monte-Carlo check', 'Indeterminate', 'on', ...
-                'Message', '20 simulated hardware builds with the assumed errors.');
-            closer = onCleanup(@() close(dialog));
+            if ~obj.begin_run('Monte-Carlo check', true)
+                return
+            end
+            closer = onCleanup(@() obj.end_run());
+            cfg = obj.cfg;                                       % Setup may change while it runs
+            raw = obj.raw;
+            array = obj.calc_array.Value;
             try
                 model = obj.get_model(obj.array_index(obj.calc_array));
-                check = loading_check_mc(model, obj.cfg.geometry.signal, obj.cfg.loading.assumed);
+                check = loading_check_mc(model, cfg.geometry.signal, cfg.loading.assumed, ...
+                                         @(done, total) obj.progress(done, total));
             catch err
                 uialert(obj.fig, err.message, 'Monte-Carlo check');
+                return
+            end
+            if isempty(check)                                    % cancelled
+                return
+            end
+            if ~isequal(raw, obj.raw) || ~strcmp(array, obj.calc_array.Value)
+                uialert(obj.fig, ['Setup or the array changed while the check ran, so its result does not belong ' ...
+                    'to the values shown. Run it again.'], 'Monte-Carlo check', 'Icon', 'warning');
                 return
             end
             if isempty(obj.calc)
@@ -1552,33 +1781,59 @@ classdef NotMyJamApp < handle
     % ══════════════════════════════════════════════════════════════
     methods (Access = private)
 
+        function [workers, loop_seconds] = single_workers(obj, cfg)
+        % The workers a single run uses: Setup's when their pool is open (the
+        % window then answers during the run) or the run is long enough to be
+        % worth its start, else 0, a loop. loop_seconds: the loop's estimate.
+            loop_seconds = numel(cfg.run.seeds) * cfg.run.n_steps * cfg.link.step_samples * obj.single_seconds_per_sample;
+            workers = cfg.sweep.workers;
+            if ~pool_running() && loop_seconds < NotMyJamApp.POOL_WORTH_S
+                workers = 0;
+            end
+        end
+
         function on_single_run(obj)
             if isempty(obj.cfg)
                 return
             end
+            if ~obj.begin_run('Single run', true)
+                return
+            end
+            closer = onCleanup(@() obj.end_run());
+            cfg = obj.cfg;                                       % Setup may change while it runs
+            warnings = obj.cfg_warnings;
+            raw = obj.raw;
             try
                 model = obj.get_model(obj.array_index(obj.single_array));
             catch err
                 uialert(obj.fig, err.message, 'Cannot load the array');
                 return
             end
-            dialog = uiprogressdlg(obj.fig, 'Title', 'Single run', 'Cancelable', 'on', ...
-                'Message', sprintf('%s: %d seeds x %d packets.', model.name, numel(obj.cfg.run.seeds), obj.cfg.run.n_steps));
-            closer = onCleanup(@() close(dialog));
-            progress = @(done, total) obj.progress(dialog, done, total);
+            workers = obj.single_workers(cfg);
+            obj.show_start(workers);
+            progress = @(done, total) obj.progress(done, total);
             try
                 clock_start = tic;
-                result = bench_single(obj.cfg, obj.cfg_warnings, model, obj.cfg.sweep.workers, progress);
+                result = bench_single(cfg, warnings, model, workers, progress);
                 if ~result.used_pool
-                    obj.seconds_per_sample = toc(clock_start) / (numel(result.seeds) * obj.cfg.run.n_steps * ...
-                                                                 obj.cfg.link.step_samples);
+                    obj.single_seconds_per_sample = toc(clock_start) / (numel(result.seeds) * cfg.run.n_steps * ...
+                                                                        cfg.link.step_samples);
+                    if cfg.sweep.workers == 0                    % a sweep's loop runs at the same speed, its workers do not
+                        obj.seconds_per_sample = obj.single_seconds_per_sample;
+                    end
                 end
             catch err
                 uialert(obj.fig, err.message, 'The run stopped');
                 return
             end
+            if obj.close_pending
+                return
+            end
+            obj.set_playing(false);                              % the player showed the run before this one
             obj.single_result = result;
-            obj.single_raw = obj.raw;
+            obj.signals = [];
+            obj.element_player = [];
+            obj.single_raw = raw;
             obj.single_point = [];
             obj.single_model = model;
             if isempty(result.build_seeds)                       % clean hardware: no builds
@@ -1590,25 +1845,114 @@ classdef NotMyJamApp < handle
             obj.single_seed.Value = obj.single_seed.Items{1};
             obj.single_method.Items = cellfun(@(m) gui_plots('label', m), result.methods, 'UniformOutput', false);
             obj.single_method.Value = obj.single_method.Items{1};
-            obj.single_packet.Limits = [1, size(result.mer_db, 2)];
-            obj.single_packet.Value = size(result.mer_db, 2);
+            n = size(result.mer_db, 2);
+            first = n;                                           % the last packet: the weights as settled
+            if result.config.jammer.window_samples(1) > 0                    % or the packet the jammer switches on in
+                first = [find(result.jammed_share(1, :) > 0, 1), n];
+            end
+            obj.single_packet.Limits = [1, n];
+            obj.single_slider.Limits = [1, n];
+            obj.single_packet.Value = first(1);
+            obj.single_slider.Value = first(1);
             obj.draw_single();
             obj.update_estimates();
+            obj.update_ran_lines();
         end
 
-        function keep_going = progress(obj, dialog, done, total)
-        % The dialog redrawn at most every PROGRESS_INTERVAL_S, and at the
-        % end: a redraw costs more than a preview, and a map has thousands.
-            keep_going = true;
-            if done < total && ~isempty(obj.progress_clock) && ...
-                    toc(obj.progress_clock) < NotMyJamApp.PROGRESS_INTERVAL_S
+        function started = begin_run(obj, title, cancellable)
+        % The bar on, the run buttons off. false (and an alert) if a run is
+        % already in progress.
+            started = ~obj.refuse_busy();
+            if ~started
                 return
             end
-            obj.progress_clock = tic;
-            dialog.Value = done / total;
-            dialog.Message = sprintf('%d of %d runs done.', done, total);
+            obj.busy = true;
+            obj.run_title = title;
+            obj.cancel_requested = false;
+            obj.progress_clock = [];
+            obj.show_progress(0, title);
+            obj.run_bar.cancel.Text = 'Cancel';
+            obj.run_bar.cancel.Enable = on_off(cancellable);
+            obj.run_bar.box.Parent.ColumnWidth{2} = NotMyJamApp.RUN_BAR_WIDTH;
+            set([obj.run_bar.label, obj.run_bar.track, obj.run_bar.cancel], 'Visible', 'on');
+            obj.update_status();
             drawnow;
-            keep_going = ~dialog.CancelRequested;
+        end
+
+        function end_run(obj)
+        % The bar off, the run buttons back; the window closed if that was
+        % asked for meanwhile.
+            if ~isvalid(obj) || ~isvalid(obj.fig)
+                return
+            end
+            obj.busy = false;
+            if ~obj.play_looping                         % started during the run: nothing moves it now
+                obj.set_playing(false);
+            end
+            if obj.close_pending
+                delete(obj.fig);
+                return
+            end
+            set([obj.run_bar.label, obj.run_bar.track, obj.run_bar.cancel], 'Visible', 'off');
+            obj.run_bar.box.Parent.ColumnWidth{2} = 0;
+            obj.update_status();
+        end
+
+        function refused = refuse_busy(obj)
+            refused = obj.busy;
+            if refused
+                uialert(obj.fig, sprintf(['%s is in progress. Wait for it to finish, or cancel it at the top of ' ...
+                    'the window. Until then you can browse every result.'], obj.run_title), 'A run is in progress', ...
+                    'Icon', 'info');
+            end
+        end
+
+        function on_cancel_run(obj)
+            if ~obj.busy
+                return
+            end
+            obj.cancel_requested = true;
+            obj.run_bar.cancel.Enable = 'off';
+            obj.run_bar.cancel.Text = 'Stopping';
+        end
+
+        function show_start(obj, workers)
+        % Before the first job is done. Starting the pool holds the window.
+            starting = '';
+            if workers > 0 && ~pool_is_open()
+                starting = ' the workers (once, up to a minute)';
+            end
+            obj.show_progress(0, sprintf('%s: starting%s', obj.run_title, starting));
+            drawnow;
+        end
+
+        function show_progress(obj, share, text)
+            obj.run_bar.label.Text = text;
+            obj.run_bar.grid.ColumnWidth = {sprintf('%.4fx', max(share, 1e-3)), sprintf('%.4fx', max(1 - share, 1e-3))};
+        end
+
+        function keep_going = progress(obj, done, total)
+        % The bar redrawn, and the window's events handled, at most every
+        % PROGRESS_INTERVAL_S and at the end: a redraw costs more than a
+        % preview, and a map has thousands.
+            keep_going = isvalid(obj.fig) && ~obj.cancel_requested;
+            if keep_going && obj.playing
+                obj.play_during_run();
+                keep_going = isvalid(obj.fig) && ~obj.cancel_requested;
+            end
+            if ~keep_going || (done < total && ~isempty(obj.progress_clock) && ...
+                    toc(obj.progress_clock) < NotMyJamApp.PROGRESS_INTERVAL_S)
+                return
+            end
+            if done > 0                                  % until then: what show_start says
+                obj.show_progress(done / total, sprintf('%s: %d of %d', obj.run_title, done, total));
+            end
+            if ~isempty(obj.during_run)
+                obj.during_run(obj);
+            end
+            drawnow;                                     % clicks, hovers and Cancel are handled here
+            obj.progress_clock = tic;
+            keep_going = isvalid(obj.fig) && ~obj.cancel_requested;
         end
 
         function draw_single(obj)
@@ -1617,15 +1961,118 @@ classdef NotMyJamApp < handle
                 return
             end
             k = find(strcmp(obj.single_seed.Items, obj.single_seed.Value), 1);
-            metric = lower(obj.single_metric.Value);
-            gui_plots('packets', obj.single_packets_ax, r, k, metric);
-            title(obj.single_packets_ax, 'hover over a packet to read every line''s value', 'FontWeight', 'normal', ...
-                  'FontSize', 9);
-            obj.keep_title(obj.single_packets_ax);
             gui_plots('strip', obj.single_strip_ax, r, k);
+            obj.draw_left();
+            obj.draw_weights();
             obj.draw_beam();
+            obj.show_packet(obj.single_packet.Value);
             obj.fill_summary();
             obj.fill_tiles();
+        end
+
+        function draw_left(obj)
+        % The upper plot on the left: the packets' MER or SINR, or a
+        % spectrogram over the run or over the packet shown. Over the run it
+        % shares the jammer strip's time axis.
+            [which, whole] = obj.left_mode();
+            obj.left_span.Enable = on_off(which > 1);
+            obj.left_help.UserData = pick(which == 1, 'figure_packets.html', 'figure_spectrogram.html');
+            r = obj.single_result;
+            if isempty(r)
+                return
+            end
+            both = [obj.single_packets_ax, obj.single_strip_ax];
+            linkaxes(both, 'off');
+            packet = round(obj.single_packet.Value);
+            if which == 1
+                k = find(strcmp(obj.single_seed.Items, obj.single_seed.Value), 1);
+                gui_plots('packets', both(1), r, k, lower(obj.single_metric.Value));
+                title(both(1), 'hover over a packet to read every line''s value', 'FontWeight', 'normal', 'FontSize', 9);
+            else
+                [picture, words, limits] = obj.left_picture(packet);
+                marks = [];
+                if ~whole && r.config.link.gap_samples > 0
+                    marks = r.config.link.gap_samples / r.config.link.samples_per_us;
+                end
+                gui_plots('spectrogram', both(1), picture, limits, words, pick(whole, 'ms', 'us'), marks);
+            end
+            obj.keep_title(both(1));
+            delete(obj.packet_cursors(isvalid(obj.packet_cursors)));
+            obj.packet_cursors = gobjects(0);
+            colours = {pick(which == 1, obj.colour('muted'), [1, 1, 1]), obj.colour('muted')};
+            for k = pick(whole, 1:2, 2)
+                obj.packet_cursors(end + 1) = line(both(k), r.packet_end_us([packet, packet]) / 1e3, both(k).YLim, ...
+                    'Color', colours{k}, 'LineWidth', 1, 'HandleVisibility', 'off', 'PickableParts', 'none');
+            end
+            xlim(both(2), [0, r.packet_end_us(end) / 1e3]);
+            if whole
+                xlim(both(1), [0, r.packet_end_us(end) / 1e3]);
+                linkaxes(both, 'x');
+            end
+        end
+
+        function [which, whole] = left_mode(obj)
+        % The upper plot's item, and whether it spans the whole run.
+            which = find(strcmp(NotMyJamApp.LEFT_PLOTS, obj.left_plot.Value), 1);
+            whole = which == 1 || strcmp(obj.left_span.Value, NotMyJamApp.LEFT_SPANS{1});
+        end
+
+        function [picture, words, limits] = left_picture(obj, packet)
+        % The spectrogram chosen, over the run or over one packet and its gap.
+            [which, whole] = obj.left_mode();
+            s = obj.single_signals();
+            switch which
+                case 2
+                    samples = s.jammer;
+                    words = 'the jammer alone, at element 1';
+                case 3
+                    samples = s.received;
+                    words = 'received at element 1: signal, jammer and noise';
+                otherwise
+                    [~, method] = obj.shown_weights();
+                    samples = s.outputs(strcmp(obj.single_result.methods, method), :);
+                    words = sprintf('after %s: the array''s output', gui_plots('label', method));
+            end
+            if whole
+                picture = spectrogram_db(samples, s.sample_rate_hz, 'coarse');
+            else
+                at = (packet - 1) * s.step_samples;
+                picture = spectrogram_db(samples, s.sample_rate_hz, 'fine', at + [1, s.step_samples]);
+                words = sprintf('packet %d and its gap: %s', packet, words);
+                if ~any(s.jammer(at + (1:s.step_samples)))
+                    words = [words, ' (the jammer is off)'];
+                end
+            end
+            limits = s.limits_db;
+        end
+
+        function s = single_signals(obj)
+        % The shown run's samples (replay_signals), kept until another run or
+        % seed is shown. One colour scale for all its spectrograms: from the
+        % noise to the strongest cell of the first packet the jammer reaches.
+            r = obj.single_result;
+            k = find(strcmp(obj.single_seed.Items, obj.single_seed.Value), 1);
+            if ~isempty(obj.signals) && obj.signals.run == k
+                s = obj.signals;
+                return
+            end
+            n = size(r.weights, 2);
+            plain = plain_beam(steering(obj.single_model, r.pair(1), r.pair(2)));
+            weights = cat(3, r.weights(:, :, :, k), r.oracle_weights(:, :, k), repmat(plain, 1, n));   % as r.methods
+            s = replay_signals(r.config, obj.single_model, r.truths{k}, r.pair, r.seeds(k), weights, n);
+            s.run = k;
+            packet = find(r.jammed_share(k, :) > 0, 1);
+            if isempty(packet)
+                packet = n;
+            end
+            range = (packet - 1) * s.step_samples + [1, s.step_samples];
+            peak = 0;
+            for samples = {s.jammer, s.received}
+                picture = spectrogram_db(samples{1}, s.sample_rate_hz, 'fine', range);
+                peak = max(peak, max(picture.db(:)));
+            end
+            s.limits_db = [0, max(5 * ceil(peak / 5), 20)];
+            obj.signals = s;
         end
 
         function fill_tiles(obj)
@@ -1694,32 +2141,34 @@ classdef NotMyJamApp < handle
             end
         end
 
-        function draw_beam(obj)
+        function draw_beam(obj, moved)
+        % The pattern of the player's packet; moved: only the packet changed
+        % since the last drawing.
             r = obj.single_result;
             if isempty(r)
                 return
             end
-            column = find(strcmp(obj.single_method.Items, obj.single_method.Value), 1);
+            [w, method, run] = obj.shown_weights();
             t = round(obj.single_packet.Value);
-            m = size(r.weights, 3);
-            if column <= m
-                w = r.weights(:, t, column);
-                label = sprintf('%s, packet %d (first seed)', obj.single_method.Value, t);
-            elseif column == m + 1
-                jammed = r.jammed_share(1, t) > 0;
-                w = r.oracle_weights(:, 2 - jammed);                 % the one scored on this packet
+            w = w(:, t);
+            label = sprintf('%s, packet %d, %s', obj.single_method.Value, t, obj.single_seed.Value);
+            if strcmp(method, 'oracle')
                 states = {'jammer off', 'jammer on'};
-                label = sprintf('oracle (%s), packet %d (first seed)', states{1 + jammed}, t);
-            else
-                w = plain_beam(steering(obj.single_model, r.pair(1), r.pair(2)));
+                label = sprintf('oracle (%s), packet %d, %s', states{1 + (r.jammed_share(run, t) > 0)}, t, ...
+                                obj.single_seed.Value);
+            elseif strcmp(method, 'plain')
                 label = 'plain beam';
             end
-            names = [r.methods(:).', {'oracle', 'plain'}];
             view = find(strcmp(NotMyJamApp.BEAM_VIEWS, obj.single_view.Value), 1);
             set([obj.single_through, obj.single_angle], 'Enable', on_off(view > 1));
             if view == 1
-                gui_plots('beam_map', obj.single_beam_ax, obj.single_model, w, r.pair, ...
-                          {label, 'click a point for the cut through it'});
+                lines = {label, 'click a point for the cut through it'};
+                if nargin > 1 && moved && ~isempty(findobj(obj.single_beam_ax, 'Type', 'image'))
+                    gui_plots('beam_map_at', obj.single_beam_ax, obj.single_model, w, lines);
+                    obj.keep_title(obj.single_beam_ax);
+                    return
+                end
+                gui_plots('beam_map', obj.single_beam_ax, obj.single_model, w, r.pair, lines);
                 image = findobj(obj.single_beam_ax, 'Type', 'image');
                 image.ButtonDownFcn = @(~, ~) obj.on_map_click(obj.single_beam_ax.CurrentPoint(1, 1:2));
                 obj.keep_title(obj.single_beam_ax);
@@ -1739,8 +2188,187 @@ classdef NotMyJamApp < handle
                     obj.single_angle.Value = obj.single_point(pick(view == 2, 1, 2));
             end
             gui_plots('cut', obj.single_beam_ax, obj.single_model, w, r.pair, constant, obj.single_angle.Value, ...
-                      label, names{column});
+                      label, method);
             obj.keep_title(obj.single_beam_ax);
+        end
+
+        function [weights, method, run] = shown_weights(obj)
+        % The weights the player shows (n_el x n_steps), their method's name
+        % and the run they come from.
+            r = obj.single_result;
+            method = r.methods{find(strcmp(obj.single_method.Items, obj.single_method.Value), 1)};
+            run = find(strcmp(obj.single_seed.Items, obj.single_seed.Value), 1);
+            switch method
+                case 'oracle'
+                    weights = r.oracle_weights(:, :, run);
+                case 'plain'
+                    weights = repmat(plain_beam(steering(obj.single_model, r.pair(1), r.pair(2))), ...
+                                     1, size(r.weights, 2));
+                otherwise
+                    weights = r.weights(:, :, strcmp(r.methods, method), run);
+            end
+        end
+
+        function draw_weights(obj)
+        % The weights in the view chosen: lines over the whole run, or one
+        % packet's dials or tiles. show_packet moves them.
+            view = find(strcmp(NotMyJamApp.WEIGHT_VIEWS, obj.weight_view.Value), 1);
+            obj.weight_holders(1).Visible = on_off(view == 1);
+            obj.weight_holders(2).Visible = on_off(view > 1);
+            obj.element_player = [];
+            if isempty(obj.single_result)
+                return
+            end
+            if view > 1
+                if strcmp(obj.single_views.SelectedTab.Title, 'Weights')   % else when the tab opens
+                    obj.draw_elements();
+                end
+                return
+            end
+            weights = obj.shown_weights();
+            quantities = {'amplitude', 'phase'};
+            for k = 1:2
+                obj.weight_players{k} = gui_plots('weights', obj.weight_axes(k), obj.single_result, weights, ...
+                                                  quantities{k});
+                gui_plots('weights_at', obj.weight_axes(k), obj.weight_players{k}, round(obj.single_packet.Value));
+            end
+            xlabel(obj.weight_axes(1), '');                      % the axis below has it
+        end
+
+        function draw_elements(obj)
+        % The dials or the tiles at the player's packet, drawn again when their
+        % space changed (their columns depend on it), else only moved.
+            r = obj.single_result;
+            [weights, method, run] = obj.shown_weights();
+            place = getpixelposition(obj.element_ax);
+            size_px = max(place(3:4) - [12, 34], 50);            % the title's line
+            if isempty(obj.element_player) || any(abs(obj.element_player.size_px - size_px) > 10)
+                form = strtok(obj.weight_view.Value, ':');       % 'dials' or 'tiles'
+                obj.element_player = gui_plots('elements', obj.element_ax, form, weights, r.oracle_weights(:, :, run), ...
+                                               method, size_px);
+            end
+            packet = round(obj.single_packet.Value);
+            words = sprintf('%s, packet %d', gui_plots('label', method), packet);
+            if ~strcmp(method, 'oracle')
+                loss = r.mer_db(run, packet, strcmp(r.methods, 'oracle')) - r.mer_db(run, packet, strcmp(r.methods, method));
+                words = sprintf('%s: MER %.1f dB below the best weights', words, max(loss, 0));
+            end
+            gui_plots('elements_at', obj.element_ax, obj.element_player, packet, words);
+        end
+
+        function on_shown_weights(obj)
+        % Another method in the player.
+            if ~isempty(obj.single_result)
+                obj.draw_weights();
+                obj.draw_beam();
+                if obj.left_mode() == 4                          % the spectrogram after this method
+                    obj.draw_left();
+                end
+            end
+        end
+
+        function show_packet(obj, packet)
+        % The player at a packet: the cursors, and the view that is open.
+            if isempty(obj.single_result)
+                return
+            end
+            n = obj.single_packet.Limits(2);
+            packet = min(max(round(packet), 1), n);
+            obj.single_packet.Value = packet;
+            obj.single_slider.Value = packet;
+            set(obj.packet_cursors, 'XData', obj.single_result.packet_end_us([packet, packet]) / 1e3);
+            [~, whole] = obj.left_mode();
+            if ~whole
+                [picture, words] = obj.left_picture(packet);
+                gui_plots('spectrogram_at', obj.single_packets_ax, picture, words);
+                obj.keep_title(obj.single_packets_ax);
+            end
+            obj.on_single_view();
+        end
+
+        function on_single_view(obj)
+        % Bring the open view to the player's packet.
+            if isempty(obj.single_result)
+                return
+            end
+            switch obj.single_views.SelectedTab.Title
+                case 'Beam pattern'
+                    obj.draw_beam(true);
+                case 'Weights'
+                    if ~strcmp(obj.weight_view.Value, NotMyJamApp.WEIGHT_VIEWS{1})
+                        obj.draw_elements();
+                        return
+                    end
+                    for k = 1:2
+                        gui_plots('weights_at', obj.weight_axes(k), obj.weight_players{k}, obj.single_packet.Value);
+                    end
+            end
+        end
+
+        function on_step(obj, packets)
+            obj.set_playing(false);
+            obj.show_packet(obj.single_packet.Value + packets);
+        end
+
+        function on_play(obj)
+        % Play from the packet shown to the last one (from the last: from the
+        % start), or pause. A loop with pauses, not a timer: other callbacks
+        % run during the pauses, and it needs no Java. During a run this
+        % returns at once, else the run would wait for it: progress moves
+        % the player (play_during_run).
+            if obj.playing
+                obj.set_playing(false);
+                return
+            end
+            if isempty(obj.single_result)
+                return
+            end
+            n = obj.single_packet.Limits(2);
+            if obj.single_packet.Value >= n
+                obj.show_packet(1);
+            end
+            obj.set_playing(true);
+            if obj.busy
+                return
+            end
+            obj.play_looping = true;
+            while isvalid(obj.fig) && obj.playing && obj.single_packet.Value < n
+                clock_start = tic;
+                obj.show_packet(obj.single_packet.Value + 1);
+                drawnow;
+                if ~isvalid(obj.fig)
+                    return                                       % the window was closed while playing
+                end
+                pause(max(1 / obj.play_speed() - toc(clock_start), 0.005));
+            end
+            obj.play_looping = false;
+            if isvalid(obj.fig)
+                obj.set_playing(false);
+            end
+        end
+
+        function set_playing(obj, on)
+            obj.playing = on;
+            obj.play_clock = [];
+            obj.single_play.Text = pick(on, 'Pause', 'Play');
+        end
+
+        function speed = play_speed(obj)
+        % Packets per second.
+            speed = NotMyJamApp.PLAYER_SPEEDS{strcmp(NotMyJamApp.PLAYER_SPEEDS(:, 1), obj.single_speed.Value), 2};
+        end
+
+        function play_during_run(obj)
+        % The next packet, if its time has come (progress calls it).
+            if ~isempty(obj.play_clock) && toc(obj.play_clock) < 1 / obj.play_speed()
+                return
+            end
+            obj.show_packet(obj.single_packet.Value + 1);
+            if obj.single_packet.Value >= obj.single_packet.Limits(2)
+                obj.set_playing(false);
+            end
+            obj.play_clock = tic;
+            drawnow;
         end
 
         function on_map_click(obj, point)
@@ -1765,6 +2393,21 @@ classdef NotMyJamApp < handle
             r = obj.single_result;
             ax = obj.single_packets_ax;
             if isempty(r) || ~inside(ax, point)
+                return
+            end
+            [which, whole] = obj.left_mode();
+            if which > 1
+                image = findobj(ax, 'Type', 'image');
+                [rows, columns] = size(image.CData);
+                nearest = @(ends, value, n) min(max(round((value - ends(1)) / (ends(end) - ends(1)) * (n - 1)) + 1, 1), n);
+                level = image.CData(nearest(image.YData, point(2), rows), nearest(image.XData, point(1), columns));
+                if whole
+                    [~, k] = max(r.packet_end_us / 1e3 >= point(1));
+                    where = sprintf('packet %d, %.2f ms', k, point(1));
+                else
+                    where = sprintf('packet %d, %.1f %ss', round(obj.single_packet.Value), point(1), char(181));
+                end
+                text = sprintf('%s, %+.1f MHz: %.0f dB over the noise', where, point(2), level);
                 return
             end
             run = find(strcmp(obj.single_seed.Items, obj.single_seed.Value), 1);
@@ -1897,29 +2540,36 @@ classdef NotMyJamApp < handle
             if isempty(obj.cfg)
                 return
             end
-            models = cell(1, numel(obj.cfg.arrays));
+            if ~obj.begin_run(sprintf('Sweep (%s)', engine), true)
+                return
+            end
+            closer = onCleanup(@() obj.end_run());
+            cfg = obj.cfg;                                       % Setup may change while it runs
+            warnings = obj.cfg_warnings;
+            raw = obj.raw;
             try
-                for a = 1:numel(obj.cfg.arrays)
-                    models{a} = obj.get_model(a);
-                end
+                models = obj.get_models();
             catch err
                 uialert(obj.fig, err.message, 'Cannot load an array');
                 return
             end
-            dialog = uiprogressdlg(obj.fig, 'Title', sprintf('Sweep (%s)', engine), 'Cancelable', 'on', ...
-                'Message', 'Building the hardware and starting.');
-            closer = onCleanup(@() close(dialog));
-            progress = @(done, total) obj.progress(dialog, done, total);
+            obj.show_start(cfg.sweep.workers);
+            progress = @(done, total) obj.progress(done, total);
             try
-                obj.sweep_result = bench_sweep(obj.cfg, obj.cfg_warnings, models, engine, obj.cfg.sweep.workers, progress);
-                obj.sweep_raw = obj.raw;
+                result = bench_sweep(cfg, warnings, models, engine, cfg.sweep.workers, progress);
             catch err
                 uialert(obj.fig, err.message, 'The sweep stopped');
                 return
             end
+            if obj.close_pending
+                return
+            end
+            obj.sweep_result = result;
+            obj.sweep_raw = raw;
             obj.sweep_array.Items = {obj.sweep_result.arrays.name};
             obj.sweep_array.Value = obj.sweep_array.Items{1};
             obj.draw_sweep();
+            obj.update_ran_lines();
             if obj.sweep_result.cancelled
                 uialert(obj.fig, 'Cancelled: the cells shown hold the runs that finished.', 'Sweep', 'Icon', 'warning');
             end
@@ -2127,6 +2777,9 @@ classdef NotMyJamApp < handle
         function on_sweep_click(obj, point)
         % A click on a cell: run its SNR, JNR and direction pair as a single
         % run, once the user agrees (it changes Setup).
+            if obj.refuse_busy()
+                return
+            end
             s = obj.sweep_result;
             j = round(point(1));
             i = round(point(2));
@@ -2252,6 +2905,7 @@ classdef NotMyJamApp < handle
                     obj.sweep_array.Items = {obj.sweep_result.arrays.name};
                     obj.sweep_array.Value = obj.sweep_array.Items{1};
                     obj.draw_sweep();
+                    obj.update_ran_lines();
                 case 'csv'
                     if isempty(obj.sweep_result)
                         uialert(obj.fig, 'Run a sweep first.', 'Export');
@@ -2289,29 +2943,36 @@ classdef NotMyJamApp < handle
             if isempty(obj.cfg)
                 return
             end
-            models = cell(1, numel(obj.cfg.arrays));
+            if ~obj.begin_run('Jammer map', true)
+                return
+            end
+            closer = onCleanup(@() obj.end_run());
+            cfg = obj.cfg;                                       % Setup may change while it runs
+            warnings = obj.cfg_warnings;
+            raw = obj.raw;
             try
-                for a = 1:numel(obj.cfg.arrays)
-                    models{a} = obj.get_model(a);
-                end
+                models = obj.get_models();
             catch err
                 uialert(obj.fig, err.message, 'Cannot load an array');
                 return
             end
-            dialog = uiprogressdlg(obj.fig, 'Title', 'Jammer map (preview)', 'Cancelable', 'on', ...
-                'Message', 'Building the hardware and starting.');
-            closer = onCleanup(@() close(dialog));
-            progress = @(done, total) obj.progress(dialog, done, total);
+            obj.show_start(0);
+            progress = @(done, total) obj.progress(done, total);
             try
-                obj.map_result = bench_jammer_map(obj.cfg, obj.cfg_warnings, models, progress);
-                obj.map_raw = obj.raw;
+                result = bench_jammer_map(cfg, warnings, models, progress);
             catch err
                 uialert(obj.fig, err.message, 'The map stopped');
                 return
             end
+            if obj.close_pending
+                return
+            end
+            obj.map_result = result;
+            obj.map_raw = raw;
             obj.map_array.Items = {obj.map_result.arrays.name};
             obj.map_array.Value = obj.map_array.Items{1};
             obj.draw_map();
+            obj.update_ran_lines();
             if obj.map_result.cancelled
                 uialert(obj.fig, ['Cancelled: the directions not computed are blank, and the summary leaves ' ...
                     'them out.'], 'Jammer map', 'Icon', 'warning');
@@ -2520,6 +3181,9 @@ classdef NotMyJamApp < handle
         function on_jammer_map_click(obj, point)
         % A click on a direction: run it as a single run, once the user
         % agrees (it changes Setup).
+            if obj.refuse_busy()
+                return
+            end
             m = obj.map_result;
             if isempty(m)
                 return
@@ -2688,7 +3352,7 @@ classdef NotMyJamApp < handle
         end
 
         function open_from_menu(obj, path)
-            if ~obj.may_discard()
+            if obj.refuse_busy() || ~obj.may_discard()
                 return
             end
             if ~isfile(path)
@@ -2922,6 +3586,9 @@ classdef NotMyJamApp < handle
                         'Not run');
                 return
             end
+            if obj.refuse_busy()
+                return
+            end
             obj.tabs.SelectedTab = tab;
             drawnow;
             action();
@@ -2956,10 +3623,11 @@ classdef NotMyJamApp < handle
             top.Padding = [6, 6, 6, 4];
             top.RowSpacing = 4;
 
-            bar = uigridlayout(top, [1, 5]);
-            bar.ColumnWidth = {'1x', 110, 80, 90, 10};
+            bar = uigridlayout(top, [1, 6]);
+            bar.ColumnWidth = {'1x', 0, 110, 80, 90, 10};    % column 2: the run's bar, RUN_BAR_WIDTH while it runs
             bar.Padding = [0, 0, 0, 0];
             obj.title_label = uilabel(bar, 'Text', 'Configuration:', 'FontWeight', 'bold', 'FontSize', 14);
+            obj.build_run_bar(bar);
             uibutton(bar, 'Text', 'Load config...', 'Tooltip', 'Open a configuration (Ctrl+O)', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_load());
             uibutton(bar, 'Text', 'Save', 'Tooltip', 'Save the configuration (Ctrl+S)', ...
@@ -2985,6 +3653,24 @@ classdef NotMyJamApp < handle
             obj.build_menus();
             obj.fig.WindowButtonMotionFcn = @(~, ~) obj.on_mouse_move();
             obj.fig.WindowKeyPressFcn = @(~, event) obj.on_key(event);
+        end
+
+        function build_run_bar(obj, parent)
+        % The run in progress: what it is, a bar, Cancel. Hidden between runs.
+        % [MATLAB] no progress-bar component: two columns of a grid, one filled.
+            box = uigridlayout(parent, [1, 3]);
+            box.ColumnWidth = {'1x', 130, 76};
+            box.Padding = [0, 0, 0, 0];
+            b.box = box;
+            b.label = uilabel(box, 'Text', '', 'HorizontalAlignment', 'right', 'Visible', 'off');
+            b.track = uipanel(box, 'Visible', 'off');
+            b.grid = uigridlayout(b.track, [1, 2]);
+            b.grid.Padding = [0, 0, 0, 0];
+            b.grid.ColumnSpacing = 0;
+            b.fill = uipanel(b.grid, 'BorderType', 'none', 'BackgroundColor', NotMyJamApp.RUN_BAR_COLOUR);
+            b.cancel = uibutton(box, 'Text', 'Cancel', 'Visible', 'off', 'Tooltip', ...
+                'Stop the run; a sweep or a map keeps what is finished', 'ButtonPushedFcn', @(~, ~) obj.on_cancel_run());
+            obj.run_bar = b;
         end
 
         function build_menus(obj)
@@ -3065,10 +3751,10 @@ classdef NotMyJamApp < handle
             label = uilabel(key, 'Text', sprintf('%s  a field with an error', char(9632)), 'FontWeight', 'bold');
             obj.key_labels(end + 1) = struct('group', 'error', 'label', label);
             uilabel(key, 'Text', '');
-            left = section_column(outer, 5);
+            left = section_column(outer, 4);
             left.Layout.Row = 2;
             left.Layout.Column = 1;
-            right = section_column(outer, 4);
+            right = section_column(outer, 5);
             right.Layout.Row = 2;
             right.Layout.Column = 2;
 
@@ -3167,12 +3853,12 @@ classdef NotMyJamApp < handle
             obj.bind(uieditfield(g, 'numeric'), {'power', 'jnr_port_db'}, 'number');
 
             % ── jammer ──
-            panel = obj.add_section(left, 'jammer', 'Jammer', ...
+            panel = obj.add_section(right, 'jammer', 'Jammer', ...            % on top: its spectrogram in view with its fields
                 '(frequencies in MHz from the carrier; times in us; empty = none)', ...
                 'simulator.html#the-jammer-spectrum-and-gate', 'scene');
-            g = uigridlayout(panel, [5, 4]);
+            g = uigridlayout(panel, [7, 4]);
             g.ColumnWidth = {'1x', 120, '1x', 120};
-            g.RowHeight = {24, 24, 24, 24, 24};
+            g.RowHeight = [repmat({24}, 1, 6), {150}];                  % the last: the jammer's spectrogram
             uilabel(g, 'Text', 'preset');
             presets = jammer_presets();
             obj.jammer_preset = uidropdown(g, 'Items', [{'(choose to fill the fields below)'}, presets(:, 1).'], ...
@@ -3180,11 +3866,15 @@ classdef NotMyJamApp < handle
                 '(Power section).'], 'ValueChangedFcn', @(source, ~) obj.on_preset(source.Value));
             obj.jammer_preset.Layout.Column = [2, 4];
             uilabel(g, 'Text', 'spectrum');
-            obj.bind(uidropdown(g, 'Items', {'cw', 'partial_band', 'barrage'}), {'jammer', 'spectrum'}, 'choice');
+            obj.bind(uidropdown(g, 'Items', {'cw', 'partial_band', 'barrage', 'chirp'}), {'jammer', 'spectrum'}, 'choice');
             uilabel(g, 'Text', 'CW offset (MHz)');
             obj.bind(uieditfield(g, 'text'), {'jammer', 'cw_offset_mhz'}, 'number_null');
             uilabel(g, 'Text', 'band [low, high] (MHz)');
             obj.bind(uieditfield(g, 'text'), {'jammer', 'band_mhz'}, 'list');
+            uilabel(g, 'Text', 'chirp width (MHz)');
+            obj.bind(uieditfield(g, 'text'), {'jammer', 'chirp_width_mhz'}, 'number_null');
+            uilabel(g, 'Text', 'chirp sweep time (us)');
+            obj.bind(uieditfield(g, 'text'), {'jammer', 'chirp_period_us'}, 'number_null');
             uilabel(g, 'Text', 'pulse period (us)');
             obj.bind(uieditfield(g, 'text'), {'jammer', 'period_us'}, 'number_null');
             uilabel(g, 'Text', 'duty (0..1]');
@@ -3195,6 +3885,9 @@ classdef NotMyJamApp < handle
             obj.bind(uieditfield(g, 'numeric'), {'jammer', 'on_us'}, 'number');
             uilabel(g, 'Text', 'switch off (us)');
             obj.bind(uieditfield(g, 'text'), {'jammer', 'off_us'}, 'number_null');
+            obj.preview_ax = obj.help_axes(g, 'figure_spectrogram.html');
+            obj.preview_ax.Parent.Layout.Row = 7;
+            obj.preview_ax.Parent.Layout.Column = [1, 4];
 
             % ── link ──
             panel = obj.add_section(right, 'link', 'Link', '(an OFDM protocol; times in microseconds)', ...
@@ -3291,7 +3984,7 @@ classdef NotMyJamApp < handle
             obj.bind(uieditfield(g, 'numeric'), {'run', 'settle_packets'}, 'number');
             uilabel(g, 'Text', 'scored packets, at least');
             obj.bind(uieditfield(g, 'numeric'), {'run', 'scored_packets_min'}, 'number');
-            uilabel(g, 'Text', 'pulse periods, at least');
+            uilabel(g, 'Text', 'jammer periods, at least');
             obj.bind(uieditfield(g, 'numeric'), {'run', 'jammer_periods_min'}, 'number');
             uilabel(g, 'Text', 'packets per run, at most');
             obj.bind(uieditfield(g, 'numeric'), {'run', 'packets_max'}, 'number');
@@ -3385,7 +4078,7 @@ classdef NotMyJamApp < handle
             above.Layout.Column = 2;
             above.Padding = [0, 0, 0, 0];
             obj.calc_window_ax = obj.help_axes(above, 'figure_window.html');
-            title(obj.calc_window_ax, 'The loading window: above the leak, below the jammer');
+            title(obj.calc_window_ax, 'Loading: above cancellation, below the jammer');
             obj.calc_loss_ax = obj.help_axes(above, 'figure_loss.html');
             below = uigridlayout(g, [1, 2]);
             below.Layout.Row = 2;
@@ -3405,14 +4098,16 @@ classdef NotMyJamApp < handle
         end
 
         function build_single_tab(obj)
-            g = uigridlayout(obj.single_tab, [3, 2]);
-            g.RowHeight = {32, 80, '1x'};
+            g = uigridlayout(obj.single_tab, [4, 2]);
+            g.RowHeight = {28, 18, 80, '1x'};
             g.ColumnWidth = {'1.2x', '1x'};
+            g.Padding = [10, 4, 10, 6];                            % the height goes to the plots and the table
+            g.RowSpacing = 6;
             obj.single_tab_grid = g;
             bar = uigridlayout(g, [1, 9]);
             bar.Layout.Column = [1, 2];
             bar.Padding = [0, 0, 0, 0];
-            bar.ColumnWidth = {'fit', 160, 70, '1x', 'fit', 80, 215, 100, 100};
+            bar.ColumnWidth = {'fit', 166, 70, '1x', 'fit', 80, 215, 100, 100};
             uilabel(bar, 'Text', 'array');
             obj.single_array = uidropdown(bar, 'Items', {'(no array)'}, 'Tooltip', 'The array of the single run', ...
                 'ValueChangedFcn', @(~, ~) obj.revalidate());
@@ -3428,32 +4123,101 @@ classdef NotMyJamApp < handle
                 ['The run the plots show: its seed (data, noise, the jammer''s timing) and its hardware build ' ...
                  '(the simulated calibration errors; Setup > Simulated hardware). Run k goes with build k.'], ...
                 'ValueChangedFcn', @(~, ~) obj.draw_single());
-            uibutton(bar, 'Text', 'Export CSV...', 'Tooltip', 'Every packet of every run, one row each', ...
+            uibutton(bar, 'Text', 'Export CSV...', 'Tooltip', ...
+                'Every packet of every run, one row each, with the amplitude and phase of every element', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_export_single('csv'));
             uibutton(bar, 'Text', 'Export HTML...', 'Tooltip', ...
                 'A report: the settings, the summary and every plot, in one file', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_export_single('html'));
 
+            obj.ran_lines.single = ran_line(g);
+            obj.ran_lines.single.grid.Layout.Column = [1, 2];
             obj.tiles_grid = uigridlayout(g, [1, 1]);
             obj.tiles_grid.Layout.Column = [1, 2];
             obj.tiles_grid.Padding = [0, 0, 0, 0];                 % filled by clear_results and fill_tiles
 
-            left = uigridlayout(g, [2, 1]);
-            left.Layout.Row = 3;
-            left.Layout.Column = 1;
-            left.RowHeight = {'1x', '0.5x'};
+            % One time axis for both plots: a tiled layout keeps their left and
+            % right edges equal whatever their labels need, and linkaxes keeps
+            % them equal when one is zoomed. Each "?" is over its plot's corner.
+            side = uigridlayout(g, [2, 1]);
+            side.Layout.Row = 4;
+            side.Layout.Column = 1;
+            side.RowHeight = {26, '1x'};
+            side.Padding = [0, 0, 0, 0];
+            side.RowSpacing = 4;
+            choice = uigridlayout(side, [1, 5]);
+            choice.Padding = [0, 0, 0, 0];
+            choice.ColumnSpacing = 5;
+            choice.ColumnWidth = {'fit', 250, 'fit', 135, '1x'};
+            uilabel(choice, 'Text', 'plot');
+            obj.left_plot = uidropdown(choice, 'Items', NotMyJamApp.LEFT_PLOTS, 'Tooltip', ...
+                ['The upper plot: each packet''s MER or SINR, or the power over time and frequency of the jammer ' ...
+                 'alone, of all that element 1 receives, or of the array''s output with the player''s method. The ' ...
+                 'spectrograms show the run''s own samples'], 'ValueChangedFcn', @(~, ~) obj.draw_left());
+            uilabel(choice, 'Text', 'over');
+            obj.left_span = uidropdown(choice, 'Items', NotMyJamApp.LEFT_SPANS, 'Value', NotMyJamApp.LEFT_SPANS{2}, ...
+                'Enable', 'off', 'Tooltip', ...
+                ['A spectrogram''s time: the packet shown (it follows the player; a fast chirp''s sweeps are only ' ...
+                 'seen here), or the whole run'], 'ValueChangedFcn', @(~, ~) obj.draw_left());
+            left = uigridlayout(side, [4, 2]);
+            left.Layout.Row = 2;
+            left.RowHeight = {22, '2x', 22, '1x'};
+            left.ColumnWidth = {22, '1x'};
             left.Padding = [0, 0, 0, 0];
-            obj.single_packets_ax = obj.help_axes(left, 'figure_packets.html');
-            obj.single_strip_ax = obj.help_axes(left, 'figure_jammer.html');
-            % The pattern and the summary table share the right half: on a
-            % 720-pixel screen both would not fit with the plots on the left.
-            views = uitabgroup(g);
-            views.Layout.Row = 3;
-            views.Layout.Column = 2;
+            left.RowSpacing = 0;
+            left.ColumnSpacing = 0;
+            holder = uipanel(left, 'BorderType', 'none');
+            holder.Layout.Row = [1, 4];
+            holder.Layout.Column = [1, 2];
+            plots = tiledlayout(holder, 3, 1, 'Padding', 'compact', 'TileSpacing', 'compact');
+            obj.single_packets_ax = nexttile(plots, [2, 1]);       % [MATLAB] axes, not uiaxes: nexttile's
+            obj.single_strip_ax = nexttile(plots);
+            linkaxes([obj.single_packets_ax, obj.single_strip_ax], 'x');
+            button = obj.help_button(left, 'figure_packets.html');
+            button.ButtonPushedFcn = @(source, ~) obj.open_help(source.UserData);     % the page follows the plot
+            obj.left_help = button;
+            button.Layout.Row = 1;
+            button.Layout.Column = 1;
+            button = obj.help_button(left, 'figure_jammer.html');
+            button.Layout.Row = 3;
+            button.Layout.Column = 1;
+            % The player, over the views it moves. The pattern, the weights and
+            % the summary table share the right half: on a 720-pixel screen they
+            % would not fit together with the plots on the left.
+            side = uigridlayout(g, [2, 1]);
+            side.Layout.Row = 4;
+            side.Layout.Column = 2;
+            side.RowHeight = {26, '1x'};
+            side.Padding = [0, 0, 0, 0];
+            side.RowSpacing = 4;
+            player = uigridlayout(side, [1, 7]);
+            player.Padding = [0, 0, 0, 0];
+            player.ColumnSpacing = 5;
+            player.ColumnWidth = {105, 26, 54, 26, '1x', 62, 74};
+            obj.single_method = uidropdown(player, 'Items', {'(no run)'}, 'Tooltip', ...
+                'Whose beam pattern and weights are shown', 'ValueChangedFcn', @(~, ~) obj.on_shown_weights());
+            uibutton(player, 'Text', '<', 'Tooltip', 'One packet back', 'ButtonPushedFcn', @(~, ~) obj.on_step(-1));
+            obj.single_play = uibutton(player, 'Text', 'Play', 'Tooltip', ...
+                ['Play the run packet by packet from the packet shown, or pause; the open view and the line on the ' ...
+                 'plots at the left follow. At the last packet: from the start'], ...
+                'ButtonPushedFcn', @(~, ~) obj.on_play());
+            uibutton(player, 'Text', '>', 'Tooltip', 'One packet forward', 'ButtonPushedFcn', @(~, ~) obj.on_step(1));
+            obj.single_slider = uislider(player, 'Limits', [1, 2], 'Value', 1, 'MajorTicks', [], 'MinorTicks', [], ...
+                'Tooltip', 'Drag to any packet of the run', ...
+                'ValueChangingFcn', @(~, event) obj.show_packet(event.Value), ...
+                'ValueChangedFcn', @(source, ~) obj.show_packet(source.Value));
+            obj.single_packet = uispinner(player, 'Value', 1, 'Limits', [1, 2], 'Step', 1, 'Tooltip', ...
+                'The packet shown', 'ValueChangedFcn', @(source, ~) obj.show_packet(source.Value));
+            obj.single_speed = uidropdown(player, 'Items', NotMyJamApp.PLAYER_SPEEDS(:, 1).', 'Value', 'normal', ...
+                'Tooltip', 'At most 3 (slow), 8 (normal) or 15 (fast) packets a second; a real packet takes 0.1 ms');
+            views = uitabgroup(side, 'SelectionChangedFcn', @(~, ~) obj.on_single_view());
+            obj.single_views = views;
             beam_tab = uitab(views, 'Title', 'Beam pattern');
+            weights_tab = uitab(views, 'Title', 'Weights');
             table_tab = uitab(views, 'Title', 'Summary table');
             holder = uigridlayout(table_tab, [2, 2]);
-            holder.Padding = [4, 4, 4, 4];
+            holder.Padding = [4, 2, 4, 2];
+            holder.RowSpacing = 4;
             holder.RowHeight = {22, '1x'};
             holder.ColumnWidth = {'1x', 22};
             uilabel(holder, 'Text', 'Each value is the median over the runs; hover over the table for the definitions.', ...
@@ -3467,18 +4231,35 @@ classdef NotMyJamApp < handle
                     'reaches) to the end of the first of 5 packets in a row within 1 dB of the oracle''s MER; ' ...
                     'never (k of n): it did not, in k of the n runs.'];
             end
-            right = uigridlayout(beam_tab, [3, 1]);
-            right.RowHeight = {26, 26, '1x'};
+            page = uigridlayout(weights_tab, [2, 1]);
+            page.RowHeight = {24, '1x'};
+            page.Padding = [4, 4, 4, 4];
+            page.RowSpacing = 2;
+            choice = uigridlayout(page, [1, 3]);
+            choice.Padding = [0, 0, 0, 0];
+            choice.ColumnWidth = {'fit', 190, '1x'};
+            uilabel(choice, 'Text', 'view');
+            obj.weight_view = uidropdown(choice, 'Items', NotMyJamApp.WEIGHT_VIEWS, 'Tooltip', ...
+                ['Lines: every element''s amplitude and phase over the run. Dials: an arrow per element, its length ' ...
+                 'the amplitude and its direction the phase. Tiles: the amplitudes as colours, and the phases as ' ...
+                 'colours beside them, fainter for a weaker element'], 'ValueChangedFcn', @(~, ~) obj.draw_weights());
+            for k = 1:2                                            % one over the other; draw_weights shows one
+                obj.weight_holders = [obj.weight_holders, uipanel(page, 'BorderType', 'none')];
+                obj.weight_holders(k).Layout.Row = 2;
+                obj.weight_holders(k).Layout.Column = 1;
+            end
+            obj.weight_holders(2).Visible = 'off';
+            holder = uigridlayout(obj.weight_holders(2), [1, 1]);
+            holder.Padding = [0, 0, 0, 0];
+            obj.element_ax = obj.help_axes(holder, 'figure_weights.html');
+            obj.element_ax.Visible = 'off';
+            holder = uigridlayout(obj.weight_holders(1), [2, 1]);
+            holder.Padding = [0, 0, 0, 0];
+            obj.weight_axes = [obj.help_axes(holder, 'figure_weights.html'), ...
+                               obj.help_axes(holder, 'figure_weights.html')];
+            right = uigridlayout(beam_tab, [2, 1]);
+            right.RowHeight = {26, '1x'};
             right.Padding = [4, 4, 4, 4];
-            controls = uigridlayout(right, [1, 4]);
-            controls.Padding = [0, 0, 0, 0];
-            controls.ColumnWidth = {'fit', '1x', 'fit', 90};
-            uilabel(controls, 'Text', 'beam of');
-            obj.single_method = uidropdown(controls, 'Items', {'(no run)'}, 'Tooltip', ...
-                'Whose weights the pattern shows', 'ValueChangedFcn', @(~, ~) obj.draw_beam());
-            uilabel(controls, 'Text', 'at packet');
-            obj.single_packet = uispinner(controls, 'Value', 1, 'Limits', [1, 2], 'Step', 1, 'Tooltip', ...
-                'The packet whose weights the pattern shows (first seed)', 'ValueChangedFcn', @(~, ~) obj.draw_beam());
             view = uigridlayout(right, [1, 5]);
             view.Padding = [0, 0, 0, 0];
             view.ColumnWidth = {'fit', '1x', 'fit', 150, 60};
@@ -3495,6 +4276,7 @@ classdef NotMyJamApp < handle
                 'The fixed angle of the cut (deg); typing one sets "through" to "a value"', ...
                 'ValueChangedFcn', @(~, ~) obj.on_beam_angle());
             obj.single_beam_ax = obj.help_axes(right, 'figure_beam.html');
+            obj.single_beam_ax.Parent.Padding = [0, 0, 12, 0];   % the colour bar's label passes the axes' own edge
         end
 
         function build_sweep_tab(obj)
@@ -3568,9 +4350,10 @@ classdef NotMyJamApp < handle
                 'A report: the settings, the warnings and the maps of every array, in one file', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_sweep_file('html'));
 
-            right = uigridlayout(g, [4, 1]);
-            right.RowHeight = {26, 26, '1x', 40};
+            right = uigridlayout(g, [5, 1]);
+            right.RowHeight = {18, 26, 26, '1x', 40};
             right.Padding = [0, 0, 0, 0];
+            obj.ran_lines.sweep = ran_line(right);
             toggles = uigridlayout(right, [1, 8]);
             toggles.Padding = [0, 0, 0, 0];
             toggles.ColumnWidth = {'fit', 170, 'fit', 110, 'fit', 90, 'fit', 190};
@@ -3664,9 +4447,11 @@ classdef NotMyJamApp < handle
                 'ColumnWidth', {98, 74, 60, 60, 62, 82});
             obj.map_table.Layout.Column = [1, 2];
 
-            right = uigridlayout(g, [4, 1]);
-            right.RowHeight = {26, 26, '1x', 84};
+            right = uigridlayout(g, [5, 1]);
+            right.RowHeight = {18, 26, 26, '1x', 84};
             right.Padding = [0, 0, 0, 0];
+            right.RowSpacing = 6;
+            obj.ran_lines.map = ran_line(right);
             toggles = uigridlayout(right, [1, 7]);
             toggles.Padding = [0, 0, 0, 0];
             toggles.ColumnWidth = {'fit', 170, 'fit', 110, 'fit', 90, '1x'};
@@ -3759,6 +4544,82 @@ end
 function area = note_area(parent)
 % Read-only wrapped text (a uilabel cannot wrap in R2020a).
 area = uitextarea(parent, 'Editable', 'off', 'Value', '');   % [MATLAB] uilabel WordWrap is R2020b+
+end
+
+function line = ran_line(parent)
+% One line over a tab's results: the jammer they ran with, more settings,
+% and a warning when Setup has changed since.
+line.grid = uigridlayout(parent, [1, 3]);
+line.grid.Padding = [2, 0, 2, 0];
+line.grid.ColumnWidth = {'fit', '1x', 'fit'};
+line.grid.ColumnSpacing = 14;
+line.text = uilabel(line.grid, 'Text', '', 'FontWeight', 'bold');
+line.detail = uilabel(line.grid, 'Text', '');
+line.changed = uilabel(line.grid, 'Text', '', 'FontWeight', 'bold');
+end
+
+function names = setup_changes(ran, now, kind)
+% The Setup sections whose settings differ between a result's configuration
+% and the present one, of those that kind of run ('single', 'sweep', 'map') uses.
+parts = {'link', 'Link'; 'jammer', 'Jammer'; 'hardware', 'Simulated hardware'; 'methods', 'Methods'; ...
+         'loading', 'Methods'; 'run', 'Run length and seeds'; 'advanced', 'Advanced settings'};
+names = {};
+ran.run = rmfield(ran.run, {'n_scored', 'n_steps'});        % they follow from the jammer's periods
+if strcmp(kind, 'single')
+    parts = [{'power', 'Power'}; parts];
+    same_place = isequal(ran.geometry.signal, now.geometry.signal) && isequal(ran.geometry.jammer, now.geometry.jammer);
+elseif strcmp(kind, 'sweep')
+    same_place = isequal(ran.geometry.pairs, now.geometry.pairs);
+    if ~same_settings(rmfield(ran.sweep, 'workers'), now.sweep)
+        names{end + 1} = 'the sweep''s settings';
+    end
+else
+    same_place = isequal(ran.geometry.signal, now.geometry.signal);
+    if ~same_settings(ran.jammer_map, now.jammer_map)
+        names{end + 1} = 'the map''s settings';
+    end
+end
+for k = 1:size(parts, 1)
+    if ~same_settings(ran.(parts{k, 1}), now.(parts{k, 1}))
+        names{end + 1} = parts{k, 2}; %#ok<AGROW>
+    end
+end
+if ~same_place
+    names{end + 1} = 'Directions';
+end
+if ~isequal(ran.arrays, now.arrays) || ran.carrier_hz ~= now.carrier_hz
+    names{end + 1} = 'Arrays';
+end
+names = unique(names, 'stable');
+end
+
+function same = same_settings(ran, now)
+% The settings both have: a sweep saved by an older version may lack a new one.
+same = true;
+for f = intersect(fieldnames(ran), fieldnames(now)).'
+    same = same && isequaln(ran.(f{1}), now.(f{1}));
+end
+end
+
+function j = jammer_entry(cfg)
+% The jammer of a validated configuration as the configuration file states it.
+s = cfg.jammer;
+per_us = cfg.link.samples_per_us;
+j = struct('spectrum', s.spectrum, 'cw_offset_mhz', s.spec_hz / 1e6, 'band_mhz', s.spec_hz / 1e6, ...
+    'chirp_width_mhz', diff(s.spec_hz) / 1e6, 'chirp_period_us', [], 'period_us', [], 'duty', s.duty, ...
+    'phase_us', s.phase_samples / per_us, 'on_us', s.window_samples(1) / per_us, 'off_us', []);
+if strcmp(s.spectrum, 'chirp')
+    j.chirp_period_us = s.chirp_period_samples / per_us;
+end
+if isfinite(s.period_samples)
+    j.period_us = s.period_samples / per_us;
+end
+if s.phase_random
+    j.phase_us = 'random';
+end
+if isfinite(s.window_samples(2))
+    j.off_us = s.window_samples(2) / per_us;
+end
 end
 
 function field = labelled_field(parent, label)
@@ -3884,6 +4745,15 @@ end
 function button = run_button(parent, text, tip, action)
 % A button that needs a valid configuration; UserData keeps its own tooltip.
 button = uibutton(parent, 'Text', text, 'Tooltip', tip, 'UserData', tip, 'ButtonPushedFcn', @(~, ~) action());
+end
+
+function yes = pool_is_open()
+% A pool of workers is running ([MATLAB] gcp: Parallel Computing Toolbox; true without it, nothing starts).
+yes = true;
+try
+    yes = ~isempty(gcp('nocreate'));
+catch
+end
 end
 
 function a = a_index(result, name)
@@ -4037,11 +4907,16 @@ FIELDS = {
  'methods.max_sinr_loading.assumed.gain_rms_db', 'assumed gain RMS', 'The gain error the rule assumes (dB RMS).'
  'methods.max_sinr_loading.assumed.pattern_noise_db', 'assumed pattern noise', 'The pattern error the rule assumes (dB below the pattern); empty: none.'
  'methods.max_sinr_loading.assumed.pattern_correlation_deg', 'assumed correlation length', 'Its correlation length (deg); used by the Monte-Carlo check only.'
- 'jammer.spectrum', 'spectrum', 'cw: one tone. partial_band: a band [low, high]. barrage: the whole channel (the link''s sample rate).'
+ 'jammer.spectrum', 'spectrum', 'cw: one tone. partial_band: a band [low, high]. barrage: the whole channel (the link''s sample rate). chirp: a tone that sweeps a band, over and over.'
  'jammer.cw_offset_mhz', 'CW offset', ['cw: the tone''s offset from the carrier (MHz), inside the channel: |offset| < half ' ...
     'the sample rate (10 for Wi-Fi 20 MHz). Empty for the other spectra.']
  'jammer.band_mhz', 'band', ['partial_band: [low, high] in MHz from the carrier, inside the channel (+-10 for Wi-Fi 20 MHz). ' ...
     'Empty for the other spectra.']
+ 'jammer.chirp_width_mhz', 'chirp width', ['chirp: the width the tone sweeps from its low end to its high end (MHz), ' ...
+    'centred on the carrier. Typical: the channel''s width. Wider: the tone is outside the channel part of the time. ' ...
+    'Empty for the other spectra.']
+ 'jammer.chirp_period_us', 'chirp sweep time', ['chirp: the time of one sweep (us), after which it starts again. ' ...
+    'Typical: 9. Empty for the other spectra.']
  'jammer.period_us', 'pulse period', 'Empty: a continuous jammer. Else the pulse period (us).'
  'jammer.duty', 'duty', 'Pulsed: the on-time share, in (0, 1]. Empty for a continuous jammer.'
  'jammer.phase_us', 'first pulse', 'Pulsed: the start of the first pulse (us), or random (drawn per seed). Empty for a continuous jammer.'
@@ -4055,8 +4930,8 @@ FIELDS = {
  'run.seeds', 'seeds', 'One run per seed (and per direction pair in a sweep): distinct non-negative integers.'
  'run.settle_packets', 'settle packets', 'Packets before the scoring starts (not scored); at least 3 / (1 - lambda) = 30, else a warning.'
  'run.scored_packets_min', 'scored packets', 'At least this many packets are scored.'
- 'run.jammer_periods_min', 'pulse periods', 'The scored packets cover at least this many pulse periods (pulsed jammers).'
- 'run.packets_max', 'packets per run', 'A run that would need more packets (settle + scored) is refused before it starts. 1000 covers pulse periods up to about 30 ms.'
+ 'run.jammer_periods_min', 'jammer periods', 'The scored packets cover at least this many pulse periods (pulsed jammers) or sweeps (chirps).'
+ 'run.packets_max', 'packets per run', 'A run that would need more packets (settle + scored) is refused before it starts. 1000 covers periods up to about 30 ms.'
  'sweep.snr_port_db', 'SNR list', 'The sweep''s SNR per port values (dB), separated by commas.'
  'sweep.jnr_port_db', 'JNR list', 'The sweep''s JNR per port values (dB), separated by commas.'
  'sweep.loading', 'loading per cell', 'as in Setup (fixed): max SINR''s loading as Setup > Methods sets it (a value, or the rule at the SNR top), the same in every cell, as a deployment would. rule at each SNR (rule): the rule at each cell''s own SNR, as if the SNR were known. The line below gives L.'
@@ -4096,14 +4971,17 @@ end
 function presets = jammer_presets()
 % The jammer settings the studies measured: {item text, jammer keys}.
 continuous = struct('period_us', [], 'duty', [], 'phase_us', [], 'on_us', 0, 'off_us', []);
-cw = struct('spectrum', 'cw', 'cw_offset_mhz', 3.28125, 'band_mhz', []);
+blank = struct('spectrum', '', 'cw_offset_mhz', [], 'band_mhz', [], 'chirp_width_mhz', [], 'chirp_period_us', []);
+cw = merge(blank, struct('spectrum', 'cw', 'cw_offset_mhz', 3.28125));
+partial = merge(blank, struct('spectrum', 'partial_band', 'band_mhz', [-2.5, 2.5]));
+barrage = merge(blank, struct('spectrum', 'barrage'));
+chirp = merge(blank, struct('spectrum', 'chirp', 'chirp_width_mhz', 20, 'chirp_period_us', 9));
 pulsed = @(period, duty) struct('period_us', period, 'duty', duty, 'phase_us', 'random', 'on_us', 0, 'off_us', []);
 presets = {
     'CW tone at +3.28 MHz, continuous', merge(cw, continuous)
-    'Partial band -2.5 to 2.5 MHz, continuous', merge(struct('spectrum', 'partial_band', 'cw_offset_mhz', [], ...
-        'band_mhz', [-2.5, 2.5]), continuous)
-    'Barrage (the whole channel), continuous', merge(struct('spectrum', 'barrage', 'cw_offset_mhz', [], ...
-        'band_mhz', []), continuous)
+    'Partial band -2.5 to 2.5 MHz, continuous', merge(partial, continuous)
+    'Barrage (the whole channel), continuous', merge(barrage, continuous)
+    'Chirp: 20 MHz in 9 us, over and over (typical)', merge(chirp, continuous)
     'CW pulses: 8 us period, duty 0.5', merge(cw, pulsed(8, 0.5))
     'CW pulses locked to the packets: 104 us, duty 0.5 (a known limit)', merge(cw, pulsed(104, 0.5))
     'CW pulses: 10 ms period, duty 0.1', merge(cw, pulsed(10000, 0.1))
@@ -4124,6 +5002,8 @@ switch j.spectrum
         text = sprintf('CW at %+g MHz', j.cw_offset_mhz);
     case 'partial_band'
         text = sprintf('partial band %g to %g MHz', j.band_mhz(1), j.band_mhz(2));
+    case 'chirp'
+        text = sprintf('chirp, %g MHz in %g us', j.chirp_width_mhz, j.chirp_period_us);
     otherwise
         text = 'barrage (the whole channel)';
 end

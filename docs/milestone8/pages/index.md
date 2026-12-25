@@ -24,7 +24,7 @@ familiar yardstick; any other OFDM link can be configured (wider Wi-Fi channels 
 | Page | What it explains |
 |---|---|
 | [Gap MVDR](gap_mvdr.html) | Why learning in the gap works, the detector step by step, the per-packet check, measured performance, where it fails |
-| [Max SINR](max_sinr.html) | The method, self-cancellation, the loading window, the loading rule, the cost of a wrong setting, measured performance |
+| [Max SINR](max_sinr.html) | The method, signal cancellation, the loading window, the loading rule, the cost of a wrong setting, measured performance |
 | [The simulator](simulator.html) | The link, the jammer, the array and hardware models, the score (MER, output SINR, rate), the references, the preview |
 | [User guide](user_guide.html) | Starting the app, the five tabs, the configuration file, your own CST exports, running from a script |
 | [Preparing your arrays](inputs.html) | What to export from CST, the file names and folders, what the bench checks, why no S-parameters |
@@ -44,7 +44,8 @@ Milestone 8/
                    bench_config.yaml (the shipped configuration), and one folder per part:
                    io, array, sim, methods, score, bench, gui, tests
   docs/            these pages, in HTML and PDF, and figures/make_figures.m that draws their figures
-  examples/        two arrays with their CST frequency sweeps, and one configuration per array
+  examples/        two arrays with their CST frequency sweeps, three ideal textbook arrays
+                   (computed, carrier only), and one configuration per array
 ```
 
 The source runs on base MATLAB R2020a or newer with no toolboxes; with the Parallel Computing
@@ -73,7 +74,7 @@ transmits continuously uses max SINR (`min_idle_us: 0`).
 ## What was measured
 
 Median loss against the [[oracle]] (the best weights possible, computed from the truth), port
-SNR and JNR per element, the two example arrays, hardware with calibration errors (1° phase,
+SNR and JNR per element, the two CST example arrays, hardware with calibration errors (1° phase,
 0.5 dB gain, −30 dB pattern noise) unless stated:
 
 - **Continuous jammer:** gap MVDR within 0.30 dB in all 48 cells at SNR 5 and 20 (12 direction
@@ -82,6 +83,8 @@ SNR and JNR per element, the two example arrays, hardware with calibration error
   25 and 30.
 - **Any jammer spectrum inside the channel** (a tone on or between subcarriers, a partial band,
   the whole band): gap MVDR within 0.07 dB.
+- **A chirp jammer**, a tone that sweeps the channel, as real jammers do: gap MVDR within 0.04 dB
+  for the typical one (20 MHz in 9 µs), and within 0.34 dB for the others from 1 to 27 µs per sweep.
 - **Pulsed jammers** from 8 µs to 10 ms apart, any duty: gap MVDR within 0.7 dB up to 100 µs
   apart; slow pulses (1–10 ms apart) cost up to 3.8 dB at SNR 20, about as much as max SINR or
   less.

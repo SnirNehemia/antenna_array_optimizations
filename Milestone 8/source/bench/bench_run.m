@@ -14,7 +14,7 @@ function run = bench_run(cfg, model, truth, pair, seed, loading)
 %   (bench_params: the information rule); then the weights are scored on
 %   the truth (score_packet), with
 %     - the oracle: the jammer-on optimum on a packet the jammer touches,
-%       the jammer-off optimum on one it misses;
+%       the jammer-off optimum on one it misses (a chirp: the packet's own);
 %     - the plain beam toward the signal (no nulling);
 %     - the no-jammer reference: the jammer-off oracle scored without the
 %       jammer, once per run.
@@ -39,7 +39,7 @@ function run = bench_run(cfg, model, truth, pair, seed, loading)
 %                            (n_steps x n_blocks), suspicious, f1_ratio_db,
 %                            f1_switched (n_steps x 1).
 %           weights        : (n_el x n_steps x m).
-%           oracle_weights : (n_el x 2) the oracle scored: [jammer on, jammer off].
+%           oracle_weights : (n_el x n_steps) the oracle scored on each packet.
 %           seed, pair, loading, phase_samples, snr_port_db, jnr_port_db.
 
 % ────────────────────────── SETUP ─────────────────────────────────
@@ -107,13 +107,20 @@ nojam = score_packet(oracle_off, scorer, false(1, link.packet_samples));
 mer = zeros(n, m + 2);
 sinr = zeros(n, m + 2);
 rate = zeros(n, m + 2);
+oracles = complex(zeros(n_el, n));
 for k = 1:n
-    if any(masks(k, :))
-        oracle = oracle_on;
-    else
-        oracle = oracle_off;
+    jammer = [];
+    if ~isempty(link.packet_jammer)
+        jammer = link.packet_jammer(k);                      % a chirp: this packet's own samples
     end
-    scores = score_packet([reshape(weights(:, k, :), n_el, m), oracle, plain], scorer, masks(k, :));
+    if ~any(masks(k, :))
+        oracles(:, k) = oracle_off;
+    elseif isempty(jammer)
+        oracles(:, k) = oracle_on;
+    else
+        oracles(:, k) = oracle_weights(link.scenario, truth, true, jammer);
+    end
+    scores = score_packet([reshape(weights(:, k, :), n_el, m), oracles(:, k), plain], scorer, masks(k, :), jammer);
     mer(k, :) = scores.mer_db;
     sinr(k, :) = scores.sinr_db;
     rate(k, :) = scores.rate_mbps;
@@ -122,7 +129,7 @@ end
 run = struct('methods', {[names, {'oracle', 'plain'}]}, 'mer_db', mer, 'sinr_db', sinr, ...
     'rate_mbps', rate, 'nojam_mer_db', nojam.mer_db, 'nojam_sinr_db', nojam.sinr_db, ...
     'nojam_rate_mbps', nojam.rate_mbps, 'jammed_share', jammed, 'gap_jammed_share', gap_jammed, ...
-    'info', info, 'weights', weights, 'oracle_weights', [oracle_on, oracle_off], 'seed', seed, ...
+    'info', info, 'weights', weights, 'oracle_weights', oracles, 'seed', seed, ...
     'pair', pair, 'loading', loading, ...
     'phase_samples', link.phase_samples, 'snr_port_db', cfg.power.snr_port_db, ...
     'jnr_port_db', cfg.power.jnr_port_db);

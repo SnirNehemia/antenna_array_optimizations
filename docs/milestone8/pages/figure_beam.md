@@ -24,9 +24,10 @@ at the carrier, in dB from its maximum.
 
 ## The controls
 
-- **beam of:** whose weights: a method, the [[oracle]] (its weights for the jammer state of that
+- **The player's method menu** (above the view): whose weights: a method, the [[oracle]] (its weights for the jammer state of that
   packet), or the [[plain beam]] (steered at the signal, no nulling).
-- **at packet:** which packet's weights, in the first seed's run.
+- **[The player](user_guide.html#the-player):** which packet's weights, in the run chosen by **seed**. Play
+  shows the pattern packet by packet.
 - **view:** the 2D map, a cut at constant θ, or a cut at constant φ.
 - **through:** where the cut passes: through the jammer (the default: where the null should be),
   through the signal, at the angle typed beside it, or through the point last clicked on the map.
@@ -52,8 +53,8 @@ at the carrier, in dB from its maximum.
 differs from the model by its [[calibration error]], and a wideband jammer needs a null across
 the whole channel, not only at the carrier. The scores include both; the picture does not.
 
-**Why "first seed"?** The weights are kept for the first run only, to keep the result small. The
-other runs differ by their hardware build and, with a random first pulse, the jammer's timing.
+**What do the elements do to make this pattern?** The [Weights](figure_weights.html) view shows
+their amplitudes and phases, at the same packet.
 
 ## Definitions
 

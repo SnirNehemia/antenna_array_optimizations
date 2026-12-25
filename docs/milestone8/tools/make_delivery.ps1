@@ -31,8 +31,14 @@ $examples = [ordered]@{
     'data\Sparse_sweep'                  = 'irregular_array_4_sweep'
     'data\patchs_with_monopoles'         = 'patchs_with_monopoles'
     'data\patchs_with_monopoles_sweep'   = 'patchs_with_monopoles_sweep'
+    'data\synthetic_dipole_line_8'       = 'synthetic_dipole_line_8'      # made by make_ideal_arrays.m
+    'data\synthetic_dipole_ring_8'       = 'synthetic_dipole_ring_8'
+    'data\synthetic_patch_4x4'           = 'synthetic_patch_4x4'
 }
-$pages = @('index', 'gap_mvdr', 'max_sinr', 'simulator', 'user_guide', 'validation', 'glossary')
+# Every page that has a source, so a new page ships without a change here
+$pages = @(Get-ChildItem (Join-Path $PSScriptRoot '..\pages') -File -Filter '*.md' | ForEach-Object { $_.BaseName })
+# Every page's search box reads the .js; the app's Help > Search reads the .json
+$search = @('search_index.js', 'search_index.json')
 
 if ((Test-Path $out) -or (Test-Path $zip)) {
     throw "$out or its .zip already exists. Delete it first."
@@ -44,6 +50,7 @@ $required = @($exe, (Join-Path $package 'app\Run_not_my_jam.bat'), (Join-Path $p
               (Join-Path $package 'README.md'), (Join-Path $package 'source\bench_config.yaml'),
               (Join-Path $package 'docs\figures\make_figures.m')) +
             @($pages | ForEach-Object { Join-Path $package "docs\$_.html"; Join-Path $package "docs\$_.pdf" }) +
+            @($search | ForEach-Object { Join-Path $package "docs\$_" }) +
             @($examples.Keys | ForEach-Object { Join-Path $repo $_ })
 $missing = @($required | Where-Object { -not (Test-Path $_) })
 if ($missing.Count -gt 0) {
@@ -82,6 +89,9 @@ New-Item -ItemType Directory -Path (Join-Path $out 'docs\figures') | Out-Null
 foreach ($p in $pages) {
     Copy-Item (Join-Path $package "docs\$p.html") (Join-Path $out 'docs')
     Copy-Item (Join-Path $package "docs\$p.pdf") (Join-Path $out 'docs')
+}
+foreach ($f in $search) {
+    Copy-Item (Join-Path $package "docs\$f") (Join-Path $out 'docs')
 }
 Copy-Item (Join-Path $package 'docs\figures\*') (Join-Path $out 'docs\figures')
 # The source, without build output, results or editor backups

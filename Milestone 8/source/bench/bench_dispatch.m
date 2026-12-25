@@ -21,7 +21,9 @@ function [results, cancelled, used_pool] = bench_dispatch(n_jobs, job_fn, shared
 %
 %   PROGRESS AND CANCEL. After each job, progress_fn(done, n_jobs) is called
 %   on the client; it returns false to cancel. Jobs not yet finished are
-%   then cancelled and their results left empty.
+%   then cancelled and their results left empty. With a pool it is also
+%   called every POLL_S while waiting, done unchanged, so that a window
+%   can answer its user between two long jobs.
 %
 %   Inputs:
 %       n_jobs      : number of jobs.
@@ -36,6 +38,8 @@ function [results, cancelled, used_pool] = bench_dispatch(n_jobs, job_fn, shared
 %       used_pool : true if a pool ran the jobs.
 %
 %   [MATLAB] parfeval / parallel.pool.Constant: Parallel Computing Toolbox.
+
+POLL_S = 0.1;                       % the longest wait between two calls of progress_fn (pool)
 
 results = cell(1, n_jobs);
 cancelled = false;
@@ -65,9 +69,13 @@ for k = 1:n_jobs
     futures(k) = parfeval(pool, @(c, j) job_fn(c.Value, j), 1, constant, k);
 end
 cleanup = onCleanup(@() cancel(futures));
-for done = 1:n_jobs
-    [k, value] = fetchNext(futures);
-    results{k} = value;
+done = 0;
+while done < n_jobs
+    [k, value] = fetchNext(futures, POLL_S);                  % k = []: none finished in time
+    if ~isempty(k)
+        results{k} = value;
+        done = done + 1;
+    end
     if ~progress_fn(done, n_jobs)
         cancelled = done < n_jobs;
         return

@@ -234,7 +234,7 @@ pres.addSection({ title: "Decisions" });
   });
   s.addNotes("Both methods are the same textbook beamformer. The only difference is which samples build the covariance. " +
     "If the signal is in it, a calibration error makes part of the signal look like interference next to the look direction, and the solver cancels it. " +
-    "That is self-cancellation, and the loading is what limits it. If only the gaps go in, there is no signal to cancel.");
+    "That is signal cancellation, also called self-nulling, and the loading is what limits it. If only the gaps go in, there is no signal to cancel.");
 }
 
 // ================================================================ 5. gap MVDR results
@@ -318,10 +318,10 @@ pres.addSection({ title: "Decisions" });
     text(s, body, { x: 1.1, y: y + 0.4, w: 5.4, h: 0.65, fontSize: 14 });
   });
   const h = pic(s, "plot_window.png", 7.0, 1.45, 5.73, 894 / 503);
-  text(s, "The loading must sit between the signal's leak (green) and the jammer (red). irregular_array_4 (8 elements), SNR 20 dB: L = 50.8.",
+  text(s, "The loading must sit between the signal cancellation level (green) and the jammer (red). irregular_array_4 (8 elements), SNR 20 dB: L = 50.8.",
     { x: 7.0, y: 1.5 + h, w: 5.73, h: 0.55, fontSize: 12, color: C.accent4 });
   stat(s, 7.0, 5.35, 5.73, "1.2 to 6.6 dB", "lost at SNR 20 on imperfect hardware, 0.2 to 1.2 dB at SNR 5 (both arrays, every continuous jammer)", C.accent2);
-  s.addNotes("Max SINR is for links with no idle time, where gap MVDR would learn the signal. Its loading has to sit in a window: above the signal's leak, " +
+  s.addNotes("Max SINR is for links with no idle time, where gap MVDR would learn the signal. Its loading has to sit in a window: above the signal cancellation level, " +
     "which grows with SNR and calibration error, and below the jammer. The rule puts it on the lower edge for the top of your SNR range, " +
     "so the deepest null is kept for the weakest jammer worth nulling. The Loading calculator tab computes it for your array and checks the formula by Monte Carlo.");
 }
@@ -392,17 +392,17 @@ pres.addSection({ title: "Delivery" });
 {
   const s = pres.addSlide({ masterName: "Content", sectionTitle: "Delivery" });
   s.addText("What you get, and how we checked it", { placeholder: "title" });
-  const h = pic(s, "gui_single.png", 0.6, 1.4, 7.0, 2034 / 1188);
+  const h = pic(s, "gui_single.png", 0.6, 1.4, 7.0, 2022 / 1188);
   text(s, "The Single run tab: each method's loss, the MER of every packet, the jammer's timing, the beam.",
     { x: 0.6, y: 1.5 + h, w: 7.0, h: 0.5, fontSize: 12, color: C.accent4 });
-  stat(s, 8.2, 1.35, 4.53, "59 tests", "pass on base MATLAB R2020a: configuration, physics, the methods, the window");
+  stat(s, 8.2, 1.35, 4.53, "68 tests", "pass on base MATLAB R2020a: configuration, physics, the methods, the window");
   stat(s, 8.2, 3.0, 4.53, "2·10⁻⁷ dB", "largest difference over 1,728 study runs re-run through the bench");
-  stat(s, 8.2, 4.65, 4.53, "0.02 dB", "between the bench's MER and a receiver demodulating the packets");
+  stat(s, 8.2, 4.65, 4.53, "0.25 dB", "at most, between the bench's MER and a receiver demodulating the packets, on both arrays");
   card(s, 0.6, 6.2, 12.13, 0.65);
   text(s, "The app (free MATLAB Runtime R2026a)  ·  the source (base MATLAB R2020a)  ·  HTML and PDF docs with search  ·  " +
     "two example arrays", { x: 0.85, y: 6.2, w: 11.7, h: 0.65, fontSize: 14, valign: "middle" });
   s.addNotes("Five tabs: Setup, the Loading calculator, Single run, Sweep and Jammer map. Every plot has a question mark that opens its own help page. " +
-    "The bench is a clean rewrite, and it reproduces the research code's numbers to a ten-millionth of a dB; the analytic MER matches a real demodulating receiver. " +
+    "The bench is a clean rewrite, and it reproduces the research code's numbers to a ten-millionth of a dB; the calculated MER is within 0.25 dB of a receiver demodulating the simulated packets: 0.02 dB on irregular_array_4, up to 0.25 dB on patchs_with_monopoles. " +
     "Everything is simulation: the hardware test is the next step, and it is yours to plan.");
 }
 

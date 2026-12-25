@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The weights</title><style>
+body { font-family: "Segoe UI", Arial, sans-serif; max-width: 980px; margin: 0 auto 40px; padding: 0 24px;
+       color: #1d1d1f; line-height: 1.5; font-size: 14.5px; }
+nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 10px 0 8px;
+      margin-bottom: 18px; font-size: 13.5px; z-index: 1; }
+nav a { margin-right: 16px; color: #0b5cad; text-decoration: none; }
+nav a.here { color: #1d1d1f; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; align-items: center; } nav .brand { margin-right: 16px; }
+#search { margin-left: auto; width: 210px; padding: 3px 8px; font: inherit; border: 1px solid #bbb;
+          border-radius: 4px; }
+#results { display: none; position: absolute; right: 0; top: 100%; width: 520px; max-height: 70vh;
+           overflow-y: auto; background: #fff; border: 1px solid #bbb; border-radius: 6px;
+           box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 0; }
+#results a { display: block; margin: 0; padding: 7px 12px; color: #1d1d1f; text-decoration: none; }
+#results a:hover, #results a.on { background: #eef4fb; }
+#results b { display: block; color: #0b5cad; font-weight: 600; } #results span { font-size: 12.5px; color: #444; }
+#results mark { background: #ffe58f; padding: 0; } #results p { margin: 6px 12px; color: #666; }
+.line { display: inline-block; width: 32px; vertical-align: middle; margin-right: 10px; }
+.crumb { margin: 18px 0 -6px; font-size: 13px; color: #555; } .crumb a { color: #0b5cad; text-decoration: none; }
+.pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px;
+         border-top: 1px solid #ddd; font-size: 13.5px; } .pager a { color: #0b5cad; text-decoration: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.thumbs a { display: block; border: 1px solid #ddd; border-radius: 6px; padding: 10px; color: #1d1d1f;
+            text-decoration: none; } .thumbs a:hover { border-color: #0b5cad; }
+.thumbs img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 8px; }
+.thumbs b { display: block; margin-bottom: 4px; } .thumbs span { font-size: 13px; color: #444; }
+h1 { font-size: 26px; border-bottom: 2px solid #1d1d1f; padding-bottom: 6px; }
+h2 { font-size: 20px; margin-top: 34px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+h3 { font-size: 16px; margin-top: 24px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 13px; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f0f0f2; }
+code { font-family: Consolas, monospace; background: #f3f3f5; padding: 0 3px; border-radius: 3px; font-size: 12.5px; }
+pre { background: #f6f6f8; border: 1px solid #ddd; border-radius: 4px; padding: 8px 12px; overflow-x: auto;
+      font-size: 12.5px; line-height: 1.4; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #d08700; background: #fff8e8; margin: 12px 0; padding: 6px 14px; }
+hr { border: none; border-top: 1px solid #ddd; margin: 26px 0; }
+figure { margin: 16px 0 20px; text-align: center; }
+figure img { max-width: 100%; border: 1px solid #e2e2e2; }
+figcaption { font-size: 13px; color: #444; margin-top: 6px; text-align: left; }
+a.g { color: inherit; text-decoration: none; border-bottom: 1px dotted #0b5cad; }
+p.used { font-size: 12.5px; color: #555; margin-top: -4px; }
+.math-display { margin: 10px 0 12px 28px; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 12px; color: #666; }
+@media print {
+  body { margin: 0 auto; font-size: 12px; } nav { display: none; }
+  h2, h3 { page-break-after: avoid; } table, figure, pre { page-break-inside: avoid; }
+  #search, #results { display: none !important; }
+  .thumbs { grid-template-columns: 1fr 1fr; }   /* two cards a row, each whole on one page */
+  .thumbs a { break-inside: avoid; page-break-inside: avoid; } .thumbs img { height: 130px; }
+}
+</style></head>
+<body>
+<nav><span class="brand">not_my_jam</span><a href="index.html">Overview</a><a href="gap_mvdr.html">Gap MVDR</a><a href="max_sinr.html">Max SINR</a><a href="simulator.html">The simulator</a><a href="user_guide.html">User guide</a><a href="inputs.html">Your arrays</a><a href="figures.html" class="here">Reading the figures</a><a href="validation.html">Validation</a><a href="glossary.html">Glossary</a><input id="search" type="search" placeholder="Search the docs" aria-label="Search the docs"><div id="results"></div></nav>
+<p class="crumb"><a href="figures.html">Reading the figures</a> &rsaquo; The weights</p>
+<h1 id="the-weights">The weights</h1>
+<figure><img src="figures/plot_weights_amplitude.png" alt="The amplitude gap MVDR sets on each element of irregular_array_4, a jammer switching on at 5 ms."><figcaption>The amplitude gap MVDR sets on each element of irregular_array_4, a jammer switching on at 5 ms.</figcaption></figure>
+<figure><img src="figures/plot_weights_phase.png" alt="The phase, for the same run."><figcaption>The phase, for the same run.</figcaption></figure>
+<h2 id="what-it-is-for">What it is for</h2>
+<p>What the method does at the elements: the amplitude and phase setting of every element, packet by packet. This is what a beamformer at RF would be told to apply. The beam pattern is its result.</p>
+<h2 id="what-it-shows">What it shows</h2>
+<p>One line per element, over the whole run. The output of the array is <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>y</mi><mo>=</mo><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mi>H</mi></msup><mrow><mi mathvariant="normal">𝐱</mi></mrow><mo>=</mo><msub><mo largeop="true" movablelimits="false">∑</mo><mi>n</mi></msub><msubsup><mi>w</mi><mi>n</mi><mrow><mo>*</mo></mrow></msubsup><mspace width="0.167em"/><msub><mi>x</mi><mi>n</mi></msub></mrow></math>, so element <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>n</mi></mrow></math>'s received signal is multiplied by <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msubsup><mi>w</mi><mi>n</mi><mrow><mo>*</mo></mrow></msubsup></mrow></math>, and that is what is drawn (the phase of <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>w</mi><mi>n</mi></msub></mrow></math> with its sign changed):</p>
+<ul><li><strong>Amplitude</strong> (upper plot): in dB from the strongest element, which is at 0 dB. Lines are floored at −40 dB.</li><li><strong>Phase</strong> (lower plot): in degrees from element 1, which is at 0°. A line that passes 180° goes on from −180°.</li><li><strong>The list at the right:</strong> each element's colour, its number, and its value at the packet shown.</li><li><strong>The thin vertical line and the dots:</strong> the packet shown.</li><li><strong>The dashed red line:</strong> the jammer switching on or off, when that happens during the run.</li></ul>
+<p>Only differences between elements matter. The same gain and phase on every element would change nothing at the output, so they are taken out by the two references.</p>
+<p>The weights stay fixed during a packet and change from one packet to the next: one setting per 104 µs on the Wi-Fi 20 MHz link.</p>
+<h2 id="the-dials-and-the-tiles">The dials and the tiles</h2>
+<figure><img src="figures/plot_weights_dials.png" alt="The dials: max SINR&#x27;s settings for one packet, the best ones as pale arrows."><figcaption>The dials: max SINR's settings for one packet, the best ones as pale arrows.</figcaption></figure>
+<figure><img src="figures/plot_weights_tiles.png" alt="The tiles: the same settings as colours."><figcaption>The tiles: the same settings as colours.</figcaption></figure>
+<p><strong>view</strong> changes the lines for one packet's settings, element by element. Both follow the player, and their title gives the packet's loss to the oracle in MER.</p>
+<ul><li><strong>Dials:</strong> one arrow per element. Its length is the amplitude (the rim: the strongest element; the dotted ring: half of it, −6 dB) and its direction the phase, 0° to the right and counted counterclockwise; the dotted cross marks 0°, 90°, 180° and −90° (the same as 270°). A weak element has a short arrow, so its phase visibly matters less. The pale, wide arrow behind is the best setting, the <a class="g" href="glossary.html#oracle">oracle</a>'s: where the two lie on each other, the method has found it.</li><li><strong>Tiles:</strong> the amplitude as a colour's strength, and beside it the phase as a hue, read on the colour ring. A weak element's phase is faint. The small number is the best setting.</li></ul>
+<p>The best setting is drawn after the gain and phase common to all elements that bring it closest to the method's: they change nothing at the output. What still differs is what costs MER. A best setting can therefore pass the rim (0 dB) a little.</p>
+<p>The elements are in the order of their numbers. The CST exports do not hold their positions, so neither view is a picture of the array.</p>
+<h2 id="the-controls">The controls</h2>
+<p><a href="user_guide.html#the-player">The player</a>, above the views: whose weights, which packet, play, pause and step. <strong>view</strong> chooses the lines, the dials or the tiles; <strong>seed</strong> chooses the run.</p>
+<h2 id="how-to-read-it">How to read it</h2>
+<ul><li><strong>Before the jammer</strong> the lines are nearly flat. Gap MVDR holds the <a class="g" href="glossary.html#plain-beam">plain beam</a>'s weights, with small changes from the noise in its estimate.</li><li><strong>At the switch-on</strong> they jump, within a packet or two: the array moves a null onto the jammer.</li><li><strong>After it</strong> they are nearly flat again. A steady jammer needs one setting.</li><li><strong>A strong change on one element</strong> is not a fault. A null needs only small, precise changes, but a weak element's amplitude in dB and its phase move a lot for a small change of its weight.</li><li><strong>Compare with the oracle</strong> (in the method menu) to see the best setting for this jammer. Max SINR's settings differ from it more than gap MVDR's, because of its <a class="g" href="glossary.html#diagonal-loading">diagonal loading</a>.</li></ul>
+<h2 id="common-questions">Common questions</h2>
+<p><strong>With the jammer on from the start, nothing moves.</strong> The weights settle within the first packets. Set Setup &gt; Jammer &gt; <strong>switch on</strong> to 5000 µs to watch the change.</p>
+<p><strong>Can I have the numbers?</strong> <strong>Export CSV</strong> writes every element's amplitude and phase for every packet and every run, for the methods and the oracle.</p>
+<p><strong>Can I send them to phase shifters and attenuators as they are?</strong> They are the ideal settings. The bench does not round them to a phase shifter's or attenuator's steps, nor model a settling time.</p>
+<h2 id="definitions">Definitions</h2>
+<p><a class="g" href="glossary.html#weights">weights</a>, <a class="g" href="glossary.html#steering-vector">steering vector</a>, <a class="g" href="glossary.html#packet">packet</a>, <a class="g" href="glossary.html#step">step</a>, <a class="g" href="glossary.html#onset">onset</a>, <a class="g" href="glossary.html#oracle">oracle</a>, <a class="g" href="glossary.html#plain-beam">plain beam</a>, <a class="g" href="glossary.html#array-model">array model</a>, <a class="g" href="glossary.html#calibration-error">calibration error</a>.</p>
+<div class="pager"><a href="figure_summary.html">&larr; The summary table</a><a href="figure_beam.html">The beam pattern &rarr;</a></div>
+<footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
+<script src="search_index.js"></script><script>
+(function () {
+  var box = document.getElementById('search'), out = document.getElementById('results');
+  var index = window.NOT_MY_JAM_INDEX || [], chosen = -1, links = [];
+  var STOP = ['the', 'an', 'of', 'and', 'or', 'to', 'in', 'on', 'is', 'are', 'it', 'its', 'what', 'does', 'do',
+              'how', 'why', 'for', 'with', 'by', 'at', 'this', 'that', 'be', 'can', 'i'];
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(t, words) {
+    var h = esc(t);
+    words.forEach(function (w) { h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'),
+                                                '<mark>$1</mark>'); });
+    return h; }
+  function snippet(text, words) {
+    var low = text.toLowerCase(), at = low.indexOf(words[0]);
+    words.forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = Math.max(0, at - 70), end = Math.min(text.length, start + 200);
+    return (start > 0 ? '... ' : '') + text.slice(start, end) + (end < text.length ? ' ...' : ''); }
+  function search(query) {
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; });
+    if (!words.length) return [];
+    var tokens = query.toLowerCase().trim().split(/\s+/);           // the phrase, without filler at its ends
+    while (tokens.length && (tokens[0].length < 2 || STOP.indexOf(tokens[0]) >= 0)) tokens.shift();
+    while (tokens.length && (tokens[tokens.length - 1].length < 2 || STOP.indexOf(tokens[tokens.length - 1]) >= 0))
+      tokens.pop();
+    var phrase = tokens.length > 1 ? tokens.join(' ') : '';
+    var found = [];
+    index.forEach(function (e) {
+      var head = (e.page_title + ' ' + e.section).toLowerCase(), body = e.text.toLowerCase(), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHead = head.indexOf(w) >= 0, n = body.split(w).length - 1;
+        if (!inHead && !n) return;
+        score += (e.section.toLowerCase().indexOf(w) >= 0 ? 20 : 0) + (inHead ? 5 : 0) + Math.min(n, 10);
+      }
+      if (e.section.toLowerCase().indexOf(query.toLowerCase().trim()) >= 0) score += 30;
+      if (phrase && head.indexOf(phrase) >= 0) score += 60;
+      else if (phrase && body.indexOf(phrase) >= 0) score += 40;
+      found.push({e: e, score: score, words: words});
+    });
+    return found.sort(function (a, b) { return b.score - a.score; }).slice(0, 15); }
+  function show() {
+    var found = search(box.value);
+    chosen = -1;
+    if (!box.value.trim()) { out.style.display = 'none'; return; }
+    out.innerHTML = found.length ? found.map(function (f) {
+      var e = f.e, href = e.page + (e.anchor ? '#' + e.anchor : '');
+      return '<a href="' + href + '"><b>' + esc(e.page_title) + (e.section !== e.page_title ? ' &rsaquo; ' +
+             mark(e.section, f.words) : '') + '</b><span>' + mark(snippet(e.text, f.words), f.words) + '</span></a>';
+    }).join('') : '<p>Nothing found. Every word must appear in the same section.</p>';
+    links = out.querySelectorAll('a');
+    out.style.display = 'block'; }
+  function move(step) {
+    if (!links.length) return;
+    if (chosen >= 0) links[chosen].className = '';
+    chosen = (chosen + step + links.length) % links.length;
+    links[chosen].className = 'on';
+    links[chosen].scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('input', show);
+  box.addEventListener('focus', function () { if (box.value.trim()) show(); });
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { move(1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { move(-1); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && links.length) { window.location.href = links[Math.max(chosen, 0)].href; }
+    else if (ev.key === 'Escape') { out.style.display = 'none'; box.blur(); } });
+  document.addEventListener('click', function (ev) {
+    if (ev.target !== box && !out.contains(ev.target)) out.style.display = 'none'; });
+  var q = new URLSearchParams(window.location.search).get('q');
+  if (q) { box.value = q; show(); }
+})();
+</script>
+</body></html>

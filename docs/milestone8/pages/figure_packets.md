@@ -19,6 +19,7 @@ to it, and how fast it recovers.
 
 ## The controls
 
+- **plot:** this plot, or a [spectrogram](figure_spectrogram.html) in its place.
 - **show:** MER or output SINR.
 - **seed:** which run the plot shows: its seed (data, noise, the jammer's timing) and its hardware
   build (the simulated calibration errors; run k goes with build k). The tiles and the table
@@ -40,7 +41,7 @@ to it, and how fast it recovers.
   gap is nulled in the packet that follows, so its line stays on the oracle's. A jammer that
   appears mid-packet after a quiet gap is caught by its [[per-packet check]].
 - **Max SINR** learns from the whole [[buffer]], signal included, so it trades some
-  [[self-cancellation]] against the loading. It sits a few dB under the oracle here and dips in
+  [[signal cancellation]] against the loading. It sits a few dB under the oracle here and dips in
   each pulse while its memory adapts.
 
 ## Common questions

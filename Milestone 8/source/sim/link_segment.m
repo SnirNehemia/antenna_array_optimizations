@@ -1,4 +1,4 @@
-function segment = link_segment(scenario, truth, ofdm, n_samples, mask, signal_on, stream)
+function segment = link_segment(scenario, truth, ofdm, n_samples, mask, signal_on, stream, first_sample)
 % ══════════════════════════════════════════════════════════════════
 % LINK_SEGMENT
 % One stretch of the link (a packet or an idle gap) as the elements receive
@@ -7,7 +7,7 @@ function segment = link_segment(scenario, truth, ofdm, n_samples, mask, signal_o
 % Part of: not_my_jam -- Milestone 8 anti-jam bench
 % ══════════════════════════════════════════════════════════════════
 %
-%   segment = LINK_SEGMENT(scenario, truth, ofdm, n_samples, mask, signal_on, stream)
+%   segment = LINK_SEGMENT(scenario, truth, ofdm, n_samples, mask, signal_on, stream, first_sample)
 %
 %   THE SIGNAL. One packet of the link (two training symbols, the L-LTF for
 %   Wi-Fi, then the data symbols) with random filler traffic on either side,
@@ -24,6 +24,8 @@ function segment = link_segment(scenario, truth, ofdm, n_samples, mask, signal_o
 %       through the array's response at every bin, then times the mask (the
 %       response is a delay of ~0.1 sample, so gating before or after it
 %       differs only at the gate's edges).
+%     - chirp: the swept tone on the link's absolute clock (chirp_samples),
+%       already gated; it draws nothing here.
 %
 %   SAME DRAWS IN THE SAME ORDER (data bits, filler, jammer, noise) as the
 %   research timeline_segment, so the same stream gives the same samples.
@@ -38,10 +40,14 @@ function segment = link_segment(scenario, truth, ofdm, n_samples, mask, signal_o
 %       mask      : (1 x n_samples) logical, the jammer transmitting.
 %       signal_on : true for a packet, false for an idle gap.
 %       stream    : RandStream to draw from.
+%       first_sample : the segment's first sample on the link's clock (a
+%                   chirp's place in its sweep).
 %
 %   Outputs:
 %       segment : struct with fields samples (n_el x n_samples) complex in
-%                 sqrt(noise power), data_bits, data_symbols (48 x n_data).
+%                 sqrt(noise power), data_bits, data_symbols (48 x n_data), and
+%                 jammer (n_el x n_samples): the jammer's part of samples, for
+%                 the spectrogram (replay_signals). Never for a method.
 
 GUARD_SAMPLES = 512;
 
@@ -80,6 +86,7 @@ samples = received(:, keep);
 
 % ────────────────────────── THE JAMMER, GATED ─────────────────────
 
+jammer = zeros(n_elements, n_samples);
 if any(mask)
     switch scenario.jammer_type
         case 'cw'
@@ -89,7 +96,7 @@ if any(mask)
                        * exp(1i * (2 * pi * tone_hz * (0:n_samples - 1) / ofdm.sample_rate_hz + start));
             waveform = waveform .* mask;
             response = band_steering(truth, scenario.jammer_theta_deg, scenario.jammer_phi_deg, tone_hz);
-            samples = samples + response * waveform;
+            jammer = response * waveform;
         case {'barrage', 'partial'}
             white = circular_gaussian(stream, 1, n_long, 1);
             spectrum = fft(white);
@@ -102,16 +109,19 @@ if any(mask)
             spectrum = sqrt(scenario.jammer_power) * spectrum;
             response = band_steering(truth, scenario.jammer_theta_deg, scenario.jammer_phi_deg, bin_hz);
             received = ifft(response .* spectrum, [], 2);
-            samples = samples + received(:, keep) .* mask;
+            jammer = received(:, keep) .* mask;
+        case 'chirp'
+            jammer = chirp_samples(scenario, truth, ofdm, first_sample, n_samples);
         otherwise
             error('link_segment:Type', 'Unknown jammer type ''%s''.', scenario.jammer_type);
     end
+    samples = samples + jammer;
 end
 
 % ────────────────────────── RECEIVER NOISE ────────────────────────
 
 samples = samples + circular_gaussian(stream, n_elements, n_samples, scenario.noise_power);
-segment = struct('samples', samples, 'data_bits', data_bits, 'data_symbols', data_symbols);
+segment = struct('samples', samples, 'data_bits', data_bits, 'data_symbols', data_symbols, 'jammer', jammer);
 end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────

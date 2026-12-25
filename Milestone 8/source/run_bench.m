@@ -73,7 +73,12 @@ end
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────
 
 function keep_going = report(done, total)
-fprintf('  %d / %d\n', done, total);
+% One line per finished job (bench_dispatch also calls while it waits).
+persistent last
+if done > 0 && ~isequal(last, [done, total])
+    fprintf('  %d / %d\n', done, total);
+end
+last = [done, total];
 keep_going = true;
 end
 

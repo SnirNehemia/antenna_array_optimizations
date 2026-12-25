@@ -61,7 +61,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <h2 id="the-array-and-its-signals">The array and its signals</h2>
 <h3 id="array-model">Array model</h3>
 <p>What the receiver knows about its array: the complex far-field pattern of every element from CST exports, on the CST angle grid, at the carrier and (with a sweep) across the band. The methods compute their <a class="g" href="#steering-vector">steering vectors</a> from it. The simulator's signals come instead from the <a class="g" href="#hardware-build">hardware build</a>, which differs from the model by the <a class="g" href="#calibration-error">calibration error</a>.</p>
-<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_beam.html">The beam pattern</a></p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a></p>
 <h3 id="element-pattern">Element pattern</h3>
 <p>One element's complex far field <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>e</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>θ</mi><mo>,</mo><mi>ϕ</mi><mo>,</mo><mi>f</mi><mo stretchy="false">)</mo></mrow></math>, in √(realized gain), read from a CST export at the chosen polarization component (<code>Copol</code>, <code>Cross</code>, <code>Theta</code> or <code>Phi</code>). θ is measured from the z axis, φ from the x axis, as in CST.</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a></p>
@@ -73,10 +73,10 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p class="used">Used in: <a href="inputs.html">Your arrays</a></p>
 <h3 id="steering-vector">Steering vector</h3>
 <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐞</mi></mrow><mo stretchy="false">(</mo><mi>θ</mi><mo>,</mo><mi>ϕ</mi><mo>,</mo><mi>f</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">[</mo><msub><mi>e</mi><mn>1</mn></msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>e</mi><mi>N</mi></msub><msup><mo stretchy="false">]</mo><mrow><mi>T</mi></mrow></msup></mrow></math>: the elements' complex responses to a plane wave from (θ, φ) at frequency <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>f</mi></mrow></math>. <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math> is the model's steering toward the signal at the carrier; <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>s</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐭</mi></mrow><mi>j</mi></msub></mrow></math> are the hardware's true steering toward the signal and the jammer.</p>
-<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_beam.html">The beam pattern</a></p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a></p>
 <h3 id="weights">Weights</h3>
 <p>The complex numbers <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐰</mi></mrow></mrow></math> that combine the <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math> element signals into one output <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>y</mi><mo>=</mo><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><mrow><mi mathvariant="normal">𝐱</mi></mrow></mrow></math>. Every weight vector in the bench is normalised so that <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mrow><mi mathvariant="normal">𝐰</mi></mrow><mrow><mi>H</mi></mrow></msup><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub><mo>=</mo><mn>1</mn></mrow></math>: the signal direction passes with unit gain.</p>
-<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="figure_beam.html">The beam pattern</a></p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="figure_spectrogram.html">The spectrograms</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a></p>
 <h3 id="measured-band">Measured band</h3>
 <p>The band model used when a CST frequency sweep is given: at each direction, every element's response is interpolated across the channel by the polynomial through all the swept frequencies. It holds element match, pattern drift and coupling. Never extrapolated beyond the sweep.</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="inputs.html">Your arrays</a>, <a href="figure_beam.html">The beam pattern</a></p>
@@ -91,7 +91,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="user_guide.html">User guide</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_sweep.html">The SNR × JNR maps</a></p>
 <h3 id="jnr">JNR</h3>
 <p>Jammer-to-noise ratio: the jammer's total power in the channel (20 MHz for Wi-Fi) per element port over the noise, averaged over the elements. Units: dB.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="user_guide.html">User guide</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a>, <a href="figure_sweep.html">The SNR × JNR maps</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="user_guide.html">User guide</a>, <a href="figure_spectrogram.html">The spectrograms</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a>, <a href="figure_sweep.html">The SNR × JNR maps</a></p>
 <h3 id="guard-sector">Guard sector</h3>
 <p>The cone around the signal direction inside which a jammer cannot be nulled without losing the signal: half the wider 3 dB beamwidth of the plain beam, measured in θ and across. A jammer inside it is warned about, and the run goes on.</p>
 <p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="simulator.html">The simulator</a>, <a href="user_guide.html">User guide</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
@@ -117,9 +117,9 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_window.html">The loading window</a></p>
 <h3 id="diagonal-loading">Diagonal loading</h3>
 <p>Adding <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi><msup><mi>σ</mi><mn>2</mn></msup><mrow><mi mathvariant="normal">𝐈</mi></mrow></mrow></math> to the covariance before inverting it: a floor under every direction. Directions stronger than the floor are nulled, weaker ones left alone. Symbol <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi></mrow></math>; units: noise floors.</p>
-<p class="used">Used in: <a href="index.html">Overview</a>, <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a></p>
+<p class="used">Used in: <a href="index.html">Overview</a>, <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a></p>
 <h3 id="loading-window">Loading window</h3>
-<p>The range of loadings that work for max SINR: above the <a class="g" href="#self-cancellation">signal leak</a> <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math> and below the jammer <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi><mspace width="0.167em"/><mtext>JNR</mtext></mrow></math>, in noise floors.</p>
+<p>The range of loadings that work for max SINR: above the <a class="g" href="#signal-cancellation">signal cancellation</a> level <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math> and below the jammer <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi><mspace width="0.167em"/><mtext>JNR</mtext></mrow></math>, in noise floors.</p>
 <p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a>, <a href="figure_sweep.html">The SNR × JNR maps</a></p>
 <h3 id="loading-rule">Loading rule</h3>
 <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>L</mi><mo>=</mo><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><msub><mtext>SNR</mtext><mrow><mtext>top</mtext></mrow></msub></mrow></math>: max SINR's loading, on the window's lower edge for the highest SNR the link expects. Computed from the assumed calibration errors and the <a class="g" href="#element-spread">element spread</a>.</p>
@@ -130,14 +130,14 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <h3 id="element-spread">Element spread</h3>
 <p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>s</mi><mo>=</mo><mi>N</mi><msub><mo largeop="true" movablelimits="false">∑</mo><mi>n</mi></msub><mo stretchy="false" lspace="0" rspace="0">|</mo><msub><mi>e</mi><mi>n</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>4</mn></msup><mo>/</mo><msup><mrow><mo stretchy="true" fence="true" lspace="0" rspace="0">(</mo><msub><mo largeop="true" movablelimits="false">∑</mo><mi>n</mi></msub><mo stretchy="false" lspace="0" rspace="0">|</mo><msub><mi>e</mi><mi>n</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">|</mo><mn>2</mn></msup><mo stretchy="true" fence="true" lspace="0" rspace="0">)</mo></mrow><mn>2</mn></msup></mrow></math> toward the signal: 1 when every element receives the direction equally, up to <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>N</mi></mrow></math> when one element does all the receiving.</p>
 <p class="used">Used in: <a href="max_sinr.html">Max SINR</a>, <a href="user_guide.html">User guide</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_monte_carlo.html">The Monte-Carlo check</a></p>
-<h3 id="self-cancellation">Self-cancellation</h3>
-<p>A beamformer whose covariance contains the signal, steered with a slightly wrong <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math>, treats the mismatched part of the signal as interference and cancels part of the signal with it. It grows with the SNR; loading limits it.</p>
+<h3 id="signal-cancellation">Signal cancellation</h3>
+<p>A beamformer whose covariance contains the signal, steered with a slightly wrong <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub></mrow></math>, treats the mismatched part of the signal as interference and cancels part of the signal with it. Also called self-nulling. The cause is the <a class="g" href="#steering-mismatch">steering mismatch</a>. It grows with the SNR; loading limits it. The signal cancellation level, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>ε</mi><mi>N</mi><mspace width="0.167em"/><mtext>SNR</mtext></mrow></math>, is the loading at which it costs 3 dB.</p>
 <hr>
-<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_loss.html">The estimated loss</a></p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_loss.html">The estimated loss</a></p>
 <h2 id="calibration-error">Calibration error</h2>
 <h3 id="calibration-error">Calibration error</h3>
 <p>How far the real units differ from the array model. Modelled per element as a frozen complex gain error and a smooth pattern ripple (<a class="g" href="#phase-rms">phase RMS</a>, <a class="g" href="#gain-rms">gain RMS</a>, <a class="g" href="#pattern-noise">pattern noise</a>, <a class="g" href="#correlation-length">correlation length</a>). The configuration holds two sets: the simulated hardware's (the truth) and the ones the loading rule assumes.</p>
-<p class="used">Used in: <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_monte_carlo.html">The Monte-Carlo check</a></p>
+<p class="used">Used in: <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_window.html">The loading window</a>, <a href="figure_monte_carlo.html">The Monte-Carlo check</a></p>
 <h3 id="phase-rms">Phase RMS</h3>
 <p>The standard deviation over elements of each element's fixed phase error. Units: degrees.</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_monte_carlo.html">The Monte-Carlo check</a></p>
@@ -166,13 +166,13 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p class="used">Used in: <a href="index.html">Overview</a>, <a href="figures.html">Reading the figures</a></p>
 <h3 id="oracle">Oracle</h3>
 <p>The best single weight vector, computed from the truth (the jammer's direction, spectrum and power, the hardware's errors), with no signal in its covariance. The yardstick: no method can do better with one weight vector over the band. "Loss to the oracle" is how much worse a method is.</p>
-<p class="used">Used in: <a href="index.html">Overview</a>, <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figures.html">Reading the figures</a>, <a href="validation.html">Validation</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_loss.html">The estimated loss</a>, <a href="figure_sweep.html">The SNR × JNR maps</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
+<p class="used">Used in: <a href="index.html">Overview</a>, <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="figures.html">Reading the figures</a>, <a href="validation.html">Validation</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_loss.html">The estimated loss</a>, <a href="figure_sweep.html">The SNR × JNR maps</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
 <h3 id="no-jammer-reference">No-jammer reference</h3>
 <p>The same link with the jammer off, received with the best beam: what the link would deliver without a jammer. "Loss to no jammer" is everything the jammer still costs after mitigation.</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figures.html">Reading the figures</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_sweep.html">The SNR × JNR maps</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
 <h3 id="plain-beam">Plain beam</h3>
 <p>The matched beam toward the signal, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mi mathvariant="normal">𝐰</mi></mrow><mo>=</mo><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub><mo>/</mo><mo stretchy="false" lspace="0" rspace="0">‖</mo><msub><mrow><mi mathvariant="normal">𝐞</mi></mrow><mi>s</mi></msub><msup><mo stretchy="false" lspace="0" rspace="0">‖</mo><mn>2</mn></msup></mrow></math>: no nulling. Shows what the jammer costs without mitigation.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figures.html">Reading the figures</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figures.html">Reading the figures</a>, <a href="figure_tiles.html">The result tiles</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_summary.html">The summary table</a>, <a href="figure_weights.html">The weights</a>, <a href="figure_beam.html">The beam pattern</a>, <a href="figure_jammer_map.html">The jammer map</a></p>
 <h3 id="information-rule">Information rule</h3>
 <p>What a method may use: the buffer of samples, the array model, its configured settings and its own memory. Never the jammer's direction, power or timing, nor where the packet starts.</p>
 <hr>
@@ -204,7 +204,7 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="user_guide.html">User guide</a>, <a href="validation.html">Validation</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
 <h3 id="onset">Onset</h3>
 <p>The first packets after a jammer switches on, before the methods' memory has learned it.</p>
-<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a></p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="figure_weights.html">The weights</a></p>
 <h3 id="held-null">Held null</h3>
 <p>A null kept on a jammer that has stopped, until the forgetting factor erases it.</p>
 <p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
@@ -221,16 +221,19 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <h2 id="the-jammer">The jammer</h2>
 <h3 id="cw-jammer">CW jammer</h3>
 <p>A single tone (continuous wave) at an offset from the carrier inside the channel.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
 <h3 id="partial-band-jammer">Partial-band jammer</h3>
 <p>Noise filling a frequency band [low, high] inside the channel.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
 <h3 id="barrage-jammer">Barrage jammer</h3>
 <p>Noise filling the whole channel: the link's sample rate wide (20 MHz for Wi-Fi 20).</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
+<h3 id="chirp-jammer">Chirp jammer</h3>
+<p>One tone that sweeps a band from its low end to its high end, then starts again, over and over. It is described by its width (MHz) and the time of one sweep (µs). Typical of real jammers: sweeps of about 9 µs. A chirp wider than the channel arrives as one short pulse per sweep. See <a href="simulator.html#the-jammer-spectrum-and-gate">The simulator</a>.</p>
+<p class="used">Used in: <a href="gap_mvdr.html">Gap MVDR</a>, <a href="max_sinr.html">Max SINR</a>, <a href="simulator.html">The simulator</a>, <a href="user_guide.html">User guide</a>, <a href="validation.html">Validation</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
 <h3 id="pulse-period">Pulse period</h3>
 <p>The time from one jammer pulse's start to the next (<code>jammer.period_us</code>); <code>null</code> for a jammer that is on all the time.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
 <h3 id="duty">Duty</h3>
 <p>The share of each period the jammer is on, in (0, 1].</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
@@ -264,13 +267,13 @@ footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 8px; font-si
 <h2 id="the-link-and-the-score">The link and the score</h2>
 <h3 id="gap">Gap</h3>
 <p>The idle time before a packet, when the wanted transmitter is silent (<code>link.gap_us</code>).</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a>, <a href="figure_spectrogram.html">The spectrograms</a></p>
 <h3 id="packet">Packet</h3>
 <p>One transmission: two training symbols (<a class="g" href="#l-ltf">L-LTF</a> on Wi-Fi) and the data symbols. In the shipped link, 20 data symbols of 64-QAM: 1760 samples, 88 µs.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a>, <a href="figure_spectrogram.html">The spectrograms</a>, <a href="figure_weights.html">The weights</a></p>
 <h3 id="step">Step</h3>
 <p>A gap and its packet; 2080 samples (104 µs) in the shipped link.</p>
-<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a></p>
+<p class="used">Used in: <a href="simulator.html">The simulator</a>, <a href="figure_packets.html">The MER of each packet</a>, <a href="figure_jammer.html">The jammer and gap MVDR's decisions</a>, <a href="figure_weights.html">The weights</a></p>
 <h3 id="continuous-link">Continuous link</h3>
 <p>A link with no idle time between packets (<code>gap_us: 0</code>, <code>min_idle_us: 0</code>): gap MVDR cannot run, and the bench uses max SINR.</p>
 <p class="used">Used in: <a href="simulator.html">The simulator</a></p>

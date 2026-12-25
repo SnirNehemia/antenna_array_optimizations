@@ -35,6 +35,11 @@ function checks = test_config(example_configs)
 %       are each reported; two elements' files swapped pass by name and are
 %       refused by the patterns (array_load).
 %
+%   C10 The chirp jammer: its two settings validate, a slow sweep lengthens
+%       the run to cover jammer_periods_min sweeps; a setting missing, a
+%       sweep too fast for the sample rate, another spectrum's setting left
+%       in, and a chirp setting on another spectrum are errors naming it.
+%
 %   Inputs:
 %       example_configs : cell of config paths, one per example array.
 %
@@ -242,6 +247,35 @@ ok = isempty(clean) && isempty(no_warnings) && any(contains(found, 'elements do 
 checks(end + 1) = check('C9 the folder against the sweep folder: by names, then by patterns', ok, ...
     sprintf('%s; swapped elements: %s', strjoin(found, ' | '), by_pattern));
 clear cleanup
+
+% ── C10: the chirp jammer ──
+chirp = {'jammer.spectrum', 'chirp', 'jammer.cw_offset_mhz', [], 'jammer.band_mhz', [], ...
+         'jammer.chirp_width_mhz', 20, 'jammer.chirp_period_us', 9};
+cfg = case_config(example_configs{1}, chirp);
+slow = case_config(example_configs{1}, [chirp, {'jammer.chirp_period_us', 10000}]);
+step = slow.link.step_samples;
+ok = isequal(cfg.jammer.spec_hz, [-10e6, 10e6]) && cfg.jammer.chirp_period_samples == 180 && ...
+     slow.run.n_scored == slow.run.jammer_periods_min * ceil(200000 / step);
+cases = {'jammer.chirp_width_mhz', [chirp, {'jammer.chirp_width_mhz', []}]; ...
+         'jammer.chirp_period_us', [chirp, {'jammer.chirp_period_us', []}]; ...
+         'jammer.chirp_period_us', [chirp, {'jammer.chirp_width_mhz', 100, 'jammer.chirp_period_us', 1}]; ...
+         'jammer.cw_offset_mhz', [chirp, {'jammer.cw_offset_mhz', 1}]; ...
+         'jammer.chirp_width_mhz', {'jammer.chirp_width_mhz', 20}};
+wrong = {};
+for c = 1:size(cases, 1)
+    message = 'accepted';
+    try
+        case_config(example_configs{1}, cases{c, 2});
+    catch err
+        message = err.message;
+    end
+    if ~contains(message, cases{c, 1})
+        wrong{end + 1} = sprintf('%s: %s', cases{c, 1}, message); %#ok<AGROW>
+    end
+end
+checks(end + 1) = check('C10 the chirp jammer''s settings, and their mistakes named', ok && isempty(wrong), ...
+    sprintf('%d scored packets for a 10 ms sweep; %d mistakes; wrong: %s', slow.run.n_scored, size(cases, 1), ...
+    strjoin(wrong, ' | ')));
 end
 
 function identifier = load_error(array_cfg, carrier_hz)

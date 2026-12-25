@@ -4,8 +4,8 @@
 
 ## What it is for
 
-Checking that max SINR's [[diagonal loading]] sits where it must: above the signal's leak, or
-max SINR cancels the signal; below the jammer, or it does not null the jammer.
+Checking that max SINR's [[diagonal loading]] sits where it must: above the [[signal cancellation]]
+level, or max SINR cancels the signal; below the jammer, or it does not null the jammer.
 
 ## What it shows
 
@@ -13,9 +13,10 @@ Against the [[JNR]] per port (across), in dB over the [[noise floor]] (up):
 
 - **red:** the jammer's eigenvalue, $N\cdot\text{JNR}$: how far the jammer stands above the noise
   in the array's covariance ($N$ elements);
-- **green:** the signal's leak, $\varepsilon N\,\text{SNR}$, at the SNR typed in **actual SNR**:
-  the part of the signal that max SINR's solve sees outside its steering vector, because the
-  hardware differs from the model by the [[steering mismatch]] $\varepsilon^2$;
+- **green:** the signal cancellation level, $\varepsilon N\,\text{SNR}$,
+  at the SNR typed in **actual SNR**. A loading at this level costs about 3 dB of signal, a
+  lighter one more, because the hardware differs from the model by the [[steering mismatch]]
+  $\varepsilon^2$;
 - **orange, dashed:** the loading, $1 + L$ (the noise floor plus $L$);
 - **shaded:** the [[loading window]], the JNRs where the jammer stands above both.
 

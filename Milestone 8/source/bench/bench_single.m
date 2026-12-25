@@ -12,6 +12,7 @@ function result = bench_single(cfg, cfg_warnings, model, workers, progress_fn)
 %   The array is checked (check_geometry: a signal direction the array
 %   cannot receive is an error, a jammer inside the main beam a warning), the loading is set (bench_loading at the configured SNR top),
 %   and each seed's run goes to bench_dispatch (a pool when there is one).
+%   The hardware is built at the pair's two directions only.
 %
 %   Inputs:
 %       cfg          : struct from validate_config.
@@ -30,8 +31,13 @@ function result = bench_single(cfg, cfg_warnings, model, workers, progress_fn)
 %           nojam_mer_db, nojam_sinr_db : (runs x 1),
 %           jammed_share, gap_jammed_share : (runs x n_steps),
 %           info            : (runs x 1) gap MVDR's per packet, or [],
-%           weights         : (n_el x n_steps x m), the first run's,
-%           oracle_weights  : (n_el x 2) the first run's oracle, [jammer on, off],
+%           weights         : (n_el x n_steps x m x runs), every packet's weights w
+%                             (the output is w' x: element_weights gives what each
+%                             element is set to),
+%           oracle_weights  : (n_el x n_steps x runs) the oracle's,
+%           truths          : (1 x runs) cell, each run's hardware at the pair's two
+%                             directions only: what replay_signals needs to give
+%                             the run's samples again,
 %           stats           : (runs x 1) bench_run_stats,
 %           summary         : bench_summary over the runs,
 %           cancelled, used_pool, seconds.
@@ -42,11 +48,12 @@ pair = [cfg.geometry.signal, cfg.geometry.jammer];
 [loading, loading_detail] = bench_loading(cfg, model, profile, cfg.loading.snr_top_db);
 seeds = cfg.run.seeds;
 truths = cell(1, numel(seeds));
+model_at_pair = array_at_directions(model, pair);              % a build of the whole sphere takes seconds
 for k = 1:numel(seeds)
     if cfg.hardware.is_clean
-        truths{k} = model;
+        truths{k} = model_at_pair;
     else
-        truths{k} = hardware_build(model, cfg.hardware, cfg.hardware.build_seeds(k));
+        truths{k} = hardware_build(model_at_pair, cfg.hardware, cfg.hardware.build_seeds(k));
     end
 end
 shared = struct('cfg', cfg, 'model', model, 'truths', {truths}, 'pair', pair, 'seeds', seeds, ...
@@ -90,8 +97,9 @@ if cfg.methods.gap_mvdr
 else
     result.info = [];
 end
-result.weights = runs(1).weights;
-result.oracle_weights = runs(1).oracle_weights;
+result.weights = cat(4, runs.weights);
+result.oracle_weights = cat(3, runs.oracle_weights);
+result.truths = truths(done);
 result.stats = stats(:);
 result.summary = bench_summary(stats, result.methods);
 result.cancelled = cancelled;

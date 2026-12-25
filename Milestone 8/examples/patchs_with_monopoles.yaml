@@ -38,9 +38,11 @@ power:
   jnr_port_db: 20                   # jammer power per element port over the noise
 
 jammer:
-  spectrum: cw                      # cw | partial_band | barrage, all inside the channel
+  spectrum: cw                      # cw | partial_band | barrage | chirp
   cw_offset_mhz: 3.28125            # cw: the tone's offset from the carrier, |offset| < half the sample rate; else null
   band_mhz: null                    # partial_band: [low, high] inside the channel (+-half the sample rate); else null
+  chirp_width_mhz: null             # chirp: the width the tone sweeps, centred on the carrier; may exceed the channel; else null
+  chirp_period_us: null             # chirp: the time one sweep takes, then it starts again; else null
   period_us: null                   # null: continuous. Else the pulse period
   duty: null                        # pulsed: the on-time share, in (0, 1]; else null
   phase_us: null                    # pulsed: start of the first pulse, or random (drawn per seed); else null
@@ -72,9 +74,9 @@ run:
   seeds: [20260912, 7, 101]         # one run per seed per pair; the seeds of every study since September
   settle_packets: 30                # not scored; at least 3 / (1 - lambda) packets, else a warning
   scored_packets_min: 60
-  jammer_periods_min: 3             # scored packets cover at least this many pulse periods
+  jammer_periods_min: 3             # scored packets cover at least this many pulse (or chirp) periods
   packets_max: 1e3                  # a run that would need more packets (settle + scored) is refused
-                                    # before it starts; 1000 covers pulse periods up to about 30 ms
+                                    # before it starts; 1000 covers periods up to about 30 ms
 
 sweep:
   snr_port_db: [0, 5, 10, 15, 20]

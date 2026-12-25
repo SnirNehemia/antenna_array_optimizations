@@ -160,5 +160,19 @@ from element to element.
 - CST's file names kept: `(f=...)` and `[port]`.
 - One folder per array; added in *Setup > Arrays*, the component chosen, then **Check**.
 
-The two arrays in `examples/` show both formats: irregular_array_4 (`.ffs`, Copol) and
+Two CST arrays in `examples/` show both formats: irregular_array_4 (`.ffs`, Copol) and
 patchs_with_monopoles (V/m `.txt`, Cross), each with a sweep over 2390–2410 MHz.
+
+Three more are **ideal textbook arrays**, computed from closed-form patterns and not simulated in
+CST: identical, lossless, matched elements half a wavelength apart, with no mutual coupling. They
+hold the carrier only, so their band is a [[linear-phase band]], which for ideal elements is exact
+geometry.
+
+| Array | Elements | Component | Worth knowing |
+|---|---|---|---|
+| synthetic_dipole_line_8 | 8 vertical (z) half-wave dipoles on a line along x | Theta | a line cannot tell φ from −φ: a jammer at the signal's mirror direction cannot be nulled |
+| synthetic_dipole_ring_8 | the same dipoles on a circle in the xy plane | Theta | no such ambiguity in azimuth; a wider beam |
+| synthetic_patch_4x4 | 4 × 4 x-polarized patches facing +z (cavity model) | Copol | behind the ground plane, a mirror image of the front 20 dB down stands for a finite ground plane |
+
+Where an ideal element's gain would be exactly zero (along a dipole's axis) the files hold −60 dB
+from its peak instead: the bench sets powers per port, which needs some gain in every direction.

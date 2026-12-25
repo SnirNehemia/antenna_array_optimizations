@@ -23,7 +23,8 @@ function run = bench_preview(cfg, model, truth, pair, loading)
 %   the two methods' expected output power per block type (gap, packet) of
 %   the tail, and switches above T1 as the simulation does.
 %   What it leaves out: the sample covariance's own estimation error, the
-%   detector's mistakes, a pulse's timing, the time to settle. Its accuracy
+%   detector's mistakes, a pulse's timing, the time to settle; a chirp is its
+%   average over a sweep, always inside the channel. Its accuracy
 %   against the simulation is in the validation page.
 %
 %   Inputs:

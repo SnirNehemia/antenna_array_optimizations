@@ -86,6 +86,35 @@ function checks = test_gui(example_configs)
 %       error there and in the status bar, with the runs still on; Check
 %       files loads both and says all matches.
 %
+%   G20 The player: a run whose jammer switches on opens at that packet; the
+%       weights' element list shows what element_weights gives there, and
+%       those settings rebuild the weights; a step moves the slider, the
+%       packet box and the line on the plots; Play runs to the last packet
+%       and stops, Pause stops it on the way; the beam map moved to a packet
+%       is the map drawn for it; the CSV has every element's settings.
+%
+%   G22 The packet plot and the jammer strip under it: their left and right
+%       edges are at the same pixels, and zooming one zooms the other.
+%   G23 The spectrograms: over the run the plot keeps the strip's edges beside
+%       its colour bar; over a packet it follows the player; its samples are
+%       the run's own (the link built again with the whole hardware, to the
+%       bit); a packet before the switch-on says the jammer is off; the CW
+%       tone is seen at element 1 in the gap and not after gap MVDR;
+%       hovering reads time, frequency and level; its "?" opens its page.
+%   G24 The dials and the tiles show what element_weights gives, at the
+%       packet shown and after a step; the best setting is the oracle's up to
+%       a common gain and phase, and is hidden when the oracle is shown.
+%   G25 The line over each tab's results names the jammer they ran with, says
+%       which Setup section changed since, and stops saying so when the
+%       change is undone; Setup > Jammer's preview follows the settings.
+%   G21 A run leaves the window usable: while a sweep runs, its bar shows,
+%       the run buttons are off, a second run and another configuration are
+%       refused, the last single run can be read on its tab, and a Setup
+%       edit neither changes the run nor is lost; the player plays while a
+%       map runs, and the map finishes. Cancel stops a run and
+%       keeps what is finished; with a pool, the window's events are
+%       handled while the jobs run; closing the window stops the run.
+%
 %   G14, G15 and G18 run after G5, while every tab holds results; the
 %   checks are reported in their numbered order.
 %
@@ -205,6 +234,147 @@ checks(end + 1) = check('G4 a single run: plots, tiles, summary, beam views, CSV
     views_ok, sprintf('%d CSV rows, %d embedded plots, %d tiles, %d summary rows; beam views %d %d %d %d; %.1f s', ...
     numel(lines) - 1, numel(strfind(page, 'data:image/png;base64')), numel(tiles), t.table_rows, map_ok, ...
     cut_jammer, cut_signal, cut_value, r.seconds));
+
+% ── G22 ── (here, while the single run is drawn)
+time_axes = t.player.time_axes;
+drawnow;
+above = getpixelposition(time_axes(1));
+below = getpixelposition(time_axes(2));
+edges_px = [below(1) - above(1), below(1) + below(3) - above(1) - above(3)];
+time_axes(1).XLim = [1, 2];                                % zoom one
+together = isequal(time_axes(2).XLim, [1, 2]);
+time_axes(1).XLim = [0, r.packet_end_us(end) / 1e3];
+aligned_check = check('G22 the packet plot and the jammer strip share one time axis', ...
+    max(abs(edges_px)) < 0.5 && together && isequal(time_axes(1).XLim, time_axes(2).XLim), ...
+    sprintf('left edges %.2f px apart, right %.2f px; zoomed together %d', edges_px, together));
+
+% ── G20 ── (here, on the short run)
+app.test_do('edit', {'jammer', 'on_us'}, 3500);             % in packet 34
+app.test_do('single_run');
+t = app.test_access();
+r = t.single_result;
+on_packet = find(r.jammed_share(1, :) > 0, 1);
+opened = t.player.packet == on_packet && on_packet == 34;
+app.test_do('view', 'Weights');
+app.test_do('step', 1);
+app.test_do('step', 1);
+app.test_do('step', -1);
+t = app.test_access();
+k = on_packet + 1;
+[amplitude, phase] = element_weights(r.weights(:, k, 1, 1));
+n_el = numel(amplitude);
+wanted = {arrayfun(@(e) sprintf('%d:  %.1f dB', e, amplitude(e)), (1:n_el).', 'UniformOutput', false), ...
+          arrayfun(@(e) sprintf('%d:  %.1f%s', e, phase(e), char(176)), (1:n_el).', 'UniformOutput', false)};
+listed = isequal(t.player.legends, wanted);
+moved = t.player.packet == k && t.player.slider == k && all(abs(t.player.cursors - r.packet_end_us(k) / 1e3) < 1e-9);
+rebuilt = 10 .^ (amplitude / 20) .* exp(1i * phase * pi / 180);
+applied = conj(r.weights(:, k, 1, 1));
+faithful = abs(abs(rebuilt' * applied) / (norm(rebuilt) * norm(applied)) - 1) < 1e-12;
+app.test_do('play', 'fast');                                % blocks until the last packet
+t = app.test_access();
+played = t.player.packet == 40 && ~t.player.playing && strcmp(t.player.button, 'Play');
+stopper = timer('StartDelay', 1, 'TimerFcn', @(~, ~) app.test_do('pause'));
+start(stopper);
+app.test_do('play', 'slow');                                % from the start again
+t = app.test_access();
+paused = t.player.packet > 1 && t.player.packet < 40 && ~t.player.playing && strcmp(t.player.button, 'Play');
+delete(stopper);
+app.test_do('view', 'Beam pattern');
+app.test_do('beam', 'max SINR', 20);
+app.test_do('step', 1);
+stepped = findobj(app.fig, 'Type', 'image', 'Parent', t.player.beam_ax);
+stepped = {stepped.CData, app.test_access().beam_title{1}};
+app.test_do('beam', 'max SINR', 21);                        % the same packet, drawn from nothing
+fresh = findobj(app.fig, 'Type', 'image', 'Parent', t.player.beam_ax);
+followed = isequal(stepped{1}, fresh.CData) && contains(stepped{2}, 'packet 21');
+app.test_do('export_single', 'csv', csv);
+rows = strsplit(strtrim(fileread(csv)), newline);
+columns = strsplit(strtrim(rows{1}), ',');
+values = str2double(strsplit(strtrim(rows{k + 1}), ','));
+in_csv = abs(values(strcmp(columns, 'gap_mvdr_element3_phase_deg')) - phase(3)) < 1e-3 && ...
+         abs(values(strcmp(columns, 'gap_mvdr_element3_amplitude_db')) - amplitude(3)) < 1e-3 && ...
+         sum(contains(columns, '_element')) == 3 * 2 * n_el && numel(values) == numel(columns);
+
+% ── G23 ── (here, on the run whose jammer switches on in packet 34)
+plots = app.test_access().left_items;
+spans = {'the whole run', 'the packet shown'};
+app.test_do('left_plot', plots{3}, spans{1});
+drawnow;
+above = getpixelposition(time_axes(1));
+below = getpixelposition(time_axes(2));
+edges_px = [below(1) - above(1), below(1) + below(3) - above(1) - above(3)];
+kept = max(abs(edges_px)) < 0.5 && isequal(time_axes(1).XLim, time_axes(2).XLim) && numel(app.test_access().player.cursors) == 2;
+app.test_do('left_plot', plots{3}, spans{2});
+app.test_do('beam', 'gap MVDR', 39);
+level = @() mean(mean(getfield(findobj(time_axes(1), 'Type', 'image'), 'CData', {42:44, 10:70}))); %#ok<GFLD>  % 3.28 MHz, in the gap
+before_step = getfield(findobj(time_axes(1), 'Type', 'image'), 'CData'); %#ok<GFLD>
+app.test_do('step', 1);
+follows = ~isequal(before_step, getfield(findobj(time_axes(1), 'Type', 'image'), 'CData')) && ...
+          contains(time_axes(1).Title.String, 'packet 40'); %#ok<GFLD>
+at_element = level();
+app.test_do('hover', 'packets', 50, 3);
+read = contains(time_axes(1).Title.String, 'packet 40, 50.0') && contains(time_axes(1).Title.String, '+3.0 MHz');
+app.test_do('left_plot', plots{4}, spans{2});
+after = level();
+app.test_do('left_plot', plots{2}, spans{2});
+app.test_do('beam', 'gap MVDR', 20);
+silent = contains(time_axes(1).Title.String, 'the jammer is off');
+t = app.test_access();
+helped = strcmp(t.left.help, 'figure_spectrogram.html');
+cfg = r.config;
+link = link_timeline(cfg, t.single_model, hardware_build(t.single_model, cfg.hardware, r.build_seeds(1)), r.pair, r.seeds(1));
+L = cfg.link.step_samples;
+same = true;
+for n = 1:40
+    step = link.next();
+    y = r.weights(:, n, 1, 1)' * step.buffer / norm(r.weights(:, n, 1, 1));
+    same = same && isequal(t.left.signals.received((n - 1) * L + (1:L)), single(step.buffer(1, :))) && ...
+           isequal(t.left.signals.outputs(1, (n - 1) * L + (1:L)), single(y));
+end
+app.test_do('left_plot', plots{1}, spans{2});
+restored = isequal(time_axes(1).XLim, time_axes(2).XLim) && isempty(findobj(time_axes(1), 'Type', 'image')) && ...
+           strcmp(app.test_access().left.help, 'figure_packets.html');
+spectrogram_check = check('G23 the spectrograms: the run''s own samples, over the run or the packet shown', kept && follows && ...
+    read && silent && helped && same && restored && at_element > 25 && after < 6, sprintf(['edges %.2f, %.2f px apart; follows ' ...
+    'the player %d; read %d; the run''s samples %d; the tone in the gap: %.0f dB at element 1, %.0f dB after gap MVDR; ' ...
+    'jammer off said %d; back to MER %d'], edges_px, follows, read, same, at_element, after, silent, restored));
+
+% ── G24 ──
+app.test_do('view', 'Weights');
+app.test_do('beam', 'max SINR', 36);
+[amplitude, phase] = element_weights(r.weights(:, :, 2, 1));
+applied = conj(r.oracle_weights(:, 37, 1));
+wanted = 10 .^ (amplitude(:, 37) / 20) .* exp(1i * phase(:, 37) * pi / 180);
+app.test_do('weight_view', 'dials: the packet shown');
+app.test_do('step', 1);
+e = app.test_access().element_player;
+tips = arrayfun(@(k) complex(e.arrows(k).XData(4) - e.centres(k, 1), e.arrows(k).YData(4) - e.centres(k, 2)), (1:n_el).');
+ghosts = arrayfun(@(k) complex(e.best_arrows(k).XData(4) - e.centres(k, 1), e.best_arrows(k).YData(4) - e.centres(k, 2)), (1:n_el).');
+common = ghosts ./ applied;
+dials_ok = max(abs(tips - wanted)) < 1e-9 && max(abs(common / common(1) - 1)) < 1e-9 && ...
+           norm(ghosts - wanted) <= norm(wanted) && strcmp(e.best_arrows(1).Visible, 'on');
+app.test_do('weight_view', 'tiles: the packet shown');
+e = app.test_access().element_player;
+tiles_ok = isequal(get(e.values(1, :), 'String'), arrayfun(@(v) sprintf('%.1f dB', v), amplitude(:, 37), 'UniformOutput', false)) && ...
+    isequal(get(e.values(2, :), 'String'), arrayfun(@(v) sprintf('%.0f%s', v, char(176)), phase(:, 37), 'UniformOutput', false));
+strength = arrayfun(@(k) norm(e.patches(2, k).FaceColor - e.surface), 1:n_el);
+[~, weakest] = min(amplitude(:, 37));
+[~, strongest] = max(amplitude(:, 37));
+faded = strength(weakest) < strength(strongest);
+app.test_do('beam', 'oracle', 37);
+e = app.test_access().element_player;
+hidden = strcmp(e.best_values(1).Visible, 'off');
+app.test_do('weight_view', 'lines: over the run');
+elements_check = check('G24 the dials and the tiles show each element''s setting and the best one', ...
+    dials_ok && tiles_ok && faded && hidden, sprintf('dials %d, tiles %d, a weak element''s phase fainter %d, best hidden for the oracle %d', ...
+    dials_ok, tiles_ok, faded, hidden));
+app.test_do('view', 'Beam pattern');
+app.test_do('edit', {'jammer', 'on_us'}, 0);
+app.test_do('single_run');
+player_check = check('G20 the player: opens at the switch-on, steps, plays, pauses; the weights as set, in the CSV too', ...
+    opened && listed && moved && faithful && played && paused && followed && in_csv, sprintf(['opened %d at packet ' ...
+    '%d, list %d, step %d, settings %d, played %d, paused %d at %d, beam follows %d, CSV %d (%d columns)'], opened, ...
+    on_packet, listed, moved, faithful, played, paused, t.player.packet, followed, in_csv, numel(columns)));
 
 % ── G5 ──
 app.test_do('sweep', 'preview');
@@ -337,7 +507,34 @@ interactions = check('G14 hover readouts, a click on the map, the sweep''s colou
     'scale %d %d (auto %s), %d maps in the report; cell run %d'], mat2str(grid_limits), packet_read, beam_read, ...
     clicked, chosen, apart, mat2str(automatic, 3), report_maps, cell_run));
 
-% ── G15 ── (here, while every tab holds results)
+% ── G25 ── (here, while every tab holds results)
+jnr = app.test_access().raw.power.jnr_port_db;
+app.test_do('single_run');
+t = app.test_access();
+cw = 'CW at +3.28125 MHz, continuous';
+named = contains(t.ran.single{1}, cw) && contains(t.ran.sweep{1}, cw) && contains(t.ran.map{1}, cw) && isempty(t.ran.single{2});
+app.test_do('edit', {'power', 'jnr_port_db'}, jnr + 1);
+t = app.test_access();
+told = contains(t.ran.single{2}, 'Power') && ~contains(t.ran.sweep{2}, 'Power');
+app.test_do('edit', {'power', 'jnr_port_db'}, jnr);
+undone = isempty(app.test_access().ran.single{2});
+app.test_do('section', 'jammer', true);
+preview = @() getfield(findobj(app.test_access().preview_ax, 'Type', 'image'), 'CData'); %#ok<GFLD>
+steady_tone = preview();
+before = app.test_access().raw.jammer;
+app.test_do('preset', 'Chirp: 20 MHz in 9 us, over and over (typical)');
+t = app.test_access();
+told = told && all(cellfun(@(x) strcmp(x{2}, 'Setup has changed since: Jammer'), {t.ran.single, t.ran.sweep, t.ran.map}));
+swept = preview();
+followed = std(max(steady_tone, [], 2)) > 5 && std(max(swept, [], 2)) < 3;     % one row of 64, then all of them
+app.test_do('preset', 'CW tone at +3.28 MHz, continuous');
+followed = followed && isequal(preview(), steady_tone) && isequaln(app.test_access().raw.jammer, before);
+app.test_do('section', 'jammer', false);
+ran_check = check('G25 each tab names the jammer its results ran with, and what changed since; Setup previews it', ...
+    named && told && undone && followed, sprintf('named %d, change told %d, undone %d, preview follows %d; "%s"', named, told, ...
+    undone, followed, t.ran.single{1}));
+
+% ── G15 ── (here too, while every tab holds results)
 screen = get(0, 'ScreenSize');
 if screen(3) < 1280 || screen(4) < 720
     layout = skip('G15 the layout: nothing cut off on a maximized window', ...
@@ -445,6 +642,7 @@ items = t.raw.jammer;                                       % continuous CW, as 
 presets = {'CW tone at +3.28 MHz, continuous', 'continuous'; ...
            'Partial band -2.5 to 2.5 MHz, continuous', 'partial band -2.5 to 2.5'; ...
            'Barrage (the whole channel), continuous', 'barrage'; ...
+           'Chirp: 20 MHz in 9 us, over and over (typical)', 'chirp, 20 MHz in 9 us, continuous'; ...
            'CW pulses: 8 us period, duty 0.5', 'period 8 us, duty 0.5'; ...
            'CW pulses locked to the packets: 104 us, duty 0.5 (a known limit)', 'period 104 us'; ...
            'CW pulses: 10 ms period, duty 0.1', 'period 10000 us, duty 0.1'};
@@ -513,7 +711,8 @@ for button = buttons.'                                     % the "?" of every pl
 end
 plot_pages = unique(plot_pages);
 expected = {'figure_beam.html', 'figure_jammer.html', 'figure_loss.html', 'figure_monte_carlo.html', ...
-            'figure_packets.html', 'figure_sweep.html', 'figure_window.html', 'figure_jammer_map.html', ...
+            'figure_packets.html', 'figure_sweep.html', 'figure_window.html', 'figure_jammer_map.html', 'figure_weights.html', ...
+            'figure_spectrogram.html', ...
             'user_guide.html#direction-pairs'};                                 % the tiles' "?" comes with a run
 checks(end + 1) = check('G11 every help link opens an existing page and section', isempty(missing) && pages == 9 && ...
     all(ismember(expected, plot_pages)), sprintf('%d links, %d pages of the Help menu, %d plot pages; missing: %s', ...
@@ -630,6 +829,101 @@ stale = isequal(t.map_items(:), names(:)) && contains(t.map_hover, 'has changed 
 checks(end + 1) = check('G19 two arrays; folders that do not match are an error in Setup', ...
     refused && matched && both && stale, sprintf('refused %d, matched %d, map of both %d, change noted %d; %s', ...
     refused, matched, both, stale, t.files_note));
+checks(end + 1) = player_check;
+
+% ── G21 ──
+app.test_do('edit', {'jammer_map', 'step_deg'}, 30);
+app.test_do('edit', {'run', 'settle_packets'}, 5);
+app.test_do('edit', {'run', 'scored_packets_min'}, 5);
+app.test_do('edit', {'sweep', 'workers'}, 0);
+app.test_do('single_run');
+t = app.test_access();
+snr_before = t.raw.power.snr_port_db;
+seen = containers.Map({'calls', 'ok', 'text'}, {0, true, ''});
+app.test_do('during', @(a) browse(a, seen, snr_before));
+app.test_do('map');
+app.test_do('during', []);
+t = app.test_access();
+browsed = seen('calls') > 0 && seen('ok') && ~t.busy && ~isempty(t.map_result) && ~t.map_result.cancelled && ...
+    t.map_result.config.power.snr_port_db == snr_before && t.raw.power.snr_port_db == snr_before + 1 && ...
+    strcmp(t.run_bar.cancel.Visible, 'off') && all(strcmp(get(t.run_buttons, 'Enable'), 'on'));
+app.test_do('step', 1 - t.player.packet);               % the player, started while a map runs
+first = containers.Map({'started'}, {false});
+app.test_do('during', @(a) start_player(a, first));
+app.test_do('map');
+app.test_do('during', []);
+t = app.test_access();
+played = t.player.packet > 1 && ~t.map_result.cancelled && ~t.player.playing && strcmp(t.player.button, 'Play');
+app.test_do('during', @(a) a.test_do('cancel'));
+app.test_do('map');
+app.test_do('during', []);
+t = app.test_access();
+cancelled = t.map_result.cancelled && ~t.busy;
+app.test_do('during', @(a) a.test_do('edit', {'run', 'settle_packets'}, 6));
+app.test_do('mc');                                    % Setup changed meanwhile: its result is not shown
+app.test_do('during', []);
+t = app.test_access();
+dropped = isempty(regexp(t.mc_verdict, '^(Agrees|Close|Disagrees):', 'once')) && ~t.busy;
+events = 'no pool here';
+handled = true;
+if ~isempty(ver('parallel'))                          % ticks between two redraws of the bar while a pool works
+    app.test_do('edit', {'run', 'settle_packets'}, 30);   % long enough to count redraws: 10 packets end with 2 or 3
+    app.test_do('edit', {'run', 'scored_packets_min'}, 60);
+    app.test_do('edit', {'sweep', 'workers'}, 2);
+    if isempty(gcp('nocreate'))
+        parpool(2);
+    end
+    ticks = containers.Map({'last', 'longest', 'n'}, {[], 0, 0});
+    app.test_do('during', @(a) tick(ticks));
+    app.test_do('single_run');
+    app.test_do('during', []);
+    handled = ticks('n') >= 3 && ticks('longest') < 2;
+    events = sprintf('%d redraws, at most %.1f s apart', ticks('n'), ticks('longest'));
+end
+app.test_do('edit', {'sweep', 'workers'}, 0);
+app.test_do('during', @(a) a.test_do('close'));
+app.test_do('map');
+closed = ~isvalid(app.fig);
+checks(end + 1) = check('G21 a run leaves the window usable; Cancel and closing stop it', ...
+    browsed && played && cancelled && dropped && handled && closed, sprintf(['browsed %d (%d looks, "%s"), player to packet %d, cancelled %d, outdated check dropped %d, closed %d; ' ...
+    'events with a pool: %s'], browsed, seen('calls'), seen('text'), t.player.packet, cancelled, dropped, closed, events));
+checks(end + 1) = aligned_check;
+checks(end + 1) = spectrogram_check;
+checks(end + 1) = elements_check;
+checks(end + 1) = ran_check;
+end
+
+function browse(app, seen, snr_before)
+% What a user may do while a run goes on, tried once.
+seen('calls') = seen('calls') + 1;
+if seen('calls') > 1
+    return
+end
+t = app.test_access();
+off = all(strcmp(get(t.run_buttons, 'Enable'), 'off')) && t.busy && strcmp(t.run_bar.cancel.Enable, 'on');
+app.test_do('run_tab');                               % refused: no second run
+t.tabs.SelectedTab = t.tabs.Children(3);
+app.test_do('hover', 'packets', 3, 20);
+app.test_do('edit', {'power', 'snr_port_db'}, snr_before + 1);
+t = app.test_access();
+still = t.busy && ~isempty(t.single_result) && all(strcmp(get(t.run_buttons, 'Enable'), 'off'));
+seen('ok') = off && still;
+seen('text') = t.run_text;
+end
+
+function start_player(app, first)
+if ~first('started')
+    first('started') = true;
+    app.test_do('play', 'fast');                      % returns at once: the run moves the player
+end
+end
+
+function tick(ticks)
+if ~isempty(ticks('last'))
+    ticks('longest') = max(ticks('longest'), toc(ticks('last')));
+end
+ticks('last') = tic;
+ticks('n') = ticks('n') + 1;
 end
 
 function text = to_list(values)

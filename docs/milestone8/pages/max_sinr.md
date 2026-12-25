@@ -36,7 +36,7 @@ SINR of any weight vector: hence the name.
 
 ---
 
-## Why the loading is mandatory: self-cancellation
+## Why the loading is mandatory: signal cancellation
 
 The hardware's true steering $\mathbf{t}_s$ differs a little from the model's $\mathbf{e}_s$:
 every unit has its own phase, gain and pattern errors ([[calibration error]]). The
@@ -48,7 +48,7 @@ $$
 
 is the share of the signal that arrives outside the look direction. The solver cannot tell it
 from interference arriving beside the signal, so it cancels it, and with it part of the signal:
-the [[self-cancellation]] described by Cox for a mismatched MVDR. With
+the [[signal cancellation]] (self-nulling) described by Cox for a mismatched MVDR. With
 $y = N\cdot\text{SNR}/(1+L)$, the signal's SINR loss is about
 
 $$
@@ -65,18 +65,17 @@ the floor is left alone, whatever is stronger is nulled.
 
 Two things sit on either side of that floor, in noise-floor units:
 
-- the **signal leak**, about $\varepsilon N\,\text{SNR}$: the loss above reaches 3 dB when
-  $1 + L = \varepsilon N\,\text{SNR}$, half-way in dB between the signal $N\,\text{SNR}$ and its
-  leak $\varepsilon^2 N\,\text{SNR}$;
+- the **signal cancellation level**, about $\varepsilon N\,\text{SNR}$: the loss above reaches 3 dB when $1 + L = \varepsilon N\,\text{SNR}$, half-way in
+  dB between the signal $N\,\text{SNR}$ and its mismatched part $\varepsilon^2 N\,\text{SNR}$;
 - the **jammer**, at about $N\,\text{JNR}$ (its eigenvalue). Its null depth is
   $-20\log_{10}\left(1 + N\,\text{JNR}/(1+L)\right)$ dB, so every 10 dB of extra loading costs
   about 20 dB of null depth.
 
-The loading must sit in the [[loading window]], above the leak and below the jammer. When the
-leak and the jammer are at the same level (strong link, weak jammer, calibration errors) the
+The loading must sit in the [[loading window]], above the signal cancellation level and
+below the jammer. When the two are at the same level (strong link, weak jammer, calibration errors) the
 window is closed and no loading avoids a loss.
 
-![The loading window for irregular_array_4 with the signal at θ = 30°, φ = 0°, at the shipped calibration errors and SNR 20 dB (the Loading calculator tab draws the same plot). The loading set by the rule sits on the leak; the window, shaded, is open wherever the jammer is above it.](figures/max_sinr_window.png)
+![The loading window for irregular_array_4 with the signal at θ = 30°, φ = 0°, at the shipped calibration errors and SNR 20 dB (the Loading calculator tab draws the same plot). The loading set by the rule sits on the signal cancellation level; the window, shaded, is open wherever the jammer is above it.](figures/max_sinr_window.png)
 
 ![The loss against the oracle as a function of the loading L, computed exactly on irregular_array_4 with one simulated hardware build (signal θ = 30°, jammer θ = 75°, CW jammer at the carrier). Too little loading cancels the signal, too much lets the jammer through; the best loading moves with the SNR and the JNR. The dot marks the rule's L for each SNR.](figures/max_sinr_loading.png)
 
@@ -160,6 +159,7 @@ Median loss against the [[oracle]], the delivered method (whole buffer, the rule
 | irregular_array_4, SNR 20, calibration errors, CW jammer, JNR −5 / 0 / 5 / 10 / 20 / 40 | 2.95 / 3.79 / 5.66 / 6.39 / 3.45 / 2.27 dB |
 | Both arrays, continuous jammers of every spectrum, calibration errors, SNR 5 | 0.2–1.2 dB |
 | The same at SNR 20 | 1.2–6.6 dB |
+| [[chirp jammer\|Chirp jammer]] (20 MHz in 9 µs), both arrays, SNR 5 and 20, JNR 10, 20 and 40 | up to 5.7 dB, as a CW tone or a barrage in the same cells (6.3 and 5.6 dB) |
 | Continuous CW jammer at SNR 25 and 30 | up to 9.6 and 15 dB |
 
 On clean hardware the lightest loading is always the best one (loading study): the loss above is

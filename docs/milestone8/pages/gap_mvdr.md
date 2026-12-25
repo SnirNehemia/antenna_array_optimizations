@@ -18,6 +18,7 @@ state = gap_mvdr_init(model, params)
 | The [[array model]] (your CST exports) | yes |
 | The direction of the wanted signal | yes |
 | Idle time before each packet, with the jammer still on | yes: the [[minimum idle time]] |
+| Packet timing: when the previous packet ended | yes, from your receiver's synchronisation: within ±0.1 µs as shipped ([Packet timing](#packet-timing)) |
 | The top of the expected SNR range, the calibration accuracy | only for the [[per-packet check]] |
 | The jammer's direction, power or spectrum | no |
 
@@ -45,7 +46,7 @@ Which samples go into $\mathbf{R}$ decides everything:
   of the hardware, $\mathbf{t}_s$, is never exactly $\mathbf{e}_s$ (calibration error). The
   part of the signal along $\mathbf{t}_s - \mathbf{e}_s$ looks to the solver like interference
   arriving from just beside the look direction, and it cancels it: the
-  [[self-cancellation]] of the signal. A [[diagonal loading]] limits it, and the right loading
+  [[signal cancellation]] (self-nulling). A [[diagonal loading]] limits it, and the right loading
   depends on the SNR and the calibration (the [[loading window]]).
 - **Samples with jammer and noise only.** Then $\mathbf{R}_{\text{in}} = \mathbf{J} +
   \sigma^2\mathbf{I}$ holds nothing of the signal, and minimising the output power minimises the
@@ -73,6 +74,72 @@ The first `min_idle_us` of the buffer is the [[head and tail|head]]: by the link
 holds no signal. The rest is the **tail**: any extra idle time, then the packet.
 
 ![The detector on one buffer of a settled run on irregular_array_4 (SNR 20, JNR 20, a jammer pulsed every 100 µs). Top: the output power of each 4 µs block at the previous packet's gap weights, against the quietest block; blocks within 3 dB of it are quiet. Bottom: what the buffer actually held, which the method is not told. The jammer is on from 12 to 62 µs, but the weights already null it: the jammed gap blocks stay quiet, and the packet stands about 29 dB above them whether the jammer is on or not.](figures/gap_buffer.png)
+
+---
+
+## Packet timing
+
+Gap MVDR does not find the packets. It trusts that each buffer starts where the previous packet
+ended, and your receiver's synchronisation has to supply that moment. In the bench the simulator
+supplies it, exactly. If the buffer starts at the wrong time, part of a packet lands in the head,
+the head is learned without a check, and gap MVDR then cancels part of the signal.
+
+How exact the timing must be depends on how much of the real gap the method is told about:
+
+| Setting | The buffer may start | Beyond that, at SNR 20 |
+|---|---|---|
+| `min_idle_us: 16` on a 16 µs gap (shipped) | within ±0.1 µs (2 samples) of the packet's end | 1 µs off: 2.6–2.8 dB more loss in the median run, 5.8 dB in the worst case |
+| `min_idle_us: 8` on a 16 µs gap | 0 to 8 µs after the packet's end, never before it | 1 µs early: 2.0 dB in the median run, 5.4 dB in the worst case |
+
+![Extra loss of gap MVDR against the timing error of its buffers. Solid: the median run; dashed: the worst case (the highest median among the 24 combinations of array, jammer and JNR). Left, told all 16 µs of the gap, as shipped: any error puts part of a packet in the head, and past ±0.1 µs that costs more than 0.5 dB in some cases. Beyond about 4 µs the per-packet check often switches to max SINR, and the loss levels off near max SINR's own. Right, told 8 µs: the head stays inside the gap while the buffer starts 0 to 8 µs late. Lines join the tested errors; nothing was tested between 8 and 16 µs. 432 runs: both example arrays, 3 hardware builds with the shipped calibration errors, 3 direction pairs, JNR 5 to 40, CW, barrage and pulsed jammers.](figures/gap_timing.png)
+
+**What to ask of your synchronisation.** If it finds the packet's end to a few µs, tell gap MVDR
+less than the real gap and start its buffer late on purpose. With a 16 µs gap, `min_idle_us: 8`
+and a start 4 µs after the estimated end leave ±4 µs for the estimate's error. The price is a
+shorter head to learn from: with no timing error at all, 4 of the 432 runs lost more than 0.5 dB
+(up to 2.1 dB, all with weak pulsed jammers at SNR 5), against none as shipped.
+
+At SNR 5 the timing matters little: 4 µs off costs about 0.1 dB in the median run.
+
+### Starting without packet timing
+
+> **A study result, not a feature of the package.** The bench, the app and the two methods do not
+> do this, and the package holds no packet detection. The procedure is recommended for the
+> **first start only**: getting the timing back after losing it did not pass (below).
+
+A receiver that switches on with the jammer already there can get its packet timing from
+[Max SINR](max_sinr.html), which needs none:
+
+1. **Start with max SINR** on fixed chunks of 100 µs, cut anywhere.
+2. **Look for packet ends in its output power**: a drop of at least 3 dB that lasts the link's real
+   guaranteed idle time (16 µs here). The study looked at the last 400 µs of output.
+3. **From the first end found, run gap MVDR** from one packet end to the next, and find each new end
+   in gap MVDR's own output. Expect small errors in the ends: `min_idle_us: 8` with each buffer
+   started 4 µs late, as above, leaves room for them.
+4. **If no end comes for 500 µs**, the timing is lost: go back to step 1.
+
+Each of the 432 runs of the timing study was started at a random moment, with the jammer on, and
+compared with gap MVDR given the exact timing. The marks were set before the runs:
+
+| Mark | `min_idle_us: 16`, no late start | `min_idle_us: 8`, started 4 µs late |
+|---|---|---|
+| In step with the packets within 20 packets | every run; median 2, worst 13.4 | every run; median 2, worst 11.4 |
+| First start: loss within 0.5 dB of the exact timing's | every run, worst 0.03 dB | 98.8 % of runs, worst 1.45 dB |
+| **After losing the timing: the same** | **failed: 87.5 % of runs, worst 14.6 dB** | **failed: 87.5 % of runs, worst 12.4 dB** |
+
+**Losing the timing.** For the last row the transmitter fell silent for 10 packet steps and came back at a
+random moment. The timing was found again as quickly, but every run that failed had a pulsed jammer.
+The main cause is memory, not timing: gap MVDR restarts empty, and until a pulse falls in a gap it
+does not know the jammer. Restarted the same way with exact timing, it was over 0.5 dB as often (54 of the
+144 runs with a pulsed jammer). The largest losses are not fully explained by this. From the 21st packet
+after the return, every run was within 0.3 dB. The timing was also lost now and then with no
+interruption, in about 1 run in 20.
+
+**A best case.** The simulator's packets start and stop perfectly sharply, at one power and one length, with no
+multipath, no clock drift and no other station in the gaps. Its packet ends were found within 0.1 µs in
+96.5 % of cases, and all within 3.7 µs; about 1 % were missed, all at SNR 5 on patchs_with_monopoles. Real
+hardware will do worse, so measure it on your receiver before relying on this. The
+8 µs setting is the safer choice there, although the 16 µs one lost less in this ideal case.
 
 ---
 
@@ -192,6 +259,7 @@ shipped hardware: 1° phase, 0.5 dB gain, −30 dB pattern noise.
 | Continuous CW jammer, 2 arrays × 12 direction pairs × 3 seeds or builds, SNR 5 and 20, JNR −5 to 40, clean and calibration errors | within 0.30 dB in 48 of 48 cells (SNR 0: 24 of 24) |
 | The same at SNR 25 and 30 | within 0.3 dB; the check never switched |
 | Jammer spectrum: CW between and on subcarriers, CW outside the occupied band, partial band (centre, edge), barrage | within 0.07 dB in every cell |
+| [[chirp jammer\|Chirp jammer]], 2 arrays × 8 direction pairs × 3 builds, SNR 5 and 20, JNR 10, 20 and 40: 20 MHz in 9 µs (typical) / the other measured or assumed kinds, 1–27 µs per sweep, 10–100 MHz wide | within 0.04 dB / 0.34 dB in every cell |
 | Actual gap twice the configured minimum idle time | within 0.07 dB |
 | Pulses 8 µs and 100 µs apart, any duty | at most 0.68 dB (100 µs, duty 0.1: 0.17 / 0.34 dB on the two arrays) |
 | Pulse over the end of the gap and the start of the packet | 0.04–0.09 dB |
@@ -212,12 +280,25 @@ pairs, difference 0.00 dB): its weights never see the signal.
   packet, and gap MVDR learns the signal like max SINR without its loading. The configuration
   warns when `min_idle_us` exceeds the simulated `gap_us`. Set it to what the link guarantees,
   not to what it usually leaves.
+- **Starting without sync.** A receiver that switches on with the jammer already there, or loses
+  the packets, does not know where the buffers start, and gap MVDR cannot tell it. With the
+  buffers cut at a random place in the packet step, it lost 4.0 dB more than with the right timing
+  in the median run at SNR 20, 0.6 dB at SNR 5, and 16 dB in the worst run. The package holds no
+  packet detection: the timing has to come from your receiver ([Packet timing](#packet-timing)).
+  [Max SINR](max_sinr.html) does not need it: on chunks of 50, 100 or 200 µs from a random start
+  its median loss was within 0.1 dB of its loss with packet-timed buffers. A study used it to find the
+  timing at the first start; after the timing was lost, the same procedure failed with some pulsed
+  jammers ([Starting without packet timing](#starting-without-packet-timing)).
 - **A jammer that stays out of the idle time on a strong link.** A [[frame-locked pulse]]
   (period equal to the 104 µs packet step) or a [[reactive jammer]] keyed by the packets never
   reaches the gap. At SNR 20 and JNR 10–20 the check cannot see it (above): 1.4–16.6 dB lost,
   where max SINR loses 2.0–6.4 dB. From JNR 40, or at SNR 5 from JNR 20, the check catches it
   and the loss is max SINR's or less (0.00–1.45 dB). A reactive jammer at JNR 20 costs
   17.5–20.6 dB.
+- **A slow chirp on a strong link.** A sweep as long as a packet or longer can behave like a slow or
+  frame-locked pulse. A 1 ms sweep costs up to 2.0 dB. A sweep of exactly one packet step costs up
+  to 2.4 dB (20 MHz wide), and a 100 MHz one placed so that it never crosses the gap costs about
+  13 dB (median, at SNR 20, JNR 20). Real jammers were measured at 27 µs or faster.
 - **Slow pulses on a strong link.** A 10 ms period with duty 0.1 is forgotten between pulses:
   at SNR 20, JNR 20, 2.24 dB (irregular_array_4) and 3.04–3.75 dB (patchs_with_monopoles); max
   SINR loses about as much or more.

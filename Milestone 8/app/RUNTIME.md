@@ -38,11 +38,14 @@ From a command prompt in this folder (with the Runtime on `PATH`, as the `.bat` 
 not_my_jam.exe ..\source\bench_config.yaml check C:\temp\not_my_jam_check
 ```
 
-The app opens its window, runs the geometry check, the loading calculator, a single run (on a
-pool of workers), a preview sweep and a coarse jammer map (a 30° grid), saves a picture of each
-tab and a log, `check.log`, in the
-folder given, and closes. The log ends with `CHECK PASSED`, or `CHECK FAILED` and the reason.
+The app opens its window, runs the geometry check, the loading calculator, a single run (then
+again on a pool of workers) played back by its packet player, the spectrograms and the views of the weights, a preview sweep
+and a coarse jammer map (a 30° grid), saves a log, `check.log`, in the folder given, and closes. The log ends with `CHECK PASSED`, or `CHECK FAILED` and the reason.
 It takes a few minutes, most of it starting the Runtime and the pool.
+
+With `pictures` added at the end of the command, it also saves a picture of each tab in that folder.
+The check does not need them. They take up to 8 GB of free memory: with less, the log says how many
+were saved, and the check still passes when every step did.
 
 ## How it was built
 

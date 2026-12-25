@@ -27,6 +27,10 @@ function scorer = score_prepare(truth, link)
 %   (L at delta = 0); a gated window sums its on-runs. The memory is one
 %   value per subcarrier and line, whatever the FFT size.
 %
+%   A CHIRP is not a list of steady lines: score_packet takes the jammer's own
+%   samples in the packet instead, and its leakage into subcarrier k is the
+%   receiver's FFT of the beamformed jammer over each data window.
+%
 %   Inputs:
 %       truth : the hardware (hardware_build).
 %       link  : struct from link_timeline (its scenario and numerology).
@@ -58,6 +62,7 @@ scorer = struct( ...
     'delta', delta, ...
     'ungated', abs(window_leakage(delta, 0, n_fft - 1, n_fft)) .^ 2, ...   % |D|^2, (1 x n_bins n_lines)
     'window_index', window_start + n + 1, ...                            % (N x n_data), 1-based
+    'bin_rows', mod(bins(:), n_fft) + 1, ...                             % the bins' rows in an FFT
     'packet_length', ofdm.packet_length, ...
     'rate_table', link.rate_table);
 end

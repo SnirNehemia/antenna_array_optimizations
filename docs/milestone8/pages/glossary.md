@@ -129,7 +129,7 @@ floors.
 
 ### Loading window
 
-The range of loadings that work for max SINR: above the [[self-cancellation|signal leak]]
+The range of loadings that work for max SINR: above the [[signal cancellation]] level
 $\varepsilon N\,\text{SNR}$ and below the jammer $N\,\text{JNR}$, in noise floors.
 
 ### Loading rule
@@ -151,11 +151,13 @@ $s = N\sum_n\lvert e_n\rvert^4/\left(\sum_n\lvert e_n\rvert^2\right)^2$ toward t
 every element receives the direction equally, up to $N$ when one element does all the
 receiving.
 
-### Self-cancellation
+### Signal cancellation
 
 A beamformer whose covariance contains the signal, steered with a slightly wrong
 $\mathbf{e}_s$, treats the mismatched part of the signal as interference and cancels part of the
-signal with it. It grows with the SNR; loading limits it.
+signal with it. Also called self-nulling. The cause is the [[steering mismatch]]. It grows with
+the SNR; loading limits it. The signal cancellation level,
+$\varepsilon N\,\text{SNR}$, is the loading at which it costs 3 dB.
 
 ---
 
@@ -317,6 +319,13 @@ Noise filling a frequency band [low, high] inside the channel.
 ### Barrage jammer
 
 Noise filling the whole channel: the link's sample rate wide (20 MHz for Wi-Fi 20).
+
+### Chirp jammer
+
+One tone that sweeps a band from its low end to its high end, then starts again, over and over. It
+is described by its width (MHz) and the time of one sweep (µs). Typical of real jammers: sweeps of
+about 9 µs. A chirp wider than the channel arrives as one short pulse per sweep. See
+[The simulator](simulator.html#the-jammer-spectrum-and-gate).
 
 ### Pulse period
 

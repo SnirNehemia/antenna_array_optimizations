@@ -51,7 +51,8 @@ Milestone 8/
   docs/                           HTML (offline, MathML) + PDF: index, glossary, max_sinr,
                                   gap_mvdr, simulator, user_guide, validation
   examples/                       irregular_array_4 (.ffs) and patchs_with_monopoles (V/m .txt),
-                                  each with its CST sweep; one example config per array
+                                  each with its CST sweep; three ideal arrays (synthetic_*, .ffs,
+                                  carrier only); one example config per array
 ```
 
 Each function is a clean copy of a research function, named in §9 (the shipped source no longer
@@ -72,7 +73,7 @@ function that returns weights or scores asserts that they are finite (trap 1).
 | `truth` | `hardware_build(model, errors, seed)` | The simulated hardware: `model` with calibration errors applied (phase, gain, pattern noise with correlation length) | the simulator and the scorer only |
 | `profile` | `array_profile(model, direction)` | At the signal direction: 3 dB beamwidths in θ and φ, `guard_deg` (half the wider), whether the direction is illuminated, element spread `s` toward it | the methods, the GUI, the loading rule |
 | `link` | `link_timeline(config, model, truth, pair, seed)` (the clean `model` only converts the port SNR and JNR to powers, `link_powers`) | One sample clock: [gap \| packet] repeated, the jammer = spectrum × gate; `next()` returns one step | the bench loop |
-| `step` | `link.next()` | `buffer` (n_el × (G + P)) for the methods; `gap_mask`, `packet_mask`, `data` for the scorer | buffer: methods; masks and data: scorer |
+| `step` | `link.next()` | `buffer` (n_el × (G + P)) for the methods; `gap_mask`, `packet_mask`, `data` for the scorer; `jammer`, the jammer's part of `buffer`, for the spectrograms (`replay_signals`) | buffer: methods; masks and data: scorer; jammer: the window only |
 | `scorer` | `score_prepare(truth, link)` | The signal and jammer lines' steering per subcarrier, powers, numerology | the scorer |
 | `result` | `bench_single` / `bench_sweep` | §5 | GUI, exports |
 
@@ -180,9 +181,11 @@ power:
   jnr_port_db: 20                   # jammer power per element port over the noise
 
 jammer:
-  spectrum: cw                      # cw | partial_band | barrage, all inside the 20 MHz channel
+  spectrum: cw                      # cw | partial_band | barrage | chirp
   cw_offset_mhz: 3.28               # cw: the tone's offset from the carrier, |offset| < 10; else null
   band_mhz: null                    # partial_band: [low, high] inside [-10, 10]; else null
+  chirp_width_mhz: null             # chirp: the width the tone sweeps, centred on the carrier; may exceed the channel; else null
+  chirp_period_us: null             # chirp: the time one sweep takes, then it starts again; else null
   period_us: null                   # null: continuous. Else the pulse period
   duty: null                        # pulsed: the on-time share, in (0, 1]; else null
   phase_us: null                    # pulsed: start of the first pulse, or 'random' (drawn per seed); else null
@@ -269,8 +272,8 @@ are not kept.
 | `nojam_mer_db`, `nojam_sinr_db` | runs × 1 | the no-jammer reference, one per run |
 | `jammed_share`, `gap_jammed_share` | runs × packets | share of the packet's (and of the gap's) samples with the jammer on |
 | `info` | runs × 1 struct | gap MVDR's per-packet `quiet`, `suspicious`, `f1_ratio_db`, `f1_switched` |
-| `weights` | n_el × packets × m, first run | for the beam display |
-| `oracle_weights` | n_el × 2, first run | the oracle scored, [jammer on, jammer off] |
+| `weights` | n_el × packets × m × runs | for the beam display, the player and the CSV; `element_weights` gives each element's amplitude and phase |
+| `oracle_weights` | n_el × packets × runs | the oracle scored on each packet (jammer on, off, or a chirp's own samples) |
 | `stats` | runs × 1 | each run's numbers (`bench_run_stats`) |
 | `summary` | struct | per method: median loss to the oracle and to no-jammer (and its p90); time to null after switch-on; mean per-packet rate and rate at the median MER |
 | `cancelled`, `used_pool`, `seconds` | | the run's own record |
@@ -301,7 +304,7 @@ programmatic, like the tuner. Nothing loads until the user picks an array folder
    The advanced section is collapsed and shows the validated value beside each key.
 2. **Loading calculator**: the assumed errors ("copy from Setup"), the SNR top and the signal
    direction in; ε², ε and L = ε·N·SNR_top out, with the Monte-Carlo check beside the formula.
-   It plots the window (signal leak, loading, jammer eigenvalue against JNR) and the estimated
+   It plots the window (signal cancellation level, loading, jammer eigenvalue against JNR) and the estimated
    loss against JNR for that loading. "Use this loading" sets `methods.max_sinr_loading`.
 3. **Single run**: per-packet MER or SINR (toggle) for each method with the oracle, the plain
    beam and the no-jammer level; the jammer's on-share under it; gap MVDR's quiet blocks and F1
@@ -386,6 +389,7 @@ non-zero on any failure. Every check asserts finite values (trap 1).
 | `array/fit_phase_centres` | `estimate_phase_centres` | |
 | `array/array_profile` | `antijam_clear/array_profile` (+ `matlab_utils/compute_hpbw`) | guard = half the wider beamwidth |
 | `array/hardware_build` | `perturb_array_patterns` | |
+| `array/array_at_directions` | new | the array at some pairs' directions only, so that a build takes milliseconds |
 | `sim/*` | `wifi_numerology`, `qam_map`, `ofdm_modulate`, `ofdm_demodulate`, `make_ofdm_scenario`, `jammer_gate_mask`, `m8_prework/timeline_segment`, `link_timeline` | same random-stream order, so the same seeds give the same packets |
 | `methods/gap_mvdr_*` | `agnostic_beamformer` (`gap_guard`, `f3`, `f1`, `block_max`) | the other modes, the fallback and F2 are not copied |
 | `methods/max_sinr_*` | `m8_prework/max_sinr_buffer`, `antijam_clear/max_sinr_weights` | |

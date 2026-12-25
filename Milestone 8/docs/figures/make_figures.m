@@ -15,15 +15,18 @@ function make_figures(examples_folder, with_app)
 %   max_sinr_window.png   the loading window and the estimated loss
 %   max_sinr_loading.png  the exact loss against the loading
 %   sim_timeline.png      gaps, packets and a pulsed jammer on one clock
-%   sim_spectra.png       the three jammer spectra against the subcarriers
-%   gui_*.png             the app's five tabs and the single run's summary
-%                         table (R2020b or newer: exportapp), in the app's
+%   sim_spectra.png       the three steady jammer spectra against the subcarriers
+%   sim_chirp.png         two chirps' frequency over time against the channel
+%   gui_*.png             the app's five tabs, a run in progress, and the single run's weights
+%                         and summary table (R2020b or newer: exportapp), in the app's
 %                         default theme (dark from R2025a)
 %   plot_*.png            each of the app's plots on its own, in the light
 %                         theme, for the "Reading the figures" page: packets,
 %                         strip, beam_map, beam_cut, window, loss, mc,
 %                         sweep_gap, sweep_max, map_gap, map_oracle (the
-%                         jammer map's loss to no jammer, MER)
+%                         jammer map's loss to no jammer, MER),
+%                         weights_amplitude, weights_phase, weights_dials, weights_tiles,
+%                         spectrogram_jammer, spectrogram_received, spectrogram_after
 %
 %   Uses irregular_array_4.yaml from the examples folder. About a minute,
 %   plus a minute for the app screenshots.
@@ -49,10 +52,14 @@ figure_window(cfg, model, here);
 figure_loading(cfg, model, here);
 figure_timeline(raw, examples_folder, model, here);
 figure_spectra(cfg, here);
+figure_chirp(cfg, here);
 if ~with_app
     return
 elseif ~verLessThan('matlab', '9.9')                   % [MATLAB] exportapp: R2020b+
     figure_app(raw, examples_folder, here);
+    figure_weights(raw, examples_folder, here);
+    figure_elements(raw, examples_folder, here);
+    figure_run(raw, examples_folder, here);
 else
     fprintf('make_figures: the app screenshots need R2020b or newer (exportapp); skipped.\n');
 end
@@ -250,6 +257,37 @@ xlabel(ax, 'offset from the carrier (MHz); shaded: the 52 used subcarriers');
 save_figure(fig, fullfile(out, 'sim_spectra.png'));
 end
 
+function figure_chirp(cfg, out)
+% The tone's offset from the carrier over time, for two chirps.
+fs = cfg.link.sample_rate_hz;
+half = fs / 2e6;
+index = 0:0.25:60 * fs / 1e6;
+cases = {20, 9, 'the typical chirp: 20 MHz in 9 us'; 60, 27, 'wider than the channel: 60 MHz in 27 us'};
+fig = new_figure([100, 100, 900, 400]);
+for c = 1:2
+    ax = subplot(2, 1, c);
+    hold(ax, 'on');
+    width = cases{c, 1};
+    chirp = struct('band_hz', 1e6 * width * [-0.5, 0.5], 'period_samples', cases{c, 2} * fs / 1e6, ...
+                   'start_sample', 0, 'start_phase_rad', 0);
+    [~, inside, frequency_hz] = chirp_waveform(index, chirp, fs);
+    patch(ax, [0, 60, 60, 0], half * [-1, -1, 1, 1], [0.90, 0.93, 0.98], 'EdgeColor', 'none');
+    all_of_it = frequency_hz / 1e6;
+    all_of_it([diff(frequency_hz) < 0, false]) = NaN;             % no line for the jump back
+    received = all_of_it;
+    received(~inside) = NaN;
+    plot(ax, index / fs * 1e6, all_of_it, ':', 'Color', [0.55, 0.55, 0.55], 'LineWidth', 1.2);
+    plot(ax, index / fs * 1e6, received, '-', 'Color', [0.80, 0.15, 0.15], 'LineWidth', 2);
+    xlim(ax, [0, 60]);
+    ylim(ax, [-32, 32]);
+    ylabel(ax, 'offset (MHz)');
+    title(ax, cases{c, 3}, 'FontWeight', 'normal');
+    box(ax, 'on');
+end
+xlabel(ax, 'time (us); shaded: the 20 MHz channel; solid: received, dotted: outside the channel');
+save_figure(fig, fullfile(out, 'sim_chirp.png'));
+end
+
 % ════════════════════════════════════════════════════════════════════
 % THE APP
 % ════════════════════════════════════════════════════════════════════
@@ -257,45 +295,47 @@ end
 function figure_app(raw, folder, out)
 % The five tabs, after a check, a calculation, a single run with a pulsed
 % jammer, a preview sweep and a jammer map. The configuration is written beside the
-% examples, so the array table shows their relative folders.
+% examples, so the array table shows their relative folders. Two windows,
+% three pictures each: exportapp takes a window's renderer to 3-4 GB, and
+% a fourth picture in one window can end it.
 raw.jammer.period_us = 1000;
 raw.jammer.duty = 0.3;
 raw.jammer.phase_us = 'random';
 config = fullfile(folder, 'not_my_jam_figures.yaml');
 write_config(raw, config, folder);
 cleanup = onCleanup(@() delete(config));
-app = NotMyJamApp(config, 'test', true);                 % the default window, not a remembered one
+
+app = open_app(config);
 closer = onCleanup(@() delete(app.fig));
-app.fig.Position = [20, 20, 1360, 860];
 app.test_do('section', 'jammer', true);
 drawnow;
 app.test_do('check_geometry');
 app.test_do('compute');
 app.test_do('single_run');
+app.test_do('mc');
+picture_of_tab(app, 1, fullfile(out, 'gui_setup.png'));
+picture_of_tab(app, 2, fullfile(out, 'gui_calc.png'));
+picture_of_tab(app, 3, fullfile(out, 'gui_single.png'));
+t = app.test_access();                                     % its results outlive the window
+clear closer;
+
+app = open_app(config);
+closer = onCleanup(@() delete(app.fig)); %#ok<NASGU>
+app.test_do('single_run');
 app.test_do('sweep', 'preview');
 app.test_do('map');
-app.test_do('mc');
-tabs = app.test_access().tabs;
-names = {'gui_setup', 'gui_calc', 'gui_single', 'gui_sweep', 'gui_map'};
-for k = 1:5
-    tabs.SelectedTab = tabs.Children(k);
-    drawnow;
-    pause(1);
-    exportapp(app.fig, fullfile(out, [names{k}, '.png']));
-end
-tabs.SelectedTab = tabs.Children(3);                       % the single run's summary table
-views = findobj(app.fig, 'Type', 'uitabgroup');
-views = views(views ~= tabs);
-views.SelectedTab = views.Children(2);
-drawnow;
-pause(1);
-exportapp(app.fig, fullfile(out, 'gui_single_table.png'));
+picture_of_tab(app, 4, fullfile(out, 'gui_sweep.png'));
+picture_of_tab(app, 5, fullfile(out, 'gui_map.png'));
+app.test_do('view', 'Summary table');
+picture_of_tab(app, 3, fullfile(out, 'gui_single_table.png'));
+second = app.test_access();
+t.sweep_result = second.sweep_result;
+t.map_result = second.map_result;
 % Each plot on its own, light, for the "Reading the figures" page: the
 % app's results drawn by the app's own plotting function.
-t = app.test_access();
 r = t.single_result;
 w = r.weights(:, 60, strcmp(r.methods, 'gap_mvdr'));
-label = 'gap MVDR, packet 60 (first seed)';
+label = sprintf('gap MVDR, packet 60, seed %d', r.seeds(1));
 plots = {'packets', [900, 380], @(ax) gui_plots('packets', ax, r, 1, 'mer'); ...
          'strip', [900, 230], @(ax) gui_plots('strip', ax, r, 1); ...
          'beam_map', [780, 430], @(ax) gui_plots('beam_map', ax, t.single_model, w, r.pair, label); ...
@@ -312,6 +352,133 @@ for k = 1:size(plots, 1)
     fig = new_figure([100, 100, plots{k, 2}]);
     plots{k, 3}(axes(fig));
     save_figure(fig, fullfile(out, ['plot_', plots{k, 1}, '.png']));
+end
+end
+
+function figure_weights(raw, folder, out)
+% The player and the weights, on a run whose jammer switches on after the
+% settle. In a window of its own: exportapp takes the window's renderer to
+% 3-4 GB, and a sixth picture in one window can end it.
+raw.jammer.on_us = 5000;
+config = fullfile(folder, 'not_my_jam_figures.yaml');
+write_config(raw, config, folder);
+cleanup = onCleanup(@() delete(config));
+app = NotMyJamApp(config, 'test', true);
+closer = onCleanup(@() delete(app.fig));
+app.fig.Position = [20, 20, 1360, 860];
+drawnow;
+app.test_do('single_run');
+tabs = app.test_access().tabs;
+tabs.SelectedTab = tabs.Children(3);
+app.test_do('view', 'Weights');
+drawnow;
+pause(1);
+exportapp(app.fig, fullfile(out, 'gui_single_weights.png'));
+r = app.test_access().single_result;
+w = r.weights(:, :, strcmp(r.methods, 'gap_mvdr'), 1);
+for quantity = {'amplitude', 'phase'}
+    fig = new_figure([100, 100, 900, 320]);
+    ax = axes(fig);
+    gui_plots('weights_at', ax, gui_plots('weights', ax, r, w, quantity{1}), find(r.jammed_share(1, :) > 0, 1));
+    save_figure(fig, fullfile(out, ['plot_weights_', quantity{1}, '.png']));
+end
+end
+
+function figure_elements(raw, folder, out)
+% A chirp that switches on after the settle, at packet 60: the spectrograms,
+% the dials and the tiles, in the app and on their own. Its own window, as
+% figure_weights.
+PACKET = 60;
+j = raw.jammer;
+[j.spectrum, j.cw_offset_mhz, j.chirp_width_mhz, j.chirp_period_us, j.on_us] = deal('chirp', [], 20, 9, 5000);
+raw.jammer = j;
+config = fullfile(folder, 'not_my_jam_figures.yaml');
+write_config(raw, config, folder);
+cleanup = onCleanup(@() delete(config));
+app = NotMyJamApp(config, 'test', true);
+closer = onCleanup(@() delete(app.fig));
+app.fig.Position = [20, 20, 1360, 860];
+drawnow;
+app.test_do('single_run');
+t = app.test_access();
+t.tabs.SelectedTab = t.tabs.Children(3);
+app.test_do('view', 'Weights');
+app.test_do('left_plot', 'spectrogram: received at element 1', 'the packet shown');
+for view = {'dials', 'gap MVDR'; 'tiles', 'max SINR'}.'
+    app.test_do('weight_view', [view{1}, ': the packet shown']);
+    app.test_do('beam', view{2}, PACKET);
+    drawnow;
+    pause(1);
+    app.test_do('step', 0);                              % drawn for the space it has now
+    drawnow;
+    exportapp(app.fig, fullfile(out, ['gui_single_', view{1}, '.png']));
+end
+r = t.single_result;
+SIZE = [620, 400];
+for form = {'dials', 'tiles'}
+    fig = new_figure([100, 100, SIZE + [20, 60]]);
+    ax = axes(fig, 'Units', 'pixels', 'Position', [10, 6, SIZE]);
+    player = gui_plots('elements', ax, form{1}, r.weights(:, :, 2, 1), r.oracle_weights(:, :, 1), 'max_sinr', SIZE);
+    gui_plots('elements_at', ax, player, PACKET, sprintf('max SINR, packet %d', PACKET));
+    save_figure(fig, fullfile(out, ['plot_weights_', form{1}, '.png']));
+end
+s = app.test_access().left.signals;
+signals = {'jammer', s.jammer, 'the jammer alone, at element 1'; ...
+           'received', s.received, 'received at element 1: signal, jammer and noise'; ...
+           'after', s.outputs(1, :), 'after gap MVDR: the array''s output'};
+range = (PACKET - 1) * s.step_samples + [1, s.step_samples];
+for k = 1:size(signals, 1)
+    fig = new_figure([100, 100, 900, 300]);
+    gui_plots('spectrogram', axes(fig), spectrogram_db(signals{k, 2}, s.sample_rate_hz, 'fine', range), s.limits_db, ...
+              sprintf('packet %d and its gap: %s', PACKET, signals{k, 3}), 'us', s.gap_samples / s.sample_rate_hz * 1e6);
+    save_figure(fig, fullfile(out, ['plot_spectrogram_', signals{k, 1}, '.png']));
+end
+end
+
+function figure_run(raw, folder, out)
+% The window while a jammer map runs: the bar at the top, the last single
+% run still open.
+config = fullfile(folder, 'not_my_jam_figures.yaml');
+write_config(raw, config, folder);
+cleanup = onCleanup(@() delete(config));
+app = NotMyJamApp(config, 'test', true);
+closer = onCleanup(@() delete(app.fig));
+app.fig.Position = [20, 20, 1360, 860];
+drawnow;
+app.test_do('single_run');
+tabs = app.test_access().tabs;
+tabs.SelectedTab = tabs.Children(3);
+taken = containers.Map({'done'}, {false});
+app.test_do('during', @(a) picture_at(a, taken, 0.35, fullfile(out, 'gui_run.png')));
+app.test_do('map');
+end
+
+function app = open_app(config)
+% The app on this configuration, in the size of the pages' pictures.
+app = NotMyJamApp(config, 'test', true);                 % the default window, not a remembered one
+app.fig.Position = [20, 20, 1360, 860];
+drawnow;
+end
+
+function picture_of_tab(app, k, file)
+if exist('gcp', 'file')                                  % the runs are done: the pool's memory (2 GB) for the renderer
+    delete(gcp('nocreate'));
+end
+tabs = app.test_access().tabs;
+tabs.SelectedTab = tabs.Children(k);
+drawnow;
+pause(1);
+exportapp(app.fig, file);                                % [MATLAB] exportapp: R2020b+
+end
+
+function picture_at(app, taken, share, file)
+% One picture, once the run has done this share of its jobs; then cancel.
+counts = sscanf(regexprep(app.test_access().run_text, '^.*: ', ''), '%d of %d');
+if ~taken('done') && numel(counts) == 2 && counts(1) >= share * counts(2)
+    taken('done') = true;
+    drawnow;
+    exportapp(app.fig, file);
+    app.test_do('cancel');
 end
 end
 

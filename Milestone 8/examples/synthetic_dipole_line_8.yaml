@@ -1,0 +1,102 @@
+# not_my_jam bench configuration. Every key is required; there are no defaults.
+# Times are in microseconds; each must be a whole number of samples at link.sample_rate_mhz.
+# Angles are in degrees, CST convention: theta from the z axis, phi from the x axis.
+# Relative paths are relative to this file's folder.
+#
+# An ideal textbook array, not a CST result: 8 vertical half-wave dipoles on a line along x,
+# half a wavelength apart, no mutual coupling. A line cannot tell phi from -phi.
+
+arrays:                             # one or more; the sweep shows one at a time
+  - name: synthetic_dipole_line_8
+    folder: synthetic_dipole_line_8 # CST exports, one file per element (.txt or .ffs)
+    sweep_folder: null              # CST frequency sweep in its own folder; null: the array folder is the sweep if it holds several frequencies, else a linear-phase band
+    component: Theta                # polarization component read from the exports
+carrier_hz: 2.4e9                   # the channel's centre frequency
+
+geometry:
+  signal: {theta_deg: 90, phi_deg: 90}
+  jammer: {theta_deg: 90, phi_deg: 50}
+  pairs: null                       # sweep only. null: the pair above. Or a list of
+                                    # [theta_s, phi_s, theta_j, phi_j]; each pair multiplies the run time
+
+link:                               # the protocol: OFDM packets with idle gaps between them
+  name: Wi-Fi 20 MHz (802.11a/g)    # a label; the numbers below are the link [validated: Wi-Fi 20 MHz (802.11a/g)]
+  sample_rate_mhz: 20               # the receiver's sample rate = the channel's width [20]
+  fft_size: 64                      # subcarrier spacing = sample rate / FFT size [64: 312.5 kHz]
+  cp_samples: 16                    # cyclic prefix; a symbol is fft_size + cp_samples samples [16: 4 us]
+  subcarriers: [1, 26]              # used subcarriers [first, last] each side of DC [[1, 26]]
+  pilots: [-21, -7, 7, 21]          # pilot subcarriers, not scored; null: none [[-21, -7, 7, 21]]
+  modulation_order: 64              # QAM order of the data subcarriers: 4, 16, 64, 256, 1024 [64]
+  data_symbols: 20                  # data symbols per packet, after 2 training symbols [20: 88 us]
+  gap_us: 16                        # the simulated idle time before each packet; 0: a continuous link
+  min_idle_us: 16                   # what the receiver is told: the guaranteed quiet time before each
+                                    # packet. 0: continuous link, max SINR only. A positive multiple of
+                                    # advanced.block_us. Larger than gap_us: warned (gap MVDR then learns signal)
+  rate_table:                       # a packet carries the highest rate whose MER it meets [802.11a/g]
+    mer_db: [5, 8, 10, 13, 16, 19, 22, 25]  # the MER thresholds, increasing
+    rate_mbps: [6, 9, 12, 18, 24, 36, 48, 54]  # the rate at each threshold
+
+power:
+  snr_port_db: 20                   # signal power per element port over the noise, element-averaged
+  jnr_port_db: 20                   # jammer power per element port over the noise
+
+jammer:
+  spectrum: cw                      # cw | partial_band | barrage | chirp
+  cw_offset_mhz: 3.28125            # cw: the tone's offset from the carrier, |offset| < half the sample rate; else null
+  band_mhz: null                    # partial_band: [low, high] inside the channel (+-half the sample rate); else null
+  chirp_width_mhz: null             # chirp: the width the tone sweeps, centred on the carrier; may exceed the channel; else null
+  chirp_period_us: null             # chirp: the time one sweep takes, then it starts again; else null
+  period_us: null                   # null: continuous. Else the pulse period
+  duty: null                        # pulsed: the on-time share, in (0, 1]; else null
+  phase_us: null                    # pulsed: start of the first pulse, or random (drawn per seed); else null
+  on_us: 0                          # switch-on time
+  off_us: null                      # switch-off time; null: never
+
+hardware:                           # the simulated hardware's calibration errors (the truth)
+  phase_rms_deg: 1
+  gain_rms_db: 0.5
+  pattern_noise_db: -30
+  pattern_correlation_deg: 20
+  build_seeds: [20261104, 20261105, 20261106]  # one simulated build per run seed (run k uses build k);
+                                    # null when every error is 0; else as many as run.seeds
+
+methods:
+  gap_mvdr: true
+  max_sinr: true
+  max_sinr_loading:                 # also F1's loading inside gap MVDR
+    source: rule                    # rule: from snr_top_db and the assumed errors; value: the number below
+    value: null                     # source value: L in noise-floor units; else null
+    snr_top_db: 20                  # the top of the link's expected SNR range
+    assumed:                        # the errors the rule assumes (loading calculator); not the simulated ones
+      phase_rms_deg: 1
+      gain_rms_db: 0.5
+      pattern_noise_db: -30
+      pattern_correlation_deg: 20   # used by the calculator's Monte-Carlo check only
+
+run:
+  seeds: [20260912, 7, 101]         # one run per seed per pair; the seeds of every study since September
+  settle_packets: 30                # not scored; at least 3 / (1 - lambda) packets, else a warning
+  scored_packets_min: 60
+  jammer_periods_min: 3             # scored packets cover at least this many pulse (or chirp) periods
+  packets_max: 1e3                  # a run that would need more packets (settle + scored) is refused
+                                    # before it starts; 1000 covers periods up to about 30 ms
+
+sweep:
+  snr_port_db: [0, 5, 10, 15, 20]
+  jnr_port_db: [-5, 0, 5, 10, 20, 30, 40]
+  loading: fixed                    # fixed: the loading above in every cell; rule: the rule at each cell's SNR
+  workers: 4                        # 0: a plain loop. More: a pool, when the Parallel Computing Toolbox is present
+
+jammer_map:                         # the Jammer map tab: a jammer at every direction, the signal at geometry.signal
+  theta_deg: [0, 180]               # the jammer's theta range, [min, max]
+  phi_deg: [0, 360]                 # its phi range; at most 360 degrees (min + 360 is min again, counted once)
+  step_deg: 5                       # one direction every step in theta and in phi
+  snr_port_db: 20
+  jnr_port_db: 30
+
+advanced:                           # [validated value]. Any other value flags every result
+  forgetting_lambda: 0.9            # [0.9] both methods' memory, about 1/(1 - lambda) = 10 packets
+  block_us: 4                       # [4] gap MVDR's detector block (80 samples at 20 MS/s: one Wi-Fi symbol)
+  quiet_threshold_db: 3             # [3] a block is quiet within this of the quietest
+  gap_mvdr_loading: 1               # [1] gap MVDR's diagonal loading, in noise-floor units
+  f1_threshold_db: 2                # [2] the per-packet check's switch threshold, per block

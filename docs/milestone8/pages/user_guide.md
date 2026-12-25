@@ -128,23 +128,29 @@ Red is kept for errors only: a field with an error, and the status bar's message
   the data and pilot subcarriers, the rates, and whether this is the validated link (Wi-Fi
   20 MHz). Then the simulated idle time before each packet (`gap_us`) and the
   [[minimum idle time]] the receiver is told (`min_idle_us`). Set the second to what your link
-  guarantees; 0 makes a continuous link, which runs max SINR only. A wider channel needs a CST
+  guarantees; 0 makes a continuous link, which runs max SINR only. The bench always gives gap MVDR
+  the exact end of the previous packet; a real receiver has to find it (see
+  [Packet timing](gap_mvdr.html#packet-timing)). A wider channel needs a CST
   sweep that covers it, or no sweep folder (see [The simulator](simulator.html#the-link-idle-gaps-and-packets-on-one-clock)).
 - **Power.** The [[port SNR]] and [[JNR]] of the single run.
 - **Methods.** Which methods run, and where max SINR's loading comes from: the rule (from the
   Loading calculator's inputs) or a value.
-- **Jammer.** Its spectrum and its timing: continuous, or pulsed with a period, a duty and a
+- **Jammer.** Its [spectrum](simulator.html#the-jammer-spectrum-and-gate) (a tone, a band, the whole
+  channel, or a [[chirp jammer|chirp]]) and its timing: continuous, or pulsed with a period, a duty and a
   first-pulse time (or `random`), switched on and off at given times. **Preset** fills the fields
   with one of the settings the studies measured: a continuous CW tone, partial band or barrage;
+  the typical chirp (20 MHz in 9 µs);
   CW pulses every 8 µs (duty 0.5), every 104 µs locked to the packets (duty 0.5, a known limit of
   gap MVDR), or every 10 ms (duty 0.1), each with a random first pulse. The power stays as set.
+  Under the fields, a [spectrogram](figure_spectrogram.html) shows the jammer you have set, before any
+  run, from the packet it switches on in.
 - **Simulated hardware.** The calibration errors of the hardware the simulator receives through,
   and one build seed per run seed: the build seeds draw each run's hardware errors, while the run
   seeds (Run length and seeds) draw its data, noise and jammer timing. Run k uses build k: in
   the examples, run seed 20260912 goes with build 20261104, 7 with 20261105 and 101 with
   20261106. The Single run tab names both.
 - **Run length and seeds.** One run per seed. `settle_packets` are not scored; then at least
-  `scored_packets_min` packets and at least `jammer_periods_min` pulse periods are scored. The
+  `scored_packets_min` packets and at least `jammer_periods_min` pulse periods (or chirp sweeps) are scored. The
   line under it gives the run length this makes.
 - **Advanced settings.** The [[validated settings]], each with its validated value beside it.
   Any other value is accepted and flags every result; the closed section's title then says
@@ -194,6 +200,25 @@ carrier.
 
 The names must be different. The carrier is shared, so every array needs files at it.
 
+### While a run is in progress
+
+The run's name, a progress bar and **Cancel** appear at the top of the window, and the window stays
+usable: switch tabs, hover over the last results, play the last single run, change what a plot shows,
+edit Setup.
+
+![A jammer map in progress, with the last single run open.](figures/gui_run.png)
+
+- **The run keeps the settings it started with.** What you change in Setup meanwhile counts for the
+  next run.
+- **One run at a time.** The run buttons are off until it ends, and another configuration cannot be
+  opened.
+- **Cancel** stops it; a sweep or a map keeps what is finished. Closing the window stops it too.
+- The packet player moves more slowly than usual meanwhile. If you started it during a run, it pauses
+  when the run ends.
+- Two steps hold the window for a while: reading an array's files (a few seconds, once per array),
+  and starting the workers (up to a minute, at the first sweep or long run). A run without workers
+  answers between seeds only, about a second each in a single run.
+
 ### Loading calculator
 
 ![The Loading calculator tab.](figures/gui_calc.png)
@@ -230,29 +255,64 @@ directions).
 **Run** simulates the configured pair once per seed (opening another configuration clears the
 results shown). The tab then shows:
 
+- **what it ran with**, in the line under **Run**: the jammer, the SNR and JNR, the directions and the
+  array. A run takes Setup as it is when it starts. If you change Setup afterwards, the line says
+  which section changed, until you run again or undo the change. The Sweep and Jammer map tabs have
+  the same line for their jammer;
 - one [tile](figure_tiles.html) per method at the top: its loss to the oracle in large (green
   under 1 dB, amber under 3, red above), and its MER or SINR, mean rate and loss to no jammer;
   the oracle's tile shows its own level;
 - the [per-packet MER](figure_packets.html) or output SINR (toggle **show**) of each method, the
   oracle, the plain beam and the no-jammer level, for the run chosen by **seed** (it names the
   run's seed and its hardware build); the settle is
-  shaded. Hover over it: the title gives every line's value at that packet;
+  shaded. Hover over it: the title gives every line's value at that packet. **plot** puts a
+  [spectrogram](figure_spectrogram.html) in its place: the jammer alone, all that element 1
+  receives, or the array's output after the method shown, over the packet shown or the whole run;
 - under it, [the jammer's share](figure_jammer.html) of each packet and of its gap, and gap
   MVDR's decisions: the packets its [[per-packet check]] gave max SINR's weights, and its
   [[suspicious packet|suspicious packets]];
-- on the right, two tabs:
-  - **Beam pattern**: the [beam](figure_beam.html) of any method at any packet of the first
-    seed, in dB from its maximum, with the signal (o) and the jammer (x). **view** chooses the 2D
+- on the right, [the player](#the-player) and the three views it moves:
+  - **Beam pattern**: the [beam](figure_beam.html) of any method at any packet of the run chosen
+    by **seed**, in dB from its maximum, with the signal (o) and the jammer (x). **view** chooses the 2D
     map over θ and φ, or one cut: at constant θ (φ from 0 to 360°) or at constant φ (θ from 0 to
     180°). **through** places the cut through the jammer (the default), through the signal, at
     the angle typed beside it, or through the point last clicked. Click the map to open the cut
     through that point; hover to read the level under the mouse;
+  - **Weights**: [the amplitude and phase each element is set to](figure_weights.html): lines over
+    the run, or the packet shown as dials or as tiles (**view**);
   - **Summary table**: [every figure of merit](figure_summary.html), the median over the runs:
     MER, output SINR, losses to the oracle (median and 90th percentile) and to no jammer, the
     mean per-packet rate, the rate at the median MER, and the [[time to null]].
 
-**Export CSV** writes one row per packet; **Export HTML** writes a report with the summary, the
-warnings, the configuration and the plots, in one file.
+**Export CSV** writes one row per packet, with the amplitude (dB) and phase (deg) of every element
+for each method and the oracle; **Export HTML** writes a report with the summary, the warnings, the
+configuration and the plots, in one file.
+
+![A chirp jammer at packet 60: what element 1 receives, and gap MVDR's settings as dials.](figures/gui_single_dials.png)
+
+#### The player
+
+![The Weights view at the packet the jammer switches on in.](figures/gui_single_weights.png)
+
+The bar above the views steps through the run packet by packet, like a video. From left to right:
+
+- whose beam and weights to show: a method, the oracle or the plain beam;
+- **<** and **>**: one packet back, one forward;
+- **Play** and **Pause**: play from the packet shown to the last one; at the last packet, from the
+  start;
+- the slider and the packet number: go to any packet;
+- the speed: slow, normal or fast (at most 3, 8 or 15 packets a second, fewer on a slower computer;
+  a real packet takes 0.1 ms).
+
+The open view follows, and so do the thin vertical line on the two plots at the left and a
+spectrogram of the packet shown. After a
+run the player stands at the packet in which the jammer switches on, or at the last packet when
+the jammer is on from the start.
+
+**To watch a method react**, let the jammer switch on during the run. In Setup > Jammer set
+**switch on** to 5000 µs (after the 30 settle packets, which take 3120 µs), run, open **Weights**
+and press **Play**. With the jammer on from the start the weights settle within the first packets
+and then barely move.
 
 ### Sweep
 
@@ -273,7 +333,7 @@ on the right.
   runs. None: the Setup directions.
 - **Preview** takes seconds: the analytic [[preview]] (a continuous jammer, steady state). Use it
   to choose the cells worth simulating; its accuracy is on the [Validation](validation.html) page.
-- **Simulate** runs the packets, with progress and **Cancel**; the line above the buttons
+- **Simulate** runs the packets, with [progress and **Cancel**](#while-a-run-is-in-progress); the line above the buttons
   estimates its time. Cancelled cells keep the runs that finished.
 - **Reading the maps.** Above them: the **array**, then the measure: the loss to the oracle or
   to no jammer, in MER or output SINR, or the rate (the mean per-packet rate, which is the
@@ -381,9 +441,11 @@ step. In short:
   [[linear-phase band]].
 - Every file must use the same angle grid (the examples use 1° steps: θ 0–180°, φ 0–359°).
 
-The two arrays in `examples/` show both formats: irregular_array_4 (`.ffs`, component Copol) and
-patchs_with_monopoles (V/m `.txt`, component Cross), each with its sweep over 2390–2410 MHz and
-its own configuration file.
+Two CST arrays in `examples/` show both formats: irregular_array_4 (`.ffs`, component Copol) and
+patchs_with_monopoles (V/m `.txt`, component Cross), each with its sweep over 2390–2410 MHz.
+Three ideal textbook arrays (a line and a ring of 8 dipoles, and 4 × 4 patches) are computed, not
+simulated in CST, and hold the carrier only ([Preparing your arrays](inputs.html#checklist)). Each
+array has its own configuration file.
 
 ---
 
@@ -427,9 +489,10 @@ Checks made before anything runs, besides each key's own range:
 
 ## Run time and workers
 
-A single run of 3 seeds × 90 packets takes about 20 s on one core. A sweep's **Simulate** costs
-the same per run, times cells × pairs × seeds × arrays; the Sweep tab estimates it from the
-speed of your last single run. A jammer map costs a few milliseconds per direction and build:
+A single run of 3 seeds × 90 packets takes about 3 s, plus some seconds to read the array the first
+time. It uses the workers when they are already started; it starts them only when it would take more
+than half a minute without them. A sweep's **Simulate** runs cells × pairs × seeds × arrays such runs
+on the workers; the Sweep tab estimates its time. A jammer map costs a few milliseconds per direction and build:
 about a minute for a 5° map of the sphere with 3 builds, on one core. `sweep.workers` sets the pool size (0: no pool). The same seeds
 give the same numbers with or without a pool.
 
@@ -455,6 +518,13 @@ state  = gap_mvdr_init(model, params);                   % params: see the funct
 
 `buffer` is $N \times n$: the element samples from the end of the previous packet to the end of
 this one. `help gap_mvdr_init` lists every parameter; none has a default.
+
+> **Your code supplies the packet timing.** Gap MVDR does not find the packets, and the package
+> holds no packet detection. With the shipped `min_idle_us: 16` on a 16 µs gap, `buffer` must start
+> within 0.1 µs of the previous packet's end; with `min_idle_us: 8` it may start up to 8 µs after it.
+> [Packet timing](gap_mvdr.html#packet-timing) has the measured cost of an error. Max SINR takes any
+> stretch of samples; [Starting without packet timing](gap_mvdr.html#starting-without-packet-timing)
+> describes a studied way to get the timing from it at the first start, which you would have to build.
 
 ---
 

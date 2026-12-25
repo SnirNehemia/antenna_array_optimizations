@@ -9,3 +9,7 @@ dist/
 Milestone 8/source/build/
 # Milestone 8: the example arrays, copied from data/ (make_delivery.ps1 copies them from data/)
 Milestone 8/examples/*/
+
+# Large raw CST exports, kept on disk only
+data/WiFi_array_2_on_beast/
+data/Farfield.zip

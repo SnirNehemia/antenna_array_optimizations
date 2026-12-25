@@ -57,6 +57,14 @@ has_gap = ~isempty(r.info);
 if has_gap
     header = [header, {'gap_mvdr_f1_ratio_db', 'gap_mvdr_on_max_sinr', 'gap_mvdr_suspicious'}];
 end
+% The weights as each element is set (element_weights): dB from the strongest, deg from element 1.
+[amplitude, phase] = element_weights(cat(3, r.weights, permute(r.oracle_weights, [1, 2, 4, 3])));
+n_el = size(amplitude, 1);
+for c = 1:size(amplitude, 3)
+    for e = 1:n_el
+        header = [header, strcat(names{c}, sprintf('_element%d', e), {'_amplitude_db', '_phase_deg'})]; %#ok<AGROW>
+    end
+end
 fprintf(file, '%s\n', strjoin(header, ','));
 [n_runs, n_steps, n_c] = size(r.mer_db);
 for k = 1:n_runs
@@ -74,6 +82,8 @@ for k = 1:n_runs
         if has_gap
             row = [row, r.info(k).f1_ratio_db(t), r.info(k).f1_switched(t), r.info(k).suspicious(t)]; %#ok<AGROW>
         end
+        settings = [reshape(amplitude(:, t, :, k), 1, []); reshape(phase(:, t, :, k), 1, [])];
+        row = [row, settings(:).']; %#ok<AGROW>
         fprintf(file, '%s\n', strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
     end
 end

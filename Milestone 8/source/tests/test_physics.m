@@ -1,7 +1,8 @@
 function checks = test_physics(example_configs)
 % ══════════════════════════════════════════════════════════════════
 % TEST_PHYSICS
-% What must hold whatever the numbers: on the first example array.
+% What must hold whatever the numbers: on the first example array (P5: on
+% each of them).
 %
 % Part of: not_my_jam -- Milestone 8 anti-jam bench (tests)
 % ══════════════════════════════════════════════════════════════════
@@ -19,7 +20,8 @@ function checks = test_physics(example_configs)
 %       steady CW, JNR 20) and the per-packet check does not switch.
 %   P5  The analytic score is what a receiver measures: the packets
 %       demodulated (ideal channel) through gap MVDR's weights give the
-%       pooled MER the scorer predicts, within 0.2 dB (CW and partial band).
+%       pooled MER the scorer predicts (CW, partial band and chirp), within
+%       0.2 dB on the first example array and 0.3 dB on the others.
 %   P6  Another link runs: 802.11ac at 80 MHz, a steady barrage at JNR 40
 %       and 802.11n at 40 MHz, a pulsed CW tone at 12 MHz (outside a 20 MHz
 %       channel), on the linear-phase band (the example sweep covers only
@@ -30,14 +32,27 @@ function checks = test_physics(example_configs)
 %       gates over 64- and 256-sample windows, to 1e-12 of N^2.
 %   P8  The jammer map: its weights cover the sphere (4 pi) and its phi
 %       range counts 360 once; at three directions it is the sweep's preview
-%       to the last digit; the guard flag holds the signal and not its
+%       to 1e-9 dB (the map builds its hardware on the whole sphere, the
+%       sweep at its pairs' directions: array_at_directions gives the same
+%       steering, halfway between two grid angles too); the guard flag holds the signal and not its
 %       opposite; the weighted summary of theta itself over the sphere has
 %       its median at 90 deg and its 90 % point where the cap's area says
 %       (cos(theta) = -0.8, the grid's next row: 150 deg).
+%   P9  The chirp jammer: its waveform is the same in one piece and in two,
+%       turns at its stated frequency, and is on for the share of the sweep
+%       inside the channel; the scorer from samples equals the scorer from
+%       lines on a CW tone (1e-9 dB); against the typical chirp (20 MHz in
+%       9 us, JNR 40) gap MVDR is within 0.5 dB of the oracle; the oracle
+%       bounds every method there and for a sweep slower than a packet.
+%   P10 The spectrograms: the jammer's part of the buffer has the JNR stated
+%       (CW, partial band, pulsed: 0.2 dB), and the buffer without it is the
+%       same seed's buffer with the jammer off (chirp: to rounding); white
+%       noise averages 0 dB and a tone stands at its frequency and level;
+%       Setup's preview of a 20 MHz in 9 us chirp climbs 20/9 MHz per us.
 %   Every run asserts finite weights and w' e_s = 1 inside the methods.
 %
 %   Inputs:
-%       example_configs : cell of config paths; the first is used.
+%       example_configs : cell of config paths, one per example array.
 %
 %   Outputs:
 %       checks : struct array (name, ok, detail).
@@ -110,33 +125,20 @@ checks(end + 1) = check('P4 gap MVDR learns no signal: the same loss at SNR 5 an
     sprintf('loss to the oracle %.2f dB at SNR 5, %.2f dB at SNR 20; %d switches', loss(1), loss(2), switches));
 
 % ── P5 ──
+LIMITS_DB = [0.2, 0.3];                                      % the first example array, the others
 details = {};
 ok = true;
 partial = [steady_cw, {'jammer.spectrum', 'partial_band', 'jammer.cw_offset_mhz', [], ...
                       'jammer.band_mhz', [-2.5, 2.5]}];        % later keys override earlier ones
-for c = {steady_cw, partial}
-    cfg = case_config(path, [c{1}, {'power.snr_port_db', 20, 'power.jnr_port_db', 20}]);
-    run = bench_run(cfg, model, combined, pair, seed, loading);
-    link = link_timeline(cfg, model, combined, pair, seed);     % the same seed: the same samples
-    ofdm = link.ofdm;
-    signal_response = band_steering(combined, pair(1), pair(2), ofdm.used_bins(:).' * ofdm.subcarrier_spacing_hz);
-    measured = zeros(numel(scored), 1);
-    for k = 1:cfg.run.n_steps
-        step = link.next();
-        if k <= cfg.run.settle_packets
-            continue
-        end
-        w = run.weights(:, k, 1);
-        output = w' * step.buffer(:, link.gap_samples + 1:end);
-        known = sqrt(link.scenario.signal_power) * (w' * signal_response);
-        equalised = ofdm_demodulate(output, ofdm, known);
-        measured(k - cfg.run.settle_packets) = mean(abs(equalised(:) - step.data_symbols(:)) .^ 2);
+chirp = [steady_cw, {'jammer.spectrum', 'chirp', 'jammer.cw_offset_mhz', [], 'jammer.chirp_width_mhz', 20, ...
+                     'jammer.chirp_period_us', 9}];
+for a = 1:numel(example_configs)
+    for c = {steady_cw, partial, chirp}
+        [measured_db, predicted_db, cfg] = demodulated_mer(example_configs{a}, c{1});
+        ok = ok && abs(measured_db - predicted_db) < LIMITS_DB(min(a, 2));
+        details{end + 1} = sprintf('%s, %s: measured %.2f, predicted %.2f dB', cfg.arrays(1).name, ...
+                                   cfg.jammer.spectrum, measured_db, predicted_db); %#ok<AGROW>
     end
-    measured_db = -10 * log10(mean(measured));
-    predicted_db = -10 * log10(mean(10 .^ (-run.mer_db(scored, 1) / 10)));
-    ok = ok && abs(measured_db - predicted_db) < 0.2;
-    details{end + 1} = sprintf('%s: measured %.2f, predicted %.2f dB', cfg.jammer.spectrum, measured_db, ...
-                               predicted_db); %#ok<AGROW>
 end
 checks(end + 1) = check('P5 the analytic MER is what a receiver measures', ok, strjoin(details, '; '));
 
@@ -217,8 +219,16 @@ for k = 1:size(probes, 1)
     s = bench_sweep(swept, {}, {model}, 'preview', 0, []);
     i = find(map.theta_deg == probes(k, 1));
     j = find(map.phi_deg == probes(k, 2));
-    same = same && isequal(squeeze(A.gap_nojam_mer(i, j, :)).', squeeze(s.arrays(1).gap_nojam_mer(1, 1, :)).') && ...
-           isequal(squeeze(A.mer_db(i, j, :)).', squeeze(s.arrays(1).mer_db(1, 1, :)).');
+    same = same && max(abs(A.gap_nojam_mer(i, j, :) - s.arrays(1).gap_nojam_mer(1, 1, :))) < 1e-9 && ...
+           max(abs(A.mer_db(i, j, :) - s.arrays(1).mer_db(1, 1, :))) < 1e-9;
+end
+halfway = mean(model.theta_deg(11:12));          % with its upper neighbour used too: steering takes the lower
+cuts = {[model.theta_deg(12), 0, halfway, 90], [90, 10, 90, 10], [halfway, 40, 60, 200; model.theta_deg(12), 40, 60, 0]};
+for k = 1:numel(cuts)
+    small = array_at_directions(combined, cuts{k});
+    for direction = [cuts{k}(:, 1:2); cuts{k}(:, 3:4)].'
+        same = same && isequal(steering(small, direction(1), direction(2)), steering(combined, direction(1), direction(2)));
+    end
 end
 signal = cfg.geometry.signal;
 [~, i_s] = min(abs(map.theta_deg - signal(1)));
@@ -235,6 +245,117 @@ checks(end + 1) = check('P8 the jammer map: the sphere covered, the sweep''s pre
     'directions: %d; guard %.1f deg, flags %d; theta''s weighted median %g, 90 %% point %g deg; %.1f s'], ...
     numel(map.theta_deg), numel(map.phi_deg), sum(map.weights_sr(:)), size(probes, 1), same, A.guard_deg, flags, ...
     summary.median, summary.p90, map.seconds));
+
+% ── P9 ──
+settings = struct('band_hz', [-30e6, 30e6], 'period_samples', 540, 'start_sample', 123.4, 'start_phase_rad', 1);
+fs = base.link.sample_rate_hz;
+index = -700:4999;
+[whole, inside, frequency] = chirp_waveform(index, settings, fs);
+parts = [chirp_waveform(index(1:2345), settings, fs), chirp_waveform(index(2346:end), settings, fs)];
+steady = inside(1:end - 1) & inside(2:end);
+turned = angle(whole(2:end) .* conj(whole(1:end - 1))) * fs / (2 * pi);          % between two samples
+middle = (frequency(1:end - 1) + frequency(2:end)) / 2;
+waveform_ok = isequal(whole, parts) && max(abs(turned(steady) - middle(steady))) < 1 && ...
+              all(abs(abs(whole(inside)) - 1) < 1e-12) && ~any(whole(~inside)) && abs(mean(inside) - 1 / 3) < 0.01;
+% The scorer from samples against the scorer from lines: the same CW tone.
+cfg = case_config(path, [steady_cw, {'power.snr_port_db', 20, 'power.jnr_port_db', 40}]);
+link = link_timeline(cfg, model, combined, pair, seed);
+scorer = score_prepare(combined, link);
+weights = [plain_beam(steering(model, pair(1), pair(2))), oracle_weights(link.scenario, combined, true)];
+tone_hz = cfg.jammer.spec_hz;
+tone = sqrt(link.scenario.jammer_power) * band_steering(combined, pair(3), pair(4), tone_hz) ...
+       .* exp(1i * (2 * pi * tone_hz / fs * (0:link.packet_samples - 1) + 0.7));
+all_on = true(1, link.packet_samples);
+from_lines = score_packet(weights, scorer, all_on);
+from_samples = score_packet(weights, scorer, all_on, tone);
+scorer_gap = max(abs(from_lines.mer_db - from_samples.mer_db));
+% The methods against the typical chirp, and the oracle against a slow one.
+cfg = case_config(path, [chirp, {'power.snr_port_db', 20, 'power.jnr_port_db', 40}]);
+run = bench_run(cfg, model, combined, pair, seed, loading);
+scored = cfg.run.settle_packets + 1:cfg.run.n_steps;
+loss = median(run.mer_db(scored, 3) - run.mer_db(scored, 1:2), 1);
+cfg = case_config(path, [chirp, {'power.snr_port_db', 20, 'power.jnr_port_db', 40, 'jammer.chirp_period_us', 1000}]);
+run = bench_run(cfg, model, combined, pair, seed, loading);
+slow = min(min(median(run.mer_db(scored, 3) - run.mer_db(scored, [1, 2, 4]), 1)));
+checks(end + 1) = check('P9 the chirp jammer: its waveform, its score, gap MVDR within 0.5 dB of the oracle', ...
+    waveform_ok && scorer_gap < 1e-9 && loss(1) < 0.5 && all(loss > -0.05) && slow > -0.05, sprintf(...
+    ['waveform %d; scorers differ by %.1e dB; 20 MHz in 9 us at JNR 40: loss gap MVDR %.2f, max SINR %.2f dB; ' ...
+     'in 1 ms: every method at least %.2f dB below the oracle'], waveform_ok, scorer_gap, loss, slow));
+
+% ── P10 ──
+kinds = {steady_cw, {'jammer.spectrum', 'partial_band', 'jammer.cw_offset_mhz', [], 'jammer.band_mhz', [-2.5, 2.5]}, ...
+         [steady_cw, {'jammer.period_us', 8, 'jammer.duty', 0.5, 'jammer.phase_us', 0}]};
+level_error = zeros(1, numel(kinds));
+for k = 1:numel(kinds)
+    cfg = case_config(path, [kinds{k}, {'power.snr_port_db', 20, 'power.jnr_port_db', 20}]);
+    link = link_timeline(cfg, model, model, pair, seed);       % ideal hardware: the port JNR is exact at the carrier
+    energy = 0;
+    n_on = 0;
+    for n = 1:20
+        step = link.next();
+        energy = energy + sum(mean(abs(step.jammer) .^ 2, 1));
+        n_on = n_on + nnz([step.gap_mask, step.packet_mask]);
+    end
+    level_error(k) = abs(10 * log10(energy / n_on) - 20);
+end
+cfg = case_config(path, [chirp, {'power.snr_port_db', 20, 'power.jnr_port_db', 20}]);
+off = cfg;
+off.jammer.window_samples = [1e9, Inf];
+with_jammer = link_timeline(cfg, model, combined, pair, seed);
+without = link_timeline(off, model, combined, pair, seed);
+left_over = 0;
+for n = 1:3
+    step = with_jammer.next();
+    clean = without.next();
+    left_over = max(left_over, max(max(abs(step.buffer - step.jammer - clean.buffer))));
+end
+stream = RandStream('mt19937ar', 'Seed', 1);
+noise = (randn(stream, 1, 2e5) + 1i * randn(stream, 1, 2e5)) / sqrt(2);
+picture = spectrogram_db(noise, fs, 'coarse');
+noise_db = 10 * log10(mean(10 .^ (picture.db(:) / 10)));
+picture = spectrogram_db(10 * exp(1i * 2 * pi * 5e6 / fs * (0:4999)), fs, 'fine');
+[tone_db, row] = max(picture.db(:, 600));
+tone_ok = picture.frequency_mhz(row) == 5 && abs(tone_db - 20 - 10 * log10(32 / 1.5)) < 0.1;
+[picture, span] = jammer_preview(cfg);
+[~, ridge] = max(picture.db, [], 1);
+rise = diff(picture.frequency_mhz(ridge));
+climbing = rise > -5;                                           % not where a sweep starts again
+slope = sum(rise(climbing)) / (sum(climbing) * diff(picture.time_us(1:2)));
+checks(end + 1) = check('P10 the spectrograms: the jammer''s part at its JNR, its frequency and its sweep', ...
+    all(level_error < 0.2) && left_over < 1e-10 && abs(noise_db) < 0.1 && tone_ok && ...
+    abs(slope / (20 / 9) - 1) < 0.05 && span.n_steps == 1, sprintf(['JNR off by at most %.2f dB; without the jammer ' ...
+    '%.0e off; noise at %.2f dB; tone %d; the preview climbs %.2f MHz per us'], max(level_error), left_over, noise_db, ...
+    tone_ok, slope));
+end
+
+function [measured_db, predicted_db, cfg] = demodulated_mer(config_path, jammer_keys)
+% The pooled MER of the scored packets through gap MVDR's weights: from the
+% demodulated packets, and as the scorer predicts it. SNR 20, JNR 20.
+cfg = case_config(config_path, [jammer_keys, {'power.snr_port_db', 20, 'power.jnr_port_db', 20}]);
+model = array_load(cfg.arrays(1), cfg.carrier_hz);
+pair = cfg.geometry.pairs(1, :);
+seed = cfg.run.seeds(1);
+truth = hardware_build(model, cfg.hardware, cfg.hardware.build_seeds(1));
+loading = bench_loading(cfg, model, array_profile(model, pair(1), pair(2)), cfg.loading.snr_top_db);
+run = bench_run(cfg, model, truth, pair, seed, loading);
+scored = cfg.run.settle_packets + 1:cfg.run.n_steps;
+link = link_timeline(cfg, model, truth, pair, seed);           % the same seed: the same samples
+ofdm = link.ofdm;
+signal_response = band_steering(truth, pair(1), pair(2), ofdm.used_bins(:).' * ofdm.subcarrier_spacing_hz);
+measured = zeros(numel(scored), 1);
+for k = 1:cfg.run.n_steps
+    step = link.next();
+    if k <= cfg.run.settle_packets
+        continue
+    end
+    w = run.weights(:, k, 1);
+    output = w' * step.buffer(:, link.gap_samples + 1:end);
+    known = sqrt(link.scenario.signal_power) * (w' * signal_response);
+    equalised = ofdm_demodulate(output, ofdm, known);
+    measured(k - cfg.run.settle_packets) = mean(abs(equalised(:) - step.data_symbols(:)) .^ 2);
+end
+measured_db = -10 * log10(mean(measured));
+predicted_db = -10 * log10(mean(10 .^ (-run.mer_db(scored, 1) / 10)));
 end
 
 function c = check(name, ok, detail)

@@ -11,3 +11,5 @@ Regarding the ManualWeightsTuner milestone, I get a feedback from the customer:
 		2. Scan impedance 
 		3. Scan efficiency 
 		4. Scan blindness assessment
+
+

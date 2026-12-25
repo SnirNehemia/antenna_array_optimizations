@@ -56,10 +56,10 @@ signal can never be cancelled.*
 | Held null after a 40 dB jammer stops | fades 0.46 dB per packet: about 87 packets, 9 ms | Gap MVDR |
 | Wi-Fi 20 link in the bench | 16 µs gap + 88 µs packet = 104 µs step; 80-sample blocks (4 µs) | Simulator |
 | Rate table (MER ≥ dB → Mb/s) | 5→6, 8→9, 10→12, 13→18, 16→24, 19→36, 22→48, 25→54 | Simulator |
-| Analytic MER against a real demodulating receiver | within 0.02 dB | Validation (P5) |
+| Analytic MER against an ideal receiver demodulating the packets | within 0.02 dB (irregular_array_4), 0.13–0.18 dB better (patchs_with_monopoles; cause not traced) | Validation (P5) |
 | Reproduction of the study numbers | 1728 runs, 48 cells, largest difference 2·10⁻⁷ dB | Validation |
 | Preview against simulation | median 0.00 / 0.01 dB, worst 0.02 / 0.22 dB (gap MVDR / max SINR) | Validation |
-| Tests | R2020a: 59 passed, 0 failed, 1 skipped (themes need R2025a); R2026a GUI suite 19 of 19 | Validation |
+| Tests | R2020a: 68 passed, 0 failed, 1 skipped (themes need R2025a); R2026a GUI suite 25 of 25 | Validation |
 | Jammer map, gap MVDR, SNR 20, JNR 30, 5° grid: share of the sphere within 1 / 3 dB of no jammer | irregular_array_4 **80 % / 97 %** (median 0.36 dB, worst 10 % 1.52 dB); patchs_with_monopoles 70 % / 87 % (0.44 / 3.85 dB) | Jammer map figure page |
 | Jammer map: gap MVDR against the oracle over the sphere | within 0.03 dB over 90 % of the sky (both arrays); max SINR 1.9–2.6 dB at the median direction | Jammer map figure page |
 | Guard sector, as a share of the sphere | irregular_array_4 0.9 % (11°), patchs_with_monopoles 7.8 % (32°) | Jammer map figure page |
@@ -104,8 +104,9 @@ signal can never be cancelled.*
    exports and checks the geometry before it runs: the jammer is 45° away, outside the main beam;
    the guard sector is half the beamwidth."
 2. **Loading calculator** (2 min). **Compute**: "this is the only number max SINR needs from you:
-   your SNR range and your calibration accuracy give L = 50.8." Show the window plot: the leak
-   below, the jammer above, the rule on the leak's edge. Run the **Monte-Carlo check**: "Agrees".
+   your SNR range and your calibration accuracy give L = 50.8." Show the window plot: the
+   signal cancellation level below, the jammer above, the loading on the cancellation level.
+   Run the **Monte-Carlo check**: "Agrees".
 3. **Single run** (3 min). Jammer preset *CW tone at +3.28 MHz, continuous*, SNR 20, JNR 20, run
    (Ctrl+R). The tiles: gap MVDR green, max SINR amber, then the per-packet MER. Switch the beam
    view to the 2D map: the null on the jammer (x). Then show the known weak spot: preset *CW
@@ -183,7 +184,8 @@ about *which samples* go into that covariance and how much loading it gets.
 
 **Why learn in the gap? (gap MVDR)**
 If the covariance holds the signal (max SINR), any calibration error makes part of the signal look
-like interference beside the look direction, and the solver cancels it (self-cancellation, Cox).
+like interference beside the look direction, and the solver cancels it (signal cancellation,
+also called self-nulling; Cox).
 The gap holds jammer and noise only, so a model error costs a little beam gain and never a
 cancellation. It needs only a light loading (1 noise floor) for the estimate's own noise.
 
@@ -234,9 +236,9 @@ For links without idle time: there gap MVDR learns the signal and loses 18–28 
 runs inside gap MVDR's check.
 
 **Why does max SINR lose 2–6 dB?**
-Self-cancellation under calibration error. The loss grows with SNR (the stronger the signal, the
+Signal cancellation under calibration error. The loss grows with SNR (the stronger the signal, the
 more there is to cancel). The loading limits it, but the loading must sit in a window: above the
-signal leak (ε·N·SNR) and below the jammer (N·JNR). At SNR 20 with JNR 5–10 the window closes,
+signal cancellation level (ε·N·SNR) and below the jammer (N·JNR). At SNR 20 with JNR 5–10 the window closes,
 and every loading loses 5–7 dB. On perfect hardware max SINR is within 0.5 dB.
 
 **Why the rule L = ε·N·SNR_top, and why the lower edge of the window?**
@@ -340,7 +342,8 @@ edge limit is about −33 dB.
 
 **Does array size matter?**
 More elements give more gain and a narrower beam (so a smaller guard sector), and raise the
-signal leak N·SNR·ε that max SINR's loading must cover. Gap MVDR does not depend on that leak.
+signal cancellation level ε·N·SNR that max SINR's loading must cover. Gap MVDR does not depend on
+that level.
 The studies used 7 arrays; the package ships two.
 
 **Can I compare my arrays?**
@@ -377,8 +380,9 @@ of the headline numbers used gain-unit exports. Their reproduction case never ar
 
 **Why MER and not BER?**
 It is your metric, read from the constellation, and it needs no channel coding. The bench's MER is
-analytic (from the weights and the truth), and a test that demodulates real packets agrees to
-0.02 dB. It is the ideal-channel MER: the receiver's own channel-estimation error is not in it.
+analytic (from the weights and the truth). A test that demodulates the simulated packets agrees to
+0.02 dB on irregular_array_4; on patchs_with_monopoles the analytic MER is 0.13–0.18 dB better
+(cause not traced; the losses to the oracle are little affected). It is the ideal-channel MER: the receiver's own channel-estimation error is not in it.
 
 **What is "output SINR"?**
 The flat SINR with the same Shannon capacity as the subcarriers. A CW tone that ruins a few
@@ -411,10 +415,15 @@ For gap MVDR the protocol only has to leave guaranteed idle time, and the jammer
 Set `min_idle_us: 0`: only max SINR runs, with the loading rule.
 
 **How does the receiver know where the packet is, before the jammer is nulled?**
-In the bench, packet timing and frequency synchronisation are assumed perfect (agreed scope). In
-a real receiver, detection would run on the output of the previous packet's weights, which already
-null a steady jammer; the very first packet after a jammer switches on may be missed. **Not
-modelled.**
+The package does not find it: gap MVDR needs the receiver to say when each packet ended, and the
+bench supplies that exactly (agreed scope). As shipped it must be right within ±0.1 µs; with
+`min_idle_us: 8` on a 16 µs gap, a buffer may start up to 8 µs late, never early. Max SINR needs no
+timing. **Studied, not delivered:** start with max SINR, find the packet ends in its output, then
+switch to gap MVDR. From a first start all 432 runs got in step with the packets (median 2, worst
+13.4). After the timing was lost and found again it **failed** the 0.5 dB mark in 12.5 % of runs, all
+with pulsed jammers (worst 14.6 dB). The simulator's sharp packet edges make this a best case. See
+"Packet timing" and "Starting without packet timing" on the gap MVDR page. Frequency
+synchronisation is assumed perfect and was not studied.
 
 **Multipath? Fading? Doppler?**
 Not modelled. Each source arrives from one direction through the array's patterns. The weights are
@@ -444,8 +453,8 @@ jammer is in its head.
 
 **How do we know the numbers are right?**
 Three layers: (1) physics tests (the oracle bounds every method; no jammer means the plain beam is
-optimal; gap MVDR learns no signal: the same loss at SNR 5 and 20; the analytic MER equals a real
-receiver's to 0.02 dB); (2) the bench reproduces the research studies' 1728 runs to 2·10⁻⁷ dB,
+optimal; gap MVDR learns no signal: the same loss at SNR 5 and 20; the analytic MER is within 0.25 dB
+of an ideal receiver's on both arrays); (2) the bench reproduces the research studies' 1728 runs to 2·10⁻⁷ dB,
 and eight new-jammer cells packet by packet to 10⁻⁶ dB; (3) the same numbers on R2020a without a
 pool and on R2026a with 4 workers, to 2·10⁻¹² dB. (Validation.)
 
@@ -596,7 +605,7 @@ Section 6 (the next steps), and their data: their arrays, link and calibration f
 |---|---|
 | What the package is, measured results, limits | `index.html` |
 | Gap MVDR: steps, check, onset, held null, limits | `gap_mvdr.html` |
-| Max SINR: self-cancellation, window, rule, wrong settings | `max_sinr.html` |
+| Max SINR: signal cancellation, window, rule, wrong settings | `max_sinr.html` |
 | The link, the jammer, the hardware model, MER and rate, the preview | `simulator.html` |
 | The app, the configuration, own exports, scripts | `user_guide.html` |
 | What to export from CST, file names, folders, the loader's checks, why no S-parameters | `inputs.html` |

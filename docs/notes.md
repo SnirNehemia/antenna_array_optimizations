@@ -216,6 +216,212 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-25 — [M8] "Signal cancellation" in the app and the deck too
+- **App:** the loading window's green line is now "signal cancellation level" (`gui_plots.m`) and the plot's
+  title "Loading: above cancellation, below the jammer" (`NotMyJamApp.m`; a longer one ran under the plot's
+  menu, which `layout_problems` does not see). `max_sinr_window`, `plot_window` and `gui_calc.png` retaken;
+  pages, search index and their PDFs rebuilt. This closes the open `plot_window.png` point below.
+- **Deck:** slide 7 (caption, plot, notes) and slide 4's notes, in `build_deck.js` and in the pptx. The pptx was
+  patched, not rebuilt: it had been edited after `build_deck.js` made it, and a rebuild would lose that.
+- **Exe** rebuilt 2026-12-25 00:44 from the source as it stood (with the other sessions' work, such as the
+  faster sweep) and installed in `app/`; its self-check ends with CHECK PASSED. `test_gui` 25/25 on R2026a, run
+  just before the title's last shortening. **Trap:** C: was full, which broke a build; point TEMP to D:.
+- **Internal notes:** `delivery_prep.md`, `plan.md` and `interface.md` now use the same words.
+- **Not changed:** the comments in `loading_calculator.m` and `loading_rule.m`; `prework_prompt.md` and
+  `fixes_prompt.md` (records of past prompts).
+
+### 2026-12-25 — [SYNC] [M8] The receiver out of step with the packets
+- **Checked:** gap MVDR does assume that each buffer starts at the previous packet's end, and the simulator
+  supplies it (`gap_mvdr_step.m`, `link_timeline.m`). Study in `MATLAB/anti-jammer-OFDM/sync_study/` (its
+  README has the tables); shipped methods, simulator and settings called unchanged. 432 runs per study.
+- **1. Timing error:** as shipped (told 16 us of a 16 us gap) only +-0.1 us is tolerable; 1 us off costs
+  2.6-2.8 dB (median, SNR 20), up to 5.8 dB in the worst cell. Told 8 us, starting 0-8 us late costs nothing.
+- **2. Max SINR without sync:** the same loss as with packet timing; settled at the first chunk in the median.
+- **3. Packet ends in its output:** 0.97 % missed (SNR 5, patchs_with_monopoles), none false, 96.5 % within
+  0.1 us, all within 3.65 us. The simulator's sharp packet edges make this a best case.
+- **4. Sequence:** from a cold start every run locks (median 2 packets, worst 13) with the synced loss.
+  **After sync is lost it fails the 0.5 dB mark** in 12.5 % of runs, all with pulsed jammers: the restarted gap
+  MVDR has forgotten the jammer. Perfect timing with the same restart fails as often (54 of 144 pulsed runs).
+- **Docs:** `gap_mvdr` (What it needs, new Packet timing section with the plot, Where it fails), `user_guide`,
+  README. The start-up sequence was first left out, because step 4 did not pass in full; then added on the
+  user's decision (`gap_mvdr`, "Starting without packet timing", linked from `user_guide`): labelled a study
+  result, for the first start only, with the failure after sync loss stated. HTML, search index and the
+  PDFs of the changed pages rebuilt; this also published wording edits to `max_sinr`, `figures`, `glossary` and
+  `figure_window` that were in the pages but not yet built.
+- **Closed:** `plot_window.png` now says "signal cancellation" like its page (redrawn 2026-12-25 00:40, not by this
+  session); the packet-timing answer in `delivery_prep.md` now gives this study's results.
+- **Next milestone:** the wrapper around the two unchanged methods; first try keeping gap MVDR's memory
+  while sync is lost. Nothing committed.
+
+### 2026-12-24 — [M8] Three ideal textbook example arrays
+- **User's choices:** 8 dipoles as both a line and a ring, 4 × 4 patches at 0.5 λ, carrier only (no sweep).
+- `docs/milestone8/tools/make_ideal_arrays.m` writes `synthetic_dipole_line_8`, `synthetic_dipole_ring_8`
+  and `synthetic_patch_4x4` as `.ffs` into `data/` and `Milestone 8/examples/` (176 MB each place), with
+  one config each. Identical, lossless, matched elements, no coupling. Element gains 2.15 and 7.04 dBi.
+- **Modelling choices, not from a reference:** patch substrate εr 2.2 (square, L = W = 0.337 λ); a back
+  lobe 20 dB down (mirror image of the front, smooth step over θ 80–100°), since the cavity model gives
+  zero there; a −60 dB floor on the main component, because `link_powers` refuses a direction of zero gain.
+- The names start with `synthetic_` so that irregular_array_4 stays the first example (the tests use it).
+- Tests: new `test_ideal` (I1–I5, 15/15 on R2020a and R2026a); `run_all_tests` sends it the
+  `synthetic_*` configs only, because the other suites need a sweep and the studies' numbers. Gap MVDR is
+  0.01–0.02 dB below the oracle at the configs' geometries; the plain beam 14–22 dB.
+- `make_delivery.ps1` ships them; pages, README, plan #14 updated. Nothing committed; exe not rebuilt.
+- **`make_delivery.ps1` fixed** (user's go-ahead): its hand-written list shipped 7 of the 21 pages and no
+  search index. It now takes every page in `docs/milestone8/pages/` plus `search_index.js` / `.json`, and
+  refuses if one is not built. Draft package checked: 21 HTML, 21 PDF, no broken link or image. The
+  exe check still refuses until the exe is rebuilt (the draft used a copy of the script without it).
+
+### 2026-12-24 — [M8] Docs wording: signal cancellation; prior-art search
+- **Wording** (approved by the user): the pages now say **signal cancellation** (self-nulling) for the
+  effect and **steering mismatch** for the cause, instead of "self-cancellation" and "signal leak". The
+  glossary entry and its anchor are renamed to match. "Signal leak" stays only where a page explains the
+  app's plot label, which is unchanged (`gui_plots.m`, `NotMyJamApp.m`), as are the source comments and
+  the decks. HTML, search index and the PDFs of the 8 changed pages rebuilt.
+- **Prior art** (quick web search, not a full review): learning the interference in the guaranteed gap
+  between packets is not new. Silvus US8737501B2 / US9178550B2 are the closest; Elta US9948372B2 reserves
+  an empty region for it. Google Patents lists all three as active. No match found for the detector on the
+  previous weights' output or for the 2 dB fallback to max SINR.
+
+### 2026-12-24 — [M8] Spectrograms, weights as dials and tiles, and what each result ran with
+- **Approved by the user:** all four proposals, plus the tile view. The user picks between dials and
+  tiles after seeing both; until then all three weight views ship.
+- **Spectrograms** (Single run, **plot**): the jammer alone, received at element 1, after the method shown,
+  over the packet shown or the run. `replay_signals` builds the run's link again, so they are the run's
+  samples to the bit. `link_segment` and `link.next()` now also return the jammer's part (same draws, same
+  samples: the reproduction suite is unchanged). `bench_single` keeps each build at the two directions
+  only (`result.truths`): building the hardware again takes 4 s, the whole sphere ~100 MB.
+- **Weights:** `gui_plots('elements')`, dials or tiles. The oracle's setting is brought to the common gain
+  and phase closest to the method's before it is drawn; from element 1 alone an error of element 1 would
+  turn every other element.
+- **"Ran with" line** on Single run, Sweep and Jammer map, with the Setup sections changed since. The run
+  length is compared without `n_steps` and `n_scored`, which follow from the jammer's periods.
+- **Setup > Jammer** previews the jammer (`jammer_preview`, one ideal element, no array read) and is now
+  on top of the right column, so that the preview shows with its fields at 1280 x 627.
+- **Trap:** `axis equal` after `xlim`/`ylim` moves the limits (the dials' key fell out of view); use `daspect`.
+- **Trap:** `exportapp` with a pool open runs a 16 GB machine out of memory and the window dies.
+  `make_figures` closes the pool first and takes three pictures a window.
+- **Found, not changed:** a single run spends ~13 s of ~17 s in `hardware_build` (3 builds, ~4 s each)
+  before its first packet, with the window held; its estimate says 4 s. The same before this work.
+- **G21** counted the bar's redraws on a 10-packet run, which ends with 2 or 3; it now uses 90 packets.
+- **Trap:** a graphics handle assigned into `[]` becomes a double; start from `gobjects(0)`.
+- **Tests:** new P10, G23, G24, G25. R2020a 68 passed, 0 failed, 1 skipped (themes); R2026a all six suites, GUI 25 of 25.
+- **Exe:** rebuilt, self-check passed. It is in `Milestone 8/source/build/`; `Milestone 8/app/` still has the
+  03:11 build, because the user's app window was open and locks it. The self-check now draws the new views,
+  closes the pool before its pictures (up to 8 GB in all), and notes a picture it cannot save.
+- **Open:** the user picks the weights view to keep (dials or tiles).
+
+### 2026-12-24 — [M8] Clearer dials, the beam map's label, an opt-in for the self-check's pictures
+
+- **Dials:** a dotted cross at 0 / 90 / 180 / -90 deg, with the angles written when a dial's radius is
+  34 px or more (else the key says it); real arrowheads; the oracle is a pale, wide, see-through arrow
+  behind the method's instead of a ring and dashed line. -90, not 270: the app's phases are -180..180.
+- **Beam map:** the colour bar's label ran past the axes' outer edge and was cut; 12 px kept free.
+- **Self-check:** saves no pictures unless `pictures` ends the command (up to 8 GB of memory, no check
+  depends on them).
+- Deck slide 10: the current Single run picture, 68 tests. The app tour deck still has 12-22 pictures.
+- GUI suite: R2020a 24 passed, 1 skipped; R2026a 25 of 25 alone. Both suites at once: R2026a's first
+  single run gave no result (cause not found; memory was short). Run them one after the other.
+
+### 2026-12-24 — [M8] A single run starts in seconds
+
+- **Cause:** bench_single built each seed's hardware over the whole sphere (~13 s for 3 builds) and
+  read it at two directions; and a first run started the pool (20-60 s), which does not speed up a
+  short run (2.1 s on 4 workers, 2.0 s in a loop).
+- **Change:** the array is cut to the pair's two directions before hardware_build. A single run uses the
+  pool when it is open, or when its loop would take over 30 s (`POOL_WORTH_S`); else a loop. Its
+  time estimate has its own speed, apart from the sweep's. Sweeps and maps are unchanged.
+- **Same results:** old against new on both arrays (CW, and chirp and clean on irregular_array_4): rates
+  equal, MER, SINR and weights within 6.4e-14 relative.
+- **Times:** bench_single 17-19 s -> 1.5-3.3 s; the app's first run 46 -> 18 s (8 s reads the array), later
+  ones 3-5 s; the exe's self-check single run 59 -> 9 s. The self-check has a step for the pool.
+- GUI, physics and reproduction suites pass on R2020a and R2026a. The user keeps lines, dials and tiles.
+
+### 2026-12-24 — [M8] The sweep starts at once
+
+- `array/array_at_directions.m` cuts the array to the directions of the pairs; bench_sweep and
+  bench_single build their hardware on that. The jammer map still needs the whole sphere.
+- It keeps the grid's order: the first version, in the single run only, could take the wrong neighbour
+  for an angle exactly halfway between two grid angles when the other direction used the upper one.
+- Old against new, both arrays, five pair lists (shared, equal and halfway angles): within 2.4e-12 dB,
+  same warnings. Preview 13-22 s -> 0.2-0.9 s; simulate, 4 cells in a loop, 19.5 -> 8.0 s.
+- P8 compares the map with the sweep to 1e-9 dB, no longer to the last digit (two grids round
+  differently), and checks the cut's steering, halfway angles included.
+
+### 2026-12-24 — [M8] One time axis on the Single run tab; slide 10; two views proposed
+- **Asked by the user:** the packet plot and the jammer strip aligned (done), slide 10 corrected (done),
+  a per-element view of the weights and a spectrogram (mock-ups shown, waiting for the user's choice).
+- **Alignment:** both plots sit in one `tiledlayout` (plain `axes`, linked in x), the strip's legend is
+  a row inside it. On R2020a a `uiaxes` has a read-only `InnerPosition`, so margins cannot be set by hand.
+- **Slide 10** says 0.25 dB at most, not the 0.2 dB first proposed: the chirp study's wider check
+  reached 0.25 dB on patchs_with_monopoles. `build_deck.js` and `delivery_prep.md` changed with it.
+  Its "59 tests" and its app picture are older than the app.
+- **Found:** Single run does not say which jammer it ran, nor that Setup changed since. The run uses
+  Setup as it was when Run was pressed.
+- **For the spectrogram:** a 9 us sweep shows as lines only over one 104 us step; over the whole run it
+  looks like barrage. Whole-run and one-packet spans are both needed.
+- **Tests:** new G22. GUI: R2020a 21 passed, 1 skipped (themes); R2026a 22 of 22.
+- **Not done:** the exe and the built docs still have the old plot (the exe was open).
+
+### 2026-12-24 — [M8] The progress bar is part of the window; results stay open during a run
+- **Asked by the user:** no progress dialog that locks the window. `NotMyJamApp` has a bar with Cancel
+  in the top row (`begin_run`, `progress`, `end_run`). A run works on a copy of the configuration;
+  a second run, another configuration and closing (it cancels first) are guarded (`refuse_busy`).
+- `bench_dispatch` polls the pool every 0.1 s and calls `progress_fn` while it waits, so a pool run
+  leaves the window live. `loading_check_mc` takes a `progress_fn` too.
+- **Player:** its loop would have held a run, so during a run `progress` moves it (`play_during_run`).
+- **Still holds the window:** reading an array's files, starting the pool, and with `workers: 0` each
+  job. Documented in the user guide.
+- **Trap:** a valid configuration holds a NaN (`loading.value` under the rule), so `isequal(cfg, cfg)`
+  is false; compare `raw`.
+- **Tests:** new G21. R2020a 63 passed, 0 failed, 1 skipped (themes); R2026a GUI 21 of 21. Exe rebuilt, self-check passed.
+
+### 2026-12-24 — [M8] Chirp jammer and weights player added, exe rebuilt
+- **Asked and approved by the user:** a chirp jammer type, a Weights view with a packet player, the
+  weights in the CSV, the wrong MER sentence corrected, the exe rebuilt. Plan decision 3 extended.
+- **Chirp:** `sim/chirp_waveform`, `sim/chirp_samples`; keys `jammer.chirp_width_mhz` and
+  `jammer.chirp_period_us` (required, null for the other spectra; the shipped YAMLs have them, so a
+  configuration saved before today needs both lines added). Sawtooth, centred on the carrier; may
+  exceed the channel. Scored from the packet's own jammer samples, with a per-packet oracle. Matches
+  `chirp_study/` within 0.004 dB per packet, except up to 0.08 dB in isolated packets at JNR 40 for
+  100 MHz in 1 ms (the bench filters gap and packet separately; medians move < 0.001 dB).
+- **Player:** above Beam pattern / Weights / Summary table; opens at the switch-on, else at the last
+  packet. A loop with pauses, no timer (no Java in the exe). The element list is text, not a legend:
+  a legend update costs 0.1 s. Weights of every run are kept, so the seed menu applies to them.
+- **MER sentence:** the analytic MER is within 0.02 dB of a demodulating receiver on
+  irregular_array_4 but 0.13-0.18 dB better on patchs_with_monopoles (P5 now tests both). Corrected
+  in the pages and in `delivery_prep.md`. **Not corrected:** slide 10 of `not_my_jam_deck.pptx`.
+- **Preview of a chirp:** 0.02 / 0.10 dB (gap MVDR / max SINR) for 20 MHz in 9 us; up to 1.8 dB for
+  max SINR when the chirp is wider than the channel. Documented.
+- **Tests:** new C10, P9, G20. R2020a 62 passed, 0 failed, 1 skipped (themes). R2026a: GUI 20 of 20,
+  every other suite passes. The older jammers reproduce the studies to 2e-7 dB as before.
+- **Trap:** `exportapp` takes the window's renderer to 3-4 GB and 20-40 s per picture on this
+  machine (the committed version too); a sixth picture in one window can kill the window.
+- **Open:** the cause of the 0.13-0.25 dB offset on patchs_with_monopoles.
+
+### 2026-12-24 — [CHIRP] Chirp jammers against the shipped methods; weights over time looked at
+
+The user asked how gap MVDR and max SINR handle a chirp jammer, whether a chirp belongs in
+Milestone 8, and whether the element weights can be shown over time. New folder
+`MATLAB/anti-jammer-OFDM/chirp_study/` (README has every table). `Milestone 8/` was not changed.
+- **Jammer numbers** from Mitch et al. 2011, Table 1 (18 real GPS-band jammers): period 1-27 us,
+  about 9 us on average, width mostly under 20 MHz. No measured 2.4 GHz table was found; the
+  100 MHz whole-band sweep is an assumption.
+- **Run:** 11 chirps plus the shipped CW and barrage, 2 arrays, SNR 5 / 20, JNR 10 / 20 / 40, 24 runs
+  per cell: 3,744 runs, and a 416-run scan of the start time for the two packet-locked sweeps.
+- **Result:** gap MVDR within 0.34 dB of the oracle in every cell of the measured and assumed chirps
+  (largest single run 0.40 dB). Max SINR loses up to 6.3 dB, as with CW and barrage. A fast chirp
+  scores like barrage.
+- **Limit:** sweeps slower than about a packet, at JNR 40 (2-3.5 dB median, 9.2 worst run), and a wide
+  packet-locked sweep that never crosses the gap (12.7 dB median at SNR 20 / JNR 20, where the
+  per-packet check mostly misses it). This is the frame-locked limit already documented.
+- **Shipped simulator finding:** on patchs_with_monopoles at SNR 20 the analytic MER is 0.13-0.25 dB
+  better than demodulating the packets, with no jammer too. P5 checks irregular_array_4 only, so the
+  "0.02 dB" on the validation and simulator pages holds for that array only. Cause not traced.
+- **Weights:** `result.weights` already holds every packet, for the first seed only; the CSV does not
+  export it. At switch-on the weights jump within one packet, then move about 0.1-0.2 dB and 1-2 deg
+  per packet.
+- **Open, for the user:** add the chirp jammer and a weights player to Milestone 8 before 28 Dec?
+
 ### 2026-12-16 — [M8-PRE] Fixes F1–F3 for `gap_guard`: F3 and F1 adopted, F2 dropped
 
 The packaging session relayed the user's decisions:

@@ -103,9 +103,11 @@ pad(['  snr_port_db: ' v(config.power.snr_port_db)], '# signal power per element
 pad(['  jnr_port_db: ' v(config.power.jnr_port_db)], '# jammer power per element port over the noise')
 ''
 'jammer:'
-pad(['  spectrum: ' v(config.jammer.spectrum)], '# cw | partial_band | barrage, all inside the channel')
+pad(['  spectrum: ' v(config.jammer.spectrum)], '# cw | partial_band | barrage | chirp')
 pad(['  cw_offset_mhz: ' v(config.jammer.cw_offset_mhz)], '# cw: the tone''s offset from the carrier, |offset| < half the sample rate; else null')
 pad(['  band_mhz: ' v(config.jammer.band_mhz)], '# partial_band: [low, high] inside the channel (+-half the sample rate); else null')
+pad(['  chirp_width_mhz: ' v(config.jammer.chirp_width_mhz)], '# chirp: the width the tone sweeps, centred on the carrier; may exceed the channel; else null')
+pad(['  chirp_period_us: ' v(config.jammer.chirp_period_us)], '# chirp: the time one sweep takes, then it starts again; else null')
 pad(['  period_us: ' v(config.jammer.period_us)], '# null: continuous. Else the pulse period')
 pad(['  duty: ' v(config.jammer.duty)], '# pulsed: the on-time share, in (0, 1]; else null')
 pad(['  phase_us: ' v(config.jammer.phase_us)], '# pulsed: start of the first pulse, or random (drawn per seed); else null')
@@ -138,9 +140,9 @@ pad(['      pattern_correlation_deg: ' v(config.methods.max_sinr_loading.assumed
 pad(['  seeds: ' v(config.run.seeds)], '# one run per seed per pair; the seeds of every study since September')
 pad(['  settle_packets: ' v(config.run.settle_packets)], '# not scored; at least 3 / (1 - lambda) packets, else a warning')
 ['  scored_packets_min: ' v(config.run.scored_packets_min)]
-pad(['  jammer_periods_min: ' v(config.run.jammer_periods_min)], '# scored packets cover at least this many pulse periods')
+pad(['  jammer_periods_min: ' v(config.run.jammer_periods_min)], '# scored packets cover at least this many pulse (or chirp) periods')
 pad(['  packets_max: ' v(config.run.packets_max)], '# a run that would need more packets (settle + scored) is refused')
-'                                    # before it starts; 1000 covers pulse periods up to about 30 ms'
+'                                    # before it starts; 1000 covers periods up to about 30 ms'
 ''
 'sweep:'
 ['  snr_port_db: ' v(config.sweep.snr_port_db)]

@@ -46,6 +46,7 @@ VALIDATED = struct('forgetting_lambda', 0.9, 'block_us', 4, 'quiet_threshold_db'
                    'gap_mvdr_loading', 1, 'f1_threshold_db', 2);
 QAM_ORDERS = [4, 16, 64, 256, 1024];
 SETTLE_MEMORY_LENGTHS = 3;             % settle >= 3 / (1 - lambda) packets
+CHIRP_CROSSING_SAMPLES = 10;           % a faster sweep is not a sweep at this sample rate
 
 % ────────────────────────── TOP LEVEL ─────────────────────────────
 
@@ -227,9 +228,11 @@ cfg.power.jnr_port_db = number(p.jnr_port_db, 'power.jnr_port_db', @(x) true, ''
 % ────────────────────────── JAMMER ────────────────────────────────
 
 j = config.jammer;
-require_keys(j, 'jammer', {'spectrum', 'cw_offset_mhz', 'band_mhz', 'period_us', 'duty', ...
+require_keys(j, 'jammer', {'spectrum', 'cw_offset_mhz', 'band_mhz', 'chirp_width_mhz', 'chirp_period_us', ...
+                           'period_us', 'duty', ...
                            'phase_us', 'on_us', 'off_us'});
-cfg.jammer.spectrum = one_of(j.spectrum, 'jammer.spectrum', {'cw', 'partial_band', 'barrage'});
+cfg.jammer.spectrum = one_of(j.spectrum, 'jammer.spectrum', {'cw', 'partial_band', 'barrage', 'chirp'});
+cfg.jammer.chirp_period_samples = Inf;
 switch cfg.jammer.spectrum
     case 'cw'
         offset_hz = 1e6 * number(j.cw_offset_mhz, 'jammer.cw_offset_mhz', @(x) abs(x) < half_band_mhz, ...
@@ -249,6 +252,24 @@ switch cfg.jammer.spectrum
         must_be_null(j.cw_offset_mhz, 'jammer.cw_offset_mhz', 'a barrage jammer');
         must_be_null(j.band_mhz, 'jammer.band_mhz', 'a barrage jammer');
         cfg.jammer.spec_hz = [];
+    case 'chirp'
+        must_be_null(j.cw_offset_mhz, 'jammer.cw_offset_mhz', 'a chirp jammer');
+        must_be_null(j.band_mhz, 'jammer.band_mhz', 'a chirp jammer');
+        width_mhz = number(j.chirp_width_mhz, 'jammer.chirp_width_mhz', @(x) x > 0, 'positive');
+        cfg.jammer.spec_hz = 1e6 * width_mhz * [-0.5, 0.5];
+        sweep_samples = samples(number(j.chirp_period_us, 'jammer.chirp_period_us', @(x) x > 0, 'positive'), ...
+                                'jammer.chirp_period_us', per_us);
+        crossing = sweep_samples * min(1, 2 * half_band_mhz / width_mhz);
+        if crossing < CHIRP_CROSSING_SAMPLES
+            fail('jammer.chirp_period_us', sprintf(['must give the tone at least %d samples inside the channel ' ...
+                 'per sweep; %g MHz in %g us gives %.3g'], CHIRP_CROSSING_SAMPLES, width_mhz, j.chirp_period_us, ...
+                 crossing));
+        end
+        cfg.jammer.chirp_period_samples = sweep_samples;
+end
+if ~strcmp(cfg.jammer.spectrum, 'chirp')
+    must_be_null(j.chirp_width_mhz, 'jammer.chirp_width_mhz', 'a jammer that is not a chirp');
+    must_be_null(j.chirp_period_us, 'jammer.chirp_period_us', 'a jammer that is not a chirp');
 end
 if isempty(j.period_us)
     must_be_null(j.duty, 'jammer.duty', 'a continuous jammer (period_us null)');
@@ -342,16 +363,17 @@ end
 % cover jammer_periods_min whole periods, counted in packets as the studies did.
 step = cfg.link.step_samples;
 cfg.run.n_scored = cfg.run.scored_packets_min;
-if ~isinf(cfg.jammer.period_samples)
-    cfg.run.n_scored = max(cfg.run.scored_packets_min, ...
-                           cfg.run.jammer_periods_min * ceil(cfg.jammer.period_samples / step));
+periods = [cfg.jammer.period_samples, cfg.jammer.chirp_period_samples];      % the pulses', the sweeps'
+longest = max([0, periods(~isinf(periods))]);
+if longest > 0
+    cfg.run.n_scored = max(cfg.run.scored_packets_min, cfg.run.jammer_periods_min * ceil(longest / step));
 end
 cfg.run.n_steps = cfg.run.settle_packets + cfg.run.n_scored;
 if cfg.run.n_steps > cfg.run.packets_max
     fail('run.packets_max', sprintf(['a run would need %d packets (%d settle + %d scored, set by ' ...
          '%d jammer periods of %g us), more than %d. Raise run.packets_max or lower ' ...
          'run.jammer_periods_min'], cfg.run.n_steps, cfg.run.settle_packets, cfg.run.n_scored, ...
-         cfg.run.jammer_periods_min, cfg.jammer.period_samples / cfg.link.samples_per_us, ...
+         cfg.run.jammer_periods_min, longest / cfg.link.samples_per_us, ...
          cfg.run.packets_max));
 end
 % 1 - 0.9 is 0.0999...98 in floating point, so 3 / (1 - 0.9) is 30.000000000000004.

@@ -75,11 +75,12 @@ for a = 1:numel(cfg.arrays)
         end
     end
     truths = cell(1, n_builds);
+    model_at_pairs = array_at_directions(model, pairs);     % a build of the whole sphere takes seconds
     for b = 1:n_builds
         if cfg.hardware.is_clean
-            truths{b} = model;
+            truths{b} = model_at_pairs;
         else
-            truths{b} = hardware_build(model, cfg.hardware, cfg.hardware.build_seeds(b));
+            truths{b} = hardware_build(model_at_pairs, cfg.hardware, cfg.hardware.build_seeds(b));
         end
     end
     shared.models{a} = model;
@@ -167,6 +168,7 @@ if strcmp(shared.engine, 'preview')
 else
     run = bench_run(cfg, shared.models{a}, shared.truths{a}{b}, shared.pairs(p, :), shared.seeds(b), loading);
     run.weights = [];                           % not kept for a sweep
+    run.oracle_weights = [];
 end
 end
 

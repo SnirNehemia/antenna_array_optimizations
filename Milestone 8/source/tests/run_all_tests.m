@@ -12,12 +12,13 @@ function run_all_tests(examples_folder)
 %   From a shell:       matlab -batch "cd source/tests; run_all_tests('../../examples')"
 %
 %   The examples folder holds one config per example array (*.yaml), each
-%   pointing at its CST exports. Runs on base MATLAB R2020a; about 5 minutes.
+%   pointing at its element files. The ideal arrays (synthetic_*) go to
+%   test_ideal only: the other suites need a CST sweep and the studies' numbers. Runs on base MATLAB R2020a; about 5 minutes.
 %   Errors at the end if any check failed, so -batch exits non-zero.
 %
 %   Suites: test_config (the configuration's contract, the arrays as
 %   loaded), test_loading (the rule against the accuracy study), test_synthetic (gap MVDR's
-%   head rule and per-packet check), test_physics (bounds, the null, no
+%   head rule and per-packet check), test_ideal (the textbook arrays), test_physics (bounds, the null, no
 %   signal learned, the score against a demodulated packet),
 %   test_reproduction (the studies' numbers on the same seeds), test_gui
 %   (the window built and driven through its own actions; not shown).
@@ -31,11 +32,15 @@ listing = dir(fullfile(examples_folder, '*.yaml'));
 if isempty(listing)
     error('run_all_tests:NoExamples', 'No example configs (*.yaml) in %s.', examples_folder);
 end
-example_configs = fullfile({listing.folder}, {listing.name});
+is_ideal = startsWith({listing.name}, 'synthetic_');      % textbook arrays: no sweep, no study numbers
+paths = fullfile({listing.folder}, {listing.name});
+example_configs = paths(~is_ideal);
+ideal_configs = paths(is_ideal);
 
 suites = {'test_config', @() test_config(example_configs); ...
           'test_loading', @() test_loading(example_configs); ...
           'test_synthetic', @() test_synthetic(); ...
+          'test_ideal', @() test_ideal(ideal_configs); ...
           'test_physics', @() test_physics(example_configs); ...
           'test_reproduction', @() test_reproduction(example_configs); ...
           'test_gui', @() test_gui(example_configs)};

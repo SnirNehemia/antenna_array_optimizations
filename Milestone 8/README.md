@@ -5,6 +5,8 @@ test bench that runs them on your own antenna array exports.
 
 - **Gap MVDR** learns the jammer in the idle time between packets, when the wanted transmitter
   is silent and the jammer is not. It has no loading to tune and cannot cancel the signal.
+  It needs your receiver to tell it when each packet ended: within 0.1 us as shipped, or up to 8 us
+  late with `min_idle_us: 8` ("Packet timing" in `docs/gap_mvdr.html`).
 - **Max SINR** learns from everything received; it works on links that never go quiet, and is
   set from the link's SNR range and the units' calibration accuracy.
 
@@ -41,6 +43,10 @@ examples/
   patchs_with_monopoles/        6-element array, CST .txt exports (V/m)
   patchs_with_monopoles_sweep/  its CST frequency sweep, 2390-2410 MHz
   patchs_with_monopoles.yaml    its configuration
+  synthetic_dipole_line_8/      ideal textbook array: 8 half-wave dipoles on a line (computed, not CST)
+  synthetic_dipole_ring_8/      ideal textbook array: 8 half-wave dipoles on a circle
+  synthetic_patch_4x4/          ideal textbook array: 4 x 4 patches
+  synthetic_*.yaml              their configurations (2.4 GHz only, no frequency sweep)
 ```
 
 ## Running the app

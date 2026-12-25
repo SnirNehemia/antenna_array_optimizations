@@ -119,7 +119,14 @@ arrays:
 <hr>
 <h2 id="checklist">Checklist</h2>
 <ul><li>The whole array simulated, every port excited in turn.</li><li>Far fields at the carrier and across the channel, at least 3 frequencies; 5 MHz steps for 20 MHz Wi-Fi.</li><li>θ 0–180°, φ 0–359°, 1° steps, the same in every file.</li><li>One far-field origin for every port and frequency.</li><li><code>.ffs</code>, or <code>.txt</code> as field (V/m) or realized gain, in linear units.</li><li>CST's file names kept: <code>(f=...)</code> and <code>[port]</code>.</li><li>One folder per array; added in <em>Setup &gt; Arrays</em>, the component chosen, then <strong>Check</strong>.</li></ul>
-<p>The two arrays in <code>examples/</code> show both formats: irregular_array_4 (<code>.ffs</code>, Copol) and patchs_with_monopoles (V/m <code>.txt</code>, Cross), each with a sweep over 2390–2410 MHz.</p>
+<p>Two CST arrays in <code>examples/</code> show both formats: irregular_array_4 (<code>.ffs</code>, Copol) and patchs_with_monopoles (V/m <code>.txt</code>, Cross), each with a sweep over 2390–2410 MHz.</p>
+<p>Three more are <strong>ideal textbook arrays</strong>, computed from closed-form patterns and not simulated in CST: identical, lossless, matched elements half a wavelength apart, with no mutual coupling. They hold the carrier only, so their band is a <a class="g" href="glossary.html#linear-phase-band">linear-phase band</a>, which for ideal elements is exact geometry.</p>
+<table><thead><tr><th>Array</th><th>Elements</th><th>Component</th><th>Worth knowing</th></tr></thead><tbody>
+<tr><td>synthetic_dipole_line_8</td><td>8 vertical (z) half-wave dipoles on a line along x</td><td>Theta</td><td>a line cannot tell φ from −φ: a jammer at the signal's mirror direction cannot be nulled</td></tr>
+<tr><td>synthetic_dipole_ring_8</td><td>the same dipoles on a circle in the xy plane</td><td>Theta</td><td>no such ambiguity in azimuth; a wider beam</td></tr>
+<tr><td>synthetic_patch_4x4</td><td>4 × 4 x-polarized patches facing +z (cavity model)</td><td>Copol</td><td>behind the ground plane, a mirror image of the front 20 dB down stands for a finite ground plane</td></tr>
+</tbody></table>
+<p>Where an ideal element's gain would be exactly zero (along a dipole's axis) the files hold −60 dB from its peak instead: the bench sets powers per port, which needs some gain in every direction.</p>
 <footer>not_my_jam, Milestone 8: anti-jam beamforming bench. December 2026.</footer>
 <script src="search_index.js"></script><script>
 (function () {

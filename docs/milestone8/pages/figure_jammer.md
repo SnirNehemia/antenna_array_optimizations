@@ -6,14 +6,14 @@
 
 When the jammer was on, relative to the packets and the gaps, and what gap MVDR decided about
 each packet. Read it under the [MER of each packet](figure_packets.html): they share the time
-axis.
+axis, edge to edge, and zooming one zooms the other.
 
 ## What it shows
 
 - **Solid red:** the share of each packet, 0 to 1, during which the jammer transmitted.
 - **Dotted red:** the share of the [[gap]] before that packet during which it transmitted. It
   appears only when the jammer reached a gap.
-- **Orange triangles** (at the top), when there are any: packets for which gap MVDR's
+- **Orange triangles** (*gap MVDR on max SINR*), when there are any: packets for which gap MVDR's
   [[per-packet check]] found the packet louder than its gap and gave it max SINR's weights.
 - **Grey squares**, when there are any: [[suspicious packet|suspicious packets]]: more than half
   of the buffer's tail came out quiet, so the detector could not see the packet (typically the

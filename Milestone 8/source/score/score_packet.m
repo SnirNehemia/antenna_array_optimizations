@@ -1,4 +1,4 @@
-function result = score_packet(weights, scorer, packet_mask)
+function result = score_packet(weights, scorer, packet_mask, jammer_samples)
 % ══════════════════════════════════════════════════════════════════
 % SCORE_PACKET
 % One packet's MER, output SINR and rate, for one or more weight vectors.
@@ -7,6 +7,7 @@ function result = score_packet(weights, scorer, packet_mask)
 % ══════════════════════════════════════════════════════════════════
 %
 %   result = SCORE_PACKET(weights, scorer, packet_mask)
+%   result = SCORE_PACKET(weights, scorer, packet_mask, jammer_samples)     % a chirp
 %
 %   Per cell c (data subcarrier x data symbol) the error-to-signal ratio
 %   r_c = (noise + jammer) / signal (score_prepare). Then
@@ -23,6 +24,9 @@ function result = score_packet(weights, scorer, packet_mask)
 %       weights     : (n_el x M) complex, M weight vectors scored together.
 %       scorer      : struct from score_prepare.
 %       packet_mask : (1 x packet_length) logical, the jammer transmitting.
+%       jammer_samples : a chirp's (n_el x packet_length) samples at the
+%                     elements (link.packet_jammer); [] or absent for a jammer
+%                     made of steady lines.
 %
 %   Outputs:
 %       result : struct with fields mer_db, sinr_db, rate_mbps (each 1 x M).
@@ -37,6 +41,15 @@ noise = scorer.noise_power * sum(abs(weights) .^ 2, 1).';                       
 if ~any(packet_mask)
     ratio = noise ./ signal;                                                     % (M x 48)
     ratio = reshape(ratio.', n_k, 1, n_w);
+elseif nargin > 3 && ~isempty(jammer_samples)
+    output = weights' * jammer_samples;                                          % (M x P)
+    ratio = zeros(n_k, size(scorer.window_index, 2), n_w);
+    for m = 1:n_w
+        row = output(m, :);
+        spectrum = fft(row(scorer.window_index));                                % (N x n_data)
+        jam = abs(spectrum(scorer.bin_rows, :)) .^ 2 / scorer.n_fft;             % (48 x n_data)
+        ratio(:, :, m) = (noise(m) + jam) ./ signal(m, :).';
+    end
 else
     gain = scorer.line_power .* abs(scorer.jammer_response' * weights) .^ 2;     % (n_lines x M)
     if all(packet_mask)
