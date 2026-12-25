@@ -21,7 +21,8 @@ function export_csv(result, file_path)
 %   oracle and to no jammer, the p90 gap to the oracle, both rates).
 %
 %   JAMMER MAP (bench_jammer_map): per array x jammer direction: theta,
-%   phi, its solid angle, the angle to the signal, the guard and mirror
+%   phi, the element gain mode, the map's SNR and JNR, the array's element
+%   gains and the levels per port they give, its solid angle, the angle to the signal, the guard and mirror
 %   flags, n_runs, the no-jammer MER, max SINR's loading, and per column the
 %   medians over the builds (MER, SINR, the gaps to the oracle and to no
 %   jammer, the rate).
@@ -132,9 +133,10 @@ for a = 1:numel(m.arrays)
     if isempty(A.methods)                               % cancelled before any direction
         continue
     end
-    header = {'engine', 'array', 'snr_port_db', 'jnr_port_db', 'signal_theta_deg', 'signal_phi_deg', ...
+    header = {'engine', 'array', 'element_gain', 'snr_db', 'jnr_db', 'signal_gain_dbi', 'jammer_gain_dbi', ...
+              'snr_port_db', 'jnr_port_db', 'signal_theta_deg', 'signal_phi_deg', ...
               'jammer_theta_deg', 'jammer_phi_deg', 'solid_angle_sr', 'angle_to_signal_deg', 'in_guard', ...
-              'near_mirror', 'n_runs', 'nojam_mer_db', 'loading'};
+              'near_mirror', 'n_runs', 'nojam_mer_db', 'nojam_sinr_db', 'loading'};
     for c = 1:numel(A.methods)
         header = [header, strcat(A.methods{c}, '_', FIELDS(:, 2).')]; %#ok<AGROW>
     end
@@ -142,16 +144,18 @@ for a = 1:numel(m.arrays)
         fprintf(file, '%s\n', strjoin(header, ','));
     end
     for d = 1:numel(THETA)
-        row = [m.snr_port_db, m.jnr_port_db, m.signal_deg, THETA(d), PHI(d), m.weights_sr(d), ...
+        row = [m.snr_db, m.jnr_db, A.signal_gain_dbi, A.jammer_gain_dbi(d), A.snr_port_db, A.jnr_port_db(d), ...
+               m.signal_deg, THETA(d), PHI(d), m.weights_sr(d), ...
                m.angle_to_signal_deg(d), A.in_guard(d), A.near_mirror(d), A.n_runs(d), A.nojam_mer_db(d), ...
-               A.loading];
+               A.nojam_sinr_db(d), A.loading];
         [i, j] = ind2sub(size(THETA), d);
         for c = 1:numel(A.methods)
             for f = 1:size(FIELDS, 1)
                 row = [row, A.(FIELDS{f, 1})(i, j, c)]; %#ok<AGROW>
             end
         end
-        fprintf(file, '%s,%s,%s\n', m.engine, A.name, strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
+        fprintf(file, '%s,%s,%s,%s\n', m.engine, A.name, m.element_gain, ...
+                strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
     end
 end
 end

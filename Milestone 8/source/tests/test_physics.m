@@ -204,7 +204,7 @@ checks(end + 1) = p7;
 % ── P8 ──
 cfg = base;
 cfg.jammer_map = struct('theta_deg', [0, 180], 'phi_deg', [0, 360], 'step_deg', 15, ...
-                        'snr_port_db', 20, 'jnr_port_db', 30);
+                        'element_gain', 'normalised', 'snr_db', 20, 'jnr_db', 30);
 map = bench_jammer_map(cfg, {}, {model}, []);
 A = map.arrays(1);
 covered = abs(sum(map.weights_sr(:)) - 4 * pi) < 1e-9 && numel(map.theta_deg) == 13 && numel(map.phi_deg) == 24;
@@ -212,8 +212,8 @@ probes = [60, 45; 120, 210; 165, 300];          % on the 15 deg grid
 same = true;
 for k = 1:size(probes, 1)
     swept = cfg;
-    swept.sweep.snr_port_db = cfg.jammer_map.snr_port_db;
-    swept.sweep.jnr_port_db = cfg.jammer_map.jnr_port_db;
+    swept.sweep.snr_port_db = cfg.jammer_map.snr_db;
+    swept.sweep.jnr_port_db = cfg.jammer_map.jnr_db;
     swept.sweep.loading = 'fixed';
     swept.geometry.pairs = [cfg.geometry.signal, probes(k, :)];
     s = bench_sweep(swept, {}, {model}, 'preview', 0, []);
@@ -245,6 +245,50 @@ checks(end + 1) = check('P8 the jammer map: the sphere covered, the sweep''s pre
     'directions: %d; guard %.1f deg, flags %d; theta''s weighted median %g, 90 %% point %g deg; %.1f s'], ...
     numel(map.theta_deg), numel(map.phi_deg), sum(map.weights_sr(:)), size(probes, 1), same, A.guard_deg, flags, ...
     summary.median, summary.p90, map.seconds));
+
+% ── P11 ── the same array with 3 dB more gain in front and 10 dB less behind
+GAIN_FRONT_DB = 3;
+GAIN_BEHIND_DB = -10;
+gain_db = GAIN_FRONT_DB * ones(1, numel(model.theta_deg));
+gain_db(model.theta_deg > 90) = GAIN_BEHIND_DB;
+changed = model;
+changed.name = 'changed';
+amplitude = 10 .^ (gain_db / 20);
+changed.element_patterns = model.element_patterns .* reshape(amplitude, 1, []);
+changed.sweep_patterns = model.sweep_patterns .* reshape(amplitude, 1, 1, []);
+pair_cfg = cfg;
+pair_cfg.arrays = [cfg.arrays(1), cfg.arrays(1)];
+pair_cfg.jammer_map.step_deg = 30;
+pair_cfg.loading.source = 'rule';
+divided = bench_jammer_map(pair_cfg, {}, {model, changed}, []);
+pair_cfg.jammer_map.element_gain = 'real';
+real_map = bench_jammer_map(pair_cfg, {}, {model, changed}, []);
+blind = max(max(max(abs(divided.arrays(1).mer_db - divided.arrays(2).mer_db)))) < 1e-6;
+[A, B] = deal(real_map.arrays(1), real_map.arrays(2));
+behind = real_map.theta_deg(:) > 90;
+levels = abs(B.snr_port_db - A.snr_port_db - GAIN_FRONT_DB) < 1e-9 && ...
+         max(max(abs(B.jnr_port_db(behind, :) - A.jnr_port_db(behind, :) - GAIN_BEHIND_DB))) < 1e-9 && ...
+         max(max(abs(B.jnr_port_db(~behind, :) - A.jnr_port_db(~behind, :) - GAIN_FRONT_DB))) < 1e-9;
+seen = max(max(abs(B.nojam_mer_db - A.nojam_mer_db - GAIN_FRONT_DB))) < 1e-6 && ...
+       abs(10 * log10(B.loading / A.loading) - GAIN_FRONT_DB) < 1e-9;
+probe = [120, 210];
+[i, j] = deal(find(real_map.theta_deg == probe(1)), find(real_map.phi_deg == probe(2)));
+gain = @(d) 10 * log10(mean(abs(steering(changed, d(1), d(2))) .^ 2));
+swept = pair_cfg;
+swept.arrays = cfg.arrays(1);
+swept.sweep.snr_port_db = pair_cfg.jammer_map.snr_db + gain(signal);
+swept.sweep.jnr_port_db = pair_cfg.jammer_map.jnr_db + gain(probe);
+swept.sweep.loading = 'fixed';
+swept.loading.source = 'value';
+swept.loading.value = B.loading;
+swept.geometry.pairs = [signal, probe];
+s = bench_sweep(swept, {}, {changed}, 'preview', 0, []);
+by_hand = max(abs(B.mer_db(i, j, :) - s.arrays(1).mer_db(1, 1, :)));
+plain_gain = B.mer_db(i, j, end) - A.mer_db(i, j, end);
+checks(end + 1) = check('P11 the jammer map''s element gain: seen in real, divided out in normalised', ...
+    blind && levels && seen && by_hand < 1e-9, sprintf(['+3 dB in front, -10 dB behind: normalised maps equal %d; ' ...
+    'real: levels %d, no-jammer MER and loading +3 dB %d, the sweep at the levels by hand within %.1e dB, plain ' ...
+    'beam %+.1f dB with the jammer behind'], blind, levels, seen, by_hand, plain_gain));
 
 % ── P9 ──
 settings = struct('band_hz', [-30e6, 30e6], 'period_samples', 540, 'start_sample', 123.4, 'start_phase_rad', 1);

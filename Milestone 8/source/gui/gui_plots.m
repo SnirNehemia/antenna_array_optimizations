@@ -55,8 +55,11 @@ function varargout = gui_plots(kind, ax, varargin)
 %       colour scale is shared by the methods, so maps side by side compare:
 %       chosen [min, max], or automatic (losses 0 to the largest, at least
 %       6 dB; rates 0 to the link's top rate). Returns the scale drawn.
+%   text = GUI_PLOTS('map_mode', [], element_gain)
+%       What the jammer map's element gain mode ('real' | 'normalised') is
+%       for, in words: the app and the report say the same.
 %   limits = GUI_PLOTS('jammer_map', ax, map, array_index, column, metric, reference[, chosen])
-%       One column's loss (or rate) at every jammer direction of a map
+%       One column's level (reference 'level'), loss or rate at every jammer direction of a map
 %       (bench_jammer_map), theta against phi: metric and reference as the
 %       heatmap's, the colour scale likewise. The signal (o) and its guard
 %       sector (the line around it) are marked; for an array that cannot
@@ -109,6 +112,8 @@ switch kind
         varargout{1} = plot_heatmap(ax, varargin{:});
     case 'jammer_map'
         varargout{1} = plot_jammer_map(ax, varargin{:});
+    case 'map_mode'
+        varargout{1} = map_mode_text(varargin{1});
     case 'map_values'
         [varargout{1:3}] = jammer_map_values(varargin{:});
     case 'window'
@@ -876,6 +881,16 @@ end
 
 % ────────────────────────── JAMMER MAP ────────────────────────────
 
+function text = map_mode_text(element_gain)
+if strcmp(element_gain, 'real')
+    text = ['To compare ARRAYS. SNR and JNR are what a 0 dBi antenna would receive there; each array adds its own ' ...
+            'element gain toward the signal and the jammer.'];
+else
+    text = ['To compare ALGORITHMS, not arrays. SNR and JNR are per port, the same for every array and ' ...
+            'direction: the element gain is divided out.'];
+end
+end
+
 function [values, label, is_rate] = jammer_map_values(map, array_index, column, metric, reference)
 A = map.arrays(array_index);
 is_rate = strcmp(metric, 'rate');
@@ -884,17 +899,40 @@ if is_rate
     label = 'rate (Mb/s)';
     return
 end
+if strcmp(reference, 'level')
+    values = A.([metric, '_db'])(:, :, column);
+    label = [upper(metric), ' (dB)'];
+    return
+end
 values = A.(sprintf('gap_%s_%s', reference, metric))(:, :, column);
 label = sprintf('loss to %s, %s (dB)', pick(strcmp(reference, 'oracle'), 'the oracle', 'no jammer'), upper(metric));
 end
 
 function limits = plot_jammer_map(ax, map, array_index, column, metric, reference, chosen)
 % chosen: the colour scale's [min, max]; empty or absent for the automatic one.
+LEVEL_SPAN_DB = [6, 30];                               % the automatic level scale's least and most
 MARK = [0, 0.72, 1];                                   % seen on white, red and black alike
 A = map.arrays(array_index);
 [values, label, is_rate] = jammer_map_values(map, array_index, column, metric, reference);
 if is_rate
     limits = [0, max(map.config.link.rate_table.rate_mbps)];
+    colours = parula(256);
+elseif strcmp(reference, 'level')
+    % One scale for every array of the map, so arrays compare by colour: up
+    % to the best level with no jammer, down to the methods' lowest outside
+    % the sectors no method can null.
+    top = -Inf;
+    low = Inf;
+    for other = map.arrays
+        if isempty(other.methods)                      % cancelled before any direction
+            continue
+        end
+        top = max([top; other.(sprintf('nojam_%s_db', metric))(:)]);
+        outside = ~other.in_guard & ~(other.is_mirror_ambiguous & other.near_mirror);
+        every = other.([metric, '_db'])(:, :, 1:end - 2);
+        low = min([low; every(repmat(outside, 1, 1, size(every, 3)))]);
+    end
+    limits = [min(max(low, top - LEVEL_SPAN_DB(2)), top - LEVEL_SPAN_DB(1)), top];
     colours = parula(256);
 else
     % The methods' largest loss (as the sweep's), outside the sectors no

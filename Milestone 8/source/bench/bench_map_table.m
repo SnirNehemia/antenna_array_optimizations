@@ -11,7 +11,10 @@ function [rows, columns, note] = bench_map_table(map, metric, reference, leave_o
 %
 %   For a loss (metric 'mer' | 'sinr', to reference 'nojam' | 'oracle'):
 %   the share of the sky at most 1 dB and 3 dB down, the median loss and
-%   the loss 90 % of the sky stays under. For the rate: the mean, the share
+%   the loss 90 % of the sky stays under. For the level itself (reference
+%   'level'): the level with no jammer, which carries the array's gain toward
+%   the signal; the share at the link's top rate; the median and the level
+%   90 % of the sky reaches. For the rate: the mean, the share
 %   at the link's top rate, the median and the rate 90 % of the sky
 %   reaches. All weighted by solid angle (bench_map_summary). With
 %   leave_out_guard, each array's guard sector is left out.
@@ -19,7 +22,7 @@ function [rows, columns, note] = bench_map_table(map, metric, reference, leave_o
 %   Inputs:
 %       map             : struct from bench_jammer_map.
 %       metric          : 'mer' | 'sinr' | 'rate'.
-%       reference       : 'nojam' | 'oracle' (a loss's reference).
+%       reference       : 'nojam' | 'oracle' (a loss's reference) | 'level' (no loss).
 %       leave_out_guard : true to leave out each array's guard sector.
 %
 %   Outputs:
@@ -38,6 +41,10 @@ if is_rate
     columns = {'array', 'method', 'mean', 'at the top rate', 'median', 'worst 10 %'};
     top_rate = max(map.config.link.rate_table.rate_mbps);
     kind = 'rate';
+elseif strcmp(reference, 'level')
+    columns = {'array', 'method', 'no jammer', 'top rate', 'median', 'worst 10 %'};
+    top_rate = max(map.config.link.rate_table.rate_mbps);
+    kind = 'level';
 else
     columns = {'array', 'method', [char(8804), ' 1 dB'], [char(8804), ' 3 dB'], 'median', 'worst 10 %'};
     top_rate = [];
@@ -62,6 +69,11 @@ for a = 1:numel(map.arrays)
         if is_rate
             numbers = {sprintf('%.1f', s.mean), percent(s.share_top), sprintf('%.1f', s.median), ...
                        sprintf('%.1f', s.p10)};
+        elseif strcmp(kind, 'level')
+            nojam = A.(sprintf('nojam_%s_db', metric));
+            rate = bench_map_summary(A.rate_mean(:, :, c), map.weights_sr, include, 'rate', top_rate);
+            numbers = {sprintf('%.1f', median(nojam(~isnan(nojam)))), percent(rate.share_top), ...
+                       sprintf('%.1f', s.median), sprintf('%.1f', s.p10)};
         else
             numbers = {percent(s.share_1db), percent(s.share_3db), sprintf('%.2f', s.median), ...
                        sprintf('%.2f', s.p90)};
@@ -79,8 +91,9 @@ else
     where = sprintf('%.0f %% of the sphere (the range mapped)', 100 * area / SPHERE_SR);
 end
 [~, label] = gui_plots('map_values', [], map, 1, 1, metric, reference);
-note = sprintf('%s%s over %s, weighted by solid angle. Guard sector: %s, %s.', upper(label(1)), label(2:end), ...
-    where, strjoin(guard_shares, ', '), pick_text(leave_out_guard, 'left out', 'counted'));
+note = sprintf('%s%s over %s, weighted by solid angle; element gain %s. Guard sector: %s, %s.', ...
+    upper(label(1)), label(2:end), where, map.element_gain, ...
+    strjoin(guard_shares, ', '), pick_text(leave_out_guard, 'left out', 'counted'));
 end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────

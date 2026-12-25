@@ -60,7 +60,8 @@ signal can never be cancelled.*
 | Reproduction of the study numbers | 1728 runs, 48 cells, largest difference 2·10⁻⁷ dB | Validation |
 | Preview against simulation | median 0.00 / 0.01 dB, worst 0.02 / 0.22 dB (gap MVDR / max SINR) | Validation |
 | Tests | R2020a: 68 passed, 0 failed, 1 skipped (themes need R2025a); R2026a GUI suite 25 of 25 | Validation |
-| Jammer map, gap MVDR, SNR 20, JNR 30, 5° grid: share of the sphere within 1 / 3 dB of no jammer | irregular_array_4 **80 % / 97 %** (median 0.36 dB, worst 10 % 1.52 dB); patchs_with_monopoles 70 % / 87 % (0.44 / 3.85 dB) | Jammer map figure page |
+| **Comparing arrays** (jammer map, real element gain, gap MVDR, SNR 20 and JNR 30 at 0 dBi): MER with no jammer / median / worst 10 % | irregular_array_4 **36.8 / 36.4 / 35.3 dB**, top rate over 100 % of the sky; patchs_with_monopoles **28.4 / 27.9 / 24.7 dB**, 88 % | Jammer map figure page |
+| Jammer map, normalised, gap MVDR, SNR 20, JNR 30, 5° grid: share of the sphere within 1 / 3 dB of no jammer | irregular_array_4 **80 % / 97 %** (median 0.36 dB, worst 10 % 1.52 dB); patchs_with_monopoles 70 % / 87 % (0.44 / 3.85 dB) | Jammer map figure page |
 | Jammer map: gap MVDR against the oracle over the sphere | within 0.03 dB over 90 % of the sky (both arrays); max SINR 1.9–2.6 dB at the median direction | Jammer map figure page |
 | Guard sector, as a share of the sphere | irregular_array_4 0.9 % (11°), patchs_with_monopoles 7.8 % (32°) | Jammer map figure page |
 | A 5° jammer map of the sphere | 2664 directions × 3 builds, about a minute on one core | User guide |
@@ -126,9 +127,11 @@ signal can never be cancelled.*
    the real numbers, with a pool.
 5. **Jammer map** (2 min). Set the step to 10° for speed (about 20 s), **Map (preview)**. "The
    signal stays where Setup puts it, and the jammer goes everywhere. Each square is one jammer
-   direction." Point at the oracle's map: "this is your array's own limit; no algorithm does
-   better". Then gap MVDR's map, nearly the same. The table: "80 % of the sky within 1 dB,
-   97 % within 3 dB". Hover the dark patch around the signal: "the guard sector, where the jammer
+   direction." The element gain is **real**: "the same signal and jammer in the air for every array,
+   each with its own gain; this is the mode to compare arrays". Point at the oracle's map: "this is
+   your array's own limit; no algorithm does better". Then gap MVDR's map, nearly the same. Show
+   **loss to no jammer**: "80 % of the sky within 1 dB, 97 % within 3 dB". Mention **normalised**:
+   "the gain divided out, to compare algorithms only". Hover the dark patch around the signal: "the guard sector, where the jammer
    is in your main beam". Click a direction to show it becomes a single run. Say: "make one map
    per candidate array and compare the rows."
 6. **Docs** (1 min). Press **?** on any plot: its own page. Ctrl+F: search the docs.
@@ -347,17 +350,20 @@ that level.
 The studies used 7 arrays; the package ships two.
 
 **Can I compare my arrays?**
-Yes: add several arrays in Setup. The sweep runs each, and the **jammer map** gives every array
-a row in its summary: the share of the sky within 1 and 3 dB of no jammer, the median and the
-worst 10 %, weighted by solid angle. That is the design comparison an antenna engineer wants
+Yes: add several arrays in Setup and make a **jammer map** with element gain *real*. Every array sees
+the same signal and jammer in the air and adds its own element gain. Its row gives the MER with no
+jammer, the share of the sky at the top rate, the median and the worst 10 %, weighted by solid angle.
+*Normalised* divides the gain out and is for comparing algorithms. The sweep is per port, so it does
+not show an array's gain either. That is the design comparison an antenna engineer wants
 when the jammer's direction is unknown.
 
 **Where should I not let a jammer come from? (or: which directions are bad for my array?)**
 The jammer map: the oracle's map with the loss to no jammer is the array's own limit, whatever
 the algorithm. Its dark patches are the guard sector around the signal (main beam) and the
 directions whose response looks too much like the signal's (grating-lobe-like ambiguities). A
-larger aperture narrows the first; a less regular layout or front-to-back difference weakens
-the second.
+larger aperture narrows the first; a less regular layout, or elements that differ from each other,
+weakens the second. A front-to-back ratio all the elements share does not separate the two, but it
+makes a jammer behind weaker, which the real-gain map shows.
 
 **Why weight by solid angle?**
 On a θ-φ grid the rows near the poles hold as many points as the equator but cover almost no

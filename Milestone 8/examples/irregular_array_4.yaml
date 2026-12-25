@@ -88,8 +88,10 @@ jammer_map:                         # the Jammer map tab: a jammer at every dire
   theta_deg: [0, 180]               # the jammer's theta range, [min, max]
   phi_deg: [0, 360]                 # its phi range; at most 360 degrees (min + 360 is min again, counted once)
   step_deg: 5                       # one direction every step in theta and in phi
-  snr_port_db: 20
-  jnr_port_db: 30
+  element_gain: real                # real: to compare arrays, each with its own element gains;
+                                    # normalised: to compare algorithms, the gains divided out
+  snr_db: 20                        # real: at a 0 dBi antenna in the array's place; normalised: per port
+  jnr_db: 30                        # the same for the jammer
 
 advanced:                           # [validated value]. Any other value flags every result
   forgetting_lambda: 0.9            # [0.9] both methods' memory, about 1/(1 - lambda) = 10 packets

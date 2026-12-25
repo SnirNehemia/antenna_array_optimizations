@@ -41,7 +41,7 @@ colours.
 
 ## Jammer map
 
-::: thumb figure_jammer_map | figures/plot_map_gap.png | The jammer map | The loss for a jammer at every direction, and how much of the sky is safe.
+::: thumb figure_jammer_map | figures/plot_map_level_1.png | The jammer map | A jammer at every direction: compare arrays, or methods.
 
 ---
 

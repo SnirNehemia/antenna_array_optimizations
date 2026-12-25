@@ -209,7 +209,9 @@ classdef NotMyJamApp < handle
         map_min
         map_max
         map_unit
-        map_limits = struct('dB', [], 'Mbps', [])   % chosen [min, max] per unit; [] automatic
+        map_mode_note                        % what the element gain mode is for
+        map_level_labels                     % the SNR and JNR fields' labels: they follow the mode
+        map_limits = struct('dB', [], 'level', [], 'Mbps', [])   % chosen [min, max] of a loss, a level, a rate; [] automatic
         map_table
         map_table_note
         map_guard_box
@@ -351,6 +353,8 @@ classdef NotMyJamApp < handle
                 'map_hover', obj.map_read_text(), 'map_items', {obj.map_array.Items}, ...
                 'files_note', text(obj.files_note), 'array_problems', {obj.array_problems}, 'map_estimate', text(obj.map_estimate), ...
                 'map_signal', text(obj.map_signal_note), 'map_clim', obj.map_axes(1).CLim, ...
+                'map_mode', text(obj.map_mode_note), 'map_level_label', obj.map_level_labels(1).Text, ...
+                'map_reference', obj.map_reference.Value, ...
                 'map_titles', {arrayfun(@(ax) strjoin(cellstr(ax.Title.String), ' '), obj.map_axes, ...
                     'UniformOutput', false)}, 'map_visible', {arrayfun(@(ax) ax.Visible, obj.map_axes, ...
                     'UniformOutput', false)}, 'map_tab', obj.map_tab);
@@ -441,7 +445,7 @@ classdef NotMyJamApp < handle
                     obj.on_sweep(varargin{1});
                 case 'map'
                     obj.on_map();
-                case 'map_view'                 % reference item, metric item
+                case 'map_view'                 % 'level' | 'nojam' | 'oracle', metric item
                     obj.map_reference.Value = varargin{1};
                     obj.map_metric.Value = varargin{2};
                     obj.draw_map();
@@ -1226,14 +1230,23 @@ classdef NotMyJamApp < handle
                 ' Simulate: about %s with %d workers (fewer if no pool). Preview: seconds.'], n_cells, ...
                 size(obj.cfg.geometry.pairs, 1), n_runs, numel(obj.cfg.arrays), n_sweep, r.n_steps, ...
                 duration_text(seconds), obj.cfg.sweep.workers);
+            mode = obj.cfg.jammer_map.element_gain;
+            obj.map_mode_note.Value = gui_plots('map_mode', [], mode);
+            where = pick(strcmp(mode, 'real'), 'at 0 dBi', 'per port');
+            obj.map_level_labels(1).Text = sprintf('SNR %s (dB)', where);
+            obj.map_level_labels(2).Text = sprintf('JNR %s (dB)', where);
             [theta, phi] = bench_map_directions(obj.cfg.jammer_map);
             n_previews = numel(theta) * numel(phi) * n_runs * numel(obj.cfg.arrays);
             obj.map_estimate.Value = sprintf(['%d directions (%d in theta x %d in phi) x %d builds x %d arrays = ' ...
                 '%d previews: about %s.'], numel(theta) * numel(phi), numel(theta), numel(phi), n_runs, ...
                 numel(obj.cfg.arrays), n_previews, duration_text(n_previews * NotMyJamApp.SECONDS_PER_PREVIEW));
+            loading = 'loading as in Setup';
+            if strcmp(mode, 'real') && strcmp(obj.cfg.loading.source, 'rule')
+                loading = 'loading: the rule, at each array''s gain';
+            end
             obj.map_signal_note.Value = { ...
                 sprintf('Runs %s (Setup > Arrays).', strjoin({obj.cfg.arrays.name}, ', ')), ...
-                sprintf('Signal at theta %g, phi %g deg; loading as in Setup.', obj.cfg.geometry.signal)};
+                sprintf('Signal at theta %g, phi %g deg; %s.', obj.cfg.geometry.signal, loading)};
         end
 
         function on_pairs_edit(obj)
@@ -2967,6 +2980,10 @@ classdef NotMyJamApp < handle
             if obj.close_pending
                 return
             end
+            if isempty(obj.map_result) || ~strcmp(obj.map_result.element_gain, result.element_gain)
+                % The view each mode is for; kept as chosen while the mode stays.
+                obj.map_reference.Value = pick(strcmp(result.element_gain, 'real'), 'level', 'nojam');
+            end
             obj.map_result = result;
             obj.map_raw = raw;
             obj.map_array.Items = {obj.map_result.arrays.name};
@@ -2981,7 +2998,13 @@ classdef NotMyJamApp < handle
 
         function [metric, reference] = map_measure(obj)
             metric = lower(obj.map_metric.Value);
-            reference = pick(strcmp(obj.map_reference.Value, 'oracle'), 'oracle', 'nojam');
+            reference = obj.map_reference.Value;
+        end
+
+        function kind = map_scale_kind(obj)
+        % Which of map_limits the view shown uses.
+            [metric, reference] = obj.map_measure();
+            kind = pick(strcmp(metric, 'rate'), 'Mbps', pick(strcmp(reference, 'level'), 'level', 'dB'));
         end
 
         function draw_map(obj)
@@ -2991,7 +3014,7 @@ classdef NotMyJamApp < handle
             end
             a = find(strcmp({m.arrays.name}, obj.map_array.Value), 1);
             [metric, reference] = obj.map_measure();
-            unit = pick(strcmp(metric, 'rate'), 'Mbps', 'dB');
+            unit = obj.map_scale_kind();
             obj.map_unit.Text = pick(strcmp(metric, 'rate'), 'Mb/s', 'dB');
             obj.map_auto.Value = isempty(obj.map_limits.(unit));
             set([obj.map_min, obj.map_max], 'Enable', on_off(~obj.map_auto.Value));
@@ -3033,8 +3056,8 @@ classdef NotMyJamApp < handle
 
         function on_map_scale(obj, which, previous)
         % The maps' colour scale: automatic, or the min and max typed (kept
-        % per unit, dB or Mb/s). A min not below the max is refused.
-            unit = pick(strcmp(obj.map_metric.Value, 'rate'), 'Mbps', 'dB');
+        % for a loss, a level and a rate). A min not below the max is refused.
+            unit = obj.map_scale_kind();
             switch which
                 case 'auto'
                     if obj.map_auto.Value
@@ -3077,13 +3100,18 @@ classdef NotMyJamApp < handle
                 values = gui_plots('map_values', [], m, a_index(m, A.name), c, metric, reference);
                 r.values(c) = values(i, j);
             end
-            r.nojam = sprintf('%.2f dB', A.nojam_mer_db(i, j));
+            shown = pick(strcmp(metric, 'sinr'), 'nojam_sinr_db', 'nojam_mer_db');
+            r.nojam = sprintf('%.2f dB', A.(shown)(i, j));
             r.note = 'Outside the guard sector.';
             if A.in_guard(i, j)
                 r.note = 'Inside the guard sector: a null here also cancels the signal.';
             elseif A.near_mirror(i, j) && A.is_mirror_ambiguous
                 r.note = sprintf('Near the signal''s theta-mirror (coherence %.2f): hard to tell from it.', ...
                                  A.mirror_coherence);
+            end
+            if strcmp(m.element_gain, 'real')
+                r.note = sprintf('Element gain %.1f dBi: JNR %.1f dB per port. %s', A.jammer_gain_dbi(i, j), ...
+                                 A.jnr_port_db(i, j), r.note);
             end
         end
 
@@ -3127,7 +3155,7 @@ classdef NotMyJamApp < handle
                 p.values(c).FontColor = obj.colour('muted');
                 if c <= numel(r.values)
                     p.values(c).Text = sprintf(pick(strcmp(metric, 'rate'), '%.1f', '%.2f'), r.values(c));
-                    if ~strcmp(metric, 'rate')               % as the single run's tiles
+                    if ~strcmp(metric, 'rate') && ~strcmp(reference, 'level')   % a loss: as the single run's tiles
                         level = pick(r.values(c) < 1, 'ok', pick(r.values(c) < 3, 'warning', 'error'));
                         p.values(c).FontColor = obj.colour(level);
                     end
@@ -3192,11 +3220,12 @@ classdef NotMyJamApp < handle
             if isempty(i)
                 return
             end
-            message = sprintf(['Run the jammer at theta %g, phi %g deg on %s as a single run, SNR %g dB and JNR %g dB ' ...
-                'per port? This sets Setup > Directions (the signal at theta %g, phi %g deg, the jammer here) and ' ...
+            A = m.arrays(a_index(m, obj.map_array.Value));
+            message = sprintf(['Run the jammer at theta %g, phi %g deg on %s as a single run, SNR %.4g dB and JNR %.4g dB ' ...
+                'per port (what this array receives on the map)? This sets Setup > Directions (the signal at theta %g, phi %g deg, the jammer here) and ' ...
                 'Setup > Power. The map is a preview of a continuous jammer; the single run simulates the packets ' ...
-                'with Setup > Jammer''s jammer.'], m.theta_deg(i), m.phi_deg(j), obj.map_array.Value, ...
-                m.snr_port_db, m.jnr_port_db, m.signal_deg);
+                'with Setup > Jammer''s jammer and max SINR''s loading of Setup > Methods.'], m.theta_deg(i), m.phi_deg(j), obj.map_array.Value, ...
+                A.snr_port_db, A.jnr_port_db(i, j), m.signal_deg);
             choice = uiconfirm(obj.fig, message, 'Run this direction', 'Options', {'Run', 'Cancel'}, ...
                                'DefaultOption', 1, 'CancelOption', 2);
             if strcmp(choice, 'Run')
@@ -3205,11 +3234,14 @@ classdef NotMyJamApp < handle
         end
 
         function run_map_direction(obj, theta, phi)
-        % Setup takes the map's signal, SNR, JNR and this jammer direction;
+        % Setup takes the map's signal, this jammer direction and the levels
+        % per port the array has there (its element gains included, in 'real');
         % the single run runs it.
             m = obj.map_result;
-            obj.raw.power.snr_port_db = m.snr_port_db;
-            obj.raw.power.jnr_port_db = m.jnr_port_db;
+            A = m.arrays(a_index(m, obj.map_array.Value));
+            [i, j] = map_index(m, theta, phi);
+            obj.raw.power.snr_port_db = A.snr_port_db;
+            obj.raw.power.jnr_port_db = A.jnr_port_db(i, j);
             obj.raw.geometry.signal = struct('theta_deg', m.signal_deg(1), 'phi_deg', m.signal_deg(2));
             obj.raw.geometry.jammer = struct('theta_deg', theta, 'phi_deg', mod(phi, 360));
             obj.changed();
@@ -4402,10 +4434,10 @@ classdef NotMyJamApp < handle
         % Right: what the maps show (array, measure, colour scale), the maps
         % (one per column), and the hovered direction.
             g = uigridlayout(obj.map_tab, [1, 2]);
-            g.ColumnWidth = {474, '1x'};
-            controls = uigridlayout(g, [11, 2]);
+            g.ColumnWidth = {492, '1x'};
+            controls = uigridlayout(g, [13, 2]);
             controls.ColumnWidth = {'1x', 190};
-            controls.RowHeight = {44, 22, 22, 22, 22, 22, 40, 28, 26, 44, '1x'};
+            controls.RowHeight = {44, 22, 22, 22, 22, 44, 22, 22, 40, 28, 26, 44, '1x'};
             controls.RowSpacing = 3;
             controls.Padding = [10, 6, 10, 6];
             controls.Scrollable = 'on';
@@ -4414,16 +4446,27 @@ classdef NotMyJamApp < handle
             fields = {'theta_deg', sprintf('jammer %s range (deg)', char(952)), 'list'; ...
                       'phi_deg', sprintf('jammer %s range (deg)', char(966)), 'list'; ...
                       'step_deg', 'step (deg)', 'number'; ...
-                      'snr_port_db', 'SNR per port (dB)', 'number'; ...
-                      'jnr_port_db', 'JNR per port (dB)', 'number'};
+                      'element_gain', 'element gain', 'choice'; ...
+                      'snr_db', 'SNR (dB)', 'number'; ...
+                      'jnr_db', 'JNR (dB)', 'number'};
             for f = 1:size(fields, 1)
-                uilabel(controls, 'Text', fields{f, 2});
-                if strcmp(fields{f, 3}, 'list')
+                label = uilabel(controls, 'Text', fields{f, 2});
+                if any(strcmp(fields{f, 1}, {'snr_db', 'jnr_db'}))
+                    obj.map_level_labels = [obj.map_level_labels, label];
+                end
+                if strcmp(fields{f, 3}, 'choice')
+                    widget = uidropdown(controls, 'Items', {'real: compare arrays', 'normalised: algorithms'}, ...
+                                        'ItemsData', {'real', 'normalised'});
+                elseif strcmp(fields{f, 3}, 'list')
                     widget = uieditfield(controls, 'text');
                 else
                     widget = uieditfield(controls, 'numeric');
                 end
                 obj.bind(widget, {'jammer_map', fields{f, 1}}, fields{f, 3});
+                if strcmp(fields{f, 3}, 'choice')
+                    obj.map_mode_note = note_area(controls);
+                    obj.map_mode_note.Layout.Column = [1, 2];
+                end
             end
             obj.map_estimate = note_area(controls);
             obj.map_estimate.Layout.Column = [1, 2];
@@ -4444,7 +4487,7 @@ classdef NotMyJamApp < handle
             obj.map_table_note.Layout.Column = [1, 2];
             obj.map_table = uitable(controls, 'ColumnName', {'array', 'method', [char(8804), ' 1 dB'], ...
                 [char(8804), ' 3 dB'], 'median', 'worst 10 %'}, 'RowName', {}, 'Tag', 'scrolls', ...
-                'ColumnWidth', {98, 74, 60, 60, 62, 82});
+                'ColumnWidth', {102, 74, 78, 62, 60, 82});
             obj.map_table.Layout.Column = [1, 2];
 
             right = uigridlayout(g, [5, 1]);
@@ -4454,18 +4497,20 @@ classdef NotMyJamApp < handle
             obj.ran_lines.map = ran_line(right);
             toggles = uigridlayout(right, [1, 7]);
             toggles.Padding = [0, 0, 0, 0];
-            toggles.ColumnWidth = {'fit', 170, 'fit', 110, 'fit', 90, '1x'};
+            toggles.ColumnWidth = {'fit', 170, 'fit', 150, 'fit', 90, '1x'};
             uilabel(toggles, 'Text', 'array');
             obj.map_array = uidropdown(toggles, 'Items', {'(no array)'}, 'Tooltip', 'The array the maps show', ...
                 'ValueChangedFcn', @(~, ~) obj.draw_map());
-            uilabel(toggles, 'Text', 'loss to');
-            obj.map_reference = uidropdown(toggles, 'Items', {'no jammer', 'oracle'}, 'Tooltip', ...
-                ['No jammer: what the jammer costs, against the best beam without it (the oracle''s map is then ' ...
-                 'the array''s own limit). Oracle: the loss to the best fixed weights knowing the jammer'], ...
+            uilabel(toggles, 'Text', 'show');
+            obj.map_reference = uidropdown(toggles, 'Items', {'level', 'loss to no jammer', 'loss to the oracle'}, ...
+                'ItemsData', {'level', 'nojam', 'oracle'}, 'Tooltip', ...
+                ['Level: the MER or SINR itself, on one scale for every array; to compare arrays. Loss to no jammer: what the jammer costs, against the best beam without it (the oracle''s map is then ' ...
+                 'the array''s own limit); each array against itself. Loss to the oracle: to the best fixed weights ' ...
+                 'knowing the jammer; to compare algorithms'], ...
                 'ValueChangedFcn', @(~, ~) obj.draw_map());
             uilabel(toggles, 'Text', 'metric');
             obj.map_metric = uidropdown(toggles, 'Items', {'MER', 'SINR', 'rate'}, 'Tooltip', ...
-                'MER or output SINR: the loss in dB. Rate: the data rate in Mb/s (no loss)', ...
+                'MER or output SINR: the level or the loss in dB. Rate: the data rate in Mb/s', ...
                 'ValueChangedFcn', @(~, ~) obj.draw_map());
             uilabel(toggles, 'Text', '');
             scale = uigridlayout(right, [1, 8]);
@@ -4473,8 +4518,9 @@ classdef NotMyJamApp < handle
             scale.ColumnWidth = {'fit', 'fit', 'fit', 70, 'fit', 70, 'fit', '1x'};
             uilabel(scale, 'Text', 'colour scale');
             obj.map_auto = uicheckbox(scale, 'Text', 'automatic', 'Value', true, 'Tooltip', ...
-                ['Automatic: losses from 0 to the methods'' largest outside the guard sector (at least 6 dB), rates ' ...
-                 'from 0 to the link''s top rate. Off: the min and max beside it, kept apart for dB and Mb/s'], ...
+                ['Automatic: losses from 0 to the methods'' largest outside the guard sector (at least 6 dB); levels ' ...
+                 'one scale for every array, up to the best with no jammer; rates from 0 to the link''s top rate. ' ...
+                 'Off: the min and max beside it, kept apart for losses, levels and rates'], ...
                 'ValueChangedFcn', @(~, ~) obj.on_map_scale('auto'));
             uilabel(scale, 'Text', 'min');
             obj.map_min = uieditfield(scale, 'numeric', 'Tooltip', 'The colour scale''s lower end', ...
@@ -4938,8 +4984,11 @@ FIELDS = {
  'jammer_map.theta_deg', 'jammer theta range', 'The jammer''s theta range on the map: min, max (deg, 0 to 180).'
  'jammer_map.phi_deg', 'jammer phi range', 'The jammer''s phi range on the map: min, max (deg; at most 360 apart, and min + 360 is min again).'
  'jammer_map.step_deg', 'step', 'One jammer direction every step, in theta and in phi (deg). Halving it makes about four times the directions.'
- 'jammer_map.snr_port_db', 'SNR', 'The map''s signal-to-noise ratio per port (dB).'
- 'jammer_map.jnr_port_db', 'JNR', 'The map''s jammer-to-noise ratio per port (dB).'
+ 'jammer_map.element_gain', 'element gain', ['Real, to compare arrays: SNR and JNR are what a 0 dBi antenna would receive, and each array ' ...
+    'adds its own element gain toward the signal and toward each jammer direction. Normalised, to compare algorithms: SNR and JNR are ' ...
+    'per port, the same for every array and direction, so the element gain is divided out.']
+ 'jammer_map.snr_db', 'SNR', 'The map''s signal-to-noise ratio (dB): at a 0 dBi antenna in the array''s place (real), or per port (normalised).'
+ 'jammer_map.jnr_db', 'JNR', 'The map''s jammer-to-noise ratio (dB): at a 0 dBi antenna in the array''s place (real), or per port (normalised).'
  'sweep.workers', 'workers', '0: a plain loop. More: a pool of workers (Parallel Computing Toolbox), 20 s or more to start. The same numbers either way.'
  'advanced.forgetting_lambda', 'lambda', 'Both methods'' memory: about 1/(1 - lambda) packets. Validated: 0.9.'
  'advanced.block_us', 'block', ['Gap MVDR''s detector block (us): a whole number of samples at the link''s sample ' ...

@@ -216,6 +216,29 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-25 — [M8] Jammer map with real element gain (the default), normalised as an option
+- **Why:** the map's SNR and JNR were per port, so `link_powers` divided each array's element gain out at every
+  direction. An array got no credit for gain toward the signal or for low gain toward the jammer. User's
+  request: real gain as the main mode, to compare arrays; the normalised one kept, to compare algorithms.
+- **Config:** `jammer_map.element_gain` (`real` | `normalised`), and `snr_port_db` / `jnr_port_db` became `snr_db` /
+  `jnr_db` (at a 0 dBi antenna, or per port). A configuration saved before stops with the missing key named.
+- **Engine:** `bench_jammer_map` adds the array's mean realized gain toward the signal and each jammer direction
+  and hands the preview per-port levels; the simulator is unchanged. The map stores the gains, the per-port
+  levels and `nojam_sinr_db`; the CSV has them.
+- **Choices made here:** (1) with real gain the loading rule's SNR top is read at 0 dBi too and moves with the array's
+  gain (else a high-gain array is under-loaded); a loading set as a value is not changed. (2) A new view, the
+  **level**, on one colour scale for all arrays: a loss compares an array with itself. Real opens on the
+  level, normalised on the loss to no jammer. (3) A click runs the per-port levels the array has there.
+- **Measured** (gap MVDR, SNR 20 and JNR 30 at 0 dBi, 5 deg): MER with no jammer / median / worst 10 %:
+  irregular_array_4 36.8 / 36.4 / 35.3 dB, patchs_with_monopoles 28.4 / 27.9 / 24.7 dB (element gain toward the
+  signal 6.9 and -0.3 dBi). Gap MVDR's loss is the same as normalised (80 / 97 % and 70 / 87 % within 1 / 3 dB).
+  Max SINR's median loss on irregular_array_4 is 9.3 dB, because its port SNR is 26.9 dB there.
+- **Page corrected:** a front-to-back ratio shared by all elements does not remove the theta mirror.
+- **Tests:** new P11, G18 extended. R2020a: every suite, 0 failed, G6 skipped. R2026a: GUI 25 of 25.
+- **Exe** rebuilt, self-check passed; pages, PDFs, `gui_map` and the new `plot_map_level_1/2` made. **Trap:** `build_app.m`
+  empties `source/build/`, which holds `not_my_jam_old_2115.exe`; this build went to `source/build/gain_mode/`.
+- **Not changed:** the two decks (their map numbers are losses and still hold). Nothing committed.
+
 ### 2026-12-25 — [M8] "Signal cancellation" in the app and the deck too
 - **App:** the loading window's green line is now "signal cancellation level" (`gui_plots.m`) and the plot's
   title "Loading: above cancellation, below the jammer" (`NotMyJamApp.m`; a longer one ran under the plot's

@@ -154,8 +154,10 @@ pad(['  workers: ' v(config.sweep.workers)], '# 0: a plain loop. More: a pool, w
 pad(['  theta_deg: ' v(config.jammer_map.theta_deg)], '# the jammer''s theta range, [min, max]')
 pad(['  phi_deg: ' v(config.jammer_map.phi_deg)], '# its phi range; at most 360 degrees (min + 360 is min again, counted once)')
 pad(['  step_deg: ' v(config.jammer_map.step_deg)], '# one direction every step in theta and in phi')
-['  snr_port_db: ' v(config.jammer_map.snr_port_db)]
-['  jnr_port_db: ' v(config.jammer_map.jnr_port_db)]
+pad(['  element_gain: ' v(config.jammer_map.element_gain)], '# real: to compare arrays, each with its own element gains;')
+'                                    # normalised: to compare algorithms, the gains divided out'
+pad(['  snr_db: ' v(config.jammer_map.snr_db)], '# real: at a 0 dBi antenna in the array''s place; normalised: per port')
+pad(['  jnr_db: ' v(config.jammer_map.jnr_db)], '# the same for the jammer')
 ''
 'advanced:                           # [validated value]. Any other value flags every result'
 pad(['  forgetting_lambda: ' v(config.advanced.forgetting_lambda)], '# [0.9] both methods'' memory, about 1/(1 - lambda) = 10 packets')

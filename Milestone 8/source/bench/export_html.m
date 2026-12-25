@@ -140,7 +140,7 @@ end
 
 function html = map_page(map, raw_config, limits)
 % The settings, the warnings, and for every array the maps and the
-% summary of the loss to no jammer and to the oracle (MER), and the rate.
+% summary of the MER, its loss to no jammer and to the oracle, and the rate.
 MAP_SIZE = [460, 300];
 c = map.config;
 title_text = sprintf('not_my_jam jammer map: %s', strjoin({map.arrays.name}, ', '));
@@ -159,14 +159,19 @@ end
 loadings = arrayfun(@(A) sprintf('%s %.4g', escape(A.name), A.loading), map.arrays, 'UniformOutput', false);
 html{end + 1} = '<h2>Settings</h2>';
 html{end + 1} = sprintf(['<p>Signal at &theta; %g&deg;, &phi; %g&deg;. Jammer: &theta; %g to %g&deg;, &phi; %g to ' ...
-    '%g&deg;, every %g&deg; (%d directions). SNR %g dB, JNR %g dB per port. Each direction is the median over ' ...
-    '%d hardware builds. Max SINR loading as in Setup (L = %s). %.0f s.</p>'], map.signal_deg, ...
+    '%g&deg;, every %g&deg; (%d directions). SNR %g dB, JNR %g dB %s. Each direction is the median over ' ...
+    '%d hardware builds. Max SINR loading L = %s. %.0f s.</p>'], map.signal_deg, ...
     c.jammer_map.theta_deg, c.jammer_map.phi_deg, c.jammer_map.step_deg, numel(map.weights_sr), ...
-    map.snr_port_db, map.jnr_port_db, numel(c.run.seeds), strjoin(loadings, '; '), map.seconds);
+    map.snr_db, map.jnr_db, pick_level(map), numel(c.run.seeds), strjoin(loadings, '; '), map.seconds);
 html{end + 1} = ['<p>The line around the signal (o) is its guard sector, half the wider 3 dB beamwidth: no ' ...
                  'method can null a jammer inside it without losing the signal. A diamond and a dotted line ' ...
                  'mark the signal''s &theta;-mirror on an array that cannot tell the two apart.</p>'];
-measures = {'mer', 'nojam', 'Loss to no jammer, MER (dB)', 'dB'; ...
+html{end + 1} = ['<p>', escape(gui_plots('map_mode', [], map.element_gain)), '</p>'];
+gains = arrayfun(@(A) sprintf('%s %.1f dBi (SNR %.1f dB per port)', escape(A.name), A.signal_gain_dbi, ...
+    A.snr_port_db), map.arrays, 'UniformOutput', false);
+html{end + 1} = ['<p>Mean element gain toward the signal: ', strjoin(gains, '; '), '.</p>'];
+measures = {'mer', 'level', 'MER (dB)', 'level'; ...
+            'mer', 'nojam', 'Loss to no jammer, MER (dB)', 'dB'; ...
             'mer', 'oracle', 'Loss to the oracle, MER (dB)', 'dB'; ...
             'rate', 'nojam', 'Rate (Mb/s)', 'Mbps'};
 for m = 1:size(measures, 1)
@@ -193,6 +198,14 @@ for m = 1:size(measures, 1)
     end
 end
 html = [html, closing(raw_config)];
+end
+
+function text = pick_level(map)
+% What the map's SNR and JNR are referred to.
+text = 'per port';
+if strcmp(map.element_gain, 'real')
+    text = 'at a 0 dBi antenna';
+end
 end
 
 function text = table_html(rows, columns)

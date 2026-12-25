@@ -444,9 +444,11 @@ there in half the runs or more.
 
 ### Jammer map
 
-The loss for a jammer at every direction of a grid over the sky, the signal held at one
-direction, one [[preview]] per direction. Summarized per array by the share of the sky within
-1 dB and 3 dB and by the median and worst-10 % loss, each direction weighted by its solid
+The link's level, loss or rate for a jammer at every direction of a grid over the sky, the signal
+held at one direction, one [[preview]] per direction. With *real* element gain (to compare arrays)
+the SNR and JNR are what a 0 dBi antenna would receive, and each array adds its own gain; with
+*normalised* gain (to compare algorithms) they are per port, the same for every array and
+direction. Summarized per array over the sky, each direction weighted by its solid
 angle: (cos(θ − h) − cos(θ + h))·Δφ for a step Δφ = 2h, clipped at the poles, so the weights sum
 to 4π over the sphere.
 

@@ -24,12 +24,15 @@ function make_figures(examples_folder, with_app)
 %                         theme, for the "Reading the figures" page: packets,
 %                         strip, beam_map, beam_cut, window, loss, mc,
 %                         sweep_gap, sweep_max, map_gap, map_oracle (the
-%                         jammer map's loss to no jammer, MER),
+%                         normalised jammer map's loss to no jammer, MER),
+%                         map_level_1, map_level_2 (gap MVDR's MER on the
+%                         real-gain map of both CST arrays, one scale),
 %                         weights_amplitude, weights_phase, weights_dials, weights_tiles,
 %                         spectrogram_jammer, spectrogram_received, spectrogram_after
 %
-%   Uses irregular_array_4.yaml from the examples folder. About a minute,
-%   plus a minute for the app screenshots.
+%   Uses irregular_array_4.yaml from the examples folder, and
+%   patchs_with_monopoles.yaml for the maps of two arrays. About four minutes,
+%   plus two minutes for the app screenshots.
 
 here = fileparts(mfilename('fullpath'));
 source = fullfile(here, '..', '..', 'source');
@@ -53,6 +56,7 @@ figure_loading(cfg, model, here);
 figure_timeline(raw, examples_folder, model, here);
 figure_spectra(cfg, here);
 figure_chirp(cfg, here);
+figure_map_arrays(raw, examples_folder, here);
 if ~with_app
     return
 elseif ~verLessThan('matlab', '9.9')                   % [MATLAB] exportapp: R2020b+
@@ -289,6 +293,29 @@ save_figure(fig, fullfile(out, 'sim_chirp.png'));
 end
 
 % ════════════════════════════════════════════════════════════════════
+% THE JAMMER MAP OF TWO ARRAYS
+% ════════════════════════════════════════════════════════════════════
+
+function figure_map_arrays(raw, folder, out)
+% Gap MVDR's MER at every jammer direction, real element gain: the two CST
+% arrays on one colour scale, and their summary printed.
+other = read_config(fullfile(folder, 'patchs_with_monopoles.yaml'));
+raw.arrays = [raw.arrays(:); other.arrays(:)];
+raw.jammer_map.element_gain = 'real';
+[cfg, warnings] = validate_config(raw, folder);
+models = arrayfun(@(a) array_load(a, cfg.carrier_hz), cfg.arrays, 'UniformOutput', false);
+map = bench_jammer_map(cfg, warnings, models, []);
+for a = 1:numel(models)
+    fig = new_figure([100, 100, 820, 440]);
+    ax = axes(fig);
+    gui_plots('jammer_map', ax, map, a, 1, 'mer', 'level');
+    title(ax, sprintf('gap MVDR, %s (preview)', map.arrays(a).name), 'FontWeight', 'normal', 'Interpreter', 'none');
+    save_figure(fig, fullfile(out, sprintf('plot_map_level_%d.png', a)));
+end
+disp(bench_map_table(map, 'mer', 'level', false));
+end
+
+% ════════════════════════════════════════════════════════════════════
 % THE APP
 % ════════════════════════════════════════════════════════════════════
 
@@ -323,6 +350,10 @@ app = open_app(config);
 closer = onCleanup(@() delete(app.fig)); %#ok<NASGU>
 app.test_do('single_run');
 app.test_do('sweep', 'preview');
+app.test_do('edit', {'jammer_map', 'element_gain'}, 'normalised');   % the loss pictures: to compare algorithms
+app.test_do('map');
+normalised_map = app.test_access().map_result;
+app.test_do('edit', {'jammer_map', 'element_gain'}, 'real');
 app.test_do('map');
 picture_of_tab(app, 4, fullfile(out, 'gui_sweep.png'));
 picture_of_tab(app, 5, fullfile(out, 'gui_map.png'));
@@ -330,7 +361,7 @@ app.test_do('view', 'Summary table');
 picture_of_tab(app, 3, fullfile(out, 'gui_single_table.png'));
 second = app.test_access();
 t.sweep_result = second.sweep_result;
-t.map_result = second.map_result;
+t.map_result = normalised_map;
 % Each plot on its own, light, for the "Reading the figures" page: the
 % app's results drawn by the app's own plotting function.
 r = t.single_result;

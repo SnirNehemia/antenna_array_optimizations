@@ -406,14 +406,14 @@ filled = listed && ~isempty(m) && n_dir == 7 * 12 && abs(sum(m.weights_sr(:)) - 
     contains(t.map_titles{1}, 'gap MVDR') && size(t.map_table, 1) == numel(A.methods) && ...
     contains(t.map_note, 'whole sphere') && contains(t.map_estimate, '84 directions') && ...
     contains(t.map_signal, sprintf('theta %g', raw.geometry.signal.theta_deg));
-views = {'oracle', 'SINR'; 'no jammer', 'rate'};
-retitled = true;
+views = {'oracle', 'SINR'; 'nojam', 'rate'};
+retitled = strcmp(t.map_reference, 'level') && strcmp(t.map_columns{3}, 'no jammer');   % real gain opens on the level
 for v = 1:size(views, 1)
     app.test_do('map_view', views{v, :});
     t = app.test_access();
     retitled = retitled && strcmp(views{v, 2}, 'rate') == strcmp(t.map_columns{3}, 'mean');
 end
-app.test_do('map_view', 'no jammer', 'MER');
+app.test_do('map_view', 'level', 'MER');
 app.test_do('map_guard', true);
 guard_note = app.test_access().map_note;
 app.test_do('map_guard', false);
@@ -429,7 +429,7 @@ app.test_do('export_map', 'csv', map_csv);
 app.test_do('export_map', 'html', map_html);
 csv_rows = numel(strsplit(strtrim(fileread(map_csv)), newline)) - 1;
 html_maps = numel(strfind(fileread(map_html), 'data:image/png;base64'));
-exported = csv_rows == n_dir && html_maps == 3 * numel(m.arrays);
+exported = csv_rows == n_dir && html_maps == 4 * numel(m.arrays);
 app.test_do('edit', {'jammer_map', 'step_deg'}, 0);
 t = app.test_access();
 named = contains(t.status, 'Jammer map > step');
@@ -437,20 +437,30 @@ app.test_do('edit', {'jammer_map', 'step_deg'}, 30);
 app.test_do('map_direction', 120, 60);
 t = app.test_access();
 direction_run = t.raw.geometry.jammer.theta_deg == 120 && t.raw.geometry.jammer.phi_deg == 60 && ...
-    t.raw.power.jnr_port_db == m.jnr_port_db && ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
+    abs(t.raw.power.jnr_port_db - A.jnr_port_db(m.theta_deg == 120, m.phi_deg == 60)) < 1e-9 && ...
+    abs(t.raw.power.snr_port_db - A.snr_port_db) < 1e-9 && ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
 for key = {'snr_port_db', 'jnr_port_db'}
     app.test_do('edit', {'power', key{1}}, raw.power.(key{1}));
 end
 for key = {'theta_deg', 'phi_deg'}
     app.test_do('edit', {'geometry', 'jammer', key{1}}, raw.geometry.jammer.(key{1}));
 end
+app.test_do('edit', {'jammer_map', 'element_gain'}, 'normalised');
+app.test_do('map');
 t = app.test_access();
+modes = strcmp(t.map_reference, 'nojam') && contains(t.map_mode, 'ALGORITHMS') && ...
+        strcmp(t.map_level_label, 'SNR per port (dB)') && all(t.map_result.arrays(1).jnr_port_db(:) == m.jnr_db);
+app.test_do('edit', {'jammer_map', 'element_gain'}, 'real');
+app.test_do('map');
+t = app.test_access();
+modes = modes && strcmp(t.map_reference, 'level') && contains(t.map_mode, 'ARRAYS') && ...
+        strcmp(t.map_level_label, 'SNR at 0 dBi (dB)') && contains(far_read, 'dBi');
 t.tabs.SelectedTab = t.map_tab;                     % G15 sees the map
 map_check = check('G18 the jammer map: maps, summary, views, hover, exports, an error named, a direction run', ...
-    filled && retitled && read && exported && named && direction_run, sprintf(['%d directions in %.1f s; ' ...
-    'gap MVDR: %s of the sky within 1 dB; views %d; hover "%s"; CSV %d rows, %d maps in the report; ' ...
-    'error named %d; direction run %d'], n_dir, m.seconds, t.map_table{1, 3}, retitled, far_read, csv_rows, ...
-    html_maps, named, direction_run));
+    filled && retitled && read && exported && named && direction_run && modes, sprintf(['%d directions in %.1f s; ' ...
+    'gap MVDR: %s with no jammer; views %d; hover "%s"; CSV %d rows, %d maps in the report; ' ...
+    'error named %d; direction run %d; element gain modes %d'], n_dir, m.seconds, t.map_table{1, 3}, retitled, far_read, csv_rows, ...
+    html_maps, named, direction_run, modes));
 
 % ── G14 ── (here, while every tab holds results)
 app.test_do('beam', 'gap MVDR', 40);

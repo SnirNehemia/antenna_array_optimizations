@@ -397,26 +397,33 @@ much of the sky does the array, with each method, keep the link?
   step in θ and in φ. The whole sphere is θ 0 to 180 and φ 0 to 360 (360 is 0 again, counted
   once). A 5° step over the sphere is 37 × 72 = 2664 directions; the line above the button
   estimates the time (about a minute per array with 3 builds, on one core).
-- **SNR and JNR per port** (dB): one of each for the whole map.
+- **element gain**: *real* to compare **arrays** (the default), *normalised* to compare
+  **algorithms**. Real: each array has its own element gain toward the signal and toward each jammer
+  direction. Normalised: the element gain is divided out, so do not choose an array by it.
+  [The jammer map](figure_jammer_map.html) explains both.
+- **SNR and JNR** (dB): one of each for the whole map. Real: what a 0 dBi antenna would receive at
+  the array. Normalised: per port.
 - **Map (preview)** (Ctrl+R) makes it, with progress and **Cancel**. Max SINR's loading is as
-  Setup > Methods sets it (one $L$ per array, as a sweep's *as in Setup*); each direction is the
+  Setup > Methods sets it, one $L$ per array (with real gain the rule's SNR top moves with the
+  array's gain toward the signal); each direction is the
   median over the run seeds' [[hardware build|builds]].
 - **Which arrays.** Every array of Setup > Arrays; the note at the top left names them.
-- **Reading the maps.** Above them: the **array**, then the measure: the loss to no jammer (the
-  default; the oracle's map is then the array's own limit), or to the oracle, in MER or output
-  SINR; or the rate. The colour scale works as the sweep's. **Hover** for a direction's numbers, in
+- **Reading the maps.** Above them: the **array**, then what to **show**: the level (a
+  real-gain map opens on it), the loss to no jammer (a normalised map opens on it; the oracle's map
+  is then the array's own limit) or the loss to the oracle, in MER or output SINR; or the rate. The colour scale works as the sweep's. **Hover** for a direction's numbers, in
   the panels under the maps;
-  **click** it to run it as a single run (you confirm first; it sets Setup's directions, SNR and
-  JNR, and the single run uses Setup's jammer).
-- **The summary** (left, below the buttons) gives each array and column the share of the sky
-  within 1 dB and 3 dB, the median and the worst 10 %, weighted by solid angle so the poles count
+  **click** it to run it as a single run (you confirm first; it sets Setup's directions, and the
+  SNR and JNR per port to what the array has there; the single run uses Setup's jammer and loading).
+- **The summary** (left, below the buttons) gives each array and column, for a level, the level with
+  no jammer, the share of the sky at the top rate, the median and the worst 10 %; for a loss, the
+  share of the sky within 1 dB and 3 dB, the median and the worst 10 %. All are weighted by solid angle so the poles count
   for what they cover. **leave out the guard sector** removes the directions inside each array's
   [[guard sector]], where no method can help. The line above the table says what it covers.
 - **Export CSV** writes one row per array and direction (with its solid angle, its angle to the
   signal and its flags); **Export HTML** a report with the summaries and the maps.
 
-To compare candidate arrays, add each in Setup > Arrays and make one map: the table lists every
-array, on the same signal, SNR and JNR. The map is a preview: a continuous jammer at steady
+To compare candidate arrays, keep the element gain *real*, add each array in Setup > Arrays and make
+one map: the table lists every array, on the same signal and jammer in the air. The map is a preview: a continuous jammer at steady
 state. Click the directions that matter to simulate them.
 
 ---
@@ -466,7 +473,7 @@ to the file's folder; **Save as** in another folder writes them as absolute path
 | `methods` | `gap_mvdr`, `max_sinr`; `max_sinr_loading`: `source`, `value`, `snr_top_db`, `assumed` errors |
 | `run` | `seeds`, `settle_packets`, `scored_packets_min`, `jammer_periods_min`, `packets_max` |
 | `sweep` | `snr_port_db`, `jnr_port_db` lists, `loading` (`fixed` or `rule`), `workers` |
-| `jammer_map` | `theta_deg` and `phi_deg` as `[min, max]`, `step_deg`, `snr_port_db`, `jnr_port_db` |
+| `jammer_map` | `theta_deg` and `phi_deg` as `[min, max]`, `step_deg`, `element_gain` (`real` or `normalised`), `snr_db`, `jnr_db` |
 | `advanced` | `forgetting_lambda`, `block_us`, `quiet_threshold_db`, `gap_mvdr_loading`, `f1_threshold_db` |
 
 Checks made before anything runs, besides each key's own range:
