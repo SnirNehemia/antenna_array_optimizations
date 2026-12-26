@@ -216,6 +216,16 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-26 — [M8] Chirp jammers on the three ideal arrays
+- One-off check (scratch script, not in the suites), each config's own directions and 3 hardware builds,
+  SNR 5 and 20, JNR 10, 20 and 40; median loss below the oracle.
+- Chirps of 20 MHz in 9 µs, 10 in 1, 60 in 27 and 100 in 9: gap MVDR at most 0.02 dB (line), 0.06 (ring),
+  0.03 (patch); max SINR up to 3.07 / 5.01 / 4.86 dB. Sweeps of 104 and 1000 µs: gap MVDR at most 0.13 dB.
+- The line at SNR 20, JNR 10, chirps wider than the channel: max SINR loses more than the plain beam
+  (2.93 against 2.10 dB, 2.68 against 1.36).
+- R2026a for all; R2020a gives the same numbers for 20 MHz in 9 µs. `test_ideal` rerun: 15/15 on both.
+- Not covered: other directions, and a packet-long sweep placed so that it never crosses the gap.
+
 ### 2026-12-25 — [M8] Jammer map with real element gain (the default), normalised as an option
 - **Why:** the map's SNR and JNR were per port, so `link_powers` divided each array's element gain out at every
   direction. An array got no credit for gain toward the signal or for low gain toward the jammer. User's
