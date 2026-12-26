@@ -15,7 +15,7 @@ function link = link_timeline(cfg, model, truth, pair, seed)
 %   with G = cfg.link.gap_samples (0: a continuous link) and P the packet.
 %
 %   THE JAMMER: its spectrum as lines (jammer_lines), its power from the
-%   port JNR (link_powers), its gate from cfg.jammer's period, duty and
+%   JNR (link_powers, as power.reference says), its gate from cfg.jammer's period, duty and
 %   switch-on / off window (jammer_gate). A 'random' pulse phase is drawn
 %   once per run, uniform over the period, from its own stream.
 %   A CHIRP (chirp_waveform) is centred on the carrier; where its sweep
@@ -34,7 +34,7 @@ function link = link_timeline(cfg, model, truth, pair, seed)
 %   Inputs:
 %       cfg   : struct from validate_config (link, power, jammer, run). The
 %               bench sets cfg.power per sweep cell.
-%       model : the clean model (array_load), for the port-power conversion.
+%       model : the clean model (array_load), for the powers (link_powers).
 %       truth : the hardware (hardware_build), which the samples come from.
 %       pair  : (1 x 4) [theta_s, phi_s, theta_j, phi_j]. Units: degrees.
 %       seed  : the run's seed.
@@ -67,7 +67,8 @@ NOISE_POWER = 1;
 % ────────────────────────── THE SCENARIO (truth) ──────────────────
 
 ofdm = ofdm_numerology(cfg.link);
-[signal_power, jammer_power] = link_powers(model, pair, cfg.power.snr_port_db, cfg.power.jnr_port_db);
+[signal_power, jammer_power] = link_powers(model, pair, cfg.power.snr_port_db, cfg.power.jnr_port_db, ...
+                                           cfg.power.reference);
 [line_hz, line_power] = jammer_lines(cfg.jammer.spectrum, cfg.jammer.spec_hz, jammer_power, ofdm);
 simulator_name = struct('cw', 'cw', 'partial_band', 'partial', 'barrage', 'barrage', 'chirp', 'chirp');
 scenario = struct('signal_theta_deg', pair(1), 'signal_phi_deg', pair(2), ...

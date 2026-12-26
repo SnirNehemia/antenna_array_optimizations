@@ -14,6 +14,21 @@ It builds on `plan.md`: decisions #1–#19 in §1, the answers in §7, and four 
 | 22 | A jammer inside the signal's guard sector | **Warn and run.** The result is marked "jammer inside the main beam" in the GUI and in every export. |
 | 23 | Calibration error | **Two settings:** the simulated hardware's errors (Setup) and the errors the loading rule assumes (calculator), with "copy from Setup". |
 
+**Changed 2026-12-26 `[M8]`: what the SNR and JNR refer to.** A new required key, `power.reference: port |
+isotropic` (shipped: `port`), holds for the single run, the sweep, the jammer map and the SNR top.
+- `port`: as before, element-averaged at the ports; to compare algorithms. Same numbers as before.
+- `isotropic`: what a 0 dBi antenna would receive; each array's gain counts; to compare arrays.
+- `link_powers(model, pair, snr_db, jnr_db, reference)` holds both formulas. The names `snr_port_db` and
+  `jnr_port_db` stay, though with `isotropic` they are not per port.
+- The loading rule still works on the SNR at the port: `bench_loading` adds the mean element gain.
+- `profile` gains `element_gain_dbi` and `array_gain_dbi`; `model` gains `power_is_assumed`.
+- It replaces the jammer map's own `jammer_map.element_gain` (25 December: `real` = `isotropic`,
+  `normalised` = `port`), so the map now opens per port as shipped.
+- CSV: a sweep's level columns are `snr_isotropic_db`, `jnr_isotropic_db` with `isotropic`, unchanged with
+  `port`; the map's `element_gain` column became `power_reference`, and `array_gain_dbi` was added.
+- A file without the key is refused, with the line that keeps its results (`reference: port`); a sweep
+  saved without it counts as `port`.
+
 Section 8 lists the smaller choices this spec makes. Each one is open to change at approval.
 
 ---
@@ -177,8 +192,9 @@ link:
                                     # advanced.block_us. Larger than gap_us: warned (gap MVDR then learns signal)
 
 power:
-  snr_port_db: 20                   # signal power per element port over the noise, element-averaged
-  jnr_port_db: 20                   # jammer power per element port over the noise
+  reference: port                   # 2026-12-26: what every SNR and JNR below refers to, port | isotropic
+  snr_port_db: 20                   # signal power over the noise, as reference says
+  jnr_port_db: 20                   # jammer power over the noise, likewise
 
 jammer:
   spectrum: cw                      # cw | partial_band | barrage | chirp
@@ -373,7 +389,8 @@ non-zero on any failure. Every check asserts finite values (trap 1).
     −34 dB at the channel edge, and a polynomial was never tested beyond its points. The message
     names the two ways out: export a sweep that covers the channel, or set `sweep_folder: null`
     (linear phase over the whole band). Both example sweeps cover 2390–2410 MHz, the whole channel.
-12. **Port SNR and JNR** are per element port, element-averaged, as in every study.
+12. **Port SNR and JNR** are per element port, element-averaged, as in every study. (2026-12-26: with
+    `power.reference: port`, the shipped value.)
 
 ---
 

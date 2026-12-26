@@ -40,6 +40,11 @@ function checks = test_config(example_configs)
 %       sweep too fast for the sample rate, another spectrum's setting left
 %       in, and a chirp setting on another spectrum are errors naming it.
 %
+%   C11 power.reference: missing, the error names it and gives the line to
+%       add; another value, or the setting it replaced, is an error saying
+%       so; both values survive a save and a reload, and write_config gives
+%       the shipped file's text exactly.
+%
 %   Inputs:
 %       example_configs : cell of config paths, one per example array.
 %
@@ -276,6 +281,47 @@ end
 checks(end + 1) = check('C10 the chirp jammer''s settings, and their mistakes named', ok && isempty(wrong), ...
     sprintf('%d scored packets for a 10 ms sweep; %d mistakes; wrong: %s', slow.run.n_scored, size(cases, 1), ...
     strjoin(wrong, ' | ')));
+
+% ── C11 ──
+raw = read_config(shipped);
+folder = fileparts(example_configs{1});
+good = read_config(example_configs{1});
+old = good;
+old.power = rmfield(old.power, 'reference');
+other = good;
+other.power.reference = 'element';
+replaced = good;
+replaced.jammer_map.element_gain = 'real';
+cases = {old, 'reference: port'; other, 'power.reference'; replaced, 'replaced by power.reference'};
+said = cell(1, size(cases, 1));
+for k = 1:size(cases, 1)
+    said{k} = '(accepted)';
+    try
+        validate_config(cases{k, 1}, folder);
+    catch err
+        said{k} = err.message;
+    end
+end
+named = all(cellfun(@(text, words) contains(text, words) && contains(text, 'power.reference'), said, cases(:, 2).'));
+kept = true;
+other_folder = tempname;
+mkdir(other_folder);
+cleanup = onCleanup(@() rmdir(other_folder, 's'));
+for reference = {'port', 'isotropic'}
+    good.power.reference = reference{1};
+    copy = fullfile(other_folder, [reference{1}, '.yaml']);
+    write_config(good, copy, folder);
+    kept = kept && strcmp(validate_config(read_config(copy), other_folder).power.reference, reference{1});
+end
+copy = fullfile(source, 'test_config_copy.yaml');         % beside it: the paths stay relative
+write_config(raw, copy, source);
+plain_text = @(file) strrep(fileread(file), char(13), '');
+same_text = strcmp(plain_text(copy), plain_text(shipped));
+delete(copy);
+clear cleanup
+checks(end + 1) = check('C11 power.reference: required, two values, written back; the shipped text reproduced', ...
+    named && kept && same_text && strcmp(raw.power.reference, 'port'), sprintf(['errors named %d, kept %d, text the ' ...
+    'same %d; "%s"'], named, kept, same_text, said{1}));
 end
 
 function identifier = load_error(array_cfg, carrier_hz)

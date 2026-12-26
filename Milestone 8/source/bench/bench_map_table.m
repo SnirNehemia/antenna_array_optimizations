@@ -91,9 +91,17 @@ else
     where = sprintf('%.0f %% of the sphere (the range mapped)', 100 * area / SPHERE_SR);
 end
 [~, label] = gui_plots('map_values', [], map, 1, 1, metric, reference);
-note = sprintf('%s%s over %s, weighted by solid angle; element gain %s. Guard sector: %s, %s.', ...
-    upper(label(1)), label(2:end), where, map.element_gain, ...
+words = power_reference(map.power_reference);
+note = sprintf('%s%s over %s, weighted by solid angle. SNR and JNR %s. Guard sector: %s, %s.', ...
+    upper(label(1)), label(2:end), where, words.where, ...
     strjoin(guard_shares, ', '), pick_text(leave_out_guard, 'left out', 'counted'));
+if numel(map.arrays) > 1 && ~words.is_isotropic
+    note = [note, ' Per port, each array is given its own signal strength: the rows compare jammer rejection, ' ...
+            'not link strength.'];
+elseif numel(map.arrays) > 1 && strcmp(kind, 'loss') && strcmp(reference, 'nojam')
+    note = [note, ' Each array''s loss is to its own no-jammer level, so it hides gain: compare arrays by the ' ...
+            'level or the rate.'];
+end
 end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────

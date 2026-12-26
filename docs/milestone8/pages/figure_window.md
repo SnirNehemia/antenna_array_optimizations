@@ -28,6 +28,8 @@ Against the [[JNR]] per port (across), in dB over the [[noise floor]] (up):
 - **SNR top:** the highest SNR you expect: the [[loading rule]] sets $L$ for it.
 - **actual SNR:** the SNR the green line and the [estimated loss](figure_loss.html) are drawn
   at. It is not saved in the configuration.
+- Both SNRs are as Setup > Power refers them. With *isotropic*, the array's mean element gain toward the
+  signal is added, and the plot is drawn at the SNR per port that gives.
 - **Compute** draws the window; **Use this L** writes $L$ into Setup > Methods.
 
 ## How to read it

@@ -216,6 +216,39 @@ or `ValueError` — never silently fall back to a hardcoded default.
 > Claude Code must append an entry here at the end of every working session.
 > Format shown below. Newest entry at the top.
 
+### 2026-12-26 — [M8] What the SNR and JNR refer to: per port or isotropic
+
+User request, for the customer presentation on 27 December: the tool should also compare arrays in the same
+incoming signal, with the reason behind each choice clear in the app and the docs.
+
+- **`power.reference: port | isotropic`** (required; shipped `port`) holds for the single run, the sweep, the
+  jammer map and the SNR top. It replaces the map's own `jammer_map.element_gain` of 25 December (user's
+  decision: one setting, ship `port`), so the map now opens per port, on the loss to no jammer.
+- `port` divides the element gain out: compares algorithms. `isotropic` is what a 0 dBi antenna would receive:
+  compares arrays. The loading rule works on the SNR at the port, so `bench_loading` adds the mean element gain.
+- App: a list in Setup > Power (and on the map tab) with each array's levels both ways, labels that follow,
+  a table of each array's gains and no-jammer MER. An older configuration is refused with the line to add; an
+  older saved sweep counts as per port.
+- **Checked:** per-port results are bit-identical to the 25 December build (single runs CW and pulsed with their
+  weights, preview sweep, map, loading; both CST arrays). Isotropic equals per port at the levels plus the
+  element gains, loading included (P12). Every element 6 dB weaker: nothing per port, 6.000 dB isotropic (P13).
+- **The hand numbers hold within 0.05 dB** (P14): array gain 15.9 and 7.5 dBi, output SNR 29.0 / 27.8 dB at 20 dB per
+  port, 29.0 / 20.6 at 13.1 dB isotropic. They are over the channel; the app's output SINR reads 0.90 dB
+  more, 10 log10(64/52), as it is per used subcarrier.
+- Demo point: SNR 12, JNR 30, gap MVDR: 36 against 32 Mb/s per port, **54 against 24 isotropic**; the loss to no
+  jammer is the same either way (median 0.37 and 0.44 dB over the sky), so it hides gain.
+- **Trap found, not new:** a loading *value* worked out per port is too light with isotropic levels for an array
+  with gain. At SNR 20 isotropic with L = 50.8, irregular_array_4 (jammer θ 120, φ 60) loses 12.6 dB with gap MVDR
+  too: max SINR cancels the signal and the per-packet check switches to it in 2 of 3 builds. The 25 December
+  build does the same at the same port levels. With the rule it does not happen. Documented, no guard in the code.
+- patchs_with_monopoles is a V/m export: its isotropic results assume CST's 0.5 W input. The app warns.
+- **Tests on the final code:** R2020a, suite by suite, 89 passed, 0 failed, 1 skipped (G6, themes); R2026a GUI suite 26 of
+  26. New checks: C11, P12, P13, P14, G26. The exe was rebuilt with R2026a; its self-check passes on the shipped
+  configuration and on the demo file set to isotropic. Not checked: a machine with only the Runtime, and the
+  engine suites on R2026a.
+- `docs/milestone8/demo_two_arrays.yaml` and a 3-minute script in `delivery_prep.md`. The two PowerPoint decks were
+  not changed: slide 11 compares the arrays by their loss to no jammer, which hides gain.
+
 ### 2026-12-26 — [M8] Chirp jammers on the three ideal arrays
 - One-off check (scratch script, not in the suites), each config's own directions and 3 hardware builds,
   SNR 5 and 20, JNR 10, 20 and 40; median loss below the oracle.

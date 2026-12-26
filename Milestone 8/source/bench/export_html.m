@@ -34,8 +34,9 @@ end
 FIGURE_SIZE = [900, 380];
 
 pair = result.pair;
-title_text = sprintf('not_my_jam single run: %s, SNR %g dB, JNR %g dB per port', result.array, ...
-                     result.config.power.snr_port_db, result.config.power.jnr_port_db);
+title_text = sprintf('not_my_jam single run: %s, SNR %g dB, JNR %g dB %s', result.array, ...
+                     result.config.power.snr_port_db, result.config.power.jnr_port_db, ...
+                     power_reference(result.config).where);
 images = {};
 images{end + 1} = {'Per-packet MER, first seed', picture(@(ax) gui_plots('packets', ax, result, 1, 'mer'), FIGURE_SIZE)};
 images{end + 1} = {'Per-packet output SINR, first seed', picture(@(ax) gui_plots('packets', ax, result, 1, 'sinr'), ...
@@ -73,6 +74,8 @@ html{end + 1} = sprintf(['<p>%d runs (seeds %s), %d packets each, the first %d n
     'jammer (%g, %g) deg: %.1f deg apart, guard sector %.1f deg. Max SINR loading L = %.4g (%s).</p>'], ...
     result.summary.n_runs, mat2str(result.seeds), numel(result.scored), sum(~result.scored), pair, ...
     result.profile.separation_deg, result.profile.guard_deg, result.loading, result.loading_detail.source);
+html{end + 1} = levels_line(result.config, sprintf(' Toward the signal %s has a mean element gain of %.1f dBi and an array gain of %.1f dBi.', ...
+    escape(result.array), result.profile.element_gain_dbi, result.profile.array_gain_dbi));
 html{end + 1} = summary_table(result);
 html{end + 1} = '<h2>Plots</h2>';
 for k = 1:numel(images)
@@ -109,11 +112,12 @@ end
 pairs = arrayfun(@(p) sprintf('(%g, %g; %g, %g)', sweep.pairs(p, :)), 1:size(sweep.pairs, 1), ...
                  'UniformOutput', false);
 html{end + 1} = '<h2>Settings</h2>';
-html{end + 1} = sprintf(['<p>Engine: %s. SNR per port %s dB, JNR per port %s dB. Direction pairs ' ...
+html{end + 1} = sprintf(['<p>Engine: %s. SNR %s dB, JNR %s dB, %s. Direction pairs ' ...
     '(&theta;<sub>s</sub>, &phi;<sub>s</sub>; &theta;<sub>j</sub>, &phi;<sub>j</sub>), pooled in each cell: %s. ' ...
     'Max SINR loading per cell: %s. Each cell is the median over its runs. %.0f s.</p>'], engine, ...
-    mat2str(sweep.snr_port_db), mat2str(sweep.jnr_port_db), strjoin(pairs, ', '), loading_words(sweep), ...
-    sweep.seconds);
+    mat2str(sweep.snr_port_db), mat2str(sweep.jnr_port_db), power_reference(sweep.config).where, ...
+    strjoin(pairs, ', '), loading_words(sweep), sweep.seconds);
+html{end + 1} = levels_line(sweep.config, '');
 measures = {'mer', 'oracle', 'Loss to the oracle, MER (dB)', 'dB'; ...
             'mer', 'nojam', 'Loss to no jammer, MER (dB)', 'dB'; ...
             'rate', 'oracle', 'Mean per-packet rate (Mb/s)', 'Mbps'};
@@ -162,14 +166,18 @@ html{end + 1} = sprintf(['<p>Signal at &theta; %g&deg;, &phi; %g&deg;. Jammer: &
     '%g&deg;, every %g&deg; (%d directions). SNR %g dB, JNR %g dB %s. Each direction is the median over ' ...
     '%d hardware builds. Max SINR loading L = %s. %.0f s.</p>'], map.signal_deg, ...
     c.jammer_map.theta_deg, c.jammer_map.phi_deg, c.jammer_map.step_deg, numel(map.weights_sr), ...
-    map.snr_db, map.jnr_db, pick_level(map), numel(c.run.seeds), strjoin(loadings, '; '), map.seconds);
+    map.snr_db, map.jnr_db, power_reference(map.power_reference).where, numel(c.run.seeds), strjoin(loadings, '; '), map.seconds);
 html{end + 1} = ['<p>The line around the signal (o) is its guard sector, half the wider 3 dB beamwidth: no ' ...
                  'method can null a jammer inside it without losing the signal. A diamond and a dotted line ' ...
                  'mark the signal''s &theta;-mirror on an array that cannot tell the two apart.</p>'];
-html{end + 1} = ['<p>', escape(gui_plots('map_mode', [], map.element_gain)), '</p>'];
-gains = arrayfun(@(A) sprintf('%s %.1f dBi (SNR %.1f dB per port)', escape(A.name), A.signal_gain_dbi, ...
-    A.snr_port_db), map.arrays, 'UniformOutput', false);
-html{end + 1} = ['<p>Mean element gain toward the signal: ', strjoin(gains, '; '), '.</p>'];
+html{end + 1} = levels_line(map.config, '');
+html{end + 1} = '<h2>The arrays before any jammer</h2>';
+html{end + 1} = ['<p>Toward the signal: the array gain (the realized gain of the best beam there), the mean ' ...
+                 'element gain, the MER with no jammer and the guard sector.</p>'];
+[array_rows, array_columns] = bench_map_arrays(map);
+html{end + 1} = table_html(array_rows, array_columns);
+ports = arrayfun(@(A) sprintf('%s %.1f dB', escape(A.name), A.snr_port_db), map.arrays, 'UniformOutput', false);
+html{end + 1} = ['<p>The signal''s SNR per element port: ', strjoin(ports, '; '), '.</p>'];
 measures = {'mer', 'level', 'MER (dB)', 'level'; ...
             'mer', 'nojam', 'Loss to no jammer, MER (dB)', 'dB'; ...
             'mer', 'oracle', 'Loss to the oracle, MER (dB)', 'dB'; ...
@@ -198,14 +206,6 @@ for m = 1:size(measures, 1)
     end
 end
 html = [html, closing(raw_config)];
-end
-
-function text = pick_level(map)
-% What the map's SNR and JNR are referred to.
-text = 'per port';
-if strcmp(map.element_gain, 'real')
-    text = 'at a 0 dBi antenna';
-end
 end
 
 function text = table_html(rows, columns)
@@ -259,6 +259,12 @@ end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────
 
+function text = levels_line(cfg, extra)
+% What the SNR and JNR refer to, and what that choice is for.
+words = power_reference(cfg);
+text = sprintf('<p>SNR and JNR are %s. %s%s</p>', words.where, escape(words.purpose), extra);
+end
+
 function text = loading_words(sweep)
 % The sweep's max SINR loading, in words and numbers (L per array).
 c = sweep.config;
@@ -267,7 +273,8 @@ if strcmp(c.sweep.loading, 'rule')
 elseif strcmp(c.loading.source, 'value')
     text = 'as in Setup: the value set there, the same in every cell';
 else
-    text = sprintf('as in Setup: the rule at the SNR top, %g dB, the same in every cell', c.loading.snr_top_db);
+    text = sprintf('as in Setup: the rule at the SNR top, %g dB %s, the same in every cell', ...
+                   c.loading.snr_top_db, power_reference(c).where);
 end
 numbers = cell(1, numel(sweep.arrays));
 for a = 1:numel(sweep.arrays)

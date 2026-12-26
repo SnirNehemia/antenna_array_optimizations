@@ -161,9 +161,21 @@ the geometry before it runs: a signal direction the array does not [[illuminatio
 beamwidth around the signal) is a warning, because no method can null it without losing the
 signal.
 
-**Powers.** The configuration states the [[port SNR]] and the JNR: what one element of this
-array receives, averaged over its elements. The simulator converts them with the array's mean
-element gain toward the signal and toward the jammer.
+**Powers.** `power.reference` says what the configuration's SNR and JNR refer to. The noise power is 1
+at every port, and a source of power $P$ reaches element $n$ as $P\,\lvert e_n\rvert^2$:
+
+$$
+\text{port:}\quad P = \frac{10^{\text{SNR}/10}}{\operatorname{mean}_n \lvert e_n\rvert^2}
+\qquad\qquad
+\text{isotropic:}\quad P = 10^{\text{SNR}/10}
+$$
+
+and the same for the jammer, with $e_n$ toward it. **Port** ([[port SNR]]): what one element of this array
+receives, averaged over its elements; the element gain cancels. **Isotropic**: what a 0 dBi antenna
+would receive at the array's place; each array's gain counts. The conversion uses the clean model, not the
+calibration errors. Isotropic assumes that every port has the same receiver noise, and that it is
+stronger than the noise from outside. When to use which:
+[Which choice answers which question](user_guide.html#which-choice-answers-which-question).
 
 ---
 

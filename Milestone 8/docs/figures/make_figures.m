@@ -24,9 +24,9 @@ function make_figures(examples_folder, with_app)
 %                         theme, for the "Reading the figures" page: packets,
 %                         strip, beam_map, beam_cut, window, loss, mc,
 %                         sweep_gap, sweep_max, map_gap, map_oracle (the
-%                         normalised jammer map's loss to no jammer, MER),
+%                         per-port jammer map's loss to no jammer, MER),
 %                         map_level_1, map_level_2 (gap MVDR's MER on the
-%                         real-gain map of both CST arrays, one scale),
+%                         isotropic map of both CST arrays, one scale),
 %                         weights_amplitude, weights_phase, weights_dials, weights_tiles,
 %                         spectrogram_jammer, spectrogram_received, spectrogram_after
 %
@@ -169,7 +169,7 @@ for j = 1:numel(jnrs)
     hold(ax, 'on');
     names = cell(1, 0);
     for i = 1:numel(snrs)
-        [p_s, p_j] = link_powers(model, pair, snrs(i), jnrs(j));
+        [p_s, p_j] = link_powers(model, pair, snrs(i), jnrs(j), 'port');
         interference = p_j * (t_j * t_j') + eye(numel(e_s));
         R = p_s * (t_s * t_s') + interference;
         floor_power = noise_floor(R);
@@ -297,11 +297,11 @@ end
 % ════════════════════════════════════════════════════════════════════
 
 function figure_map_arrays(raw, folder, out)
-% Gap MVDR's MER at every jammer direction, real element gain: the two CST
+% Gap MVDR's MER at every jammer direction, isotropic levels: the two CST
 % arrays on one colour scale, and their summary printed.
 other = read_config(fullfile(folder, 'patchs_with_monopoles.yaml'));
 raw.arrays = [raw.arrays(:); other.arrays(:)];
-raw.jammer_map.element_gain = 'real';
+raw.power.reference = 'isotropic';
 [cfg, warnings] = validate_config(raw, folder);
 models = arrayfun(@(a) array_load(a, cfg.carrier_hz), cfg.arrays, 'UniformOutput', false);
 map = bench_jammer_map(cfg, warnings, models, []);
@@ -350,18 +350,17 @@ app = open_app(config);
 closer = onCleanup(@() delete(app.fig)); %#ok<NASGU>
 app.test_do('single_run');
 app.test_do('sweep', 'preview');
-app.test_do('edit', {'jammer_map', 'element_gain'}, 'normalised');   % the loss pictures: to compare algorithms
 app.test_do('map');
-normalised_map = app.test_access().map_result;
-app.test_do('edit', {'jammer_map', 'element_gain'}, 'real');
-app.test_do('map');
+port_map = app.test_access().map_result;                   % the loss pictures: to compare algorithms
 picture_of_tab(app, 4, fullfile(out, 'gui_sweep.png'));
+app.test_do('edit', {'power', 'reference'}, 'isotropic');
+app.test_do('map');
 picture_of_tab(app, 5, fullfile(out, 'gui_map.png'));
 app.test_do('view', 'Summary table');
 picture_of_tab(app, 3, fullfile(out, 'gui_single_table.png'));
 second = app.test_access();
 t.sweep_result = second.sweep_result;
-t.map_result = normalised_map;
+t.map_result = port_map;
 % Each plot on its own, light, for the "Reading the figures" page: the
 % app's results drawn by the app's own plotting function.
 r = t.single_result;

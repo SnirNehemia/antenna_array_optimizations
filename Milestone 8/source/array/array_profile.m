@@ -31,6 +31,11 @@ function profile = array_profile(model, signal_theta_deg, signal_phi_deg)
 %   every element sees the direction equally, up to N when one element does
 %   all the receiving. The loading rule needs it (loading_rule).
 %
+%   GAINS toward the signal: element_gain_dbi, the elements' mean realized
+%   gain; array_gain_dbi = 10 log10 sum|e_n|^2, the realized gain of the best
+%   beam there (the mean plus 10 log10 N). quiescent_dbi is that beam's
+%   DIRECTIVITY: it leaves out the elements' losses and mismatch.
+%
 %   MIRROR. Planar arrays cannot tell theta from 180 - theta. Benign for
 %   nulling (the vectors are identical, so a null at the mirror is the null);
 %   reported for the display.
@@ -44,7 +49,8 @@ function profile = array_profile(model, signal_theta_deg, signal_phi_deg)
 %       profile : struct with fields signal_theta_deg, signal_phi_deg,
 %                 quiescent_dbi, hpbw_theta_deg, hpbw_phi_deg, guard_deg,
 %                 mirror_coherence, is_mirror_ambiguous, visibility_db,
-%                 is_illuminated, element_spread.
+%                 is_illuminated, element_spread, element_gain_dbi,
+%                 array_gain_dbi.
 
 % ────────────────────────── CONSTANTS ─────────────────────────────
 
@@ -120,7 +126,8 @@ profile = struct('signal_theta_deg', signal_theta_deg, 'signal_phi_deg', signal_
     'guard_deg', guard_deg, 'mirror_coherence', mirror_coherence, ...
     'is_mirror_ambiguous', mirror_coherence > MIRROR_COHERENCE_THRESHOLD, ...
     'visibility_db', visibility_db, 'is_illuminated', visibility_db > TARGET_VISIBILITY_FLOOR_DB, ...
-    'element_spread', element_spread);
+    'element_spread', element_spread, 'element_gain_dbi', 10 * log10(mean(element_power)), ...
+    'array_gain_dbi', 10 * log10(sum(element_power)));
 end
 
 % ────────────────────────── HELPER FUNCTIONS ──────────────────────

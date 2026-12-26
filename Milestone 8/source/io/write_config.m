@@ -99,8 +99,12 @@ pad(['    mer_db: ' v(config.link.rate_table.mer_db)], '# the MER thresholds, in
 pad(['    rate_mbps: ' v(config.link.rate_table.rate_mbps)], '# the rate at each threshold')
 ''
 'power:'
-pad(['  snr_port_db: ' v(config.power.snr_port_db)], '# signal power per element port over the noise, element-averaged')
-pad(['  jnr_port_db: ' v(config.power.jnr_port_db)], '# jammer power per element port over the noise')
+pad(['  reference: ' v(config.power.reference)], '# what every SNR and JNR below refers to: single run, sweep, jammer map, SNR top.')
+'                                    # port: one element port''s level, the element gain divided out; to compare algorithms.'
+'                                    # isotropic: the same incoming signal for every array, as a 0 dBi antenna would'
+'                                    # receive it; each array''s gain counts; to compare arrays'
+pad(['  snr_port_db: ' v(config.power.snr_port_db)], '# signal power over the noise, as reference says (the name dates from port only)')
+pad(['  jnr_port_db: ' v(config.power.jnr_port_db)], '# jammer power over the noise, likewise')
 ''
 'jammer:'
 pad(['  spectrum: ' v(config.jammer.spectrum)], '# cw | partial_band | barrage | chirp')
@@ -128,7 +132,7 @@ pad(['  build_seeds: ' v(config.hardware.build_seeds)], '# one simulated build p
 '  max_sinr_loading:                 # also F1''s loading inside gap MVDR'
 pad(['    source: ' v(config.methods.max_sinr_loading.source)], '# rule: from snr_top_db and the assumed errors; value: the number below')
 pad(['    value: ' v(config.methods.max_sinr_loading.value)], '# source value: L in noise-floor units; else null')
-pad(['    snr_top_db: ' v(config.methods.max_sinr_loading.snr_top_db)], '# the top of the link''s expected SNR range')
+pad(['    snr_top_db: ' v(config.methods.max_sinr_loading.snr_top_db)], '# the top of the link''s expected SNR range, as power.reference says')
 '    assumed:                        # the errors the rule assumes (loading calculator); not the simulated ones'
 ['      phase_rms_deg: ' v(config.methods.max_sinr_loading.assumed.phase_rms_deg)]
 ['      gain_rms_db: ' v(config.methods.max_sinr_loading.assumed.gain_rms_db)]
@@ -145,7 +149,7 @@ pad(['  packets_max: ' v(config.run.packets_max)], '# a run that would need more
 '                                    # before it starts; 1000 covers periods up to about 30 ms'
 ''
 'sweep:'
-['  snr_port_db: ' v(config.sweep.snr_port_db)]
+pad(['  snr_port_db: ' v(config.sweep.snr_port_db)], '# dB, as power.reference says')
 ['  jnr_port_db: ' v(config.sweep.jnr_port_db)]
 pad(['  loading: ' v(config.sweep.loading)], '# fixed: the loading above in every cell; rule: the rule at each cell''s SNR')
 pad(['  workers: ' v(config.sweep.workers)], '# 0: a plain loop. More: a pool, when the Parallel Computing Toolbox is present')
@@ -154,10 +158,8 @@ pad(['  workers: ' v(config.sweep.workers)], '# 0: a plain loop. More: a pool, w
 pad(['  theta_deg: ' v(config.jammer_map.theta_deg)], '# the jammer''s theta range, [min, max]')
 pad(['  phi_deg: ' v(config.jammer_map.phi_deg)], '# its phi range; at most 360 degrees (min + 360 is min again, counted once)')
 pad(['  step_deg: ' v(config.jammer_map.step_deg)], '# one direction every step in theta and in phi')
-pad(['  element_gain: ' v(config.jammer_map.element_gain)], '# real: to compare arrays, each with its own element gains;')
-'                                    # normalised: to compare algorithms, the gains divided out'
-pad(['  snr_db: ' v(config.jammer_map.snr_db)], '# real: at a 0 dBi antenna in the array''s place; normalised: per port')
-pad(['  jnr_db: ' v(config.jammer_map.jnr_db)], '# the same for the jammer')
+pad(['  snr_db: ' v(config.jammer_map.snr_db)], '# the map''s own SNR, as power.reference says')
+pad(['  jnr_db: ' v(config.jammer_map.jnr_db)], '# and its JNR')
 ''
 'advanced:                           # [validated value]. Any other value flags every result'
 pad(['  forgetting_lambda: ' v(config.advanced.forgetting_lambda)], '# [0.9] both methods'' memory, about 1/(1 - lambda) = 10 packets')

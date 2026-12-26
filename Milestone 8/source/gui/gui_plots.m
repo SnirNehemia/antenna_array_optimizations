@@ -55,9 +55,6 @@ function varargout = gui_plots(kind, ax, varargin)
 %       colour scale is shared by the methods, so maps side by side compare:
 %       chosen [min, max], or automatic (losses 0 to the largest, at least
 %       6 dB; rates 0 to the link's top rate). Returns the scale drawn.
-%   text = GUI_PLOTS('map_mode', [], element_gain)
-%       What the jammer map's element gain mode ('real' | 'normalised') is
-%       for, in words: the app and the report say the same.
 %   limits = GUI_PLOTS('jammer_map', ax, map, array_index, column, metric, reference[, chosen])
 %       One column's level (reference 'level'), loss or rate at every jammer direction of a map
 %       (bench_jammer_map), theta against phi: metric and reference as the
@@ -112,8 +109,6 @@ switch kind
         varargout{1} = plot_heatmap(ax, varargin{:});
     case 'jammer_map'
         varargout{1} = plot_jammer_map(ax, varargin{:});
-    case 'map_mode'
-        varargout{1} = map_mode_text(varargin{1});
     case 'map_values'
         [varargout{1:3}] = jammer_map_values(varargin{:});
     case 'window'
@@ -799,8 +794,9 @@ xticks(ax, 1:numel(sweep.jnr_port_db));
 xticklabels(ax, arrayfun(@(x) sprintf('%g', x), sweep.jnr_port_db, 'UniformOutput', false));
 yticks(ax, 1:numel(sweep.snr_port_db));
 yticklabels(ax, arrayfun(@(x) sprintf('%g', x), sweep.snr_port_db, 'UniformOutput', false));
-xlabel(ax, 'JNR per port (dB)');
-ylabel(ax, 'SNR per port (dB)');
+where = power_reference(sweep.config).where;
+xlabel(ax, sprintf('JNR %s (dB)', where));
+ylabel(ax, sprintf('SNR %s (dB)', where));
 [~, name] = column_style(A.methods{column});
 if strcmp(sweep.engine, 'preview')
     name = [name, ' (preview)'];
@@ -828,7 +824,7 @@ end
 hold(ax, 'off');
 xlabel(ax, 'JNR per port (dB)');
 ylabel(ax, 'dB over the noise floor');
-legend(ax, [h1, h2, h3], {'jammer eigenvalue, N\cdotJNR', sprintf('signal cancellation level, \\epsilon N SNR (SNR %g dB)', ...
+legend(ax, [h1, h2, h3], {'jammer eigenvalue, N\cdotJNR', sprintf('signal cancellation level, \\epsilon N SNR (SNR %.3g dB per port)', ...
        calc.snr_db), sprintf('max SINR loading, 1 + L (L = %.3g)', calc.loading)}, 'Location', 'northwest');
 grid(ax, 'on');
 box(ax, 'on');
@@ -846,7 +842,7 @@ xlabel(ax, 'JNR per port (dB)');
 ylabel(ax, 'estimated loss to the oracle (dB)');
 legend(ax, [h1, h2], {sprintf('max SINR at L = %.3g', calc.loading), 'gap MVDR (L = 1, no signal learned)'}, ...
        'Location', 'northeast');
-title(ax, sprintf('SNR %g dB; a schematic (jammer in an average sidelobe), not a prediction', calc.snr_db), ...
+title(ax, sprintf('SNR %.3g dB per port; schematic (average sidelobe), not a prediction', calc.snr_db), ...
       'FontWeight', 'normal', 'FontSize', 9);
 grid(ax, 'on');
 box(ax, 'on');
@@ -880,16 +876,6 @@ box(ax, 'on');
 end
 
 % ────────────────────────── JAMMER MAP ────────────────────────────
-
-function text = map_mode_text(element_gain)
-if strcmp(element_gain, 'real')
-    text = ['To compare ARRAYS. SNR and JNR are what a 0 dBi antenna would receive there; each array adds its own ' ...
-            'element gain toward the signal and the jammer.'];
-else
-    text = ['To compare ALGORITHMS, not arrays. SNR and JNR are per port, the same for every array and ' ...
-            'direction: the element gain is divided out.'];
-end
-end
 
 function [values, label, is_rate] = jammer_map_values(map, array_index, column, metric, reference)
 A = map.arrays(array_index);

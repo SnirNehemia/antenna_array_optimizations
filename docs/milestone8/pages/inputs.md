@@ -20,7 +20,9 @@ reads them. Nothing else is needed: no element positions, no S-parameters, no CS
    - **ASCII far-field table (`.txt`)**: the field in V/m, or the realized gain (`Abs(Grlz)`),
      in linear units, not dB. A Gain export leaves out the port's mismatch, a Directivity export
      the losses too, so prefer the field or the realized gain. A V/m export does not record the
-     power that fed the port: the bench takes CST's default 0.5 W and says so in a warning.
+     power that fed the port: the bench takes CST's default 0.5 W and says so in a warning. That
+     matters when you compare arrays in the same incoming signal: a wrong power then moves the array's
+     levels dB for dB. Per port it cancels ([Which choice answers which question](user_guide.html#which-choice-answers-which-question)).
 4. **Keep one angle grid**: θ from 0 to 180° and φ from 0 to 359° (or 360°), in 1° steps, the
    same in every file. Coarser steps blur the beam and its nulls.
 5. **Keep one phase reference.** The relative phase between the elements is what carries the
@@ -175,4 +177,4 @@ geometry.
 | synthetic_patch_4x4 | 4 × 4 x-polarized patches facing +z (cavity model) | Copol | behind the ground plane, a mirror image of the front 20 dB down stands for a finite ground plane |
 
 Where an ideal element's gain would be exactly zero (along a dipole's axis) the files hold −60 dB
-from its peak instead: the bench sets powers per port, which needs some gain in every direction.
+from its peak instead: levels per port need some gain in every direction.

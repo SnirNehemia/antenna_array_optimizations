@@ -37,8 +37,12 @@ link:                               # the protocol: OFDM packets with idle gaps 
     rate_mbps: [6, 9, 12, 18, 24, 36, 48, 54]  # the rate at each threshold
 
 power:
-  snr_port_db: 20                   # signal power per element port over the noise, element-averaged
-  jnr_port_db: 20                   # jammer power per element port over the noise
+  reference: port                   # what every SNR and JNR below refers to: single run, sweep, jammer map, SNR top.
+                                    # port: one element port's level, the element gain divided out; to compare algorithms.
+                                    # isotropic: the same incoming signal for every array, as a 0 dBi antenna would
+                                    # receive it; each array's gain counts; to compare arrays
+  snr_port_db: 20                   # signal power over the noise, as reference says (the name dates from port only)
+  jnr_port_db: 20                   # jammer power over the noise, likewise
 
 jammer:
   spectrum: cw                      # cw | partial_band | barrage | chirp
@@ -66,7 +70,7 @@ methods:
   max_sinr_loading:                 # also F1's loading inside gap MVDR
     source: rule                    # rule: from snr_top_db and the assumed errors; value: the number below
     value: null                     # source value: L in noise-floor units; else null
-    snr_top_db: 20                  # the top of the link's expected SNR range
+    snr_top_db: 20                  # the top of the link's expected SNR range, as power.reference says
     assumed:                        # the errors the rule assumes (loading calculator); not the simulated ones
       phase_rms_deg: 1
       gain_rms_db: 0.5
@@ -82,7 +86,7 @@ run:
                                     # before it starts; 1000 covers periods up to about 30 ms
 
 sweep:
-  snr_port_db: [0, 5, 10, 15, 20]
+  snr_port_db: [0, 5, 10, 15, 20]   # dB, as power.reference says
   jnr_port_db: [-5, 0, 5, 10, 20, 30, 40]
   loading: fixed                    # fixed: the loading above in every cell; rule: the rule at each cell's SNR
   workers: 4                        # 0: a plain loop. More: a pool, when the Parallel Computing Toolbox is present
@@ -91,10 +95,8 @@ jammer_map:                         # the Jammer map tab: a jammer at every dire
   theta_deg: [0, 180]               # the jammer's theta range, [min, max]
   phi_deg: [0, 360]                 # its phi range; at most 360 degrees (min + 360 is min again, counted once)
   step_deg: 5                       # one direction every step in theta and in phi
-  element_gain: real                # real: to compare arrays, each with its own element gains;
-                                    # normalised: to compare algorithms, the gains divided out
-  snr_db: 20                        # real: at a 0 dBi antenna in the array's place; normalised: per port
-  jnr_db: 30                        # the same for the jammer
+  snr_db: 20                        # the map's own SNR, as power.reference says
+  jnr_db: 30                        # and its JNR
 
 advanced:                           # [validated value]. Any other value flags every result
   forgetting_lambda: 0.9            # [0.9] both methods' memory, about 1/(1 - lambda) = 10 packets

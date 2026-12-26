@@ -10,7 +10,8 @@ The methods compared over every SNR and JNR at once: where each one works, and w
 
 ## What it shows
 
-One map per method, side by side: [[port SNR]] up, [[JNR]] across, one [[cell]] per pair of
+One map per method, side by side: SNR up, [[JNR]] across, each named for what it refers to (the
+[[power reference]]: per port, or at an isotropic antenna), one [[cell]] per pair of
 values from the sweep's two lists. Each cell is coloured by, and labelled with, the **median
 over its runs** of the chosen measure. The runs of a cell are its seeds (with their
 [[hardware build|builds]]) for every direction pair of the sweep, pooled
@@ -27,7 +28,7 @@ over its runs** of the chosen measure. The runs of a cell are its seeds (with th
   to the link's top rate), or the **min** and **max** typed. The chosen scale is kept apart for
   the dB views and the Mb/s view, for the session; both maps always share it.
 - **Hover** over a cell: the line under the maps gives all its numbers, max SINR's $L$ included.
-- **Click** a cell: after a confirmation, its SNR, JNR and direction pair go into Setup and run
+- **Click** a cell: after a confirmation, its SNR, JNR, what they refer to, and its direction pair go into Setup and run
   as a single run, to see the packets behind the number. With several pairs, you choose one.
 - **Export HTML** writes a report: the settings, the warnings, and for every array the loss to
   the oracle, the loss to no jammer and the mean rate, on the colour scales in use.
@@ -38,6 +39,11 @@ over its runs** of the chosen measure. The runs of a cell are its seeds (with th
 - **Compare the maps cell by cell.** In the pictures gap MVDR stays within 0.1 dB of the oracle in
   every cell. Max SINR loses most where the jammer is moderate (JNR 5 to 10 dB, where it meets
   the loading: the lower edge of its [[loading window]]) and at the top of the SNR range.
+- **To compare arrays**, set *SNR and JNR refer to* to **isotropic** in Setup > Power, show the **rate**, and
+  switch **array**: the same cell is then the same incoming signal and jammer for both. Per port, the
+  same cell gives the weaker array a stronger signal
+  ([Which choice answers which question](user_guide.html#which-choice-answers-which-question)). The loss
+  views compare each array with itself, so they hide gain.
 - **A fixed colour scale** makes two sweeps comparable (for example 0 to 3 dB), or brings out
   small differences that the automatic scale washes out.
 - **A preview** is a steady-state estimate with a continuous jammer; simulate the cells that
@@ -49,5 +55,5 @@ over its runs** of the chosen measure. The runs of a cell are its seeds (with th
 
 ## Definitions
 
-[[cell]], [[run]], [[preview]], [[port SNR]], [[JNR]], [[MER]], [[output SINR]], [[oracle]],
+[[cell]], [[run]], [[preview]], [[power reference]], [[port SNR]], [[JNR]], [[MER]], [[output SINR]], [[oracle]],
 [[no-jammer reference]], [[rate table]], [[loading window]].

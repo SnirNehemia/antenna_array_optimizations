@@ -49,6 +49,15 @@ function checks = test_physics(example_configs)
 %       same seed's buffer with the jammer off (chirp: to rounding); white
 %       noise averages 0 dB and a tone stands at its frequency and level;
 %       Setup's preview of a 20 MHz in 9 us chirp climbs 20/9 MHz per us.
+%   P11 The jammer map of an array given 3 dB in front and -10 dB behind: the
+%       same per port, moved by those gains at an isotropic antenna.
+%   P12 A single run and a sweep cell at isotropic SNR and JNR are those at
+%       the per-port levels higher by the mean element gains (1e-6 dB), the
+%       rule's loading included.
+%   P13 Every element 6 dB weaker: per port nothing changes, at an isotropic
+%       antenna the no-jammer SINR falls 6 dB.
+%   P14 Both arrays' gains toward theta 30 and their no-jammer output SNR on
+%       ideal hardware, against a separate hand calculation (0.1 dB).
 %   Every run asserts finite weights and w' e_s = 1 inside the methods.
 %
 %   Inputs:
@@ -100,7 +109,7 @@ checks(end + 1) = check('P2 no jammer: plain beam = optimum; the methods within 
 % ── P3 ──
 cfg = case_config(path, [steady_cw, {'power.snr_port_db', 20, 'power.jnr_port_db', 40}]);
 run = bench_run(cfg, model, model, pair, seed, loading);
-[~, jammer_power] = link_powers(model, pair, 20, 40);
+[~, jammer_power] = link_powers(model, pair, 20, 40, 'port');
 jammer_steering = band_steering(model, pair(3), pair(4), cfg.jammer.spec_hz);
 residual_db = zeros(numel(scored), 1);
 for k = 1:numel(scored)
@@ -204,7 +213,8 @@ checks(end + 1) = p7;
 % ── P8 ──
 cfg = base;
 cfg.jammer_map = struct('theta_deg', [0, 180], 'phi_deg', [0, 360], 'step_deg', 15, ...
-                        'element_gain', 'normalised', 'snr_db', 20, 'jnr_db', 30);
+                        'snr_db', 20, 'jnr_db', 30);
+cfg.power.reference = 'port';
 map = bench_jammer_map(cfg, {}, {model}, []);
 A = map.arrays(1);
 covered = abs(sum(map.weights_sr(:)) - 4 * pi) < 1e-9 && numel(map.theta_deg) == 13 && numel(map.phi_deg) == 24;
@@ -261,7 +271,7 @@ pair_cfg.arrays = [cfg.arrays(1), cfg.arrays(1)];
 pair_cfg.jammer_map.step_deg = 30;
 pair_cfg.loading.source = 'rule';
 divided = bench_jammer_map(pair_cfg, {}, {model, changed}, []);
-pair_cfg.jammer_map.element_gain = 'real';
+pair_cfg.power.reference = 'isotropic';
 real_map = bench_jammer_map(pair_cfg, {}, {model, changed}, []);
 blind = max(max(max(abs(divided.arrays(1).mer_db - divided.arrays(2).mer_db)))) < 1e-6;
 [A, B] = deal(real_map.arrays(1), real_map.arrays(2));
@@ -275,6 +285,7 @@ probe = [120, 210];
 [i, j] = deal(find(real_map.theta_deg == probe(1)), find(real_map.phi_deg == probe(2)));
 gain = @(d) 10 * log10(mean(abs(steering(changed, d(1), d(2))) .^ 2));
 swept = pair_cfg;
+swept.power.reference = 'port';                 % by hand: the levels at the ports
 swept.arrays = cfg.arrays(1);
 swept.sweep.snr_port_db = pair_cfg.jammer_map.snr_db + gain(signal);
 swept.sweep.jnr_port_db = pair_cfg.jammer_map.jnr_db + gain(probe);
@@ -285,10 +296,77 @@ swept.geometry.pairs = [signal, probe];
 s = bench_sweep(swept, {}, {changed}, 'preview', 0, []);
 by_hand = max(abs(B.mer_db(i, j, :) - s.arrays(1).mer_db(1, 1, :)));
 plain_gain = B.mer_db(i, j, end) - A.mer_db(i, j, end);
-checks(end + 1) = check('P11 the jammer map''s element gain: seen in real, divided out in normalised', ...
-    blind && levels && seen && by_hand < 1e-9, sprintf(['+3 dB in front, -10 dB behind: normalised maps equal %d; ' ...
-    'real: levels %d, no-jammer MER and loading +3 dB %d, the sweep at the levels by hand within %.1e dB, plain ' ...
+checks(end + 1) = check('P11 the jammer map: element gain counts at an isotropic antenna, is divided out per port', ...
+    blind && levels && seen && by_hand < 1e-9, sprintf(['+3 dB in front, -10 dB behind: per-port maps equal %d; ' ...
+    'isotropic: levels %d, no-jammer MER and loading +3 dB %d, the sweep at the levels by hand within %.1e dB, plain ' ...
     'beam %+.1f dB with the jammer behind'], blind, levels, seen, by_hand, plain_gain));
+
+% ── P12 ── single run and sweep: the two references, and an array 6 dB weaker
+WEAKER_DB = 6;
+SNR_DB = 12;                                     % at the isotropic antenna; the ports get the gains on top
+JNR_DB = 25;
+short_run = [steady_cw, {'run.seeds', base.run.seeds(1), 'hardware.build_seeds', base.hardware.build_seeds(1), ...
+             'methods.max_sinr_loading.source', 'rule', 'methods.max_sinr_loading.value', [], 'sweep.loading', 'rule'}];
+gain = [element_gain_dbi(model, pair(1:2)), element_gain_dbi(model, pair(3:4))];
+at_isotropic = case_config(path, [short_run, {'power.reference', 'isotropic', 'power.snr_port_db', SNR_DB, ...
+    'power.jnr_port_db', JNR_DB, 'methods.max_sinr_loading.snr_top_db', SNR_DB, 'sweep.snr_port_db', SNR_DB, ...
+    'sweep.jnr_port_db', JNR_DB}]);
+at_port = case_config(path, [short_run, {'power.reference', 'port', 'power.snr_port_db', SNR_DB + gain(1), ...
+    'power.jnr_port_db', JNR_DB + gain(2), 'methods.max_sinr_loading.snr_top_db', SNR_DB + gain(1), ...
+    'sweep.snr_port_db', SNR_DB + gain(1), 'sweep.jnr_port_db', JNR_DB + gain(2)}]);
+largest = @(a, b) max(abs(a(:) - b(:)));
+runs = {bench_single(at_isotropic, {}, model, 0, []), bench_single(at_port, {}, model, 0, [])};
+sweeps = {bench_sweep(at_isotropic, {}, {model}, 'preview', 0, []), bench_sweep(at_port, {}, {model}, 'preview', 0, [])};
+run_apart = max([largest(runs{1}.mer_db, runs{2}.mer_db), largest(runs{1}.sinr_db, runs{2}.sinr_db), ...
+                 largest(sweeps{1}.arrays.mer_db, sweeps{2}.arrays.mer_db)]);
+loading_apart = max(abs([runs{1}.loading / runs{2}.loading, ...
+                         sweeps{1}.arrays.loading / sweeps{2}.arrays.loading, ...
+                         runs{1}.loading / sweeps{1}.arrays.loading] - 1));
+checks(end + 1) = check('P12 isotropic levels = per-port levels higher by the mean element gains, loading included', ...
+    run_apart < 1e-6 && loading_apart < 1e-9 && abs(gain(1)) > 1, sprintf(['SNR %g, JNR %g dB isotropic against ' ...
+    '%.2f, %.2f per port: every packet and the sweep within %.1e dB; L = %.4g, within %.1e'], SNR_DB, JNR_DB, ...
+    [SNR_DB, JNR_DB] + gain, run_apart, runs{1}.loading, loading_apart));
+
+weaker = model;
+weaker.element_patterns = model.element_patterns * 10 ^ (-WEAKER_DB / 20);
+weaker.sweep_patterns = model.sweep_patterns * 10 ^ (-WEAKER_DB / 20);
+weak_runs = {bench_single(at_isotropic, {}, weaker, 0, []), bench_single(at_port, {}, weaker, 0, [])};
+port_apart = max([largest(weak_runs{2}.mer_db, runs{2}.mer_db), largest(weak_runs{2}.sinr_db, runs{2}.sinr_db), ...
+                  largest(weak_runs{2}.nojam_sinr_db, runs{2}.nojam_sinr_db)]);
+fall_db = runs{1}.nojam_sinr_db - weak_runs{1}.nojam_sinr_db;
+checks(end + 1) = check('P13 every element 6 dB weaker: nothing per port, 6 dB of no-jammer SINR at an isotropic antenna', ...
+    port_apart < 1e-6 && abs(fall_db - WEAKER_DB) < 1e-6, sprintf(['per port: within %.1e dB at every packet; ' ...
+    'isotropic: the no-jammer SINR falls %.6f dB'], port_apart, fall_db));
+
+% ── P14 ── the output SNR by hand, on ideal hardware: port SNR + 10 log10 N, or incoming SNR + array gain.
+% By hand it is over the whole channel; the score is per used subcarrier, where the signal's power sits:
+% higher by 10 log10(FFT size / used subcarriers), 0.90 dB for Wi-Fi 20.
+EXPECTED = struct('irregular_array_4', [6.9, 15.9, 29.0, 29.0], 'patchs_with_monopoles', [-0.3, 7.5, 27.8, 20.6]);
+TOLERANCE_DB = 0.1;                              % the expected values are rounded to 0.1
+ideal = {'hardware.phase_rms_deg', 0, 'hardware.gain_rms_db', 0, 'hardware.pattern_noise_db', [], ...
+         'hardware.build_seeds', [], 'geometry.signal.theta_deg', 30, 'geometry.signal.phi_deg', 0, ...
+         'geometry.pairs', [], 'sweep.jnr_port_db', 20};
+LEVELS = {'port', 20; 'isotropic', 13.1};
+found = {};
+worst = 0;
+for k = 1:numel(example_configs)
+    measured = zeros(1, 4);
+    for r = 1:size(LEVELS, 1)
+        cfg = case_config(example_configs{k}, [steady_cw, ideal, {'power.reference', LEVELS{r, 1}, ...
+            'sweep.snr_port_db', LEVELS{r, 2}}]);
+        array = array_load(cfg.arrays(1), cfg.carrier_hz);
+        s = bench_sweep(cfg, {}, {array}, 'preview', 0, []);
+        ofdm = ofdm_numerology(cfg.link);
+        measured(2 + r) = s.arrays.nojam_sinr_db - 10 * log10(ofdm.fft_size / numel(ofdm.used_bins));
+    end
+    profile = array_profile(array, 30, 0);
+    measured(1:2) = [profile.element_gain_dbi, profile.array_gain_dbi];
+    worst = max(worst, max(abs(measured - EXPECTED.(array.name))));
+    found{end + 1} = sprintf('%s: element %.2f, array %.2f dBi, output SNR over the channel %.2f (port 20), %.2f (isotropic 13.1) dB', ...
+        array.name, measured); %#ok<AGROW>
+end
+checks(end + 1) = check('P14 the gains and the no-jammer output SNR of both arrays are the hand calculation''s', ...
+    worst < TOLERANCE_DB, sprintf('%s; at most %.2f dB off', strjoin(found, '; '), worst));
 
 % ── P9 ──
 settings = struct('band_hz', [-30e6, 30e6], 'period_samples', 540, 'start_sample', 123.4, 'start_phase_rad', 1);

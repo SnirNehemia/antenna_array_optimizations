@@ -11,15 +11,14 @@ is measured on the same cases.
 ## The tests
 
 `run_all_tests('../../examples')` from `source/tests` (the [User guide](user_guide.html)).
-On MATLAB R2020a: **68 passed, 0 failed**, and one skipped: G6, the theme switch, which needs
-MATLAB R2025a or newer and passes on R2026a (about 10 minutes; the GUI suite alone, about 5).
-The ideal arrays' 15 checks (I1–I5, five per array) were added later and pass on R2020a and R2026a.
-P11 (the jammer map's element gain) was added on 25 December and passes on R2020a.
+On MATLAB R2020a: **89 passed, 0 failed** (26 December, suite by suite), and one skipped: G6, the
+theme switch, which needs MATLAB R2025a or newer and passes on R2026a. The five newest checks (C11,
+P12–P14, G26) cover what the SNR and JNR refer to.
 
 | Suite | Check | What it shows | Measured |
 |---|---|---|---|
 | Configuration | C1 | the shipped and example configurations validate | 0 warnings |
-| | C2 | every key is required, and the error names it | 83 keys removed one at a time |
+| | C2 | every key is required, and the error names it | 84 keys removed one at a time |
 | | C3 | an unknown key is an error | |
 | | C4 | save to another folder and reload gives the same configuration | |
 | | C5 | both CST example arrays load with their sweeps | sweep −10 to +10 MHz from the carrier |
@@ -28,6 +27,7 @@ P11 (the jammer map's element gain) was added on 25 December and passes on R2020
 | | C8 | one folder holding every frequency loads exactly as the two-folder layout; a second sweep folder beside it, and a folder without the carrier, are refused | both arrays identical |
 | | C9 | the folder against the sweep folder: another array's sweep, one frequency as a sweep, a wrong carrier and a narrow sweep are reported from the names; two elements' files swapped are refused from the patterns | 5 faults |
 | | C10 | the chirp jammer's two settings; a missing one, a sweep too fast for the sample rate, another spectrum's setting left in, and a chirp setting on another spectrum are errors naming the key | 5 mistakes |
+| | C11 | `power.reference`: a file without it is refused with the line to add, another value and the older map setting are refused by name; both values survive a save and a reload; the app writes the shipped file's text exactly | 3 mistakes |
 | Loading | L1 | the calculator's $\varepsilon^2$ formula reproduces the calibration-accuracy study | to 0.01 dB over 100 directions |
 | | L2 | a loading value is used as given | |
 | | L3 | the formula's median against the studies' Monte-Carlo $\varepsilon^2$ | −0.44 dB (irregular_array_4), −0.92 dB (patchs_with_monopoles) |
@@ -51,7 +51,10 @@ P11 (the jammer map's element gain) was added on 25 December and passes on R2020
 | | P8 | the [[jammer map]]: its weights cover the sphere; at three directions it equals the sweep's preview, whose hardware is built at those directions only; the guard flag holds the signal and not its opposite; θ's own weighted median over the sphere is 90° and its 90 % point the grid row the cap's area gives | 4π sr to 10⁻⁹; within 10⁻⁹ dB at 3 of 3 directions; 90° and 150° |
 | | P9 | the [[chirp jammer]]: its waveform turns at its stated frequency and joins across packets; scored from its samples, a CW tone gets the score the spectral lines give; gap MVDR stays within 0.5 dB of the oracle | 10⁻¹⁴ dB between the scores; 0.02 dB from the oracle at JNR 40 |
 | | P10 | the [spectrograms](figure_spectrogram.html): the jammer's part of what an element receives has the JNR stated, and the rest is the same run without the jammer; white noise averages 0 dB and a tone stands at its frequency; Setup's preview of the typical chirp climbs at its rate | JNR within 0.04 dB; 10⁻¹⁴ left over; 2.19 of 2.22 MHz per µs |
-| | P11 | the [[jammer map]]'s element gain: the same array with 3 dB more gain in front and 10 dB less behind. Normalised, the two maps are equal; with real gain the levels per port move by just that, the no-jammer MER and the rule's loading by 3 dB, and a direction equals the sweep at the levels worked out by hand | equal to 10⁻⁶ dB; within 10⁻⁹ dB |
+| | P11 | the [[jammer map]] and the element gain: the same array with 3 dB more gain in front and 10 dB less behind. Per port, the two maps are equal; at an isotropic antenna the levels per port move by just that, the no-jammer MER and the rule's loading by 3 dB, and a direction equals the sweep at the levels worked out by hand | equal to 10⁻⁶ dB; within 10⁻⁹ dB |
+| | P12 | the [[power reference]]: a single run and a sweep cell at isotropic levels equal those at per-port levels higher by the mean element gains, the rule's loading included | equal at every packet |
+| | P13 | every element made 6 dB weaker: per port nothing changes; at an isotropic antenna the no-jammer SINR falls by 6 dB | within 10⁻¹² dB; 6.000 dB |
+| | P14 | both CST arrays' element gain, [[array gain]] and no-jammer output SNR on perfect hardware, per port and isotropic, against a separate hand calculation | within 0.05 dB, the rounding of the hand calculation |
 | Reproduction | | 28 steady runs: MER over the scored packets | largest difference 2.2·10⁻⁷ dB; check switches identical |
 | | | SNR 25 and 30: the check never switches | 4 cases |
 | | | 8 cells of new jammer settings (below) | every packet within 10⁻⁶ dB |
@@ -68,14 +71,15 @@ P11 (the jammer map's element gain) was added on 25 December and passes on R2020
 | | G15 | the layout, on a visible maximized window with every section open and every tab filled: no text cut off, wider than its control or clipped in a button, no table hiding rows | 0 problems at 1280 × 627, the Jammer map tab included |
 | | G16 | a sweep list from a range: a step or a number of points gives the expected list; a max below the min, more than 50 values, one point between two ends and a zero step are refused; the range dialog lays out with nothing cut off | 4 refusals |
 | | G17 | **Help > Search**: a question typed in words, about the Run menu's geometry item, finds the user guide's Run menu section among the first three; opening a result opens its page at its section; the search window lays out with nothing cut off | |
-| | G18 | the jammer map: a coarse map fills four maps and the summary (the whole sphere); every view redraws and retitles the table; leaving out the guard sector says so; hovering names the direction, its angle to the signal and the guard sector; the CSV has a row per direction and the report every map; a wrong step names Jammer map; a direction runs as a single run with the jammer there, at the levels per port the array has; each element gain mode opens on its own view and says what it is for | 84 directions in 4 s |
-| | G19 | two arrays: both listed before any map, a map and its table of both; a sweep folder of another array is an error in Setup and in the status bar; **Check files** confirms both; a map made before Setup's arrays changed says so | |
+| | G18 | the jammer map: a coarse map fills four maps and the summary (the whole sphere); every view redraws and retitles the table; leaving out the guard sector says so; hovering names the direction, its angle to the signal and the guard sector; the CSV has a row per direction and the report every map; a wrong step names Jammer map; a direction runs as a single run with the jammer there, at the map's levels; each [[power reference]] opens on its own view and says what it is for | 84 directions in 4 s |
+| | G19 | two arrays: both listed before any map, a map with its summary and its arrays' table of both, and the per-port note that it compares jammer rejection, not link strength; a sweep folder of another array is an error in Setup and in the status bar; **Check files** confirms both; a map made before Setup's arrays changed says so | |
 | | G20 | the player: it opens at the packet the jammer switches on in; steps, Play and Pause; the element list shows the settings of that packet, and those settings rebuild the weights; the beam follows; the CSV holds every element | |
 | | G21 | a run leaves the window usable: its bar shows, the last results can be read and played, Setup can be edited without touching the run, a second run is refused; Cancel keeps what is finished; closing the window stops the run | |
 | | G22 | the packet plot and the jammer strip under it share one time axis: the same left and right edges, and zooming one zooms the other | 0 px apart |
 | | G23 | the spectrograms: over the run they keep the strip's time axis; over a packet they follow the player; their samples are the run's own, to the bit; hovering reads them | a CW tone in the gap: 35 dB over the noise at element 1, below the noise after gap MVDR |
 | | G24 | the dials and the tiles: the settings of the packet shown, before and after a step; the best setting is the oracle's; a weak element's phase is fainter | |
 | | G25 | the line over the results names the jammer they ran with and the Setup section changed since, on the three tabs, and clears when the change is undone; Setup's preview follows the jammer's fields | |
+| | G26 | what SNR and JNR refer to: the labels, notes and each array's levels both ways follow the choice; the calculator converts its SNR top; a sweep's cell brings its own choice; the CSV and the report name it; a sweep saved without it counts as per port; a file without it, or with another value, is refused and the open configuration stays | 9 labels |
 
 ---
 

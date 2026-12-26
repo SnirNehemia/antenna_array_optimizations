@@ -18,23 +18,18 @@ function map = bench_jammer_map(cfg, cfg_warnings, models, progress_fn)
 %   geometry.signal. Its value per column is the median over the builds, as
 %   a sweep cell's.
 %
-%   THE ELEMENT GAIN, jammer_map.element_gain. The simulator takes the SNR
-%   and JNR per port; the mode says how the map's levels become those:
-%     'real', to compare ARRAYS: the map's SNR and JNR are what a lossless,
-%        matched isotropic antenna (0 dBi) would receive at the array. Each
-%        array adds its own mean element gain (realized, in the component
-%        chosen) toward the signal and toward each jammer direction:
-%            SNR_port = SNR + G(signal),   JNR_port = JNR + G(jammer).
-%     'normalised', to compare ALGORITHMS: the map's SNR and JNR are per
-%        port, the same for every array and direction. The gains are divided
-%        out, so an array gets no credit for gain toward the signal or for
-%        low gain toward the jammer.
+%   THE LEVELS, jammer_map.snr_db and jnr_db, refer to what power.reference
+%   says, as every run's (link_powers). At an isotropic antenna, for comparing
+%   ARRAYS: each array adds its own element gain toward the signal and toward
+%   each jammer direction. Per port, for comparing ALGORITHMS: the gains are
+%   divided out, so an array gets no credit for gain toward the signal or for
+%   low gain toward the jammer. The result holds the levels both ways.
 %
-%   MAX SINR'S LOADING is one value per array, as Setup sets it. In 'real'
-%   the rule's SNR top is read as the map's SNR is, at 0 dBi, and moves with
-%   the array's gain toward the signal: with one per-port top for all, an
-%   array would pay for its own gain with too light a loading. A loading set
-%   as a value is used as it is.
+%   MAX SINR'S LOADING is one value per array, as Setup sets it
+%   (bench_loading). With the levels at an isotropic antenna the rule's SNR
+%   top moves with the array's gain toward the signal: with one per-port top
+%   for all, an array would pay for its own gain with too light a loading. A
+%   loading set as a value is used as it is.
 %
 %   THE WEIGHTS. Each direction stands for its patch of sky, one step by
 %   one step, clipped at the poles: (cos(theta - h) - cos(theta + h)) * step
@@ -57,15 +52,16 @@ function map = bench_jammer_map(cfg, cfg_warnings, models, progress_fn)
 %
 %   Outputs:
 %       map : struct with fields config, engine ('preview'), validated,
-%             warnings, signal_deg (1 x 2), element_gain ('real' |
-%             'normalised'), snr_db, jnr_db (at 0 dBi, or per port),
+%             warnings, signal_deg (1 x 2), power_reference ('port' |
+%             'isotropic'), snr_db, jnr_db (as it refers them),
 %             theta_deg (1 x T), phi_deg (1 x F), weights_sr (T x F),
 %             angle_to_signal_deg (T x F),
 %             cancelled, seconds, and arrays (1 x n_arrays) with fields
 %             name, methods (1 x C, as a sweep's), loading, guard_deg,
 %             mirror_deg (1 x 2), mirror_coherence, is_mirror_ambiguous,
 %             in_guard, near_mirror (T x F logical), n_runs (T x F),
-%             signal_gain_dbi, snr_port_db, jammer_gain_dbi (T x F),
+%             array_gain_dbi, power_is_assumed, signal_gain_dbi (the mean
+%             element gain), snr_port_db, jammer_gain_dbi (T x F),
 %             jnr_port_db (T x F), nojam_mer_db, nojam_sinr_db (T x F), and (T x F x C) mer_db, sinr_db,
 %             gap_oracle_mer, gap_nojam_mer, gap_oracle_sinr,
 %             gap_nojam_sinr, rate_mean, rate_median_mer.
@@ -89,7 +85,7 @@ weights = band_sr(:) * repmat(step * pi / 180, 1, numel(phi));
 directions = [THETA(:), PHI(:)];
 n_dir = size(directions, 1);
 signal = cfg.geometry.signal;
-is_real = strcmp(m.element_gain, 'real');
+reference = power_reference(cfg);
 seeds = cfg.run.seeds;
 n_builds = numel(seeds);
 if numel(models) ~= numel(cfg.arrays)
@@ -100,12 +96,11 @@ end
 
 warnings = cfg_warnings(:).';
 shared = struct('cfg', cfg, 'models', {models}, 'truths', {cell(1, numel(models))}, ...
-                'loadings', zeros(1, numel(models)), 'snr_port_db', zeros(1, numel(models)), ...
-                'jnr_port_db', zeros(numel(models), n_dir), 'directions', directions, 'jobs', []);
+                'loadings', zeros(1, numel(models)), 'directions', directions, 'jobs', []);
 arrays = struct([]);
 for a = 1:numel(models)
     model = models{a};
-    warnings = [warnings, model.warnings(:).']; %#ok<AGROW>
+    warnings = [warnings, model.warnings(:).', gain_warnings(cfg, model)]; %#ok<AGROW>
     grid_step = min(median(diff(model.theta_deg)), median(diff(model.phi_deg)));
     if step < grid_step - ANGLE_TOLERANCE_DEG
         warnings{end + 1} = sprintf(['%s: the map''s step (%g deg) is finer than the CST grid (%g deg): ' ...
@@ -115,20 +110,17 @@ for a = 1:numel(models)
     % sweep's band) without its in-beam warning; the map flags every direction.
     opposite = [180 - signal(1), mod(signal(2) + 180, 360)];
     profile = check_geometry(model, [signal, opposite], 1e6 * cfg.link.samples_per_us);
-    signal_gain_dbi = element_gain_dbi(model, signal);
-    jammer_gain_dbi = zeros(1, n_dir);
+    jammer_gain_dbi = zeros(size(THETA));
     for d = 1:n_dir
         jammer_gain_dbi(d) = element_gain_dbi(model, directions(d, :));
     end
-    shared.snr_port_db(a) = m.snr_db;
-    shared.jnr_port_db(a, :) = m.jnr_db;
-    snr_top_db = cfg.loading.snr_top_db;
-    if is_real
-        shared.snr_port_db(a) = m.snr_db + signal_gain_dbi;
-        shared.jnr_port_db(a, :) = m.jnr_db + jammer_gain_dbi;
-        snr_top_db = snr_top_db + signal_gain_dbi;
+    snr_port_db = m.snr_db;                              % the levels at this array's ports, for the reader
+    jnr_port_db = m.jnr_db * ones(size(THETA));
+    if reference.is_isotropic
+        snr_port_db = m.snr_db + profile.element_gain_dbi;
+        jnr_port_db = m.jnr_db + jammer_gain_dbi;
     end
-    shared.loadings(a) = bench_loading(cfg, model, profile, snr_top_db);
+    shared.loadings(a) = bench_loading(cfg, model, profile, cfg.loading.snr_top_db);
     truths = cell(1, n_builds);
     for b = 1:n_builds
         if cfg.hardware.is_clean
@@ -146,9 +138,9 @@ for a = 1:numel(models)
                    'in_guard', separation(signal, THETA, PHI) <= profile.guard_deg, ...
                    'near_mirror', separation(mirror, THETA, PHI) <= profile.guard_deg & ...
                                   separation(signal, mirror(1), mirror(2)) > profile.guard_deg, ...
-                   'signal_gain_dbi', signal_gain_dbi, 'snr_port_db', shared.snr_port_db(a), ...
-                   'jammer_gain_dbi', reshape(jammer_gain_dbi, size(THETA)), ...
-                   'jnr_port_db', reshape(shared.jnr_port_db(a, :), size(THETA)), ...
+                   'array_gain_dbi', profile.array_gain_dbi, 'power_is_assumed', model.power_is_assumed, ...
+                   'signal_gain_dbi', profile.element_gain_dbi, 'snr_port_db', snr_port_db, ...
+                   'jammer_gain_dbi', jammer_gain_dbi, 'jnr_port_db', jnr_port_db, ...
                    'n_runs', zeros(size(THETA)), 'nojam_mer_db', nan(size(THETA)), 'nojam_sinr_db', nan(size(THETA)));
     if isempty(arrays)
         arrays = entry;
@@ -192,7 +184,7 @@ end
 
 map = struct('config', cfg, 'engine', 'preview', 'validated', cfg.validated, ...
              'warnings', {unique(warnings, 'stable')}, 'signal_deg', signal, ...
-             'element_gain', m.element_gain, 'snr_db', m.snr_db, 'jnr_db', m.jnr_db, 'theta_deg', theta, ...
+             'power_reference', reference.name, 'snr_db', m.snr_db, 'jnr_db', m.jnr_db, 'theta_deg', theta, ...
              'phi_deg', phi, 'weights_sr', weights, 'angle_to_signal_deg', separation(signal, THETA, PHI), ...
              'arrays', arrays, 'cancelled', cancelled, ...
              'seconds', toc(clock_start));
@@ -205,16 +197,10 @@ function run = map_job(shared, k)
 job = shared.jobs(k, :);
 [a, d, b] = deal(job(1), job(2), job(3));
 cfg = shared.cfg;
-cfg.power.snr_port_db = shared.snr_port_db(a);
-cfg.power.jnr_port_db = shared.jnr_port_db(a, d);
+cfg.power.snr_port_db = cfg.jammer_map.snr_db;
+cfg.power.jnr_port_db = cfg.jammer_map.jnr_db;
 pair = [cfg.geometry.signal, shared.directions(d, :)];
 run = bench_preview(cfg, shared.models{a}, shared.truths{a}{b}, pair, shared.loadings(a));
-end
-
-function gain_dbi = element_gain_dbi(model, direction)
-% The elements' mean realized gain toward a direction, the gain link_powers
-% divides out of a per-port level.
-gain_dbi = 10 * log10(mean(abs(steering(model, direction(1), direction(2))) .^ 2));
 end
 
 function angle_deg = separation(direction, theta_deg, phi_deg)

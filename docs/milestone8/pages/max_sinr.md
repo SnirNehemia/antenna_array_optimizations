@@ -116,6 +116,12 @@ Over 7 arrays at half, one and two times these errors, the formula is within 0.1
 simulated builds. One build can differ much more: a real unit's mismatch is a draw, the formula
 its expected value. The Loading calculator runs this Monte-Carlo check on your array.
 
+**The SNR here is per port**, because the loading works on what the ports receive. When the SNR and JNR
+refer to an isotropic antenna ([[power reference]]), the bench converts the SNR top first:
+$\text{SNR}_{\text{top}} + G$, with $G$ the array's mean element gain toward the signal. So an array
+with more gain gets more loading, as its stronger signal needs, and is not penalised for its gain. All the
+numbers on this page are per port.
+
 **Why the lower edge.** The best loading sits inside the window and rises with the JNR, which
 the rule cannot know in advance. The edge keeps the deepest null for the weakest jammer worth
 nulling, at the price of a small, one-sided regret. Measured against the best loading in each

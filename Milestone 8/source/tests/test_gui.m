@@ -107,6 +107,11 @@ function checks = test_gui(example_configs)
 %   G25 The line over each tab's results names the jammer they ran with, says
 %       which Setup section changed since, and stops saying so when the
 %       change is undone; Setup > Jammer's preview follows the settings.
+%   G26 The SNR and JNR reference: every label and note follows it, with the
+%       levels both ways; the calculator converts its SNR top; a sweep's cell
+%       brings its own; the CSV and the report name it; a sweep saved without
+%       it counts as per port; a file without it, or with another value, is
+%       refused with what to write and leaves the open configuration alone.
 %   G21 A run leaves the window usable: while a sweep runs, its bar shows,
 %       the run buttons are off, a second run and another configuration are
 %       refused, the last single run can be read on its tab, and a Setup
@@ -393,6 +398,8 @@ checks(end + 1) = check('G5 a preview sweep and every view; the loading in words
     t.sweep_loading));
 
 % ── G18 ── (here, so that G15 sees the map tab filled)
+app.test_do('edit', {'power', 'reference'}, 'isotropic');
+stale_sweep = app.test_access().ran.sweep{2};              % G5's sweep ran per port
 t = app.test_access();
 listed = isequal(t.map_items, {raw.arrays{1}.name}) && contains(t.map_signal, raw.arrays{1}.name) && ...
          contains(t.map_hover, 'No map yet');      % the array is named before any map
@@ -407,7 +414,7 @@ filled = listed && ~isempty(m) && n_dir == 7 * 12 && abs(sum(m.weights_sr(:)) - 
     contains(t.map_note, 'whole sphere') && contains(t.map_estimate, '84 directions') && ...
     contains(t.map_signal, sprintf('theta %g', raw.geometry.signal.theta_deg));
 views = {'oracle', 'SINR'; 'nojam', 'rate'};
-retitled = strcmp(t.map_reference, 'level') && strcmp(t.map_columns{3}, 'no jammer');   % real gain opens on the level
+retitled = strcmp(t.map_reference, 'level') && strcmp(t.map_columns{3}, 'no jammer');   % isotropic opens on the level
 for v = 1:size(views, 1)
     app.test_do('map_view', views{v, :});
     t = app.test_access();
@@ -437,29 +444,31 @@ app.test_do('edit', {'jammer_map', 'step_deg'}, 30);
 app.test_do('map_direction', 120, 60);
 t = app.test_access();
 direction_run = t.raw.geometry.jammer.theta_deg == 120 && t.raw.geometry.jammer.phi_deg == 60 && ...
-    abs(t.raw.power.jnr_port_db - A.jnr_port_db(m.theta_deg == 120, m.phi_deg == 60)) < 1e-9 && ...
-    abs(t.raw.power.snr_port_db - A.snr_port_db) < 1e-9 && ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
+    t.raw.power.snr_port_db == m.snr_db && t.raw.power.jnr_port_db == m.jnr_db && ...
+    strcmp(t.raw.power.reference, m.power_reference) && ~isempty(t.single_result) && t.tabs.SelectedTab == t.tabs.Children(3);
 for key = {'snr_port_db', 'jnr_port_db'}
     app.test_do('edit', {'power', key{1}}, raw.power.(key{1}));
 end
 for key = {'theta_deg', 'phi_deg'}
     app.test_do('edit', {'geometry', 'jammer', key{1}}, raw.geometry.jammer.(key{1}));
 end
-app.test_do('edit', {'jammer_map', 'element_gain'}, 'normalised');
+app.test_do('edit', {'power', 'reference'}, 'port');
+stale_map = app.test_access().ran.map{2};
 app.test_do('map');
 t = app.test_access();
 modes = strcmp(t.map_reference, 'nojam') && contains(t.map_mode, 'ALGORITHMS') && ...
-        strcmp(t.map_level_label, 'SNR per port (dB)') && all(t.map_result.arrays(1).jnr_port_db(:) == m.jnr_db);
-app.test_do('edit', {'jammer_map', 'element_gain'}, 'real');
+        all(contains(t.reference_labels, 'per port')) && all(t.map_result.arrays(1).jnr_port_db(:) == m.jnr_db);
+app.test_do('edit', {'power', 'reference'}, 'isotropic');
 app.test_do('map');
 t = app.test_access();
 modes = modes && strcmp(t.map_reference, 'level') && contains(t.map_mode, 'ARRAYS') && ...
-        strcmp(t.map_level_label, 'SNR at 0 dBi (dB)') && contains(far_read, 'dBi');
+        all(contains(t.reference_labels, 'isotropic')) && contains(far_read, 'dBi') && ...
+        contains(stale_map, 'refer to') && contains(stale_sweep, 'refer to');
 t.tabs.SelectedTab = t.map_tab;                     % G15 sees the map
 map_check = check('G18 the jammer map: maps, summary, views, hover, exports, an error named, a direction run', ...
     filled && retitled && read && exported && named && direction_run && modes, sprintf(['%d directions in %.1f s; ' ...
     'gap MVDR: %s with no jammer; views %d; hover "%s"; CSV %d rows, %d maps in the report; ' ...
-    'error named %d; direction run %d; element gain modes %d'], n_dir, m.seconds, t.map_table{1, 3}, retitled, far_read, csv_rows, ...
+    'error named %d; direction run %d; references %d'], n_dir, m.seconds, t.map_table{1, 3}, retitled, far_read, csv_rows, ...
     html_maps, named, direction_run, modes));
 
 % ── G14 ── (here, while every tab holds results)
@@ -518,6 +527,8 @@ interactions = check('G14 hover readouts, a click on the map, the sweep''s colou
     clicked, chosen, apart, mat2str(automatic, 3), report_maps, cell_run));
 
 % ── G25 ── (here, while every tab holds results)
+app.test_do('edit', {'power', 'reference'}, 'isotropic');  % as the map ran; the sweep with it
+app.test_do('sweep', 'preview');
 jnr = app.test_access().raw.power.jnr_port_db;
 app.test_do('single_run');
 t = app.test_access();
@@ -550,6 +561,8 @@ if screen(3) < 1280 || screen(4) < 720
     layout = skip('G15 the layout: nothing cut off on a maximized window', ...
                   sprintf('the screen is %d x %d; the layout is checked from 1280 x 720', screen(3), screen(4)));
 else
+    app.test_do('edit', {'power', 'reference'}, 'isotropic');   % its labels and notes are the longer ones
+    app.test_do('compute');
     t = app.test_access();
     for k = 1:numel(t.sections)
         app.test_do('section', t.sections(k).key, true);
@@ -825,6 +838,7 @@ t = app.test_access();
 refused = contains(t.files_note, 'ERROR') && contains(t.status, 'Array error') && ...
           contains(t.status, 'elements do not match') && all(strcmp(get(t.run_buttons, 'Enable'), 'on'));
 app.test_do('arrays', {first, second});
+app.test_do('edit', {'power', 'reference'}, 'isotropic');
 app.test_do('check_files');
 t = app.test_access();
 names = {first.name, second.name};
@@ -832,7 +846,16 @@ matched = isempty(t.array_problems) && numel(strfind(t.files_note, 'all matches'
           ~contains(t.status, 'Array error') && isequal(t.map_items(:), names(:));
 app.test_do('map');
 t = app.test_access();
-both = isequal({t.map_result.arrays.name}, names) && size(t.map_table, 1) == 8;
+both = isequal({t.map_result.arrays.name}, names) && size(t.map_table, 1) == 8 && ...
+       size(t.map_array_table, 1) == 2 && isequal(t.map_array_table(:, 1), names(:)) && ...
+       all(contains(t.map_array_table(:, 2), 'dBi')) && contains(t.power_note, 'WARNING') && ...
+       contains(t.status, 'Warnings:') && contains(t.status, '0.5 W');
+app.test_do('edit', {'power', 'reference'}, 'port');
+app.test_do('map');
+port_note = app.test_access().map_note;
+both = both && ~contains(app.test_access().status, '0.5 W');          % per port the assumption cancels
+app.test_do('edit', {'power', 'reference'}, 'isotropic');
+both = both && contains(port_note, 'not link strength') && ~contains(t.map_note, 'not link strength');
 app.test_do('arrays', {first});
 t = app.test_access();
 stale = isequal(t.map_items(:), names(:)) && contains(t.map_hover, 'has changed since this map');
@@ -840,6 +863,76 @@ checks(end + 1) = check('G19 two arrays; folders that do not match are an error 
     refused && matched && both && stale, sprintf('refused %d, matched %d, map of both %d, change noted %d; %s', ...
     refused, matched, both, stale, t.files_note));
 checks(end + 1) = player_check;
+
+% ── G26 ── what the SNR and JNR refer to
+app.test_do('arrays', {first});
+app.test_do('sweep', 'preview');
+isotropic_sweep = app.test_access().sweep_result;
+app.test_do('edit', {'power', 'reference'}, 'port');
+app.test_do('compute');
+t = app.test_access();
+port_top = t.calc.snr_top_db;
+port_said = contains(t.power_note, 'ALGORITHMS') && contains(t.power_note, 'at an isotropic antenna.') && ...
+            all(contains(t.reference_labels, 'per port'));
+app.test_do('sweep_cell', 1, 1, 1);
+t = app.test_access();
+taken = strcmp(t.raw.power.reference, 'isotropic') && contains(t.ran.single{1}, 'CW');    % the cell's own reference
+app.test_do('compute');
+t = app.test_access();
+gain = element_gain_dbi(t.single_model, t.cfg.geometry.signal);
+isotropic_said = contains(t.power_note, 'ARRAYS') && contains(t.power_note, 'dB per port.') && ...
+    numel(t.reference_labels) == 9 && all(contains(t.reference_labels, 'isotropic')) && ...
+    abs(t.calc.snr_top_db - port_top - gain) < 1e-9 && contains(t.calc_out, 'element gain');
+files = {fullfile(folder, 'reference.csv'), fullfile(folder, 'reference.html')};
+older = isotropic_sweep;                                   % as saved before the setting: always per port
+older.config.power = rmfield(older.config.power, 'reference');
+headers = cell(1, 2);
+pages = cell(1, 2);
+shown = cell(1, 2);
+both_sweeps = {isotropic_sweep, older};
+for k = 1:2
+    app.test_do('load_sweep', both_sweeps{k});
+    shown{k} = app.test_access().ran.sweep{2};
+    export_csv(both_sweeps{k}, files{1});
+    export_html(both_sweeps{k}, files{2}, [], [], struct('dB', [], 'Mbps', []));
+    headers{k} = strtok(fileread(files{1}), newline);
+    pages{k} = fileread(files{2});
+end
+exported = contains(headers{1}, 'snr_isotropic_db,jnr_isotropic_db') && contains(headers{2}, 'snr_port_db,jnr_port_db') && ...
+    contains(pages{1}, 'at an isotropic antenna') && ~contains(pages{2}, 'at an isotropic antenna') && ...
+    ~contains(shown{1}, 'refer to') && contains(shown{2}, 'refer to');
+before = app.test_access();
+refusals = {'reference: port', 'must be one of port, isotropic'};
+said = cell(1, 2);
+for k = 1:2
+    old = before.raw;
+    if k == 1
+        old.power.reference = 'REMOVED';
+    else
+        old.power.reference = 'element';
+    end
+    file = fullfile(folder, 'old.yaml');
+    write_config(old, file, folder);
+    if k == 1
+        lines = strsplit(fileread(file), newline);
+        handle = fopen(file, 'w');
+        fprintf(handle, '%s\n', lines{~contains(lines, 'REMOVED')});
+        fclose(handle);
+    end
+    try
+        app.test_do('open', file);
+        said{k} = '(opened)';
+    catch err
+        said{k} = err.message;
+    end
+end
+t = app.test_access();
+refused = all(cellfun(@contains, said, refusals)) && isequaln(t.raw, before.raw) && ~isempty(t.sweep_result);
+checks(end + 1) = check('G26 what SNR and JNR refer to: labels, notes, loading, a cell run, exports, older files', ...
+    port_said && isotropic_said && taken && exported && refused, sprintf(['per port %d, isotropic %d (%d labels), ' ...
+    'cell run %d, exports %d, older files refused %d: "%s" / "%s"'], port_said, isotropic_said, ...
+    numel(t.reference_labels), taken, exported, refused, said{:}));
+app.test_do('edit', {'power', 'reference'}, 'port');       % as shipped, for the checks below
 
 % ── G21 ──
 app.test_do('edit', {'jammer_map', 'step_deg'}, 30);

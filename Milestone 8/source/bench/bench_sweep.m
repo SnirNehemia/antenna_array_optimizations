@@ -20,6 +20,9 @@ function sweep = bench_sweep(cfg, cfg_warnings, models, engine, workers, progres
 %     'rule'  : the rule at the cell's own SNR (as if the SNR top were
 %               known exactly).
 %
+%   THE LEVELS. sweep.snr_port_db and jnr_port_db refer to what
+%   power.reference says (power_reference; kept in the result's config).
+%
 %   Inputs:
 %       cfg          : struct from validate_config.
 %       cfg_warnings : its warnings, carried into the result.
@@ -60,7 +63,7 @@ if numel(models) ~= numel(cfg.arrays)
 end
 for a = 1:numel(cfg.arrays)
     model = models{a};
-    warnings = [warnings, model.warnings(:).']; %#ok<AGROW>
+    warnings = [warnings, model.warnings(:).', gain_warnings(cfg, model)]; %#ok<AGROW>
     loadings = zeros(numel(snrs), size(pairs, 1));
     for p = 1:size(pairs, 1)
         [profile, geometry_warnings] = check_geometry(model, pairs(p, :), 1e6 * cfg.link.samples_per_us);

@@ -221,7 +221,8 @@ cfg.link.step_samples = cfg.link.gap_samples + ofdm.packet_length;
 % ────────────────────────── POWER ─────────────────────────────────
 
 p = config.power;
-require_keys(p, 'power', {'snr_port_db', 'jnr_port_db'});
+require_keys(p, 'power', {'reference', 'snr_port_db', 'jnr_port_db'});
+cfg.power.reference = one_of(p.reference, 'power.reference', {'port', 'isotropic'});
 cfg.power.snr_port_db = number(p.snr_port_db, 'power.snr_port_db', @(x) true, '');
 cfg.power.jnr_port_db = number(p.jnr_port_db, 'power.jnr_port_db', @(x) true, '');
 
@@ -407,7 +408,7 @@ cfg.sweep.workers = integer(s.workers, 'sweep.workers', 0);
 
 m = config.jammer_map;
 require_struct(m, 'jammer_map');
-require_keys(m, 'jammer_map', {'theta_deg', 'phi_deg', 'step_deg', 'element_gain', 'snr_db', 'jnr_db'});
+require_keys(m, 'jammer_map', {'theta_deg', 'phi_deg', 'step_deg', 'snr_db', 'jnr_db'});
 cfg.jammer_map.theta_deg = angle_range(m.theta_deg, 'jammer_map.theta_deg');
 if cfg.jammer_map.theta_deg(1) < 0 || cfg.jammer_map.theta_deg(2) > 180
     fail('jammer_map.theta_deg', sprintf('must lie in [0, 180]; got [%g, %g]', cfg.jammer_map.theta_deg));
@@ -417,7 +418,6 @@ if diff(cfg.jammer_map.phi_deg) > 360
     fail('jammer_map.phi_deg', sprintf('must span at most 360 degrees; got [%g, %g]', cfg.jammer_map.phi_deg));
 end
 cfg.jammer_map.step_deg = number(m.step_deg, 'jammer_map.step_deg', @(x) x > 0 && x <= 90, 'in (0, 90]');
-cfg.jammer_map.element_gain = one_of(m.element_gain, 'jammer_map.element_gain', {'real', 'normalised'});
 cfg.jammer_map.snr_db = number(m.snr_db, 'jammer_map.snr_db', @(x) true, 'a number');
 cfg.jammer_map.jnr_db = number(m.jnr_db, 'jammer_map.jnr_db', @(x) true, 'a number');
 end
@@ -444,14 +444,17 @@ end
 require_struct(s, path);
 for k = 1:numel(names)
     if ~isfield(s, names{k})
-        error('validate_config:Missing', ['Config key ''%s'' is missing. Every key is required; ' ...
-              'see bench_config.yaml for its meaning.'], label(names{k}));
+        error('validate_config:Missing', '%s', missing_key_text(label(names{k})));
     end
 end
 extra = setdiff(fieldnames(s), names);
 if ~isempty(extra)
-    error('validate_config:Unknown', 'Config key ''%s'' is not part of the schema (a typo?).', ...
-          label(extra{1}));
+    reason = 'is not part of the schema (a typo?).';
+    if strcmp(label(extra{1}), 'jammer_map.element_gain')
+        reason = ['was replaced by power.reference, which sets every run: isotropic for its "real", port for its ' ...
+                  '"normalised". Delete the line.'];
+    end
+    error('validate_config:Unknown', 'Config key ''%s'' %s', label(extra{1}), reason);
 end
 end
 

@@ -59,10 +59,12 @@ signal can never be cancelled.*
 | Analytic MER against an ideal receiver demodulating the packets | within 0.02 dB (irregular_array_4), 0.13–0.18 dB better (patchs_with_monopoles; cause not traced) | Validation (P5) |
 | Reproduction of the study numbers | 1728 runs, 48 cells, largest difference 2·10⁻⁷ dB | Validation |
 | Preview against simulation | median 0.00 / 0.01 dB, worst 0.02 / 0.22 dB (gap MVDR / max SINR) | Validation |
-| Tests | R2020a: 68 passed, 0 failed, 1 skipped (themes need R2025a); R2026a GUI suite 25 of 25 | Validation |
-| **Comparing arrays** (jammer map, real element gain, gap MVDR, SNR 20 and JNR 30 at 0 dBi): MER with no jammer / median / worst 10 % | irregular_array_4 **36.8 / 36.4 / 35.3 dB**, top rate over 100 % of the sky; patchs_with_monopoles **28.4 / 27.9 / 24.7 dB**, 88 % | Jammer map figure page |
-| Jammer map, normalised, gap MVDR, SNR 20, JNR 30, 5° grid: share of the sphere within 1 / 3 dB of no jammer | irregular_array_4 **80 % / 97 %** (median 0.36 dB, worst 10 % 1.52 dB); patchs_with_monopoles 70 % / 87 % (0.44 / 3.85 dB) | Jammer map figure page |
+| Tests | R2020a: 89 passed, 0 failed, 1 skipped (themes need R2025a); R2026a GUI suite 26 of 26 | Validation |
+| **Comparing arrays** (jammer map, *isotropic*, gap MVDR, SNR 20 and JNR 30): MER with no jammer / median / worst 10 % | irregular_array_4 **36.8 / 36.4 / 35.3 dB**, top rate over 100 % of the sky; patchs_with_monopoles **28.4 / 27.9 / 24.7 dB**, 88 % | Jammer map figure page |
+| Jammer map, *per port* (as shipped), gap MVDR, SNR 20, JNR 30, 5° grid: share of the sphere within 1 / 3 dB of no jammer | irregular_array_4 **80 % / 97 %** (median 0.36 dB, worst 10 % 1.52 dB); patchs_with_monopoles 70 % / 87 % (0.44 / 3.85 dB) | Jammer map figure page |
 | Jammer map: gap MVDR against the oracle over the sphere | within 0.03 dB over 90 % of the sky (both arrays); max SINR 1.9–2.6 dB at the median direction | Jammer map figure page |
+| Array gain / mean element gain toward θ 30°, φ 0° | irregular_array_4 **15.9 / 6.9 dBi**; patchs_with_monopoles **7.5 / −0.3 dBi** (V/m export: assumes CST's 0.5 W) | User guide, "Which choice answers which question" |
+| Output SNR with no jammer over the channel, perfect hardware, SNR 20 **per port** / 13.1 **isotropic** (the app's SINR reads 0.9 dB more: the signal fills 52 of 64 subcarriers) | irregular_array_4 29.0 / 29.0 dB; patchs_with_monopoles 27.8 / 20.6 dB | the same |
 | Guard sector, as a share of the sphere | irregular_array_4 0.9 % (11°), patchs_with_monopoles 7.8 % (32°) | Jammer map figure page |
 | A 5° jammer map of the sphere | 2664 directions × 3 builds, about a minute on one core | User guide |
 | Linear-phase band (no sweep) | limits a null to about −33 dB at the channel edge | Simulator |
@@ -127,14 +129,54 @@ signal can never be cancelled.*
    the real numbers, with a pool.
 5. **Jammer map** (2 min). Set the step to 10° for speed (about 20 s), **Map (preview)**. "The
    signal stays where Setup puts it, and the jammer goes everywhere. Each square is one jammer
-   direction." The element gain is **real**: "the same signal and jammer in the air for every array,
-   each with its own gain; this is the mode to compare arrays". Point at the oracle's map: "this is
-   your array's own limit; no algorithm does better". Then gap MVDR's map, nearly the same. Show
-   **loss to no jammer**: "80 % of the sky within 1 dB, 97 % within 3 dB". Mention **normalised**:
-   "the gain divided out, to compare algorithms only". Hover the dark patch around the signal: "the guard sector, where the jammer
-   is in your main beam". Click a direction to show it becomes a single run. Say: "make one map
-   per candidate array and compare the rows."
+   direction." As shipped the map is **per port** and opens on the **loss to no jammer**:
+   "80 % of the sky within 1 dB, 97 % within 3 dB, whatever the array's gain". Point at the oracle's
+   map: "this is your array's own limit; no algorithm does better". Then gap MVDR's map, nearly the
+   same. Hover the dark patch around the signal: "the guard sector, where the jammer is in your main
+   beam". Click a direction to show it becomes a single run. To compare arrays, go to
+   the 3-minute script below.
 6. **Docs** (1 min). Press **?** on any plot: its own page. Ctrl+F: search the docs.
+
+**Comparing two arrays in 3 minutes: per port against the same incoming signal**
+
+*Open `docs/milestone8/demo_two_arrays.yaml`* (**Load config**): both arrays, signal θ 30°, jammer θ 75°,
+SNR 12 dB, JNR 30 dB, a 15° map, shipped *per port*. SNR 12 is chosen so that the rates differ: at SNR 20
+both arrays reach 54 Mb/s and the point is lost. Before the meeting: open it, press **Preview** on the
+Sweep tab once and **Map (preview)** once (about half a minute each, the arrays load then), so the arrays are loaded and the per-port map is there.
+
+1. **Setup > Power** (30 s; close *Arrays* and *Directions* to see it). It says *per port: compare
+   algorithms*. "Every array gets the same level at its ports. That is the fair test for an algorithm. But look
+   at the note: to give both 12 dB at the port, the second array needs 7 dB more signal in the air."
+2. **Sweep, Preview** (30 s), metric **rate**, the cell SNR 12, JNR 30, gap MVDR; switch **array**:
+   **36 against 32 Mb/s**. "Per port, the two arrays look nearly the same."
+3. **Setup > Power: isotropic** (or the same list on the Jammer map tab). The labels change, and the Sweep tab
+   says its result is outdated. **Preview** again, the same cell: **54 against 24 Mb/s**. "The same signal in
+   the air for both. Now the element gain counts: 15.9 against 7.5 dBi of array gain."
+4. **Jammer map, Map (preview)** (30 to 60 s on the laptop; talk over it). Read the small table first: the gains, and the MER with
+   no jammer, **28.8 against 20.4 dB**. Then metric **rate**: the first array holds 54 Mb/s over **98 % of the
+   sky**, the second over none of it (32 Mb/s on average).
+5. **Show: loss to no jammer** (20 s): median **0.37 against 0.44 dB**, exactly as per port. "Each array against
+   itself. This tells you how well it rejects the jammer; it hides the gain. For choosing an array, use the
+   level or the rate."
+
+The numbers (gap MVDR; a single run of the packets at SNR 12, JNR 30 gives the same rates as the preview):
+
+| SNR 12, JNR 30 dB | irregular_array_4 | patchs_with_monopoles |
+|---|---|---|
+| per port: rate, MER | 36 Mb/s, 21.4 dB | 32 Mb/s, 19.1 dB |
+| isotropic: rate, MER | **54 Mb/s, 28.3 dB** | **24 Mb/s, 18.8 dB** |
+| isotropic: MER with no jammer | 28.8 dB | 20.4 dB |
+| isotropic, map: sky at 54 Mb/s; mean rate | 98 %; 53.8 Mb/s | 0 %; 32.1 Mb/s |
+| map, loss to no jammer, either way: within 1 dB; median | 80 %; 0.37 dB | 71 %; 0.44 dB |
+
+**Do not press *Use this L* before switching to isotropic.** It stores a value that fits per-port levels; isotropic,
+that value is too light for the first array, and even gap MVDR can lose 12 dB at SNR 20 (its check is misled by max
+SINR cancelling the signal). With the loading from the *rule*, as in the demo file, this does not happen. If it
+does: Setup > Methods, *loading from* → rule.
+**Say before they ask:** the second array is a V/m export, so its gain assumes CST's 0.5 W input; the app warns.
+**If they look at max SINR:** isotropic, on the first array it drops to 32 Mb/s (19.5 dB). Its signal is 7 dB
+stronger at the ports, the rule raises the loading to L = 250 for it, and this jammer, only 20 dB at the ports, is
+nulled less. Gap MVDR has no such trade. (Q&A, "max SINR got worse".)
 
 **If something goes wrong**
 
@@ -350,12 +392,52 @@ that level.
 The studies used 7 arrays; the package ships two.
 
 **Can I compare my arrays?**
-Yes: add several arrays in Setup and make a **jammer map** with element gain *real*. Every array sees
-the same signal and jammer in the air and adds its own element gain. Its row gives the MER with no
-jammer, the share of the sky at the top rate, the median and the worst 10 %, weighted by solid angle.
-*Normalised* divides the gain out and is for comparing algorithms. The sweep is per port, so it does
-not show an array's gain either. That is the design comparison an antenna engineer wants
-when the jammer's direction is unknown.
+Yes. Add them in Setup and choose **isotropic** in Setup > Power: every array then stands in the same
+incoming signal and jammer and adds its own element gain. A sweep compares them at one jammer direction,
+a jammer map over the whole sky. Compare the **rate** and the **MER with no jammer**, beside the arrays'
+gains (the map tab's small table). Do not compare arrays by a loss: see the next answers.
+
+**What does "per port" mean, and why is it the shipped choice?**
+The SNR at one element's port, averaged over the elements: what a spectrum analyser on a port reads. It
+puts the methods under the same conditions on any array, which is what an algorithm comparison needs, and
+every number we have quoted since the studies is per port. Its price: an array with weak elements is given
+a stronger signal, so it says nothing about which array is better.
+
+**So your earlier comparison of the two arrays was unfair?**
+It answered another question: how well each array *rejects the jammer*. For that, the numbers stand. For
+"which array gives the better link" they do not count gain, and the isotropic setting now does. The deck's
+jammer-map slide (80 % / 70 % within 1 dB) is a loss to no jammer: say "how evenly each array protects its
+own link", not "which array is better".
+
+**Why does the loss to no jammer hide gain?**
+It is measured from each array's own level without a jammer. An array 8 dB weaker starts 8 dB lower and
+can still lose only 0.4 dB to the jammer. Both losses are honest; neither is the link.
+
+**What does isotropic assume about noise?**
+The same receiver noise at every port, stronger than the noise the antenna picks up from outside. If
+outside noise dominates, element gain raises both and the advantage shrinks. We do not model that.
+
+**Is patchs_with_monopoles really 7 dB weaker per element?**
+Only if its CST run fed 0.5 W per port. It is a V/m export, which does not record the power, so we assume
+CST's default and warn. Per port this cancels; isotropic it moves that array dB for dB. An `.ffs`
+export settles it. Say this before they find it.
+
+**With isotropic, max SINR got worse on the array with more gain. Why?**
+Because its signal is stronger at the ports. Max SINR loses more on a strong signal (signal
+cancellation), and the rule raises its loading for it, which nulls a medium jammer less. The same
+happens per port at a higher SNR. Gap MVDR learns no signal and keeps the gain.
+
+**Gap MVDR "has nothing to tune", yet a wrong loading value hurt it?**
+Its estimate has nothing to tune. Its per-packet check compares it with max SINR, and needs max SINR's
+loading to be right for the top of the SNR range. Far too light a loading makes max SINR cancel the signal;
+its output drops, the check reads that as less jammer, and switches. Set the SNR top honestly, or use the
+rule. The same happens in every version so far (checked against the 25 December build).
+
+**Rule or value for the loading? Fixed or per cell in a sweep? Guard sector in or out?**
+Rule: each array gets its own loading, as you would build it. Value: to repeat a test. Sweep *as in
+Setup*: what a receiver does; *rule at each SNR*: what max SINR could do knowing the SNR. Guard sector:
+counted to compare arrays (a wide beam is the array's cost), left out to compare algorithms. (User guide,
+"Which choice answers which question".)
 
 **Where should I not let a jammer come from? (or: which directions are bad for my array?)**
 The jammer map: the oracle's map with the loss to no jammer is the array's own limit, whatever
@@ -363,7 +445,7 @@ the algorithm. Its dark patches are the guard sector around the signal (main bea
 directions whose response looks too much like the signal's (grating-lobe-like ambiguities). A
 larger aperture narrows the first; a less regular layout, or elements that differ from each other,
 weakens the second. A front-to-back ratio all the elements share does not separate the two, but it
-makes a jammer behind weaker, which the real-gain map shows.
+makes a jammer behind weaker, which the isotropic map shows.
 
 **Why weight by solid angle?**
 On a θ-φ grid the rows near the poles hold as many points as the equator but cover almost no
@@ -558,6 +640,7 @@ Section 6 (the next steps), and their data: their arrays, link and calibration f
   the rest.
 - Not that the calibration figures (1°, 0.5 dB, −30 dB) describe their hardware.
 - Not a number from the preview as a result; quote the simulation.
+- Not "array A is better than array B" from a per-port result or from a loss: use *isotropic* and the rate.
 - Do not describe `irregular_4_on_beast` or `WiFi_array_2_on_beast` as their arrays (they are our
   own test data and are not in the package).
 
@@ -582,7 +665,8 @@ Section 6 (the next steps), and their data: their arrays, link and calibration f
 | Base MATLAB R2020a source; exe on Runtime R2026a | the customer's constraint (no toolboxes); the exe for users without MATLAB | customer request |
 | Every key required, validated settings flagged | no silent defaults: a wrong default looks like a result | project rule |
 | A jammer map over the sphere, by preview | the jammer's direction is unknown, so a design is judged over all of them; a preview is milliseconds a direction, a simulation would take hours | added 2026-12-19 |
-| The map's default measure: loss to no jammer | the oracle's map is then the array's own limit, which the antenna engineer can change | added 2026-12-19 |
+| What SNR and JNR refer to is one setting for every run, shipped per port | per port compares algorithms and keeps every number quoted so far; isotropic compares arrays; one setting cannot disagree with itself between tabs | added 2026-12-26 |
+| The map's default measure per port: loss to no jammer (isotropic: the level) | the oracle's map is then the array's own limit, which the antenna engineer can change | added 2026-12-19 |
 | Summaries weighted by solid angle | a θ-φ grid over-counts the poles | added 2026-12-19 |
 | No S-parameters | receive DBF: ports stay terminated whatever the weights; realized-gain embedded patterns already hold mismatch and coupling | added 2026-12-19 |
 | One folder per array, every frequency in it | how CST exports by default; the two-folder layout still works | added 2026-12-19 |
@@ -615,6 +699,7 @@ Section 6 (the next steps), and their data: their arrays, link and calibration f
 | The link, the jammer, the hardware model, MER and rate, the preview | `simulator.html` |
 | The app, the configuration, own exports, scripts | `user_guide.html` |
 | What to export from CST, file names, folders, the loader's checks, why no S-parameters | `inputs.html` |
+| Which setting answers which question (per port or isotropic, the losses, the loading) | `user_guide.html#which-choice-answers-which-question` |
 | The jammer map: reading it, the summary, the two examples compared | `figure_jammer_map.html` |
 | The tests and the reproduction | `validation.html` |
 | Every term | `glossary.html` |

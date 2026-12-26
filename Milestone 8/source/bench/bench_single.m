@@ -70,7 +70,8 @@ stats = arrayfun(@(r) bench_run_stats(r, cfg), runs);
 result = struct();
 result.config = cfg;
 result.validated = cfg.validated;
-result.warnings = unique([cfg_warnings(:).', model.warnings(:).', geometry_warnings(:).'], 'stable');
+result.warnings = unique([cfg_warnings(:).', model.warnings(:).', gain_warnings(cfg, model), ...
+                          geometry_warnings(:).'], 'stable');
 result.array = model.name;
 result.profile = profile;
 result.loading = loading;

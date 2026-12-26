@@ -71,10 +71,25 @@ The signal power one element port receives over the receiver noise in the channe
 averaged over the elements: the figure a link budget or a spectrum analyser on one port gives.
 Units: dB.
 
+### Power reference
+
+What the SNR and JNR you set refer to (`power.reference`, Setup > Power). *Port*: what one element port
+receives ([[port SNR]]), the same for every array; to compare algorithms. *Isotropic*: what a lossless
+0 dBi antenna would receive at the array's place, the same incoming signal for every array, whose own gain
+then counts; to compare arrays. The port level is the isotropic level plus the mean element gain in
+that direction.
+
+### Array gain
+
+The realized gain of the array's best beam toward a direction: $10\log_{10}\sum_n \lvert e_n\rvert^2$,
+the mean element gain plus $10\log_{10}N$. With no jammer, the output SNR over the channel is the isotropic SNR
+plus this gain. Units: dBi.
+
 ### JNR
 
-Jammer-to-noise ratio: the jammer's total power in the channel (20 MHz for Wi-Fi) per element port over the
-noise, averaged over the elements. Units: dB.
+Jammer-to-noise ratio: the jammer's total power in the channel (20 MHz for Wi-Fi) over the noise, per
+element port (averaged over the elements) or at an isotropic antenna, as the [[power reference]] says. The
+measured numbers on these pages are per port unless stated. Units: dB.
 
 ### Guard sector
 
@@ -135,7 +150,7 @@ $\varepsilon N\,\text{SNR}$ and below the jammer $N\,\text{JNR}$, in noise floor
 ### Loading rule
 
 $L = \varepsilon N\,\text{SNR}_{\text{top}}$: max SINR's loading, on the window's lower edge for
-the highest SNR the link expects. Computed from the assumed calibration errors and the
+the highest SNR the link expects, per port. Computed from the assumed calibration errors and the
 [[element spread]].
 
 ### Steering mismatch
@@ -445,10 +460,8 @@ there in half the runs or more.
 ### Jammer map
 
 The link's level, loss or rate for a jammer at every direction of a grid over the sky, the signal
-held at one direction, one [[preview]] per direction. With *real* element gain (to compare arrays)
-the SNR and JNR are what a 0 dBi antenna would receive, and each array adds its own gain; with
-*normalised* gain (to compare algorithms) they are per port, the same for every array and
-direction. Summarized per array over the sky, each direction weighted by its solid
+held at one direction, one [[preview]] per direction. Its SNR and JNR follow the
+[[power reference]]. Summarized per array over the sky, each direction weighted by its solid
 angle: (cos(θ − h) − cos(θ + h))·Δφ for a step Δφ = 2h, clipped at the poles, so the weights sum
 to 4π over the sphere.
 

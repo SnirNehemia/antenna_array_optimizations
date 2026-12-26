@@ -100,7 +100,7 @@ end
 % ────────────────────────── READ AND STACK ────────────────────────
 
 info = struct('format', format, 'element_index', element_index, 'frequency_hz', NaN, ...
-              'position_m', NaN(1, 3), 'warnings', {{}});
+              'position_m', NaN(1, 3), 'power_is_assumed', false, 'warnings', {{}});
 switch format
     case 'ffs'
         input_power_w = zeros(numel(files), 1);
@@ -160,6 +160,7 @@ switch format
             return;                                    % already sqrt(realized gain)
         end
         input_power_w = CST_DEFAULT_INPUT_POWER_W * ones(numel(files), 1);
+        info.power_is_assumed = true;
         info.warnings{end + 1} = sprintf(['%s: converted to realized gain assuming %.1f W ' ...
             'stimulated power per port (CST''s default); .txt field exports do not record it. ' ...
             'Export .ffs files to use the documented power.'], files(1).folder, ...

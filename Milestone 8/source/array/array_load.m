@@ -46,6 +46,8 @@ function model = array_load(array_cfg, carrier_hz)
 %           sweep_offsets_hz : (n_freq x 1) from the carrier, measured only.
 %           phase_centres_wavelengths : (n_el x 3), linear only.
 %           phase_centre_coherence    : (n_el x 1), linear only (1 = a pure delay).
+%           power_is_assumed : true when the exports do not record the power fed
+%                              to each port, so the gain assumes CST's default.
 %           warnings         : {cell} of text.
 
 % ────────────────────────── CONSTANTS ─────────────────────────────
@@ -93,7 +95,8 @@ model = struct('name', array_cfg.name, 'folder', array_cfg.folder, 'component', 
                'carrier_hz', carrier_hz, 'element_patterns', patterns, 'theta_deg', theta_deg, ...
                'phi_deg', phi_deg, 'n_elements', size(patterns, 1), 'band', '', 'band_source', '', ...
                'sweep_patterns', [], 'sweep_offsets_hz', [], 'phase_centres_wavelengths', [], ...
-               'phase_centre_coherence', [], 'warnings', {info.warnings});
+               'phase_centre_coherence', [], 'power_is_assumed', info.power_is_assumed, ...
+               'warnings', {info.warnings});
 
 % ────────────────────────── THE BAND ──────────────────────────────
 

@@ -132,7 +132,12 @@ Red is kept for errors only: a field with an error, and the status bar's message
   the exact end of the previous packet; a real receiver has to find it (see
   [Packet timing](gap_mvdr.html#packet-timing)). A wider channel needs a CST
   sweep that covers it, or no sweep folder (see [The simulator](simulator.html#the-link-idle-gaps-and-packets-on-one-clock)).
-- **Power.** The [[port SNR]] and [[JNR]] of the single run.
+- **Power.** The SNR and [[JNR]] of the single run, and **what SNR and JNR refer to** (the
+  [[power reference]]): *per port*, to compare algorithms, or *isotropic*, the same incoming signal for
+  every array, to compare arrays. That choice holds for every run: the single run, the sweep, the
+  jammer map and max SINR's SNR top. The note under it gives, for each loaded array, its element gains
+  and the levels both ways. [Which choice answers which question](#which-choice-answers-which-question)
+  explains it.
 - **Methods.** Which methods run, and where max SINR's loading comes from: the rule (from the
   Loading calculator's inputs) or a value.
 - **Jammer.** Its [spectrum](simulator.html#the-jammer-spectrum-and-gate) (a tone, a band, the whole
@@ -226,7 +231,9 @@ edit Setup.
 It computes max SINR's loading from the **assumed** calibration errors of your units (not the
 simulated ones; **Copy from Setup** copies them) and the top of your SNR range, at the signal
 direction of Setup: the [[steering mismatch]] $\varepsilon^2$, $\varepsilon$ and
-$L = \varepsilon N\,\text{SNR}_{\text{top}}$. The plots show [the loading window](figure_window.html)
+$L = \varepsilon N\,\text{SNR}_{\text{top}}$. The SNRs you type are as Setup > Power refers them; with
+*isotropic* the calculator adds the array's mean element gain toward the signal and says so, since the
+rule needs the SNR at the port. The plots are per port: they show [the loading window](figure_window.html)
 against the JNR and [the estimated loss](figure_loss.html) of both methods at an SNR you choose;
 the loss is a schematic, not a prediction for your array. **Use this L** writes the loading into the configuration as a value,
 to 4 significant figures. See [Max SINR](max_sinr.html) for what the numbers mean.
@@ -322,8 +329,8 @@ The sweep runs every SNR × JNR [[cell]] of its two lists, for every array and e
 pair, and draws [one map per method](figure_sweep.html). The settings are on the left, the maps
 on the right.
 
-- **SNR and JNR lists** (dB per port): the rows and columns of the maps, typed as values
-  separated by commas. **range...** beside each list fills it from a range: its min, its max, and
+- **SNR and JNR lists** (dB, per port or at an isotropic antenna, as Setup > Power says; the labels
+  follow it): the rows and columns of the maps, typed as values separated by commas. **range...** beside each list fills it from a range: its min, its max, and
   either a step or a number of points (both ends included), with the list it makes shown before
   **Use it** writes it into the field. At most 50 values.
 - **Max SINR loading per cell** (see [below](#max-sinr-s-loading-in-a-sweep)): **as in Setup**
@@ -341,7 +348,7 @@ on the right.
   over its runs. Hover over a cell for all its numbers.
 - **Colour scale:** automatic, or the min and max you type. Both maps share it. The dB views and
   the Mb/s view keep their own, for the session.
-- **Click a cell** to run it as a single run: its SNR, JNR and direction pair go into Setup (you
+- **Click a cell** to run it as a single run: its SNR, JNR, what they refer to, and its direction pair go into Setup (you
   confirm first), and the Single run tab shows its packets.
 - **Save results** and **Load results** keep a sweep as a `.mat`; **Export CSV** writes one row
   per cell; **Export HTML** writes a report with every array's maps on the colour scales in use,
@@ -397,24 +404,24 @@ much of the sky does the array, with each method, keep the link?
   step in θ and in φ. The whole sphere is θ 0 to 180 and φ 0 to 360 (360 is 0 again, counted
   once). A 5° step over the sphere is 37 × 72 = 2664 directions; the line above the button
   estimates the time (about a minute per array with 3 builds, on one core).
-- **element gain**: *real* to compare **arrays** (the default), *normalised* to compare
-  **algorithms**. Real: each array has its own element gain toward the signal and toward each jammer
-  direction. Normalised: the element gain is divided out, so do not choose an array by it.
-  [The jammer map](figure_jammer_map.html) explains both.
-- **SNR and JNR** (dB): one of each for the whole map. Real: what a 0 dBi antenna would receive at
-  the array. Normalised: per port.
+- **SNR and JNR refer to**: Setup > Power's own setting, at hand here (changing it here changes it
+  there). *Per port* to compare **algorithms**, *isotropic* to compare **arrays**
+  ([Which choice answers which question](#which-choice-answers-which-question)).
+- **SNR and JNR** (dB): one of each for the whole map, the map's own.
 - **Map (preview)** (Ctrl+R) makes it, with progress and **Cancel**. Max SINR's loading is as
-  Setup > Methods sets it, one $L$ per array (with real gain the rule's SNR top moves with the
+  Setup > Methods sets it, one $L$ per array (with *isotropic* the rule's SNR top moves with the
   array's gain toward the signal); each direction is the
   median over the run seeds' [[hardware build|builds]].
 - **Which arrays.** Every array of Setup > Arrays; the note at the top left names them.
-- **Reading the maps.** Above them: the **array**, then what to **show**: the level (a
-  real-gain map opens on it), the loss to no jammer (a normalised map opens on it; the oracle's map
+- **Reading the maps.** Above them: the **array**, then what to **show**: the level (an
+  *isotropic* map opens on it), the loss to no jammer (a *per port* map opens on it; the oracle's map
   is then the array's own limit) or the loss to the oracle, in MER or output SINR; or the rate. The colour scale works as the sweep's. **Hover** for a direction's numbers, in
   the panels under the maps;
-  **click** it to run it as a single run (you confirm first; it sets Setup's directions, and the
-  SNR and JNR per port to what the array has there; the single run uses Setup's jammer and loading).
-- **The summary** (left, below the buttons) gives each array and column, for a level, the level with
+  **click** it to run it as a single run (you confirm first; it sets Setup's directions, and
+  Setup's SNR, JNR and what they refer to as on the map; the single run uses Setup's jammer and loading).
+- **The arrays before any jammer** (left, below the buttons): one row per array with its [[array gain]]
+  and mean element gain toward the signal, its MER with no jammer, and its guard sector.
+- **The summary** (under it) gives each array and column, for a level, the level with
   no jammer, the share of the sky at the top rate, the median and the worst 10 %; for a loss, the
   share of the sky within 1 dB and 3 dB, the median and the worst 10 %. All are weighted by solid angle so the poles count
   for what they cover. **leave out the guard sector** removes the directions inside each array's
@@ -422,9 +429,115 @@ much of the sky does the array, with each method, keep the link?
 - **Export CSV** writes one row per array and direction (with its solid angle, its angle to the
   signal and its flags); **Export HTML** a report with the summaries and the maps.
 
-To compare candidate arrays, keep the element gain *real*, add each array in Setup > Arrays and make
-one map: the table lists every array, on the same signal and jammer in the air. The map is a preview: a continuous jammer at steady
+To compare candidate arrays, choose *isotropic*, add each array in Setup > Arrays and make one map: the
+tables list every array, in the same incoming signal and jammer. The map is a preview: a continuous jammer at steady
 state. Click the directions that matter to simulate them.
+
+---
+
+## Which choice answers which question
+
+Several settings change what a number means. Each choice is right for one question and misleading for
+another.
+
+| Your question | Choose |
+|---|---|
+| Which **algorithm** is better on my array? | SNR and JNR *per port*; the loss to the oracle |
+| Which **array** gives the better link? | SNR and JNR *isotropic*; the level (MER) or the rate, with every array in one sweep or one jammer map |
+| How much does the jammer still cost **this** array? | the loss to no jammer |
+| What does the user of the link get? | the rate |
+
+### What the SNR and JNR refer to
+
+*Setup > Power*, **SNR and JNR refer to** (`power.reference` in the file).
+
+- **Per port** (as shipped): what one element port of the array receives, averaged over the elements. Every
+  array gets the same level at its ports, so its element gain is divided out. The methods then meet the
+  same conditions on every array and in every direction. It is also what you measure at a port.
+- **Isotropic** (the same incoming signal): what a lossless 0 dBi antenna would receive at the array's
+  place. Every array stands in the same signal and the same jammer, and adds its own element gain toward
+  each.
+
+With $G$ the mean realized gain of the elements in a direction, the two are
+
+$$
+\text{SNR}_{\text{port}} = \text{SNR}_{\text{isotropic}} + G(\theta_s, \phi_s)
+\qquad
+\text{JNR}_{\text{port}} = \text{JNR}_{\text{isotropic}} + G(\theta_j, \phi_j)
+$$
+
+For **one** array they are two ways to state the same link, and the note in Setup > Power gives both. They
+differ when you compare **several** arrays. The two CST examples, signal at θ 30°, φ 0°, no jammer, perfect
+hardware:
+
+| | irregular_array_4 | patchs_with_monopoles |
+|---|---|---|
+| elements | 8 | 6 |
+| mean element gain toward the signal | 6.9 dBi | −0.3 dBi |
+| [[array gain]] toward the signal (element gain + 10 log₁₀ N) | 15.9 dBi | 7.5 dBi |
+| output SNR at 20 dB **per port** (port SNR + 10 log₁₀ N) | 29.0 dB | 27.8 dB |
+| output SNR at 13.1 dB **isotropic** (isotropic SNR + array gain) | 29.0 dB | 20.6 dB |
+
+(These are over the whole channel. The app's output SINR is per used subcarrier and reads 0.9 dB more: the
+signal's power sits in 52 of the 64 subcarriers.)
+
+Per port the arrays look 1.2 dB apart, which is only 8 elements against 6: the weaker elements were given a
+7 dB stronger signal. In the same incoming signal they are 8.4 dB apart, the difference in array gain.
+
+**What isotropic assumes.** Every port has the same receiver noise, and that noise is stronger than the
+noise the antenna picks up from outside. When the outside noise dominates, more element gain raises the
+signal and that noise together, and the advantage shrinks.
+
+**It leans on the exported gain.** An `.ffs` file records its power. A V/m `.txt` export does not: the bench
+assumes CST's default input, 0.5 W. Per port a wrong assumption cancels; isotropic it moves that array's
+levels dB for dB, and a warning says so. patchs_with_monopoles is such an export.
+
+**Older files.** A configuration without `power.reference` is refused, with the line to add:
+`reference: port` keeps the results it gave. A sweep saved before the setting existed counts as per port.
+
+### Level, loss to the oracle, loss to no jammer
+
+- **Loss to the [[oracle]]**: how far a method is from the best fixed weights on this array, in this
+  scene. For comparing **algorithms**; the array's own limits are in both and cancel.
+- **Loss to no jammer**: what the jammer still costs after nulling, against this array's own link without
+  it. It is relative to each array's own level, so **it hides gain**: a weak array that loses little looks
+  as good as a strong one. Use it to see how evenly one array protects its link.
+- **The level** (MER, output SINR) or the **rate**, *isotropic*: for comparing **arrays**, beside each
+  array's gain and its MER with no jammer.
+
+### MER, output SINR or rate
+
+- **[[MER]]**: what an [[EVM]] meter reads. It averages the error power, so a tone that ruins a few
+  subcarriers lowers it a lot.
+- **[[Output SINR]]**: the flat SINR of the same capacity, what the link could carry with ideal coding. The
+  same tone costs it little.
+- **Rate** (Mb/s): what the user gets, from the [[rate table]]. It stops at the link's top rate, so two
+  arrays on a strong link can tie there. Then compare the MER, their margin, or lower the SNR.
+
+### Max SINR's loading: from the rule or a value
+
+- **Rule**: from the top of the SNR range, the calibration accuracy and the array. It sets each array its
+  own $L$, as the receiver you would build for it. With *isotropic* the rule adds the array's element gain
+  toward the signal, because the loading works on what the ports receive: an array with more gain needs
+  more loading.
+- **Value**: the same $L$ for every array, whatever its gain. To repeat a test, or to see what a loading
+  already fixed in a receiver does. **A value belongs to the levels it was worked out for.** One from
+  per-port levels is too light for an array with gain once the levels are isotropic: its signal is stronger
+  at the ports, max SINR cancels it, and that can mislead gap MVDR's [[per-packet check]] too. Example:
+  irregular_array_4, SNR 20 and JNR 30 dB isotropic, a jammer at θ 120°, φ 60°: with $L = 50.8$ (right for
+  20 dB per port) gap MVDR loses 12.6 dB; with the rule's $L = 250$ it loses nothing. After changing what
+  the SNR refers to, use the rule, or compute the value again.
+
+In a sweep, **as in Setup** answers "what will my receiver do?": one loading for the whole SNR range.
+**Rule at each SNR** answers "what could max SINR do if it knew the SNR?"
+([Max SINR's loading in a sweep](#max-sinr-s-loading-in-a-sweep)).
+
+### Leaving out the guard sector
+
+- **Counted** (as shipped): the whole sky a jammer could come from. Use it to compare **arrays**: a wide beam has
+  a wide [[guard sector]], and that cost belongs to the array.
+- **Left out**: only the directions where a null is possible. Use it to compare **algorithms**, or to see
+  how an array does once the jammer is outside its beam.
 
 ---
 
@@ -436,7 +549,7 @@ step. In short:
 - **One folder per array, one file per element and frequency**, all `.ffs` or all `.txt`, with the
   element index in brackets in the name (`..._[3].ffs`). Elements are ordered by that index.
 - `.txt` exports may be in V/m (the input power is then taken as CST's default 0.5 W, and a
-  warning says so) or in gain units; `.ffs` files carry their own power and phase reference.
+  warning says so; it matters with *isotropic* levels) or in gain units; `.ffs` files carry their own power and phase reference.
 - **The component.** Choose it explicitly: `Copol` or `Cross` for patch-like arrays, `Theta` or
   `Phi` for dipoles. `.ffs` files give Copol and Cross as Ludwig-3 components referenced to x.
 - **The frequency sweep** (recommended): every element at every frequency, the frequency in MHz
@@ -467,13 +580,13 @@ to the file's folder; **Save as** in another folder writes them as absolute path
 | `arrays` | `name`, `folder`, `sweep_folder` (`null` when the folder holds the sweep or there is none), `component` per array; `carrier_hz` |
 | `geometry` | `signal` and `jammer` as `{theta_deg, phi_deg}`; `pairs` for the sweep (or `null`) |
 | `link` | `name`, `sample_rate_mhz`, `fft_size`, `cp_samples`, `subcarriers`, `pilots`, `modulation_order`, `data_symbols`, `gap_us`, `min_idle_us`, `rate_table` (`mer_db`, `rate_mbps`) |
-| `power` | `snr_port_db`, `jnr_port_db` (single run) |
+| `power` | `reference` (`port` or `isotropic`: what every SNR and JNR in the file refers to, the sweep's, the map's and the SNR top's included), `snr_port_db`, `jnr_port_db` (single run; the names are older than `reference`) |
 | `jammer` | `spectrum`, `cw_offset_mhz`, `band_mhz`, `period_us`, `duty`, `phase_us`, `on_us`, `off_us` |
 | `hardware` | `phase_rms_deg`, `gain_rms_db`, `pattern_noise_db`, `pattern_correlation_deg`, `build_seeds` |
 | `methods` | `gap_mvdr`, `max_sinr`; `max_sinr_loading`: `source`, `value`, `snr_top_db`, `assumed` errors |
 | `run` | `seeds`, `settle_packets`, `scored_packets_min`, `jammer_periods_min`, `packets_max` |
 | `sweep` | `snr_port_db`, `jnr_port_db` lists, `loading` (`fixed` or `rule`), `workers` |
-| `jammer_map` | `theta_deg` and `phi_deg` as `[min, max]`, `step_deg`, `element_gain` (`real` or `normalised`), `snr_db`, `jnr_db` |
+| `jammer_map` | `theta_deg` and `phi_deg` as `[min, max]`, `step_deg`, `snr_db`, `jnr_db` |
 | `advanced` | `forgetting_lambda`, `block_us`, `quiet_threshold_db`, `gap_mvdr_loading`, `f1_threshold_db` |
 
 Checks made before anything runs, besides each key's own range:

@@ -18,12 +18,15 @@ function export_csv(result, file_path)
 %   SWEEP (bench_sweep): per array x SNR x JNR: n_runs, the no-jammer
 %   reference, the loading per pair, gap MVDR's share of packets on max
 %   SINR, and per column the medians over runs (MER, SINR, the gaps to the
-%   oracle and to no jammer, the p90 gap to the oracle, both rates).
+%   oracle and to no jammer, the p90 gap to the oracle, both rates). The SNR
+%   and JNR columns are named for what the levels refer to (power.reference):
+%   snr_port_db, jnr_port_db, or snr_isotropic_db, jnr_isotropic_db.
 %
 %   JAMMER MAP (bench_jammer_map): per array x jammer direction: theta,
-%   phi, the element gain mode, the map's SNR and JNR, the array's element
-%   gains and the levels per port they give, its solid angle, the angle to the signal, the guard and mirror
-%   flags, n_runs, the no-jammer MER, max SINR's loading, and per column the
+%   phi, the map's SNR and JNR and what they refer to (power_reference: port
+%   or isotropic), the array's gain and mean element gains, the levels per
+%   port they give, the direction's solid angle, the angle to the signal, the
+%   guard and mirror flags, n_runs, the no-jammer MER, max SINR's loading, and per column the
 %   medians over the builds (MER, SINR, the gaps to the oracle and to no
 %   jammer, the rate).
 %
@@ -96,9 +99,10 @@ FIELDS = {'mer_db', 'mer_db'; 'sinr_db', 'sinr_db'; 'gap_oracle_mer', 'gap_oracl
           'gap_oracle_sinr', 'gap_oracle_sinr_db'; 'gap_nojam_sinr', 'gap_nojam_sinr_db'; ...
           'rate_mean', 'rate_mean_mbps'; 'rate_median_mer', 'rate_median_mer_mbps'};
 n_pairs = size(s.pairs, 1);
+words = power_reference(s.config);
 for a = 1:numel(s.arrays)
     A = s.arrays(a);
-    header = {'engine', 'array', 'snr_port_db', 'jnr_port_db', 'n_runs', 'nojam_mer_db', 'nojam_sinr_db', ...
+    header = {'engine', 'array', words.snr_column, words.jnr_column, 'n_runs', 'nojam_mer_db', 'nojam_sinr_db', ...
               'gap_mvdr_on_max_sinr_share'};
     header = [header, arrayfun(@(p) sprintf('loading_pair%d', p), 1:n_pairs, 'UniformOutput', false)]; %#ok<AGROW>
     for c = 1:numel(A.methods)
@@ -133,7 +137,8 @@ for a = 1:numel(m.arrays)
     if isempty(A.methods)                               % cancelled before any direction
         continue
     end
-    header = {'engine', 'array', 'element_gain', 'snr_db', 'jnr_db', 'signal_gain_dbi', 'jammer_gain_dbi', ...
+    header = {'engine', 'array', 'power_reference', 'snr_db', 'jnr_db', 'array_gain_dbi', 'signal_gain_dbi', ...
+              'jammer_gain_dbi', ...
               'snr_port_db', 'jnr_port_db', 'signal_theta_deg', 'signal_phi_deg', ...
               'jammer_theta_deg', 'jammer_phi_deg', 'solid_angle_sr', 'angle_to_signal_deg', 'in_guard', ...
               'near_mirror', 'n_runs', 'nojam_mer_db', 'nojam_sinr_db', 'loading'};
@@ -144,7 +149,7 @@ for a = 1:numel(m.arrays)
         fprintf(file, '%s\n', strjoin(header, ','));
     end
     for d = 1:numel(THETA)
-        row = [m.snr_db, m.jnr_db, A.signal_gain_dbi, A.jammer_gain_dbi(d), A.snr_port_db, A.jnr_port_db(d), ...
+        row = [m.snr_db, m.jnr_db, A.array_gain_dbi, A.signal_gain_dbi, A.jammer_gain_dbi(d), A.snr_port_db, A.jnr_port_db(d), ...
                m.signal_deg, THETA(d), PHI(d), m.weights_sr(d), ...
                m.angle_to_signal_deg(d), A.in_guard(d), A.near_mirror(d), A.n_runs(d), A.nojam_mer_db(d), ...
                A.nojam_sinr_db(d), A.loading];
@@ -154,7 +159,7 @@ for a = 1:numel(m.arrays)
                 row = [row, A.(FIELDS{f, 1})(i, j, c)]; %#ok<AGROW>
             end
         end
-        fprintf(file, '%s,%s,%s,%s\n', m.engine, A.name, m.element_gain, ...
+        fprintf(file, '%s,%s,%s,%s\n', m.engine, A.name, m.power_reference, ...
                 strjoin(arrayfun(@number, row, 'UniformOutput', false), ','));
     end
 end

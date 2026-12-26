@@ -51,6 +51,7 @@ classdef NotMyJamApp < handle
 %                     dark.
 
     properties (Constant, Access = private)
+        REFERENCES = {'port', 'per port: compare algorithms'; 'isotropic', 'isotropic: compare arrays'};
         FIG_SIZE = [1360, 860];
         COMPONENTS = {'Copol', 'Cross', 'Theta', 'Phi'};
         VALIDATED = struct('forgetting_lambda', 0.9, 'block_us', 4, 'quiet_threshold_db', 3, ...
@@ -209,8 +210,8 @@ classdef NotMyJamApp < handle
         map_min
         map_max
         map_unit
-        map_mode_note                        % what the element gain mode is for
-        map_level_labels                     % the SNR and JNR fields' labels: they follow the mode
+        map_mode_note                        % what the SNR and JNR refer to, and what that is for
+        map_array_table                      % one row per array: its gains, its MER with no jammer
         map_limits = struct('dB', [], 'level', [], 'Mbps', [])   % chosen [min, max] of a loss, a level, a rate; [] automatic
         map_table
         map_table_note
@@ -246,6 +247,8 @@ classdef NotMyJamApp < handle
         jammer_preset
         link_preset
         link_note
+        power_note                           % Setup > Power: the choice's purpose, each array's levels both ways
+        reference_labels = struct('label', {}, 'format', {})   % labels naming what SNR and JNR refer to
         single_tab_grid
     end
 
@@ -353,7 +356,9 @@ classdef NotMyJamApp < handle
                 'map_hover', obj.map_read_text(), 'map_items', {obj.map_array.Items}, ...
                 'files_note', text(obj.files_note), 'array_problems', {obj.array_problems}, 'map_estimate', text(obj.map_estimate), ...
                 'map_signal', text(obj.map_signal_note), 'map_clim', obj.map_axes(1).CLim, ...
-                'map_mode', text(obj.map_mode_note), 'map_level_label', obj.map_level_labels(1).Text, ...
+                'map_mode', text(obj.map_mode_note), 'power_note', text(obj.power_note), ...
+                'reference_labels', {arrayfun(@(x) x.label.Text, obj.reference_labels, 'UniformOutput', false)}, ...
+                'map_array_table', {obj.map_array_table.Data}, ...
                 'map_reference', obj.map_reference.Value, ...
                 'map_titles', {arrayfun(@(ax) strjoin(cellstr(ax.Title.String), ' '), obj.map_axes, ...
                     'UniformOutput', false)}, 'map_visible', {arrayfun(@(ax) ax.Visible, obj.map_axes, ...
@@ -445,6 +450,10 @@ classdef NotMyJamApp < handle
                     obj.on_sweep(varargin{1});
                 case 'map'
                     obj.on_map();
+                case 'load_sweep'               % a sweep struct, as loaded from a file
+                    obj.show_loaded_sweep(varargin{1});
+                case 'open'                     % path, as File > Open
+                    obj.open_config(varargin{1});
                 case 'map_view'                 % 'level' | 'nojam' | 'oracle', metric item
                     obj.map_reference.Value = varargin{1};
                     obj.map_metric.Value = varargin{2};
@@ -522,6 +531,7 @@ classdef NotMyJamApp < handle
 
         function open_config(obj, config_path)
             raw = read_config(config_path);
+            obj.require_fields(raw);                 % else the open configuration stays
             obj.raw = raw;
             obj.config_path = full_path(config_path);
             obj.config_folder = fileparts(obj.config_path);
@@ -535,6 +545,32 @@ classdef NotMyJamApp < handle
             obj.populate();
             obj.revalidate();
             obj.add_recent(obj.config_path);
+        end
+
+        function require_fields(obj, raw)
+        % Every key a field shows is in the file: a file saved by an earlier
+        % version may lack one, and its error says what to write.
+            paths = [{{'arrays'}, {'geometry', 'pairs'}}, {obj.bindings.path}];
+            for k = 1:numel(paths)
+                value = raw;
+                for name = paths{k}
+                    if ~isstruct(value) || ~isfield(value, name{1})
+                        error('validate_config:Missing', '%s', missing_key_text(strjoin(paths{k}, '.')));
+                    end
+                    value = value.(name{1});
+                end
+            end
+            for b = obj.bindings(strcmp({obj.bindings.kind}, 'choice'))    % a list cannot show another value
+                value = get_key(raw, b.path);
+                choices = b.widget.ItemsData;
+                if isempty(choices)
+                    choices = b.widget.Items;
+                end
+                if ~ischar(value) || ~ismember(value, choices)
+                    error('validate_config:Key', 'Config key ''%s'': must be one of %s; got ''%s''.', ...
+                          strjoin(b.path, '.'), strjoin(choices, ', '), to_text(value));
+                end
+            end
         end
 
         function clear_results(obj)
@@ -575,6 +611,7 @@ classdef NotMyJamApp < handle
                 title(ax, '');
             end
             obj.map_table.Data = {};
+            obj.map_array_table.Data = {};
             obj.map_table_note.Value = '';
             obj.show_map_readout([], obj.map_idle_note());
             obj.update_ran_lines();
@@ -681,6 +718,7 @@ classdef NotMyJamApp < handle
             obj.show_map_readout([], obj.map_idle_note());
             obj.update_geometry();
             obj.update_estimates();
+            obj.update_reference();
             obj.update_sweep_loading();
             obj.update_link_note();
             obj.update_status();
@@ -720,6 +758,11 @@ classdef NotMyJamApp < handle
                 b.Tooltip = pick(obj.busy, 'A run is in progress: wait for it, or cancel it (top bar).', b.UserData);
             end
             notes = [obj.cfg_warnings(:).', obj.array_warnings(:).', obj.geometry_warnings(:).'];
+            for a = obj.cfg.arrays                           % an assumed gain counts with isotropic levels
+                if isKey(obj.models, obj.model_key(a))
+                    notes = [notes, gain_warnings(obj.cfg, obj.models(obj.model_key(a)))]; %#ok<AGROW>
+                end
+            end
             if ~obj.cfg.validated
                 notes = [{'Advanced values outside the validated settings: every result is flagged.'}, notes];
             end
@@ -1039,6 +1082,7 @@ classdef NotMyJamApp < handle
             end
             obj.models(key) = model;
             obj.update_sweep_loading();                          % its L can now be given in numbers
+            obj.update_reference();                              % and its levels both ways
             obj.update_array_files();
             obj.update_status();
         end
@@ -1230,23 +1274,70 @@ classdef NotMyJamApp < handle
                 ' Simulate: about %s with %d workers (fewer if no pool). Preview: seconds.'], n_cells, ...
                 size(obj.cfg.geometry.pairs, 1), n_runs, numel(obj.cfg.arrays), n_sweep, r.n_steps, ...
                 duration_text(seconds), obj.cfg.sweep.workers);
-            mode = obj.cfg.jammer_map.element_gain;
-            obj.map_mode_note.Value = gui_plots('map_mode', [], mode);
-            where = pick(strcmp(mode, 'real'), 'at 0 dBi', 'per port');
-            obj.map_level_labels(1).Text = sprintf('SNR %s (dB)', where);
-            obj.map_level_labels(2).Text = sprintf('JNR %s (dB)', where);
             [theta, phi] = bench_map_directions(obj.cfg.jammer_map);
             n_previews = numel(theta) * numel(phi) * n_runs * numel(obj.cfg.arrays);
             obj.map_estimate.Value = sprintf(['%d directions (%d in theta x %d in phi) x %d builds x %d arrays = ' ...
                 '%d previews: about %s.'], numel(theta) * numel(phi), numel(theta), numel(phi), n_runs, ...
                 numel(obj.cfg.arrays), n_previews, duration_text(n_previews * NotMyJamApp.SECONDS_PER_PREVIEW));
             loading = 'loading as in Setup';
-            if strcmp(mode, 'real') && strcmp(obj.cfg.loading.source, 'rule')
+            if power_reference(obj.cfg).is_isotropic && strcmp(obj.cfg.loading.source, 'rule')
                 loading = 'loading: the rule, at each array''s gain';
             end
             obj.map_signal_note.Value = { ...
                 sprintf('Runs %s (Setup > Arrays).', strjoin({obj.cfg.arrays.name}, ', ')), ...
                 sprintf('Signal at theta %g, phi %g deg; %s.', obj.cfg.geometry.signal, loading)};
+        end
+
+        function update_reference(obj)
+        % What the SNR and JNR refer to (Setup > Power): on every label that
+        % names one, and in the notes, with each loaded array's levels both ways.
+            name = obj.raw.power.reference;
+            if ~ismember(name, {'port', 'isotropic'})
+                return                                           % the status bar names the error
+            end
+            words = power_reference(name);
+            for x = obj.reference_labels
+                x.label.Text = sprintf(x.format, words.short);
+            end
+            obj.map_mode_note.Value = words.purpose;
+            lines = {words.purpose};
+            if ~isempty(obj.cfg)
+                for a = obj.cfg.arrays
+                    lines{end + 1} = obj.levels_text(a, words); %#ok<AGROW>
+                end
+            end
+            obj.power_note.Value = lines;
+        end
+
+        function text = levels_text(obj, a, words)
+        % One array's mean element gains and Setup's SNR and JNR both ways.
+            key = obj.model_key(a);
+            if ~isKey(obj.models, key)
+                text = sprintf('%s: its levels show once it is loaded (Directions > Check, or a run).', a.name);
+                return
+            end
+            model = obj.models(key);
+            gain = [element_gain_dbi(model, obj.cfg.geometry.signal), element_gain_dbi(model, obj.cfg.geometry.jammer)];
+            set_level = [obj.cfg.power.snr_port_db, obj.cfg.power.jnr_port_db];
+            if words.is_isotropic
+                other = set_level + gain;
+                where = 'per port';
+            else
+                other = set_level - gain;
+                where = 'at an isotropic antenna';
+            end
+            text = sprintf(['%s: element gain %.1f dBi to the signal, %.1f to the jammer: SNR %g, JNR %g dB %s = ' ...
+                'SNR %.1f, JNR %.1f dB %s.'], a.name, gain, set_level, words.where, other, where);
+            if model.power_is_assumed
+                text = [text, ' WARNING: a V/m export, its gain assumes CST''s default 0.5 W input; ', ...
+                        pick(words.is_isotropic, 'an error moves its results dB for dB.', 'per port this cancels.')];
+            end
+        end
+
+        function label = referred_label(obj, parent, format)
+        % A label naming what the SNR or JNR refers to: %s in its format.
+            label = uilabel(parent, 'Text', sprintf(format, 'per port'));
+            obj.reference_labels(end + 1) = struct('label', label, 'format', format);
         end
 
         function on_pairs_edit(obj)
@@ -1408,8 +1499,10 @@ classdef NotMyJamApp < handle
                 end
                 detail = '';
                 if strcmp(name{1}, 'single')
-                    detail = sprintf('SNR %g dB, JNR %g dB per port;  signal (%g, %g), jammer (%g, %g) deg;  %s', ...
-                        c.power.snr_port_db, c.power.jnr_port_db, r.pair, r.array);
+                    detail = sprintf('SNR %g dB, JNR %g dB %s;  signal (%g, %g), jammer (%g, %g) deg;  %s', ...
+                        c.power.snr_port_db, c.power.jnr_port_db, power_reference(c).where, r.pair, r.array);
+                else
+                    detail = sprintf('SNR and JNR %s', power_reference(c).where);
                 end
                 line.text.Text = sprintf('Ran with:  %s', jammer);
                 line.text.Tooltip = sprintf(['The jammer of the results on this tab (Setup > Jammer when the run ' ...
@@ -1591,7 +1684,8 @@ classdef NotMyJamApp < handle
                             text = [text, '  (not validated)'];
                         end
                     case 'power'
-                        text = sprintf('SNR %g dB, JNR %g dB per port', r.power.snr_port_db, r.power.jnr_port_db);
+                        text = sprintf('SNR %g dB, JNR %g dB %s', r.power.snr_port_db, r.power.jnr_port_db, ...
+                                       power_reference(r.power.reference).where);
                     case 'methods'
                         m = r.methods;
                         names = {};
@@ -1669,8 +1763,13 @@ classdef NotMyJamApp < handle
             try
                 model = obj.get_model(obj.array_index(obj.calc_array));
                 signal = obj.cfg.geometry.signal;
-                obj.calc = loading_calculator(model, signal, obj.cfg.loading.assumed, obj.cfg.loading.snr_top_db, ...
-                                              obj.calc_snr.Value, -10:1:60);
+                words = power_reference(obj.cfg);
+                to_port_db = 0;                      % the calculator works per port, as the receiver measures
+                if words.is_isotropic
+                    to_port_db = element_gain_dbi(model, signal);
+                end
+                obj.calc = loading_calculator(model, signal, obj.cfg.loading.assumed, ...
+                    obj.cfg.loading.snr_top_db + to_port_db, obj.calc_snr.Value + to_port_db, -10:1:60);
             catch err
                 uialert(obj.fig, err.message, 'Loading calculator');
                 return
@@ -1684,6 +1783,10 @@ classdef NotMyJamApp < handle
                     char(178), char(8722), 10 * log10(c.eps2), e, c.eps), ...
                 sprintf('Loading: L = %s N SNR_top = %.4f %s %d %s %.4g = %.4g noise floors', e, c.eps, ...
                     char(215), c.n_elements, char(215), 10 ^ (c.snr_top_db / 10), c.loading)};
+            if words.is_isotropic
+                obj.calc_out.Value = [obj.calc_out.Value(:).', {sprintf('SNR top: %g dB isotropic, element gain %.1f dBi = %.1f dB per port', ...
+                    obj.cfg.loading.snr_top_db, to_port_db, c.snr_top_db)}];
+            end
             obj.calc_mc = [];
             obj.show_mc();
             gui_plots('window', obj.calc_window_ax, c);
@@ -2668,16 +2771,16 @@ classdef NotMyJamApp < handle
             c = obj.cfg;
             snrs = c.sweep.snr_port_db;
             if strcmp(c.sweep.loading, 'rule')
-                words = sprintf(['The rule at each cell''s own SNR (%g to %g dB), with the assumed errors of ' ...
-                    'Setup > Methods'], min(snrs), max(snrs));
+                words = sprintf(['The rule at each cell''s own SNR (%g to %g dB %s), with the assumed errors of ' ...
+                    'Setup > Methods'], min(snrs), max(snrs), power_reference(c).where);
             elseif strcmp(c.loading.source, 'value')
                 obj.sweep_loading_note.Value = sprintf('L = %.4g in every cell, the value set in Setup > Methods.', ...
                                                        c.loading.value);
                 return
             else
                 snrs = c.loading.snr_top_db;
-                words = sprintf(['The rule at the SNR top (%g dB) with the assumed errors, as Setup > Methods ' ...
-                    'sets it: the same L in every cell'], snrs);
+                words = sprintf(['The rule at the SNR top (%g dB %s) with the assumed errors, as Setup > Methods ' ...
+                    'sets it: the same L in every cell'], snrs, power_reference(c).where);
             end
             numbers = {};
             for a = 1:numel(c.arrays)
@@ -2800,9 +2903,9 @@ classdef NotMyJamApp < handle
                 return
             end
             pairs = s.pairs;
-            message = sprintf(['Run SNR %g dB, JNR %g dB per port on %s as a single run? This sets Setup > Power ' ...
+            message = sprintf(['Run SNR %g dB, JNR %g dB %s on %s as a single run? This sets Setup > Power ' ...
                 'and Setup > Directions to the cell''s values.'], s.snr_port_db(i), s.jnr_port_db(j), ...
-                obj.sweep_array.Value);
+                power_reference(s.config).where, obj.sweep_array.Value);
             if strcmp(s.engine, 'preview')
                 message = [message, ' The cell is a preview (steady state); the single run simulates the packets.'];
             end
@@ -2831,9 +2934,11 @@ classdef NotMyJamApp < handle
         end
 
         function run_cell(obj, i, j, pair_index)
-        % Setup takes the cell's SNR, JNR and pair; the single run runs it.
+        % Setup takes the cell's SNR, JNR, what they refer to, and its pair;
+        % the single run runs it.
             s = obj.sweep_result;
             pair = s.pairs(pair_index, :);
+            obj.raw.power.reference = power_reference(s.config).name;
             obj.raw.power.snr_port_db = s.snr_port_db(i);
             obj.raw.power.jnr_port_db = s.jnr_port_db(j);
             obj.raw.geometry.signal = struct('theta_deg', pair(1), 'phi_deg', pair(2));
@@ -2869,10 +2974,11 @@ classdef NotMyJamApp < handle
                 j = round(point(1, 1));
                 i = round(point(1, 2));
                 if j >= 1 && j <= numel(s.jnr_port_db) && i >= 1 && i <= numel(s.snr_port_db)
-                    obj.sweep_hover.Value = sprintf(['%s, SNR %g dB, JNR %g dB (%d runs): MER %.2f dB (%.2f to the ' ...
+                    obj.sweep_hover.Value = sprintf(['%s, SNR %g dB, JNR %g dB %s (%d runs): MER %.2f dB (%.2f to the ' ...
                         'oracle, p90 %.2f; %.2f to no jammer), SINR %.2f dB, rate %.0f Mb/s mean, %.0f at the ' ...
                         'median MER. No jammer: MER %.2f dB.'], gui_plots('label', A.methods{k}), ...
-                        s.snr_port_db(i), s.jnr_port_db(j), A.n_runs(i, j), A.mer_db(i, j, k), ...
+                        s.snr_port_db(i), s.jnr_port_db(j), power_reference(s.config).where, ...
+                        A.n_runs(i, j), A.mer_db(i, j, k), ...
                         A.gap_oracle_mer(i, j, k), A.gap_oracle_mer_p90(i, j, k), A.gap_nojam_mer(i, j, k), ...
                         A.sinr_db(i, j, k), A.rate_mean(i, j, k), A.rate_median_mer(i, j, k), A.nojam_mer_db(i, j));
                     if isfield(A, 'loading')                     % max SINR's L in this cell (per pair)
@@ -2887,6 +2993,15 @@ classdef NotMyJamApp < handle
                     return
                 end
             end
+        end
+
+        function show_loaded_sweep(obj, sweep)
+            obj.sweep_result = sweep;
+            obj.sweep_raw = [];                                  % not stored with a saved sweep
+            obj.sweep_array.Items = {obj.sweep_result.arrays.name};
+            obj.sweep_array.Value = obj.sweep_array.Items{1};
+            obj.draw_sweep();
+            obj.update_ran_lines();
         end
 
         function on_sweep_file(obj, action)
@@ -2913,12 +3028,7 @@ classdef NotMyJamApp < handle
                         uialert(obj.fig, 'Not a saved sweep (no variable ''sweep'').', 'Load');
                         return
                     end
-                    obj.sweep_result = loaded.sweep;
-                    obj.sweep_raw = [];                          % not stored with a saved sweep
-                    obj.sweep_array.Items = {obj.sweep_result.arrays.name};
-                    obj.sweep_array.Value = obj.sweep_array.Items{1};
-                    obj.draw_sweep();
-                    obj.update_ran_lines();
+                    obj.show_loaded_sweep(loaded.sweep);
                 case 'csv'
                     if isempty(obj.sweep_result)
                         uialert(obj.fig, 'Run a sweep first.', 'Export');
@@ -2980,9 +3090,9 @@ classdef NotMyJamApp < handle
             if obj.close_pending
                 return
             end
-            if isempty(obj.map_result) || ~strcmp(obj.map_result.element_gain, result.element_gain)
-                % The view each mode is for; kept as chosen while the mode stays.
-                obj.map_reference.Value = pick(strcmp(result.element_gain, 'real'), 'level', 'nojam');
+            if isempty(obj.map_result) || ~strcmp(obj.map_result.power_reference, result.power_reference)
+                % The view each choice is for; kept as chosen while it stays.
+                obj.map_reference.Value = pick(strcmp(result.power_reference, 'isotropic'), 'level', 'nojam');
             end
             obj.map_result = result;
             obj.map_raw = raw;
@@ -3044,6 +3154,7 @@ classdef NotMyJamApp < handle
         function fill_map_table(obj)
             if isempty(obj.map_result)
                 obj.map_table.Data = {};
+                obj.map_array_table.Data = {};
                 obj.map_table_note.Value = '';
                 return
             end
@@ -3052,6 +3163,9 @@ classdef NotMyJamApp < handle
             obj.map_table.ColumnName = columns;
             obj.map_table.Data = rows;
             obj.map_table_note.Value = note;
+            [rows, columns] = bench_map_arrays(obj.map_result);
+            obj.map_array_table.ColumnName = columns;
+            obj.map_array_table.Data = rows;
         end
 
         function on_map_scale(obj, which, previous)
@@ -3109,7 +3223,7 @@ classdef NotMyJamApp < handle
                 r.note = sprintf('Near the signal''s theta-mirror (coherence %.2f): hard to tell from it.', ...
                                  A.mirror_coherence);
             end
-            if strcmp(m.element_gain, 'real')
+            if strcmp(m.power_reference, 'isotropic')
                 r.note = sprintf('Element gain %.1f dBi: JNR %.1f dB per port. %s', A.jammer_gain_dbi(i, j), ...
                                  A.jnr_port_db(i, j), r.note);
             end
@@ -3220,12 +3334,11 @@ classdef NotMyJamApp < handle
             if isempty(i)
                 return
             end
-            A = m.arrays(a_index(m, obj.map_array.Value));
-            message = sprintf(['Run the jammer at theta %g, phi %g deg on %s as a single run, SNR %.4g dB and JNR %.4g dB ' ...
-                'per port (what this array receives on the map)? This sets Setup > Directions (the signal at theta %g, phi %g deg, the jammer here) and ' ...
+            message = sprintf(['Run the jammer at theta %g, phi %g deg on %s as a single run, SNR %g dB and JNR %g dB ' ...
+                '%s? This sets Setup > Directions (the signal at theta %g, phi %g deg, the jammer here) and ' ...
                 'Setup > Power. The map is a preview of a continuous jammer; the single run simulates the packets ' ...
-                'with Setup > Jammer''s jammer and max SINR''s loading of Setup > Methods.'], m.theta_deg(i), m.phi_deg(j), obj.map_array.Value, ...
-                A.snr_port_db, A.jnr_port_db(i, j), m.signal_deg);
+                'with Setup > Jammer''s jammer and max SINR''s loading of Setup > Methods.'], m.theta_deg(i), ...
+                m.phi_deg(j), obj.map_array.Value, m.snr_db, m.jnr_db, power_reference(m.config).where, m.signal_deg);
             choice = uiconfirm(obj.fig, message, 'Run this direction', 'Options', {'Run', 'Cancel'}, ...
                                'DefaultOption', 1, 'CancelOption', 2);
             if strcmp(choice, 'Run')
@@ -3234,14 +3347,12 @@ classdef NotMyJamApp < handle
         end
 
         function run_map_direction(obj, theta, phi)
-        % Setup takes the map's signal, this jammer direction and the levels
-        % per port the array has there (its element gains included, in 'real');
-        % the single run runs it.
+        % Setup takes the map's signal, SNR, JNR and what they refer to, and
+        % this jammer direction; the single run runs it.
             m = obj.map_result;
-            A = m.arrays(a_index(m, obj.map_array.Value));
-            [i, j] = map_index(m, theta, phi);
-            obj.raw.power.snr_port_db = A.snr_port_db;
-            obj.raw.power.jnr_port_db = A.jnr_port_db(i, j);
+            obj.raw.power.reference = m.power_reference;
+            obj.raw.power.snr_port_db = m.snr_db;
+            obj.raw.power.jnr_port_db = m.jnr_db;
             obj.raw.geometry.signal = struct('theta_deg', m.signal_deg(1), 'phi_deg', m.signal_deg(2));
             obj.raw.geometry.jammer = struct('theta_deg', theta, 'phi_deg', mod(phi, 360));
             obj.changed();
@@ -3874,15 +3985,21 @@ classdef NotMyJamApp < handle
             obj.geometry_label.Layout.Column = [1, 5];
 
             % ── power ──
-            panel = obj.add_section(left, 'power', 'Power', '(per element port, element-averaged; single run)', ...
-                                    'simulator.html#the-array-and-the-hardware', 'scene');
-            g = uigridlayout(panel, [1, 4]);
+            panel = obj.add_section(left, 'power', 'Power', '(the single run''s levels; what they refer to holds for every run)', ...
+                                    'user_guide.html#which-choice-answers-which-question', 'scene');
+            g = uigridlayout(panel, [3, 4]);
             g.ColumnWidth = {'1x', 90, '1x', 90};
-            g.RowHeight = {24};
-            uilabel(g, 'Text', 'SNR (dB)');
+            g.RowHeight = {24, 24, 150};
+            uilabel(g, 'Text', 'SNR and JNR refer to');
+            widget = uidropdown(g, 'Items', NotMyJamApp.REFERENCES(:, 2).', 'ItemsData', NotMyJamApp.REFERENCES(:, 1).');
+            widget.Layout.Column = [2, 4];
+            obj.bind(widget, {'power', 'reference'}, 'choice');
+            obj.referred_label(g, 'SNR %s (dB)');
             obj.bind(uieditfield(g, 'numeric'), {'power', 'snr_port_db'}, 'number');
-            uilabel(g, 'Text', 'JNR (dB)');
+            obj.referred_label(g, 'JNR %s (dB)');
             obj.bind(uieditfield(g, 'numeric'), {'power', 'jnr_port_db'}, 'number');
+            obj.power_note = note_area(g);
+            obj.power_note.Layout.Column = [1, 4];
 
             % ── jammer ──
             panel = obj.add_section(right, 'jammer', 'Jammer', ...            % on top: its spectrogram in view with its fields
@@ -3984,7 +4101,7 @@ classdef NotMyJamApp < handle
             obj.bind(uidropdown(g, 'Items', {'rule', 'value'}), {'methods', 'max_sinr_loading', 'source'}, 'choice');
             uilabel(g, 'Text', 'value (noise floors)');
             obj.bind(uieditfield(g, 'text'), {'methods', 'max_sinr_loading', 'value'}, 'number_null');
-            uilabel(g, 'Text', 'SNR top for the rule (dB)');
+            obj.referred_label(g, 'SNR top %s (dB)');
             obj.bind(uieditfield(g, 'numeric'), {'methods', 'max_sinr_loading', 'snr_top_db'}, 'number');
 
             % ── advanced ──
@@ -4056,7 +4173,7 @@ classdef NotMyJamApp < handle
             controls = uigridlayout(g, [12, 2]);
             controls.Layout.Row = [1, 2];
             controls.ColumnWidth = {'1x', 110};
-            controls.RowHeight = {24, 24, 24, 24, 24, 24, 24, 24, 24, 28, 44, '1x'};
+            controls.RowHeight = {24, 24, 24, 24, 24, 24, 24, 24, 24, 28, 62, '1x'};
             controls.RowSpacing = 5;
             controls.Scrollable = 'on';
             row = uigridlayout(controls, [1, 2]);
@@ -4085,11 +4202,11 @@ classdef NotMyJamApp < handle
             uilabel(controls, 'Text', 'its correlation length (deg; Monte Carlo only)');
             obj.bind(uieditfield(controls, 'numeric'), ...
                      {'methods', 'max_sinr_loading', 'assumed', 'pattern_correlation_deg'}, 'number');
-            uilabel(controls, 'Text', 'SNR top: the highest expected (dB)');
+            obj.referred_label(controls, 'SNR top %s: the highest expected (dB)');
             obj.bind(uieditfield(controls, 'numeric'), {'methods', 'max_sinr_loading', 'snr_top_db'}, 'number');
-            uilabel(controls, 'Text', 'actual SNR, for the window (dB)');
+            obj.referred_label(controls, 'actual SNR %s, for the window (dB)');
             obj.calc_snr = uieditfield(controls, 'numeric', 'Value', 20, 'Tooltip', ...
-                'The SNR per port at which the window and the loss are drawn (not saved in the configuration)');
+                'The SNR at which the window and the loss are drawn, as Setup > Power refers it (not saved in the configuration)');
             buttons = uigridlayout(controls, [1, 3]);
             buttons.Layout.Column = [1, 2];
             buttons.Padding = [0, 0, 0, 0];
@@ -4323,7 +4440,7 @@ classdef NotMyJamApp < handle
             controls.Padding = [10, 6, 10, 6];
             controls.Scrollable = 'on';
             for list = {'snr', 'SNR'; 'jnr', 'JNR'}.'
-                uilabel(controls, 'Text', sprintf('%s list per port (dB)', list{2}));
+                obj.referred_label(controls, [list{2}, ' list %s (dB)']);
                 holder = uigridlayout(controls, [1, 2]);
                 holder.ColumnWidth = {'1x', 64};
                 holder.Padding = [0, 0, 0, 0];
@@ -4435,9 +4552,9 @@ classdef NotMyJamApp < handle
         % (one per column), and the hovered direction.
             g = uigridlayout(obj.map_tab, [1, 2]);
             g.ColumnWidth = {492, '1x'};
-            controls = uigridlayout(g, [13, 2]);
-            controls.ColumnWidth = {'1x', 190};
-            controls.RowHeight = {44, 22, 22, 22, 22, 44, 22, 22, 40, 28, 26, 44, '1x'};
+            controls = uigridlayout(g, [14, 2]);
+            controls.ColumnWidth = {'1x', 215};
+            controls.RowHeight = {44, 22, 22, 22, 22, 76, 22, 22, 40, 28, 26, 84, 76, '1x'};
             controls.RowSpacing = 3;
             controls.Padding = [10, 6, 10, 6];
             controls.Scrollable = 'on';
@@ -4446,23 +4563,26 @@ classdef NotMyJamApp < handle
             fields = {'theta_deg', sprintf('jammer %s range (deg)', char(952)), 'list'; ...
                       'phi_deg', sprintf('jammer %s range (deg)', char(966)), 'list'; ...
                       'step_deg', 'step (deg)', 'number'; ...
-                      'element_gain', 'element gain', 'choice'; ...
-                      'snr_db', 'SNR (dB)', 'number'; ...
-                      'jnr_db', 'JNR (dB)', 'number'};
+                      'reference', 'SNR and JNR refer to', 'choice'; ...
+                      'snr_db', 'SNR %s (dB)', 'number'; ...
+                      'jnr_db', 'JNR %s (dB)', 'number'};
             for f = 1:size(fields, 1)
-                label = uilabel(controls, 'Text', fields{f, 2});
-                if any(strcmp(fields{f, 1}, {'snr_db', 'jnr_db'}))
-                    obj.map_level_labels = [obj.map_level_labels, label];
+                path = {'jammer_map', fields{f, 1}};
+                if contains(fields{f, 2}, '%s')
+                    obj.referred_label(controls, fields{f, 2});
+                else
+                    uilabel(controls, 'Text', fields{f, 2});
                 end
-                if strcmp(fields{f, 3}, 'choice')
-                    widget = uidropdown(controls, 'Items', {'real: compare arrays', 'normalised: algorithms'}, ...
-                                        'ItemsData', {'real', 'normalised'});
+                if strcmp(fields{f, 3}, 'choice')                 % Setup > Power's own key, at hand here
+                    path = {'power', 'reference'};
+                    widget = uidropdown(controls, 'Items', NotMyJamApp.REFERENCES(:, 2).', ...
+                                        'ItemsData', NotMyJamApp.REFERENCES(:, 1).');
                 elseif strcmp(fields{f, 3}, 'list')
                     widget = uieditfield(controls, 'text');
                 else
                     widget = uieditfield(controls, 'numeric');
                 end
-                obj.bind(widget, {'jammer_map', fields{f, 1}}, fields{f, 3});
+                obj.bind(widget, path, fields{f, 3});
                 if strcmp(fields{f, 3}, 'choice')
                     obj.map_mode_note = note_area(controls);
                     obj.map_mode_note.Layout.Column = [1, 2];
@@ -4483,6 +4603,9 @@ classdef NotMyJamApp < handle
             uibutton(controls, 'Text', 'Export HTML...', 'Tooltip', ...
                 'A report: the settings, the warnings, the summaries and the maps of every array, in one file', ...
                 'ButtonPushedFcn', @(~, ~) obj.on_map_file('html'));
+            obj.map_array_table = uitable(controls, 'ColumnName', {'array', 'array gain', 'element gain', ...
+                'no-jam MER', 'guard'}, 'RowName', {}, 'Tag', 'scrolls', 'ColumnWidth', {136, 74, 90, 89, 56});
+            obj.map_array_table.Layout.Column = [1, 2];
             obj.map_table_note = note_area(controls);
             obj.map_table_note.Layout.Column = [1, 2];
             obj.map_table = uitable(controls, 'ColumnName', {'array', 'method', [char(8804), ' 1 dB'], ...
@@ -4505,7 +4628,7 @@ classdef NotMyJamApp < handle
             obj.map_reference = uidropdown(toggles, 'Items', {'level', 'loss to no jammer', 'loss to the oracle'}, ...
                 'ItemsData', {'level', 'nojam', 'oracle'}, 'Tooltip', ...
                 ['Level: the MER or SINR itself, on one scale for every array; to compare arrays. Loss to no jammer: what the jammer costs, against the best beam without it (the oracle''s map is then ' ...
-                 'the array''s own limit); each array against itself. Loss to the oracle: to the best fixed weights ' ...
+                 'the array''s own limit); each array against itself, so it hides gain. Loss to the oracle: to the best fixed weights ' ...
                  'knowing the jammer; to compare algorithms'], ...
                 'ValueChangedFcn', @(~, ~) obj.draw_map());
             uilabel(toggles, 'Text', 'metric');
@@ -4615,11 +4738,13 @@ if strcmp(kind, 'single')
     parts = [{'power', 'Power'}; parts];
     same_place = isequal(ran.geometry.signal, now.geometry.signal) && isequal(ran.geometry.jammer, now.geometry.jammer);
 elseif strcmp(kind, 'sweep')
+    names = reference_change(ran, now);
     same_place = isequal(ran.geometry.pairs, now.geometry.pairs);
     if ~same_settings(rmfield(ran.sweep, 'workers'), now.sweep)
         names{end + 1} = 'the sweep''s settings';
     end
 else
+    names = reference_change(ran, now);
     same_place = isequal(ran.geometry.signal, now.geometry.signal);
     if ~same_settings(ran.jammer_map, now.jammer_map)
         names{end + 1} = 'the map''s settings';
@@ -4637,6 +4762,14 @@ if ~isequal(ran.arrays, now.arrays) || ran.carrier_hz ~= now.carrier_hz
     names{end + 1} = 'Arrays';
 end
 names = unique(names, 'stable');
+end
+
+function names = reference_change(ran, now)
+% Named when the SNR and JNR of a sweep or a map now refer to something else.
+names = {};
+if ~strcmp(power_reference(ran).name, power_reference(now).name)
+    names = {'what SNR and JNR refer to'};
+end
 end
 
 function same = same_settings(ran, now)
@@ -4941,14 +5074,18 @@ FIELDS = {
  'link.modulation_order', 'QAM order', ['QAM order of the simulated packets'' data subcarriers: 4, 16, 64, 256 or 1024. ' ...
     'It shapes the simulated samples, not the scoring formula. Validated: 64.']
  'link.data_symbols', 'data symbols', 'Data symbols per packet, after 2 training symbols; 20 gives an 88 us Wi-Fi packet. Validated: 20.'
- 'power.snr_port_db', 'SNR', 'Signal power per element port over the noise, averaged over the elements (dB). The single run''s; the sweep has its own list.'
- 'power.jnr_port_db', 'JNR', 'Jammer power per element port over the noise, averaged over the elements (dB). The single run''s; the sweep has its own list.'
+ 'power.reference', 'SNR and JNR refer to', ['For the single run, the sweep, the jammer map and the SNR top. Per port, to compare algorithms: ' ...
+    'what one element port receives, the same for every array, so element gain is divided out. Isotropic, to compare arrays: the same ' ...
+    'incoming signal for every array, as a 0 dBi antenna would receive it, so each array''s gain counts.']
+ 'power.snr_port_db', 'SNR', 'Signal power over the noise (dB): per element port, or at an isotropic antenna, as chosen in Setup > Power. The single run''s; the sweep has its own list.'
+ 'power.jnr_port_db', 'JNR', 'Jammer power over the noise (dB): per element port, or at an isotropic antenna, as chosen in Setup > Power. The single run''s; the sweep has its own list.'
  'methods', 'methods', 'At least one method must run.'
  'methods.gap_mvdr', 'gap MVDR', 'Gap MVDR: learns the jammer in the quiet gap before each packet. Needs a minimum idle above 0.'
  'methods.max_sinr', 'max SINR', 'Max SINR: learns from the whole buffer, signal included, so it needs its loading.'
  'methods.max_sinr_loading.source', 'loading from', 'rule: L from the SNR top and the assumed errors (Loading calculator tab). value: the number beside it.'
  'methods.max_sinr_loading.value', 'loading value', 'Max SINR''s diagonal loading L, in noise-floor units (positive). Empty when the loading is from the rule.'
- 'methods.max_sinr_loading.snr_top_db', 'SNR top', 'The top of the link''s expected SNR range per port (dB): the rule sets L for it.'
+ 'methods.max_sinr_loading.snr_top_db', 'SNR top', ['The top of the link''s expected SNR range (dB), as Setup > Power refers it: the rule sets L for it. At an isotropic ' ...
+    'antenna, the rule adds the array''s mean element gain toward the signal.']
  'methods.max_sinr_loading.assumed.phase_rms_deg', 'assumed phase RMS', 'The phase error the rule assumes (deg RMS): your calibration''s accuracy, not the simulated truth.'
  'methods.max_sinr_loading.assumed.gain_rms_db', 'assumed gain RMS', 'The gain error the rule assumes (dB RMS).'
  'methods.max_sinr_loading.assumed.pattern_noise_db', 'assumed pattern noise', 'The pattern error the rule assumes (dB below the pattern); empty: none.'
@@ -4978,17 +5115,14 @@ FIELDS = {
  'run.scored_packets_min', 'scored packets', 'At least this many packets are scored.'
  'run.jammer_periods_min', 'jammer periods', 'The scored packets cover at least this many pulse periods (pulsed jammers) or sweeps (chirps).'
  'run.packets_max', 'packets per run', 'A run that would need more packets (settle + scored) is refused before it starts. 1000 covers periods up to about 30 ms.'
- 'sweep.snr_port_db', 'SNR list', 'The sweep''s SNR per port values (dB), separated by commas.'
- 'sweep.jnr_port_db', 'JNR list', 'The sweep''s JNR per port values (dB), separated by commas.'
+ 'sweep.snr_port_db', 'SNR list', 'The sweep''s SNR values (dB), separated by commas: per port or at an isotropic antenna, as chosen in Setup > Power.'
+ 'sweep.jnr_port_db', 'JNR list', 'The sweep''s JNR values (dB), separated by commas: per port or at an isotropic antenna, as chosen in Setup > Power.'
  'sweep.loading', 'loading per cell', 'as in Setup (fixed): max SINR''s loading as Setup > Methods sets it (a value, or the rule at the SNR top), the same in every cell, as a deployment would. rule at each SNR (rule): the rule at each cell''s own SNR, as if the SNR were known. The line below gives L.'
  'jammer_map.theta_deg', 'jammer theta range', 'The jammer''s theta range on the map: min, max (deg, 0 to 180).'
  'jammer_map.phi_deg', 'jammer phi range', 'The jammer''s phi range on the map: min, max (deg; at most 360 apart, and min + 360 is min again).'
  'jammer_map.step_deg', 'step', 'One jammer direction every step, in theta and in phi (deg). Halving it makes about four times the directions.'
- 'jammer_map.element_gain', 'element gain', ['Real, to compare arrays: SNR and JNR are what a 0 dBi antenna would receive, and each array ' ...
-    'adds its own element gain toward the signal and toward each jammer direction. Normalised, to compare algorithms: SNR and JNR are ' ...
-    'per port, the same for every array and direction, so the element gain is divided out.']
- 'jammer_map.snr_db', 'SNR', 'The map''s signal-to-noise ratio (dB): at a 0 dBi antenna in the array''s place (real), or per port (normalised).'
- 'jammer_map.jnr_db', 'JNR', 'The map''s jammer-to-noise ratio (dB): at a 0 dBi antenna in the array''s place (real), or per port (normalised).'
+ 'jammer_map.snr_db', 'SNR', 'The map''s signal-to-noise ratio (dB): per port or at an isotropic antenna, as chosen above.'
+ 'jammer_map.jnr_db', 'JNR', 'The map''s jammer-to-noise ratio (dB): per port or at an isotropic antenna, as chosen above.'
  'sweep.workers', 'workers', '0: a plain loop. More: a pool of workers (Parallel Computing Toolbox), 20 s or more to start. The same numbers either way.'
  'advanced.forgetting_lambda', 'lambda', 'Both methods'' memory: about 1/(1 - lambda) packets. Validated: 0.9.'
  'advanced.block_us', 'block', ['Gap MVDR''s detector block (us): a whole number of samples at the link''s sample ' ...
