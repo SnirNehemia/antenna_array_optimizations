@@ -226,6 +226,30 @@ or `ValueError` — never silently fall back to a hardcoded default.
 - R2026a for all; R2020a gives the same numbers for 20 MHz in 9 µs. `test_ideal` rerun: 15/15 on both.
 - Not covered: other directions, and a packet-long sweep placed so that it never crosses the gap.
 
+### 2026-12-26 — [M8] What would help an antenna engineer improve the array (analysis only, nothing built)
+
+User question: the bench estimates an array's anti-jam capability; which tool would help improve it?
+Answered with a throwaway Python prototype, not committed. Best possible weights, carrier only, no
+calibration errors, 5° jammer grid, JNR 30 dB. It gives the shipped jammer-map table to within 2 points of sky
+and 0.3 dB. "25 dirs" = mean over signal directions at θ 0–45°.
+
+- **The jammer map cannot see element gain.** `link_powers` sets the powers per port from each array's own
+  mean gain, so 6 dB of loss on every element leaves the map unchanged. patchs_with_monopoles without its
+  patch (element 1): worst 10 % improves 3.58 → 2.57 dB while the gain to the signal falls 7.5 → 1.1 dBi.
+  The user guide tells the reader to compare candidate arrays by these rows.
+- **Most of irregular_array_4's bad sky is not at the main beam or its mirror:** 16 of the 18.7 points over 1 dB.
+- **Levers on irregular_array_4** (share of sky within 1 dB, 82.3 % as built, held-out directions): re-placing
+  the 8 elements +1 point (hill climb, two seeds), stretching ×1.5 −1; a 9th patch +3 to +4.5 by position.
+  Removing any one element (25 dirs): −4 to −6.
+- **Moving elements virtually is usable.** irregular_array_1 patches moved to irregular_array_4's positions
+  against CST's own irregular_array_4: summaries within 2 points and 0.1 dB; single directions within about
+  1.1 dB over 90 % of the sky. One pair of layouts only.
+- **Polarization is not in the bench** (one component is read for signal and jammer). One fixed jammer
+  polarization changes little on irregular_array_4 (81–86 %); the worst one per direction gives 82 → 47 %.
+- **Proposed, awaiting the user:** a "Design what-if" tab (absolute score, cause per direction, element
+  remove / add / move ranking, CST re-check) after the 28 December delivery; before it, at most a gain
+  column or a caution in the docs.
+
 ### 2026-12-25 — [M8] Jammer map with real element gain (the default), normalised as an option
 - **Why:** the map's SNR and JNR were per port, so `link_powers` divided each array's element gain out at every
   direction. An array got no credit for gain toward the signal or for low gain toward the jammer. User's
